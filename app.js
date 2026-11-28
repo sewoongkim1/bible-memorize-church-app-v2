@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261123f";
+const APP_BUILD = "20261129b";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -989,7 +989,7 @@ const HA_ICON = {
 const HA_GROUPS = [
   { title: "말씀 묵상", ids: ["open-sermon-chat", "open-meditation"] },
   { title: "내 기록", ids: ["open-event-list", "open-album", "open-ranking"] },
-  { title: "교회 생활", ids: ["open-ministry", "open-ministry-history", "open-edu", "open-duty"] },
+  { title: "교회 생활", ids: ["open-ministry-history", "open-edu", "open-duty"] },   // 🤝 사역신청은 2026-11-29 「새 소식」 맨 위로(HA_NEWS · 친구)
   { title: "함께", ids: ["open-board", "open-prayer", "open-pilsa"] },   // 💌 축복기도 말씀카드는 2026-11-10 「새 소식」 맨 위로 옮겼다(HA_NEWS · 친구)
   // 📚 암송 과정 — 「함께」 바로 아래(친구 2026-10-29 · 10-13 에는 「함께」 위였다) · 외우는 것 넷을 이 차례로(쉴만한 물가·내 안에 거하는 말씀·퀴즈는 「함께」에서 옮김).
   //   단추마다 문이 따로라(psalmVisible · passagesVisible · naviVisible) 닫힌 단추는 줄째 빠진다 · 설명서의 자리 말(MANUAL)도 이 묶음을 가리킨다.
@@ -1008,7 +1008,8 @@ function boardTopOn(raw) {
 }
 // 「새 소식」 맨 위 줄 — 💌 축복기도 말씀카드(2026-11-10 친구 「수험생 응원기도카드 자리로 · 수험생 단추는 없애기」 · 문 cardMoreVisible) · 그 아래 한 주간 💬 게시판.
 //   🎓 수험생 카드는 따로 단추 없이 💌 판 맨 위 카드 고르기에서 고른다(12/11 까지 맨 앞 · cardSuneungOn). 단추가 하나도 없으면 묶음째 없다(applyHomeA 가 단추 없는 묶음을 건너뛴다).
-const HA_NEWS = ["open-cards"];
+// 🤝 2027년 사역신청(2026-11-29 친구 「교회 생활 → 새 소식 맨 위로」) — 단추는 하나(문 ministryVisible 그대로 · 기간 밖엔 줄째 없다 · NEW 배지도 따라간다)
+const HA_NEWS = ["open-ministry", "open-cards"];
 function haGroupsFor(raw) {
   if (!boardTopOn(raw)) return [{ title: "새 소식", ids: HA_NEWS }].concat(HA_GROUPS);
   return [{ title: "새 소식", ids: HA_NEWS.concat(["open-board"]) }]

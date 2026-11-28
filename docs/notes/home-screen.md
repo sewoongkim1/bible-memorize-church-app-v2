@@ -134,3 +134,6 @@
   기록은 localStorage 열쇠 하나 `cardSent:v1` = `{ suneung: { <이름>: { nos, t } } }` — 서버로 안 간다(이용 기록 값 · 종류 코드 10 그대로) · 60명 넘으면 t 가 오래된 것부터 · 넘겨주기(`clearPersonalData`)에서 지운다 · 막힌 저장소면 조용히 없는 것처럼.
   적는 때: 공유 창 resolve · 내려받기 시작(카드일 때만 — 닫음 · 이미 떠 있음은 안 적음). ⚠️ 자료 덩이를 통째로 갈 때 `defaults` 첫 줄에 `next: true` 를 넣을 것(빠지면 늘 1번).
 - 모두에게 열 때: `CARD_SHARE_OPEN = true` 한 줄 + bump · 설명서 한 줄. 시험 `tests/home-groups.test.cjs`(새 소식 차례 · 문 · 기간) · `tests/pray-share.test.cjs`(판).
+
+## 🤝 사역신청 「새 소식」 맨 위로 (2026-11-29 친구 「교회 생활 그룹에서 새 소식 그룹으로 맨 위로」)
+- `HA_NEWS = ["open-ministry", "open-cards"]` — 단추는 그대로 하나(문 `ministryVisible()` · 기간 밖엔 줄째 없고 「새 소식」은 💌 한 줄) · `HA_GROUPS` 「교회 생활」에서는 뺐다. 🗂️ 사역확인은 「교회 생활」에 남는다. 옛 첫 화면(`HOME_LAYOUT = "old"`)은 그대로.
