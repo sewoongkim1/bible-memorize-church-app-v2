@@ -128,3 +128,9 @@ test('내 신청 안내 — 교구·목장이 달라 안 보일 수 있다 · �
   assert.match(js, /data-go=\"name\"/, '이름 탭으로 가는 단추가 없다');
   assert.match(js, /mvState\.q = mvOwnName\(\); mvDraw\(b\.getAttribute\('data-go'\)\)/, '단추가 내 이름을 채워 이름 탭으로 가지 않는다');
 });
+
+test('부서 탭 — 부서를 펼치면 그 안의 팀이 모두 펼쳐져 있다(팀 details 는 open)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'js', 'ministry-view.js'), 'utf8');
+  assert.match(js, /<details class=\"mv-tm\" open>/, '팀 details 가 open 이 아니다');
+  assert.match(js, /<details class=\"mv-grp\"><summary>/, '부서 details 는 접힌 채 시작한다');
+});
