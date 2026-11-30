@@ -16,4 +16,4 @@
 </ul>
 <hr>
 <p>아래 사진에서 신청 화면을 미리 보실 수 있어요. (사진 속 이름은 예시예요)</p>
-<p style="line-height:1.9"><span style="background-color:#e8edf6; color:#1e3264; padding:2px 9px; border-radius:6px; font-size:0.9em; font-weight:700">문의</span><br><b>송광호 장로님, 김영환 장로님</b>께 문의해 주세요 🙏</p>
+<p style="line-height:1.9"><span style="background-color:#e8edf6; color:#1e3264; padding:2px 9px; border-radius:6px; font-size:0.9em; font-weight:700">문의</span><br>궁금하신 점은 <b>송광호 장로님, 김영환 장로님</b>께 문의해 주시거나, 이 글 아래 댓글로 남겨 주세요. 확인하여 답변드리겠습니다 🙏</p>
