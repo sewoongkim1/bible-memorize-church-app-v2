@@ -110,6 +110,10 @@ guide/_cap.txt
 #    옮긴 내용은 docs/superpowers/specs/2026-09-06-ministry-application-design.md 에 있다.
 자료/AppForm/
 
+# ⚠️ 사역신청 작업 폴더 — dimode 교인목록 원본(.xls · 연락처·주소·생년월일)과 교구별 신청 명단이
+#    들어 있다(2026-11-30 확인). 공개 저장소라 폴더째 막는다. 교인목록 원본은 C:\Projects\church-data\ 에도 둔다.
+자료/사역신청/
+
 # 부서가 채워 보낸 회신 파일 — 작업용으로 받는 것이라 저장소가 들고 있을 이유가 없다.
 #   취합 결과(ministry_catalog_2027.json · 부서확인/_취합결과.md)만 커밋한다.
 자료/ministry/부서확인/회신/
