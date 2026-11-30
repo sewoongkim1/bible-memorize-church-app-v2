@@ -90,6 +90,10 @@ function renderMinistryView(tab) {
   });
 }
 
+// 로그인한 분의 이름(「이름에서 찾아보기」가 이 이름을 채워 준다)
+function mvOwnName() {
+  try { var u = loadUser(); return u && u.name ? String(u.name) : ''; } catch (e) { return ''; }
+}
 // 로그인한 분의 교구(교회학교 계정은 교구가 없어 빈 글)
 function mvOwnGu() {
   try { var u = loadUser(); return u && u.gu ? String(u.gu) : ''; } catch (e) { return ''; }
@@ -142,11 +146,14 @@ function mvBody(tab) {
       }).join('') + '</details>';
     }).join('');
   }
-  // 내 신청
+  // 내 신청 — ⚠️ 맨 위 안내는 늘 보인다(신청했는데 안 보이는 가장 흔한 까닭: 신청할 때 로그인한 교구·목장이 지금과 다르다)
   var mine = mvMine(mvState.rows);
-  return mine.length ? mine.map(function (r) {
+  var warn = '<div class="mv-warn"><b>신청했는데 여기에 안 보이나요?</b>' +
+    '<p>신청하실 때 <b>교구·목장을 다르게</b> 로그인하셨다면 「내 신청」에 안 보일 수 있어요.<br>먼저 <b>「이름」</b>에서 내 이름을 찾아, 신청이 들어 있는지 확인해 보세요.</p>' +
+    '<button type="button" class="mv-go" data-go="name">이름에서 찾아보기</button></div>';
+  return warn + (mine.length ? mine.map(function (r) {
     return '<div class="mv-item"><span class="mv-team">' + mvEsc(r.committee) + ' · ' + mvEsc(r.team) + '</span>' + mvChip(r.status) + '</div>';
-  }).join('') : '<p class="mv-empty">아직 신청한 사역이 없어요.</p>';
+  }).join('') : '<p class="mv-empty">아직 신청한 사역이 없어요.</p>');
 }
 
 function mvDraw(tab) {
@@ -161,6 +168,9 @@ function mvDraw(tab) {
     (mvState.truncated ? '<p class="mv-note">신청이 많아 일부만 보여요.</p>' : '') +
     '<div id="mv-body">' + mvBody(tab) + '</div>' +
     '<p class="mv-note">취소·미채택된 신청은 보이지 않아요. 연락처는 보이지 않아요.</p>';
+  Array.prototype.forEach.call(w.querySelectorAll('.mv-go'), function (b) {
+    b.addEventListener('click', function () { mvState.q = mvOwnName(); mvDraw(b.getAttribute('data-go')); });   // 내 이름을 채워 「이름」 탭으로
+  });
   Array.prototype.forEach.call(w.querySelectorAll('.mv-tab'), function (b) {
     b.addEventListener('click', function () { mvDraw(b.getAttribute('data-tab')); });
   });

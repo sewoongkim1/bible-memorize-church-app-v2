@@ -119,3 +119,12 @@ test('화면 — 오류 길: catch 가 서버 코드(e.message)를 mvErrText 로
   assert.match(src, /code === 'closed'[\s\S]*?localStorage\.setItem\(MV_KEY, ''\)/, 'closed 인데 MV_KEY 를 안 비운다');
   assert.match(src, /취소·미채택된 신청은 보이지 않아요\./, '화면 아래 안내 문구가 다르다');
 });
+
+test('내 신청 안내 — 교구·목장이 달라 안 보일 수 있다 · 「이름」에서 먼저 찾기 단추(소스)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'js', 'ministry-view.js'), 'utf8');
+  assert.match(js, /신청했는데 여기에 안 보이나요\?/);
+  assert.match(js, /교구·목장을 다르게<\/b> 로그인하셨다면/);
+  assert.match(js, /먼저 <b>「이름」<\/b>에서 내 이름을 찾아/);
+  assert.match(js, /data-go=\"name\"/, '이름 탭으로 가는 단추가 없다');
+  assert.match(js, /mvState\.q = mvOwnName\(\); mvDraw\(b\.getAttribute\('data-go'\)\)/, '단추가 내 이름을 채워 이름 탭으로 가지 않는다');
+});

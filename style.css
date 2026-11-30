@@ -8677,8 +8677,13 @@ html[data-fs="xl"] .psh-tp-t b, html[data-fs="xl"] .psh-tp-back { font-size: 1.2
 .mv-grp > summary, .mv-tm > summary { cursor: pointer; padding: 10px 0; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
 .mv-grp > summary span, .mv-tm > summary span { font-weight: 400; opacity: 0.7; font-size: 0.85rem; }
 .mv-ap { font-style: normal; font-size: 0.72rem; background: #e7e0f3; color: #4a3a73; border-radius: 6px; padding: 1px 6px; margin-left: 4px; }
+.mv-warn { background: #fff4d6; border: 2px solid #e0a82e; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; color: #5a3d00; }
+.mv-warn p { margin: 6px 0 10px; font-size: 0.95rem; line-height: 1.5; }
+.mv-go { border: 0; background: #e0a82e; color: #3a2700; border-radius: 10px; padding: 9px 16px; font-size: 15px; font-weight: 800; cursor: pointer; }
 .mv-empty { text-align: center; opacity: 0.7; padding: 18px 0; }
 .mv-note { font-size: 0.78rem; opacity: 0.65; text-align: center; margin: 8px 0; }
+.dark .mv-warn { background: #2e2710; border-color: #c9a24a; color: #f0d98c; }
+.dark .mv-go { background: #c9a24a; color: #1e1604; }
 .dark .mv-title, .dark .mv-sum b { color: #8fb3e6; }
 .dark .mv-sum > div, .dark .mv-card, .dark .mv-grp, .dark .mv-tm, .dark .mv-q { background: #151d2b; border-color: #33507d; }
 .dark .mv-tabs { border-color: #33507d; }
