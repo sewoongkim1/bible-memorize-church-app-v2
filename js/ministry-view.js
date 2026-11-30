@@ -150,7 +150,8 @@ function mvBody(tab) {
   var mine = mvMine(mvState.rows);
   var warn = '<div class="mv-warn"><b>신청했는데 여기에 안 보이나요?</b>' +
     '<p>신청하실 때 <b>교구·목장을 다르게</b> 로그인하셨다면 「내 신청」에 안 보일 수 있어요.<br>먼저 <b>「이름」</b>에서 내 이름을 찾아, 신청이 들어 있는지 확인해 보세요.</p>' +
-    '<button type="button" class="mv-go" data-go="name">이름에서 찾아보기</button></div>';
+    '<div class="mv-btns"><button type="button" class="mv-go" data-go="name">이름에서 찾아보기</button>' +
+    (typeof ministryVisible === 'function' && ministryVisible() ? '<button type="button" class="mv-go apply" data-go="apply">신청하러 가기</button>' : '') + '</div></div>';   // 신청 기간이 아니면(문 ministryVisible) 신청 단추는 없다
   var list = mine.length ? '<div class="mv-card mine">' + mine.map(function (r) {
     return '<div class="mv-item"><span class="mv-team">' + mvEsc(r.committee) + ' · ' + mvEsc(r.team) + '</span>' + mvChip(r.status) + '</div>';
   }).join('') + '</div>' : '<p class="mv-empty">아직 신청한 사역이 없어요.</p>';
@@ -169,7 +170,14 @@ function mvDraw(tab) {
     (mvState.truncated ? '<p class="mv-note">신청이 많아 일부만 보여요.</p>' : '') +
     '<div id="mv-body">' + mvBody(tab) + '</div>';
   Array.prototype.forEach.call(w.querySelectorAll('.mv-go'), function (b) {
-    b.addEventListener('click', function () { mvState.q = mvOwnName(); mvDraw(b.getAttribute('data-go')); });   // 내 이름을 채워 「이름」 탭으로
+    b.addEventListener('click', function () {
+      if (b.getAttribute('data-go') === 'apply') {   // 사역신청 화면으로 — 첫 화면 단추와 같은 길(확인 번호 문 → 화면 코드)
+        if (typeof loadLazyJs === 'function') loadLazyJs('ministry').catch(function () {});
+        if (typeof lifeEnter === 'function' && typeof openMinistry === 'function') lifeEnter(function () { openMinistry(); });
+        return;
+      }
+      mvState.q = mvOwnName(); mvDraw(b.getAttribute('data-go'));   // 내 이름을 채워 「이름」 탭으로
+    });
   });
   Array.prototype.forEach.call(w.querySelectorAll('.mv-tab'), function (b) {
     b.addEventListener('click', function () { mvDraw(b.getAttribute('data-tab')); });

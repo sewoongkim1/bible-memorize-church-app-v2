@@ -8679,6 +8679,7 @@ html[data-fs="xl"] .psh-tp-t b, html[data-fs="xl"] .psh-tp-back { font-size: 1.2
 .mv-ap { font-style: normal; font-size: 0.72rem; background: #e7e0f3; color: #4a3a73; border-radius: 6px; padding: 1px 6px; margin-left: 4px; }
 .mv-warn { background: #fff4d6; border: 2px solid #e0a82e; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; color: #5a3d00; }
 .mv-warn p { margin: 6px 0 10px; font-size: 0.95rem; line-height: 1.5; }
+.mv-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .mv-go { border: 0; background: #e0a82e; color: #3a2700; border-radius: 10px; padding: 9px 16px; font-size: 15px; font-weight: 800; cursor: pointer; }
 .mv-empty { text-align: center; opacity: 0.7; padding: 18px 0; }
 .mv-note { font-size: 0.78rem; opacity: 0.65; text-align: center; margin: 8px 0; }
@@ -8717,3 +8718,5 @@ html[data-fs="xl"] .psh-tp-t b, html[data-fs="xl"] .psh-tp-back { font-size: 1.2
 .dark .mv-tm > summary span { background: #2b4c80; }
 .dark .mv-tm .mv-item { border-top-color: #33507d; }
 .dark .mv-tm .mv-team b { color: #cfe0f7; }
+.mv-go.apply { background: var(--navy); color: #fff; }
+.dark .mv-go.apply { background: #2b4c80; color: #fff; }
