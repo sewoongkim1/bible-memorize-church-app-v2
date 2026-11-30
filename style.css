@@ -8703,7 +8703,7 @@ html[data-fs="xl"] .psh-tp-t b, html[data-fs="xl"] .psh-tp-back { font-size: 1.2
 .dark .mv-ap { background: #2f2748; color: #cdbdf0; }
 
 /* 부서 탭 — 팀과 신청자를 두드러지게(2026-11-30 친구) */
-.mv-grp > summary { background: #eaf0f8; margin: 0 -12px; padding: 11px 12px; border-radius: 12px; color: var(--navy); font-size: 1rem; }
+.mv-grp > summary { background: #efefed;   /* 옅은 회색(친구 2026-11-30 — 전엔 옅은 파랑 #eaf0f8) */ margin: 0 -12px; padding: 11px 12px; border-radius: 12px; color: var(--navy); font-size: 1rem; }
 .mv-grp[open] > summary { border-radius: 12px 12px 0 0; }
 .mv-tm { border-left: 5px solid var(--gold); background: #fffdf6; margin: 8px 0; padding: 0 10px 6px 12px; }
 .mv-tm > summary { font-size: 1.05rem; font-weight: 800; color: var(--navy); padding: 10px 0; }
@@ -8712,7 +8712,7 @@ html[data-fs="xl"] .psh-tp-t b, html[data-fs="xl"] .psh-tp-back { font-size: 1.2
 .mv-tm .mv-team { font-size: 0.9rem; }
 .mv-tm .mv-team b { font-size: 1.02rem; color: var(--navy); }
 .mv-tm .mv-empty { padding: 8px 0; font-size: 0.9rem; }
-.dark .mv-grp > summary { background: #1d2a40; color: #8fb3e6; }
+.dark .mv-grp > summary { background: #262a30; color: #8fb3e6; }
 /* 건수·라벨 글자 — 옅은 회색 대신 금갈색(눈에 더 띄게) */
 .mv-sum span, .mv-grp > summary span { opacity: 1; color: #8a5a00; font-weight: 700; }
 .dark .mv-sum span, .dark .mv-grp > summary span { color: #e6c879; }
