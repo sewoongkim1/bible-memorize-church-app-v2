@@ -1,0 +1,20 @@
+<h3 style="line-height:1.9"><span style="background-color:#1e3264; color:#ffffff; padding:3px 10px; border-radius:6px; font-size:0.9em">🤝 사역신청 도움말</span><br>2027년 사역신청, 이렇게 하세요</h3>
+<p style="line-height:1.9"><span style="background-color:#e8edf6; color:#1e3264; padding:2px 9px; border-radius:6px; font-size:0.9em; font-weight:700">언제</span><br><b>12월 13일(주일) ~ 12월 27일(주일)</b> 사이에 앱에서 신청해요.<br>기간에만 첫 화면 「새 소식」 맨 위에 <b>「🤝 2027년 사역신청」</b>이 나타나요.</p>
+<p style="line-height:1.9"><span style="background-color:#e8edf6; color:#1e3264; padding:2px 9px; border-radius:6px; font-size:0.9em; font-weight:700">신청하는 법</span></p>
+<ol>
+<li>첫 화면의 <b>「🤝 2027년 사역신청」</b>을 눌러요.</li>
+<li><b>부서를 눌러</b> 사역을 펼치고, 하고 싶은 사역의 <b>네모 칸을 눌러 ✓</b> 해요. 「보기」를 누르면 하는 일을 자세히 볼 수 있어요.</li>
+<li>아래 <b>「신청하기」</b>를 누르고, 고른 사역이 맞는지 확인한 뒤 <b>「제출하기」</b>를 눌러요.</li>
+<li><b>「사역 신청현황」</b>에서 내 신청이 어디까지 왔는지 볼 수 있어요.</li>
+</ol>
+<p style="line-height:1.9"><span style="background-color:#e8edf6; color:#1e3264; padding:2px 9px; border-radius:6px; font-size:0.9em; font-weight:700">알아 두세요</span></p>
+<ul>
+<li>등록식 후 <b>3개월 이상 성실히 예배에 출석</b>한 성도님이 신청할 수 있어요.</li>
+<li>사역은 <b>최대 3개</b>까지 신청해요(자치회장도 개수에 들어요).</li>
+<li>신청 후 <b>임명을 받아야</b> 사역을 시작해요. 사역신청은 <b>매년 새로</b> 해요.</li>
+<li>신청 상태는 <b>신청 → 접수 → 임명</b> 순서로 바뀌어요. 담당자가 <b>접수하기 전까지</b>는 「추가/수정」·「신청 취소」로 고칠 수 있고, 접수된 신청은 고치거나 뺄 수 없어요.</li>
+<li>다른 부서의 같은 직책 겸직 등 자세한 규칙은 신청 화면 위쪽 <b>「📌 신청안내」</b>에서 볼 수 있어요.</li>
+</ul>
+<hr>
+<p>아래 사진에서 신청 화면을 미리 보실 수 있어요. (사진 속 이름은 예시예요)</p>
+<p>궁금한 점은 이 글 아래 댓글로 남겨 주세요 🙏</p>
