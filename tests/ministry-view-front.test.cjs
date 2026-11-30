@@ -91,3 +91,19 @@ test('mvErrText — 닫힘 · 로그인 · 그 밖', () => {
   assert.equal(ctx.mvErrText('pin-needed'), '확인 번호를 먼저 눌러 주세요.');
   assert.equal(ctx.mvErrText('x'), '지금 불러올 수 없어요. 잠시 뒤 다시 열어 주세요.');
 });
+
+test('앱 배선 — 지연 파일 · 문 · 단추 · 새 소식 줄 · 갱신 호출', () => {
+  const APP = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  assert.match(APP, /ministryView: \{ src: "js\/ministry-view\.js", fn: "renderMinistryView" \}/, 'LAZY_JS 에 ministryView 가 없다');
+  assert.match(APP, /const MV_KEY = "ministryView2027:v1";/);
+  assert.match(APP, /function ministryViewVisible\(\)/);
+  assert.match(APP, /refreshMinistryView\(\);/, '갱신 호출이 없다');
+  assert.match(APP, /id="open-ministry-view"/, '첫 화면 단추가 없다');
+  assert.match(APP, /const HA_NEWS = \["open-ministry", "open-ministry-view", "open-cards"\];/, '새 소식 줄 차례가 다르다');
+  assert.match(APP, /"open-ministry-view": "users"/, '아이콘표에 없다');
+  // 문은 세 값 — "on"/"test" 만 담는다(문자열 "true" 를 참으로 읽지 않는다)
+  const m = /function refreshMinistryView\(\) \{[\s\S]*?\n\}/.exec(APP);
+  assert.ok(m && /d\.value === "on" \|\| d\.value === "test"/.test(m[0]), 'refreshMinistryView 가 on/test 만 담지 않는다');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.ok(!/ministry-view\.js/.test(html), 'index.html 이 지연 파일을 처음부터 받는다 — 지연이어야 한다(docs/notes/lazy-load.md)');
+});

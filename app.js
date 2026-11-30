@@ -197,6 +197,7 @@ var LAZY_JS = {
   navi: { src: "js/navi.js", fn: "renderNaviHome" },          // 📚 네비게이토 성경암송(2026-10-13 · 문 naviVisible 은 이 파일에 · 열면 모두에게 보이니 미리 받지 않고 누를 때)
   prayShare: { src: "js/pray-share.js", fn: "openPrayShare" },   // 📤 기도문 보내기(2026-11-04 · 기도문 화면의 단추를 누를 때 — js/prayer.js 안에서 부른다)
   scAgent: { src: "js/sc-agent.js", fn: "scAgentAsk" },     // 💬 내게 주시는 말씀 에이전트(2026-11-20 · 문 scAgentVisible 은 이 파일에 · 질문을 누를 때 받는다 — 미리 받지 않는다)
+  ministryView: { src: "js/ministry-view.js", fn: "renderMinistryView" },   // 📋 2027년 사역신청 현황(2026-11-30 · 문 ministryViewVisible 은 app.js · 단추를 누를 때 받는다 — 문이 닫혔으면 받지 않는다)
 };
 var _lazyJsP = {};
 function lazyJsTag() {
@@ -389,6 +390,7 @@ function routeAfterLoad() {
   refreshPsalmPublic();
   refreshNaviOpen();
   refreshScAgent();   // 💬 에이전트 문(app_config scAgent) — 질문할 때 본다(첫 화면은 그대로라 다시 그리지 않는다)
+  refreshMinistryView();   // 📋 2027년 사역신청 현황 문(app_config ministryView2027) — 다음에 첫 화면을 그릴 때 단추가 선다
   refreshEduOpen();
   refreshDutyOpen();
   refreshSongPublic();
@@ -708,6 +710,23 @@ function scAgentBackTo(no) {
   renderSermonChat();   // 그 끝에서 scAgentRestore 가 답을 다시 그린다
   return true;
 }
+// 📋 2027년 사역신청 현황(2026-11-30) — app_config('ministryView2027'): 비어 있음 = 닫힘 · "test" = 🧪 시험 참여자 · "on" = 모두(그 밖의 값은 닫힘 — 문자열 "true" 도).
+//   막는 것은 서버다(ministryView2027 이 같은 문을 보고 closed). 여기는 단추를 숨길 뿐 — 「모름」(캐시 없음 · 못 받음)은 닫힘 쪽. 화면 코드는 js/ministry-view.js(지연).
+const MV_KEY = "ministryView2027:v1";
+function ministryViewCached() {
+  try { const v = localStorage.getItem(MV_KEY); return v === "on" || v === "test" ? v : ""; } catch (e) { return ""; }
+}
+function refreshMinistryView() {   // 값은 "on" · "test" 만 담는다(스킬 gated-feature ② — 다른 값을 참으로 읽지 않게)
+  if (!window.api || !api.getConfig) return;
+  api.getConfig("ministryView2027").then((d) => {
+    const v = d && (d.value === "on" || d.value === "test") ? d.value : "";
+    try { localStorage.setItem(MV_KEY, v); } catch (e) {}
+  }).catch(() => {});   // 못 받으면 캐시를 그대로 둔다(통신이 잠깐 끊긴 것을 「닫힘」으로 바꾸지 않는다)
+}
+function ministryViewVisible() {
+  const v = ministryViewCached();
+  return v === "on" || (v === "test" && ministryTesterCached());
+}
 // ── 💬 에이전트 문 (여기까지) ──
 // 🎓 교육(2026-10-05) — app_config('eduOpen') 이 true 이거나 🧪 시험 참여자일 때만 첫 화면 단추. 막는 것은 서버(eduApply not-open).
 const EDU_PUB_KEY = "edu-open";
@@ -1009,7 +1028,7 @@ function boardTopOn(raw) {
 // 「새 소식」 맨 위 줄 — 💌 축복기도 말씀카드(2026-11-10 친구 「수험생 응원기도카드 자리로 · 수험생 단추는 없애기」 · 문 cardMoreVisible) · 그 아래 한 주간 💬 게시판.
 //   🎓 수험생 카드는 따로 단추 없이 💌 판 맨 위 카드 고르기에서 고른다(12/11 까지 맨 앞 · cardSuneungOn). 단추가 하나도 없으면 묶음째 없다(applyHomeA 가 단추 없는 묶음을 건너뛴다).
 // 🤝 2027년 사역신청(2026-11-29 친구 「교회 생활 → 새 소식 맨 위로」) — 단추는 하나(문 ministryVisible 그대로 · 기간 밖엔 줄째 없다 · NEW 배지도 따라간다)
-const HA_NEWS = ["open-ministry", "open-cards"];
+const HA_NEWS = ["open-ministry", "open-ministry-view", "open-cards"];
 function haGroupsFor(raw) {
   if (!boardTopOn(raw)) return [{ title: "새 소식", ids: HA_NEWS }].concat(HA_GROUPS);
   return [{ title: "새 소식", ids: HA_NEWS.concat(["open-board"]) }]
@@ -1017,7 +1036,7 @@ function haGroupsFor(raw) {
 }
 const HA_ROW_ICON = {
   "open-sermon-chat": "message", "open-meditation": "leaf", "open-navi": "book", "open-event-list": "medal", "open-album": "album", "open-ranking": "trophy",
-  "open-ministry": "users", "open-ministry-history": "folder", "open-edu": "cap", "open-duty": "calendar",
+  "open-ministry": "users", "open-ministry-view": "users", "open-ministry-history": "folder", "open-edu": "cap", "open-duty": "calendar",
   "open-board": "heart", "open-prayer": "house", "open-cards": "mail", "open-psalm": "drop", "open-passages": "scroll", "open-pilsa": "pen", "open-quiz": "target",
   "open-praise": "music", "open-sermon-archive": "tv", "open-youtube": "play",
 };
@@ -3888,6 +3907,7 @@ function renderSummary() {
     ${ministryVisible() || eduVisible() || dutyVisible() ? `<div class="grp-title">교회 생활</div>` : ""}
     ${ministryVisible() ? `<button class="summary-help" id="open-ministry">🤝 ${ministryYear()}년 사역신청${newBadge("ministry")}</button>
     <button class="summary-help" id="open-ministry-history">🗂️ 25~26년 사역확인</button>` : ""}
+    ${ministryViewVisible() ? `<button class="summary-help" id="open-ministry-view">🤝 2027 사역신청 현황</button>` : ""}
     ${/* newBadge("edu") — FEAT_SINCE.edu 는 개시일에 적는다(없으면 NEW 가 안 뜬다)
           2026-10-12 친구 — 이름 「교육 신청」 → 「교육·강좌 신청」(이 이름은 이 단추 한 곳뿐 · 교육 화면 제목은 「🎓 교육」) */""}
     ${eduVisible() ? `<button class="summary-help" id="open-edu">🎓 교육·강좌 신청${newBadge("edu")}</button>` : ""}
@@ -4018,6 +4038,15 @@ function renderSummary() {
       }));
     });
     if (b) lazyJsSoon("edu"); }   // 단추가 보이면 미리 받아 둔다(한가할 때)
+  { const b = document.getElementById("open-ministry-view"); if (b) {   // 📋 2027년 사역신청 현황(2026-11-30)
+    b.addEventListener("click", () => {
+      loadLazyJs("ministryView").catch(() => {});   // 확인 번호 문을 묻는 동안 함께 받는다
+      lifeEnter(() => withLazyJs("ministryView", () => {
+        if (typeof renderMinistryView === "function") renderMinistryView();
+        else appAlert("사역신청 현황을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.");
+      }));
+    });
+    lazyJsSoon("ministryView"); } }   // 단추가 보이면 미리 받아 둔다(한가할 때)
   { const b = document.getElementById("open-duty"); if (b) b.addEventListener("click", () => {
       markFeatSeen("duty");
       loadLazyJs("duty").catch(() => {});   // 아직 못 받았으면 확인 번호 문을 묻는 동안 함께 받는다

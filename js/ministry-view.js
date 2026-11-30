@@ -61,3 +61,108 @@ function mvErrText(code) {
     || '지금 불러올 수 없어요. 잠시 뒤 다시 열어 주세요.';
 }
 // ── 사역신청 현황 순수 함수 (여기까지) ──
+
+// ── 화면 ──
+var mvState = { screen: 0, rows: [], teams: [], truncated: false, tab: 'name', q: '', gu: '' };
+
+function renderMinistryView(tab) {
+  var u = loadUser();
+  if (!u) { renderEntryScreen(); return; }
+  var el = document.getElementById('app');
+  el.innerHTML = '<div class="mv-wrap"><div class="ev-loading">불러오는 중…</div></div>' +
+    '<button class="home-fab" id="mv-home" aria-label="첫 화면으로">' + homeFabLabel(u, true) + '</button>';
+  window.scrollTo(0, 0);
+  document.getElementById('mv-home').addEventListener('click', function () { renderSummary(); });
+  var my = ++mvState.screen;
+  mvState.q = ''; mvState.gu = '';
+  api.ministryView2027(u.user_id || '').then(function (r) {
+    if (my !== mvState.screen) return;   // 늦게 온 응답이 다른 화면을 덮지 않는다
+    if (!r || r.ok !== true) { mvFail(mvErrText(r && r.error)); return; }
+    mvState.rows = r.rows || []; mvState.teams = r.teams || []; mvState.truncated = r.truncated === true;
+    mvDraw(tab || 'name');
+  }).catch(function () {
+    if (my !== mvState.screen) return;
+    mvFail(mvErrText(''));
+  });
+}
+
+function mvFail(text) {
+  var w = document.querySelector('.mv-wrap');
+  if (w) w.innerHTML = '<h2 class="mv-title">🤝 2027 사역신청 현황</h2><p class="mv-empty">' + mvEsc(text) + '</p>';
+}
+
+function mvChip(st) { var s = mvStatus(st); return '<span class="mv-st ' + s.cls + '">' + mvEsc(s.text) + '</span>'; }
+
+function mvPersonCard(p) {
+  return '<div class="mv-card' + (p.mine ? ' mine' : '') + '"><div class="mv-who"><b>' + mvEsc(p.name) + '</b><span>' + mvEsc(p.who) + '</span>' +
+    (p.mine ? '<i class="mv-me">나</i>' : '') + '</div>' +
+    p.items.map(function (it) {
+      return '<div class="mv-item"><span class="mv-team">' + mvEsc(it.committee) + ' · ' + mvEsc(it.team) + '</span>' + mvChip(it.status) + '</div>';
+    }).join('') + '</div>';
+}
+
+function mvBody(tab) {
+  var people = mvPeople(mvState.rows);
+  if (tab === 'name') {
+    var found = mvFind(people, mvState.q);
+    var hint = mvSq(mvState.q).length < 2
+      ? '<p class="mv-empty">이름을 두 글자 이상 적어 주세요.</p>'
+      : (found.length ? '' : '<p class="mv-empty">찾는 이름이 없어요.</p>');
+    return '<input id="mv-q" class="mv-q" type="search" inputmode="search" placeholder="이름 (두 글자 이상)" value="' + mvEsc(mvState.q) + '" autocomplete="off">' +
+      '<div id="mv-found">' + hint + found.slice(0, 60).map(mvPersonCard).join('') + (found.length > 60 ? '<p class="mv-empty">처음 60분만 보여요. 이름을 더 적어 주세요.</p>' : '') + '</div>';
+  }
+  if (tab === 'gu') {
+    var gus = mvGuTabs(people);
+    if (!gus.length) return '<p class="mv-empty">아직 신청한 분이 없어요.</p>';
+    if (!mvState.gu || !gus.some(function (g) { return g.gu === mvState.gu; })) mvState.gu = gus[0].gu;
+    return '<div class="mv-gus">' + gus.map(function (g) {
+      return '<button class="mv-gu' + (g.gu === mvState.gu ? ' on' : '') + '" data-gu="' + mvEsc(g.gu) + '">' + mvEsc(g.gu) + ' ' + g.count + '</button>';
+    }).join('') + '</div>' + mvOfGu(people, mvState.gu).map(mvPersonCard).join('');
+  }
+  if (tab === 'team') {
+    var gr = mvTeamsView(mvState.rows, mvState.teams);
+    if (!gr.length) return '<p class="mv-empty">팀 목록을 불러오지 못했어요.</p>';
+    return gr.map(function (g) {
+      var n = g.teams.reduce(function (s, t) { return s + t.count; }, 0);
+      return '<details class="mv-grp"><summary>' + mvEsc(g.committee) + '<span>' + n + '건</span></summary>' + g.teams.map(function (t) {
+        return '<details class="mv-tm"><summary>' + mvEsc(t.team) + (t.kind === 'appoint' ? ' <i class="mv-ap">지명</i>' : '') + '<span>' + t.count + '명</span></summary>' +
+          (t.people.length ? t.people.map(function (p) {
+            return '<div class="mv-item"><span class="mv-team"><b>' + mvEsc(p.name) + '</b> ' + mvEsc(p.who) + (p.mine ? ' <i class="mv-me">나</i>' : '') + '</span>' + mvChip(p.status) + '</div>';
+          }).join('') : '<p class="mv-empty">아직 신청한 분이 없어요.</p>') + '</details>';
+      }).join('') + '</details>';
+    }).join('');
+  }
+  // 내 신청
+  var mine = mvMine(mvState.rows);
+  return mine.length ? mine.map(function (r) {
+    return '<div class="mv-item"><span class="mv-team">' + mvEsc(r.committee) + ' · ' + mvEsc(r.team) + '</span>' + mvChip(r.status) + '</div>';
+  }).join('') : '<p class="mv-empty">아직 신청한 사역이 없어요.</p>';
+}
+
+function mvDraw(tab) {
+  var w = document.querySelector('.mv-wrap'); if (!w) return;
+  mvState.tab = tab;
+  var s = mvSummary(mvState.rows);
+  var tabs = [['name', '이름으로'], ['gu', '교구별'], ['team', '부서·팀별'], ['mine', '내 신청']];
+  w.innerHTML = '<h2 class="mv-title">🤝 2027 사역신청 현황</h2>' +
+    '<div class="mv-sum"><div><b>' + s.people + '</b><span>신청한 분</span></div><div><b>' + s.count + '</b><span>신청 건수</span></div></div>' +
+    '<div class="mv-tabs">' + tabs.map(function (t) {
+      return '<button class="mv-tab' + (t[0] === tab ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+    (mvState.truncated ? '<p class="mv-note">신청이 많아 일부만 보여요.</p>' : '') +
+    '<div id="mv-body">' + mvBody(tab) + '</div>' +
+    '<p class="mv-note">취소된 신청은 보이지 않아요. 연락처는 보이지 않아요.</p>';
+  Array.prototype.forEach.call(w.querySelectorAll('.mv-tab'), function (b) {
+    b.addEventListener('click', function () { mvDraw(b.getAttribute('data-tab')); });
+  });
+  Array.prototype.forEach.call(w.querySelectorAll('.mv-gu'), function (b) {
+    b.addEventListener('click', function () { mvState.gu = b.getAttribute('data-gu'); mvDraw('gu'); });
+  });
+  var q = document.getElementById('mv-q');
+  if (q) q.addEventListener('input', function () {   // 입력칸은 그대로 두고 결과만 다시 그린다(커서가 안 튄다)
+    mvState.q = q.value;
+    var f = mvFind(mvPeople(mvState.rows), mvState.q);
+    document.getElementById('mv-found').innerHTML =
+      (mvSq(mvState.q).length < 2 ? '<p class="mv-empty">이름을 두 글자 이상 적어 주세요.</p>' : (f.length ? '' : '<p class="mv-empty">찾는 이름이 없어요.</p>')) +
+      f.slice(0, 60).map(mvPersonCard).join('') + (f.length > 60 ? '<p class="mv-empty">처음 60분만 보여요. 이름을 더 적어 주세요.</p>' : '');
+  });
+}

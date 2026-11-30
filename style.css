@@ -8641,3 +8641,43 @@ html[data-fs="lg"] .psh-tp-lead, html[data-fs="lg"] .psh-tp-s { font-size: 1rem;
 html[data-fs="lg"] .psh-tp-t b, html[data-fs="lg"] .psh-tp-back { font-size: 1.15rem; }
 html[data-fs="xl"] .psh-tp-lead, html[data-fs="xl"] .psh-tp-s { font-size: 1.1rem; }
 html[data-fs="xl"] .psh-tp-t b, html[data-fs="xl"] .psh-tp-back { font-size: 1.25rem; }
+
+/* 📋 2027년 사역신청 현황(2026-11-30) — js/ministry-view.js */
+.mv-wrap { padding: 12px 14px 90px; max-width: 640px; margin: 0 auto; }
+.mv-title { font-size: 1.15rem; margin: 6px 0 12px; color: var(--navy); }
+.mv-sum { display: flex; gap: 10px; margin-bottom: 12px; }
+.mv-sum > div { flex: 1; background: var(--white); border: 1px solid var(--border); border-radius: 12px; padding: 10px; text-align: center; }
+.mv-sum b { display: block; font-size: 1.4rem; color: var(--navy); }
+.mv-sum span { font-size: 0.8rem; opacity: 0.75; }
+.mv-tabs, .mv-gus { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.mv-tab, .mv-gu { border: 1px solid var(--border); background: var(--white); color: var(--navy); border-radius: 999px; padding: 8px 14px; font-size: 15px; font-weight: 700; cursor: pointer; }
+.mv-tab.on, .mv-gu.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+.mv-q { width: 100%; box-sizing: border-box; padding: 11px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 16px; margin-bottom: 10px; background: var(--white); color: inherit; }
+.mv-card { background: var(--white); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+.mv-card.mine { border-color: var(--gold); }
+.mv-who { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.mv-who span { font-size: 0.85rem; opacity: 0.7; }
+.mv-me { font-style: normal; font-size: 0.72rem; background: var(--gold); color: #fff; border-radius: 6px; padding: 1px 6px; }
+.mv-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid var(--border); }
+.mv-card .mv-item:first-of-type { border-top: 0; }
+.mv-team { font-size: 0.92rem; }
+.mv-st { flex: none; font-size: 0.75rem; font-weight: 700; border-radius: 999px; padding: 2px 9px; background: #eee6d4; color: #6b5a2e; }
+.mv-st.recv { background: #dfeaf7; color: #234a7a; }
+.mv-st.done { background: #dff0e5; color: #24583f; }
+.mv-grp, .mv-tm { background: var(--white); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 8px; padding: 2px 12px; }
+.mv-tm { margin: 6px 0; border-radius: 10px; }
+.mv-grp > summary, .mv-tm > summary { cursor: pointer; padding: 10px 0; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
+.mv-grp > summary span, .mv-tm > summary span { font-weight: 400; opacity: 0.7; font-size: 0.85rem; }
+.mv-ap { font-style: normal; font-size: 0.72rem; background: #e7e0f3; color: #4a3a73; border-radius: 6px; padding: 1px 6px; margin-left: 4px; }
+.mv-empty { text-align: center; opacity: 0.7; padding: 18px 0; }
+.mv-note { font-size: 0.78rem; opacity: 0.65; text-align: center; margin: 8px 0; }
+.dark .mv-title, .dark .mv-sum b { color: #8fb3e6; }
+.dark .mv-sum > div, .dark .mv-card, .dark .mv-grp, .dark .mv-tm, .dark .mv-q { background: #151d2b; border-color: #33507d; }
+.dark .mv-tab, .dark .mv-gu { background: #151d2b; border-color: #33507d; color: #8fb3e6; }
+.dark .mv-tab.on, .dark .mv-gu.on { background: #2b4c80; color: #fff; border-color: #2b4c80; }
+.dark .mv-card.mine { border-color: #c9a24a; }
+.dark .mv-item { border-top-color: #33507d; }
+.dark .mv-st { background: #3a3220; color: #e6d39a; }
+.dark .mv-st.recv { background: #1f3350; color: #a9c8f0; }
+.dark .mv-st.done { background: #1c3a2c; color: #9fd8b6; }
+.dark .mv-ap { background: #2f2748; color: #cdbdf0; }
