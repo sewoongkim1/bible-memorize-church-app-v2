@@ -101,7 +101,7 @@ function mvOwnGu() {
 
 function mvFail(text) {
   var w = document.querySelector('.mv-wrap');
-  if (w) w.innerHTML = '<h2 class="mv-title">🤝 2027 사역신청 현황</h2><p class="mv-empty">' + mvEsc(text) + '</p>';
+  if (w) w.innerHTML = '<h2 class="mv-title">🤝 2027년 사역신청 현황</h2><p class="mv-empty">' + mvEsc(text) + '</p>';
 }
 
 function mvChip(st) { var s = mvStatus(st); return '<span class="mv-st ' + s.cls + '">' + mvEsc(s.text) + '</span>'; }
@@ -161,13 +161,12 @@ function mvDraw(tab) {
   mvState.tab = tab;
   var s = mvSummary(mvState.rows);
   var tabs = [['name', '이름'], ['gu', '교구'], ['team', '부서'], ['mine', '내 신청']];
-  w.innerHTML = '<h2 class="mv-title">🤝 2027 사역신청 현황</h2>' +
+  w.innerHTML = '<h2 class="mv-title">🤝 2027년 사역신청 현황</h2>' +
     '<div class="mv-sum"><div><b>' + s.people + '</b><span>신청한 분</span></div><div><b>' + s.count + '</b><span>신청 건수</span></div></div>' +
     '<div class="mv-tabs">' + tabs.map(function (t) {
       return '<button class="mv-tab' + (t[0] === tab ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
     (mvState.truncated ? '<p class="mv-note">신청이 많아 일부만 보여요.</p>' : '') +
-    '<div id="mv-body">' + mvBody(tab) + '</div>' +
-    '<p class="mv-note">취소·미채택된 신청은 보이지 않아요. 연락처는 보이지 않아요.</p>';
+    '<div id="mv-body">' + mvBody(tab) + '</div>';
   Array.prototype.forEach.call(w.querySelectorAll('.mv-go'), function (b) {
     b.addEventListener('click', function () { mvState.q = mvOwnName(); mvDraw(b.getAttribute('data-go')); });   // 내 이름을 채워 「이름」 탭으로
   });

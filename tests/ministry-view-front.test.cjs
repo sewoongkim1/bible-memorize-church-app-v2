@@ -117,7 +117,7 @@ test('화면 — 오류 길: catch 가 서버 코드(e.message)를 mvErrText 로
   assert.match(src, /\.catch\(function \(e\) \{[\s\S]*?mvErrText\(code\)/, 'catch 가 오류 코드를 안 넘긴다');
   assert.match(src, /var code = e && e\.message/, 'e.message 를 코드로 안 읽는다');
   assert.match(src, /code === 'closed'[\s\S]*?localStorage\.setItem\(MV_KEY, ''\)/, 'closed 인데 MV_KEY 를 안 비운다');
-  assert.match(src, /취소·미채택된 신청은 보이지 않아요\./, '화면 아래 안내 문구가 다르다');
+  assert.doesNotMatch(src, /취소·미채택/, '화면에 취소·미채택 안내는 두지 않는다(친구 2026-11-30)');
 });
 
 test('내 신청 안내 — 교구·목장이 달라 안 보일 수 있다 · 「이름」에서 먼저 찾기 단추(소스)', () => {

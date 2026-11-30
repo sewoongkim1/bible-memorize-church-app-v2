@@ -1094,7 +1094,7 @@ function minPickHtml() {
       '<div class="min-closed">지금은 신청 기간이 아니에요. 목록만 살펴보실 수 있습니다.</div>') +
     minLockNoteHtml() +
     (typeof ministryViewVisible === 'function' && ministryViewVisible()
-      ? '<p class="min-note">신청하시면 「2027 사역신청 현황」에 이름과 소속이 다른 성도님께 보여요. 연락처는 보이지 않아요.</p>' : '') +
+      ? '<p class="min-note">신청하시면 「2027년 사역신청 현황」에 이름과 소속이 다른 성도님께 보여요. 연락처는 보이지 않아요.</p>' : '') +
     // ⚠️ 필터보다 **위**이고, 필터를 켜도 그대로 남는다 — 이미 낸 것은 거를 대상이 아니다.
     minSentListHtml() +
     minOverHtml() +
