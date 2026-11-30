@@ -9,6 +9,8 @@
     python tools/backup-db.py --prod                 # 운영 → C:\\Projects\\백업\\gocheok-prod-YYYY-MM-DD-HHMM.7z
     python tools/backup-db.py --prod --with-photos   # + 교인 사진 버킷(크다 · 원본은 dimode·교인명부_작업에도 있다)
     python tools/backup-db.py --dev                  # 개발(가짜 데이터) — 흐름 시험용
+    python tools/backup-db.py --prod --weekly        # 이번 주(금 0시부터) 것이 있으면 건너뜀 — 작업 스케줄러가 날마다
+                                                     #   (docs/notes/backup.md 「자동으로 받기」)
 
 준비(한 번):
     1. 7-Zip 설치(C:\\Program Files\\7-Zip\\7z.exe) · PostgreSQL 클라이언트(pg_dump — C:\\Program Files\\PostgreSQL\\NN\\bin)
@@ -34,6 +36,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 PROJECTS = {"prod": "xnomlgydifiqiybervtf", "dev": "ktpwthwqzgcqcrmsafdo"}
@@ -41,6 +44,18 @@ BUCKETS = ["newfamily", "board", "verse-img"]          # Storage 유일본(자�
 PHOTO_BUCKET = "church-people-photos"                  # 크다 — 원본이 따로 있어 --with-photos 일 때만
 HOME = Path.home() / ".gocheok-backup"
 SEVEN_ZIP = Path(r"C:\Program Files\7-Zip\7z.exe")
+# 덤프 스크립트 받기(CLI 의 첫 인터넷 요청 — 임시 로그인 역할 만들기). 보통 3초.
+# 2026-11-30: 주간 자동 백업 7번 중 4번이 여기서 실패했다 — 세 번은 바로 실패, 10/23 은 한 시간 멈춰
+#   작업 스케줄러가 끊었다(대기 상태에서 막 깬 때 몰렸지만 그것만으로는 다 설명되지 않는다).
+#   그래서 시간 제한 + 다시 하기 · 끝내 실패하면 CLI 가 한 말을 남긴다.
+CLI_TIMEOUT = 120
+CLI_TRIES = 3
+CLI_WAITS = (30, 120)
+WEEKLY_DAY = 4          # --weekly 의 주 시작 = 금요일(작업 스케줄러가 처음 부르는 날)
+
+
+class BackupError(Exception):
+    pass
 
 
 def die(msg: str) -> None:
@@ -66,7 +81,60 @@ def run(cmd: list[str], cwd: Path | None = None, **kw) -> subprocess.CompletedPr
         if not exe:
             die("supabase CLI 를 못 찾았다")
         cmd = [exe, *cmd[1:]]
-    return subprocess.run(cmd, cwd=cwd, **kw)
+    timeout = kw.pop("timeout", None)
+    if timeout is None:
+        return subprocess.run(cmd, cwd=cwd, **kw)
+    # 윈도의 supabase 는 supabase.cmd → node → supabase.exe 세 겹이다. subprocess.run(timeout=) 은 맨 위만
+    # 죽여 아래 둘이 파이프를 쥔 채 남고, 파이프를 기다리다 그대로 멈춘다 — 나무째 끊는다.
+    if kw.pop("capture_output", False):
+        kw["stdout"] = kw["stderr"] = subprocess.PIPE
+    p = subprocess.Popen(cmd, cwd=cwd, **kw)
+    try:
+        out, err = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+        p.communicate()
+        raise
+    return subprocess.CompletedProcess(cmd, p.returncode, out, err)
+
+
+def _secret_free(s: str) -> str:
+    """덤프 스크립트(임시 비밀번호가 든 것)면 통째로 버린다 — 실패 기록에 남겨도 되는 것만."""
+    return "" if ("PGPASSWORD" in s or "pg_dump" in s) else s
+
+
+def dump_script(wd: Path, flags: list[str]) -> str:
+    """CLI 에게 pg_dump 스크립트(--dry-run)를 받는다 — 시간 제한 · CLI_TRIES 번까지 다시."""
+    tries = []
+    for i in range(CLI_TRIES):
+        if i:
+            time.sleep(CLI_WAITS[min(i - 1, len(CLI_WAITS) - 1)])
+        try:
+            r = run(["supabase", "db", "dump", "--linked", "--dry-run", *flags], cwd=wd, capture_output=True,
+                    text=True, encoding="utf-8", errors="replace", timeout=CLI_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            tries.append(f"  #{i + 1} {CLI_TIMEOUT}초 안에 끝나지 않아 끊었다")
+        else:
+            if r.returncode == 0 and "pg_dump" in r.stdout:
+                return r.stdout
+            tries.append(f"  #{i + 1} 끝 코드 {r.returncode}\n    stderr: {(r.stderr or '').strip()[-400:]}"
+                         f"\n    stdout: {_secret_free(r.stdout or '').strip()[-400:]}")
+        if i + 1 < CLI_TRIES:
+            print(f"  … 덤프 스크립트 받기 {i + 1}번째 실패 — 다시 한다", file=sys.stderr, flush=True)
+    raise BackupError(f"덤프 스크립트를 못 받았다({' '.join(flags) or 'schema'}) — {CLI_TRIES}번 모두:\n"
+                      + "\n".join(tries))
+
+
+def this_week_backup(out_dir: Path, env: str, now: dt.datetime | None = None) -> Path | None:
+    """이번 주(금요일 0시부터 지금까지) 만든 이 환경의 백업 7z — 없으면 None. 이름의 시각으로 본다."""
+    now = now or dt.datetime.now()
+    start = (now - dt.timedelta(days=(now.weekday() - WEEKLY_DAY) % 7)).replace(
+        hour=0, minute=0, second=0, microsecond=0)
+    for p in sorted(out_dir.glob(f"gocheok-{env}-*.7z")):
+        m = re.fullmatch(rf"gocheok-{env}-(\d{{4}}-\d\d-\d\d-\d{{4}})\.7z", p.name)
+        if m and p.is_file() and start <= dt.datetime.strptime(m.group(1), "%Y-%m-%d-%H%M") <= now:
+            return p
+    return None
 
 
 def ensure_link(env: str) -> Path:
@@ -85,11 +153,12 @@ def ensure_link(env: str) -> Path:
 
 def dump(wd: Path, flags: list[str], out: Path, env_vars: dict, tmp: Path) -> str:
     """CLI 가 만든 pg_dump 스크립트(--dry-run)를 이 PC 의 pg_dump 로 돌린다 — Docker 가 꺼져 있어도 된다."""
-    r = run(["supabase", "db", "dump", "--linked", "--dry-run", *flags], cwd=wd, capture_output=True, text=True)
-    if r.returncode != 0 or "pg_dump" not in r.stdout:
-        die(f"덤프 스크립트를 못 받았다({' '.join(flags) or 'schema'}): {r.stderr[-400:]}")
+    try:
+        script = dump_script(wd, flags)
+    except BackupError as e:
+        die(str(e))
     # 윈도 pg_dump 는 줄인 옵션 이름(--quote-all-identifier)을 못 알아듣는다 — 온전한 이름으로.
-    script = r.stdout.replace("--quote-all-identifier ", "--quote-all-identifiers ")
+    script = script.replace("--quote-all-identifier ", "--quote-all-identifiers ")
     sh = tmp / "dump.sh"
     sh.write_text(script, encoding="utf-8", newline="\n")
     try:
@@ -121,6 +190,9 @@ def count_copy_rows(data_sql: Path) -> dict[str, int]:
 
 
 def main() -> None:
+    # 출력을 파이프로 받으면 윈도 콘솔 글자(cp949)가 「✓」를 못 찍어 roles.sql 뒤에서 멈춘다(2026-11-30).
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description="운영 DB·Storage 를 암호화해 백업한다")
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--prod", action="store_true")
@@ -129,8 +201,15 @@ def main() -> None:
     ap.add_argument("--out", default=r"C:\Projects\백업", help="7z 를 둘 폴더(저장소 밖)")
     ap.add_argument("--pass-file", default=str(HOME / "pass"))
     ap.add_argument("--keep-plain", action="store_true", help="평문 폴더를 지우지 않는다(디버그)")
+    ap.add_argument("--weekly", action="store_true",
+                    help="이번 주(금요일 0시부터) 백업이 이미 있으면 건너뛴다 — 작업 스케줄러가 날마다 부른다")
     a = ap.parse_args()
     env = "prod" if a.prod else "dev"
+    if a.weekly:
+        done = this_week_backup(Path(a.out), env)
+        if done:
+            print(f"이번 주 백업이 이미 있다: {done.name} — 건너뛴다")
+            return
 
     if not SEVEN_ZIP.exists():
         die(f"7-Zip 이 없다: {SEVEN_ZIP}")
@@ -172,9 +251,12 @@ def main() -> None:
         rows = count_copy_rows(stage / "data.sql")
 
         # 2) 크론 일정(운영만 — 개발엔 pg_cron 이 없다). 명령 본문까지 남겨야 다시 걸 수 있다.
-        r = run(["supabase", "db", "query", "--linked",
-                 "select jobid, jobname, schedule, command, active from cron.job order by jobid"],
-                cwd=wd, capture_output=True, text=True, encoding="utf-8")
+        try:
+            r = run(["supabase", "db", "query", "--linked",
+                     "select jobid, jobname, schedule, command, active from cron.job order by jobid"],
+                    cwd=wd, capture_output=True, text=True, encoding="utf-8", timeout=CLI_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            r = subprocess.CompletedProcess([], 1, "", "timeout")
         if r.returncode == 0 and '"_tag":"Error"' not in r.stdout:
             (stage / "cron-jobs.json").write_text(r.stdout, encoding="utf-8")
             print("  ✓ cron-jobs.json")

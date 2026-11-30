@@ -46,7 +46,7 @@
 | 측정(카드 쓰임·전환율·열람 기록) · **보내기 · 게시판 이용 기록(2026-11-06 · feature_log 값 다섯 · 어린 부서 제외 · 교회 어드민 📊 통계 탭)** | `docs/notes/metrics.md` · `docs/superpowers/specs/2026-11-06-share-board-usage-log-design.md` |
 | 액션·테이블·시크릿 목록 | `docs/notes/backend-api.md` |
 | 보안 점검(매주 자동 · 매달 손으로 — `tools/security-check.py` · 결과는 **저장소 밖** `C:\Projects\보안점검`) | `docs/notes/security-check.md` |
-| 백업(`tools/backup-db.py --prod` · 운영 DB + Storage 유일본 → 7-Zip AES-256 · **저장소 밖** `C:\Projects\백업` · 자동 백업은 7일·통째 복원·Storage 없음 · **매주 금 12:00 작업 스케줄러 `gocheok-weekly-backup`**) | `docs/notes/backup.md` |
+| 백업(`tools/backup-db.py --prod` · 운영 DB + Storage 유일본 → 7-Zip AES-256 · **저장소 밖** `C:\Projects\백업` · 자동 백업은 7일·통째 복원·Storage 없음 · **작업 스케줄러 `gocheok-weekly-backup` 날마다 12:00 · `--weekly` 라 금요일에 받고 실패하면 다음 날(2026-11-30)**) | `docs/notes/backup.md` |
 | **반영 현황 한 장**(`python tools/status.py [--dev]` — 운영 화면 판·api 파일·문(스위치)·Actions 를 origin/main 과 견준다 · 「다름」이면 종료코드 1) | `tools/status.py` 머리 |
 | **SQL 적용 기록**(SQL 을 넣은 뒤 `python tools/sql-applied.py record <파일> --dev\|--prod` · `status` — 운영 표 `schema_applied`) | `docs/notes/sql-applied.md` |
 | **감시의 감시**(2026-10-12 운영 — GitHub 60일 멈춤 대비: Supabase 크론 `monitor-watch` 12:00 KST → 멈추면 메일 · 흔적 `app_config` `monitorRun`/`monitorWatchRun` 이 서로를 본다) · 매일 점검에 교회 어드민 화면·함수 | `docs/notes/monitor-guard.md` |
