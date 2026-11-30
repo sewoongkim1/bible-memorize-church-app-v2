@@ -30,9 +30,11 @@ function mvFind(people, q) {
   if (s.length < 2) return [];
   return (people || []).filter(function (p) { return mvSq(p.name).indexOf(s) >= 0; });
 }
-function mvGuTabs(people) {
+// 교구 단추 — 신청이 있는 교구 + (own 이 있으면) 내 교구는 신청이 0 이어도 늘 든다(기본으로 고르는 자리라 빠지면 안 된다)
+function mvGuTabs(people, own) {
   var cnt = {}, order = [];
   (people || []).forEach(function (p) { if (!cnt[p.gu]) { cnt[p.gu] = 0; order.push(p.gu); } cnt[p.gu]++; });
+  if (own && !(own in cnt)) { cnt[own] = 0; order.push(own); }
   order.sort(function (a, b) { return mvGuRank(a) - mvGuRank(b) || mvCmp(a, b); });
   return order.map(function (g) { return { gu: g, count: cnt[g] }; });
 }
@@ -74,18 +76,23 @@ function renderMinistryView(tab) {
   window.scrollTo(0, 0);
   document.getElementById('mv-home').addEventListener('click', function () { renderSummary(); });
   var my = ++mvState.screen;
-  mvState.q = ''; mvState.gu = '';
+  mvState.q = ''; mvState.gu = mvOwnGu();   // 교구 보기는 내 교구로 시작한다
   api.ministryView2027(u.user_id || '').then(function (r) {
     if (my !== mvState.screen) return;   // 늦게 온 응답이 다른 화면을 덮지 않는다
     if (!r || r.ok !== true) { mvFail(mvErrText(r && r.error)); return; }
     mvState.rows = r.rows || []; mvState.teams = r.teams || []; mvState.truncated = r.truncated === true;
-    mvDraw(tab || 'name');
+    mvDraw(tab || 'gu');   // 처음에는 내 교구 보기
   }).catch(function (e) {
     if (my !== mvState.screen) return;
     var code = e && e.message;   // supaCall 은 서버의 error 코드를 Error.message 로 던진다
     if (code === 'closed') { try { if (typeof MV_KEY !== 'undefined') localStorage.setItem(MV_KEY, ''); } catch (e2) {} }   // 닫혔으면 첫 화면 단추가 다음번에 사라진다
     mvFail(mvErrText(code));
   });
+}
+
+// 로그인한 분의 교구(교회학교 계정은 교구가 없어 빈 글)
+function mvOwnGu() {
+  try { var u = loadUser(); return u && u.gu ? String(u.gu) : ''; } catch (e) { return ''; }
 }
 
 function mvFail(text) {
@@ -114,12 +121,13 @@ function mvBody(tab) {
       '<div id="mv-found">' + hint + found.slice(0, 60).map(mvPersonCard).join('') + (found.length > 60 ? '<p class="mv-empty">처음 60분만 보여요. 이름을 더 적어 주세요.</p>' : '') + '</div>';
   }
   if (tab === 'gu') {
-    var gus = mvGuTabs(people);
+    var own = mvOwnGu(), gus = mvGuTabs(people, own);
     if (!gus.length) return '<p class="mv-empty">아직 신청한 분이 없어요.</p>';
-    if (!mvState.gu || !gus.some(function (g) { return g.gu === mvState.gu; })) mvState.gu = gus[0].gu;
-    return '<div class="mv-gus">' + gus.map(function (g) {
-      return '<button class="mv-gu' + (g.gu === mvState.gu ? ' on' : '') + '" data-gu="' + mvEsc(g.gu) + '">' + mvEsc(g.gu) + ' ' + g.count + '</button>';
-    }).join('') + '</div>' + mvOfGu(people, mvState.gu).map(mvPersonCard).join('');
+    if (!mvState.gu || !gus.some(function (g) { return g.gu === mvState.gu; })) mvState.gu = gus.some(function (g) { return g.gu === own; }) ? own : gus[0].gu;
+    var list = mvOfGu(people, mvState.gu);
+    return '<div class="mv-pick"><span class="mv-pick-l">교구를 골라 보세요</span><div class="mv-gus">' + gus.map(function (g) {
+      return '<button class="mv-gu' + (g.gu === mvState.gu ? ' on' : '') + (g.gu === own ? ' home' : '') + '" data-gu="' + mvEsc(g.gu) + '">' + mvEsc(g.gu) + ' ' + g.count + (g.gu === own ? '<i class="mv-hm">내</i>' : '') + '</button>';
+    }).join('') + '</div></div>' + (list.length ? list.map(mvPersonCard).join('') : '<p class="mv-empty">이 교구에서 신청한 분이 아직 없어요.</p>');
   }
   if (tab === 'team') {
     var gr = mvTeamsView(mvState.rows, mvState.teams);
@@ -145,7 +153,7 @@ function mvDraw(tab) {
   var w = document.querySelector('.mv-wrap'); if (!w) return;
   mvState.tab = tab;
   var s = mvSummary(mvState.rows);
-  var tabs = [['name', '이름으로'], ['gu', '교구별'], ['team', '부서·팀별'], ['mine', '내 신청']];
+  var tabs = [['name', '이름'], ['gu', '교구'], ['team', '부서'], ['mine', '내 신청']];
   w.innerHTML = '<h2 class="mv-title">🤝 2027 사역신청 현황</h2>' +
     '<div class="mv-sum"><div><b>' + s.people + '</b><span>신청한 분</span></div><div><b>' + s.count + '</b><span>신청 건수</span></div></div>' +
     '<div class="mv-tabs">' + tabs.map(function (t) {

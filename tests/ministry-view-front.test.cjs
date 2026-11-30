@@ -59,6 +59,10 @@ test('mvFind — 두 글자 이상 · 빈칸 무시', () => {
 test('mvGuTabs · mvOfGu — 있는 교구만 차례대로', () => {
   const p = ctx.mvPeople(ROWS);
   assert.deepEqual(J(ctx.mvGuTabs(p)), [{ gu: '믿음', count: 1 }, { gu: '은혜', count: 2 }, { gu: '화평', count: 2 }]);
+  // 내 교구는 신청이 0 이어도 단추에 든다(기본으로 고르는 자리) — 이미 있으면 그대로
+  assert.deepEqual(J(ctx.mvGuTabs(p, '소망')), [{ gu: '믿음', count: 1 }, { gu: '소망', count: 0 }, { gu: '은혜', count: 2 }, { gu: '화평', count: 2 }]);
+  assert.deepEqual(J(ctx.mvGuTabs(p, '화평')), J(ctx.mvGuTabs(p)));
+  assert.deepEqual(J(ctx.mvGuTabs([], '화평')), [{ gu: '화평', count: 0 }]);
   assert.deepEqual(J(ctx.mvOfGu(p, '화평')).map((x) => x.name), ['가나', '김세웅']);
   assert.deepEqual(J(ctx.mvOfGu(p, '없는교구')), []);
 });
