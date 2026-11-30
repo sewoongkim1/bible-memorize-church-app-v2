@@ -72,11 +72,17 @@ test('mvTeamsView — 부서 → 팀 · 신청 수 · 필요 인원 칸이 없�
   assert.deepEqual(g.map((x) => x.committee), ['찬양부', '희망의복지재단', '교육위원회']);
   const z = g[0].teams.find((t) => t.team === '시온 찬양대');
   assert.equal(z.count, 3);
-  assert.deepEqual(z.people.map((x) => x.name), ['최호', '박 찬', '김세웅'], '교구 차례 → 목장 → 이름');
+  assert.deepEqual(z.people.map((x) => x.name), ['김세웅', '박 찬', '최호'], '팀 안 신청자는 가나다순');
   assert.equal(g[0].teams.find((t) => t.team === '월삭찬양팀').count, 2);
   assert.equal(g[1].teams.find((t) => t.team === '카페운영').count, 0);
   assert.equal(g[2].teams[0].kind, 'appoint');
   assert.ok(!('capacity' in z) && !('capacity_note' in z));
+});
+
+test('팀 안 신청자 — 가나다순 · 같은 이름은 교구 → 목장 차례', () => {
+  const rows = [R('이름', '화평-3', '시온 찬양대', '임명확정'), R('가나', '은혜-9', '시온 찬양대', '임명확정'), R('가나', '믿음-2', '시온 찬양대', '임명확정'), R('나다', '소망-1', '시온 찬양대', '임명확정')];
+  const g = J(ctx.mvTeamsView(rows, TEAMS));
+  assert.deepEqual(g[0].teams.find((t) => t.team === '시온 찬양대').people.map((x) => x.name + '/' + x.who), ['가나/믿음-2', '가나/은혜-9', '나다/소망-1', '이름/화평-3']);
 });
 
 test('mvSummary — 사람 수 · 건수 · 교구별 인원', () => {
@@ -133,4 +139,10 @@ test('부서 탭 — 부서를 펼치면 그 안의 팀이 모두 펼쳐져 있�
   const js = fs.readFileSync(path.join(__dirname, '..', 'js', 'ministry-view.js'), 'utf8');
   assert.match(js, /<details class=\"mv-tm\" open>/, '팀 details 가 open 이 아니다');
   assert.match(js, /<details class=\"mv-grp\"><summary>/, '부서 details 는 접힌 채 시작한다');
+});
+
+test('내 신청 탭 — 내 신청 목록이 먼저, 안내 상자는 그 뒤', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'js', 'ministry-view.js'), 'utf8');
+  assert.match(js, /return list \+ warn;/, '내 신청 목록이 안내보다 앞에 오지 않는다');
+  assert.doesNotMatch(js, /return warn \+/, '안내가 목록 앞에 있다');
 });

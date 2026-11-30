@@ -48,7 +48,7 @@ function mvTeamsView(rows, teams) {
     var g = gi[t.committee];
     if (!g) { g = gi[t.committee] = { committee: t.committee, teams: [] }; groups.push(g); }
     var list = (by[t.committee + '|' + t.team] || []).map(function (r) { return { name: r.name, who: r.who, gu: r.gu, status: r.status, mine: r.mine }; });
-    list.sort(mvPersonCmp);
+    list.sort(function (a, b) { return mvCmp(a.name, b.name) || mvPersonCmp(a, b); });   // 팀 안 신청자는 가나다순(같은 이름은 교구 → 목장 차례 · 친구 2026-11-30)
     g.teams.push({ team: t.team, group: t.group, kind: t.kind, count: list.length, people: list });
   });
   return groups;
@@ -146,14 +146,15 @@ function mvBody(tab) {
       }).join('') + '</details>';
     }).join('');
   }
-  // 내 신청 — ⚠️ 맨 위 안내는 늘 보인다(신청했는데 안 보이는 가장 흔한 까닭: 신청할 때 로그인한 교구·목장이 지금과 다르다)
+  // 내 신청 — 내 신청이 먼저, 안내는 그 뒤(친구 2026-11-30). ⚠️ 안내는 늘 보인다(신청했는데 안 보이는 가장 흔한 까닭: 신청할 때 로그인한 교구·목장이 지금과 다르다)
   var mine = mvMine(mvState.rows);
   var warn = '<div class="mv-warn"><b>신청했는데 여기에 안 보이나요?</b>' +
     '<p>신청하실 때 <b>교구·목장을 다르게</b> 로그인하셨다면 「내 신청」에 안 보일 수 있어요.<br>먼저 <b>「이름」</b>에서 내 이름을 찾아, 신청이 들어 있는지 확인해 보세요.</p>' +
     '<button type="button" class="mv-go" data-go="name">이름에서 찾아보기</button></div>';
-  return warn + (mine.length ? mine.map(function (r) {
+  var list = mine.length ? '<div class="mv-card mine">' + mine.map(function (r) {
     return '<div class="mv-item"><span class="mv-team">' + mvEsc(r.committee) + ' · ' + mvEsc(r.team) + '</span>' + mvChip(r.status) + '</div>';
-  }).join('') : '<p class="mv-empty">아직 신청한 사역이 없어요.</p>');
+  }).join('') + '</div>' : '<p class="mv-empty">아직 신청한 사역이 없어요.</p>';
+  return list + warn;
 }
 
 function mvDraw(tab) {
