@@ -1,8 +1,7 @@
 <h3 style="line-height:1.9"><span style="background-color:#1e3264; color:#ffffff; padding:3px 10px; border-radius:6px; font-size:0.9em">🤝 사역신청 도움말</span><br>2027년 사역신청, 이렇게 하세요</h3>
-<p style="line-height:1.9"><span style="background-color:#e8edf6; color:#1e3264; padding:2px 9px; border-radius:6px; font-size:0.9em; font-weight:700">언제</span><br><b>12월 13일(주일) ~ 12월 27일(주일)</b> 사이에 앱에서 신청해요.<br>기간에만 첫 화면 「새 소식」 맨 위에 <b>「🤝 2027년 사역신청」</b>이 나타나요.</p>
 <p style="line-height:1.9"><span style="background-color:#e8edf6; color:#1e3264; padding:2px 9px; border-radius:6px; font-size:0.9em; font-weight:700">신청하는 법</span></p>
 <ol>
-<li>첫 화면의 <b>「🤝 2027년 사역신청」</b>을 눌러요.</li>
+<li>첫 화면 「새 소식」 맨 위의 <b>「🤝 2027년 사역신청」</b>을 눌러요.</li>
 <li><b>부서를 눌러</b> 사역을 펼치고, 하고 싶은 사역의 <b>네모 칸을 눌러 ✓</b> 해요. 「보기」를 누르면 하는 일을 자세히 볼 수 있어요.</li>
 <li>아래 <b>「신청하기」</b>를 누르고, 고른 사역이 맞는지 확인한 뒤 <b>「제출하기」</b>를 눌러요.</li>
 <li><b>「사역 신청현황」</b>에서 내 신청이 어디까지 왔는지 볼 수 있어요.</li>
@@ -17,4 +16,4 @@
 </ul>
 <hr>
 <p>아래 사진에서 신청 화면을 미리 보실 수 있어요. (사진 속 이름은 예시예요)</p>
-<p>궁금한 점은 이 글 아래 댓글로 남겨 주세요 🙏</p>
+<p style="line-height:1.9"><span style="background-color:#e8edf6; color:#1e3264; padding:2px 9px; border-radius:6px; font-size:0.9em; font-weight:700">문의</span><br><b>송광호 장로님, 김영환 장로님</b>께 문의해 주세요 🙏</p>
