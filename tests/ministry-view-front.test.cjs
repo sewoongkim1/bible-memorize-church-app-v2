@@ -1,0 +1,93 @@
+// 2027년 사역신청 현황 화면 순수 함수 — js/ministry-view.js 의 표식 사이를 떼어 node:vm 에서 돌린다(꾸러미 없음 · preflight 가 건다)
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'ministry-view.js'), 'utf8');
+const a = src.indexOf('// ── 사역신청 현황 순수 함수 (여기부터) ──'), b = src.indexOf('// ── 사역신청 현황 순수 함수 (여기까지) ──');
+assert.ok(a >= 0 && b > a, '표식을 못 찾았다');
+const ctx = {}; vm.createContext(ctx); vm.runInContext(src.slice(a, b), ctx);
+const J = (x) => JSON.parse(JSON.stringify(x));
+
+const R = (name, who, team, status, mine, committee) => ({ name, who, gu: who.split('-')[0], committee: committee || '찬양부', team, status, mine: !!mine });
+const ROWS = [
+  R('김세웅', '화평-20', '월삭찬양팀', '임명확정', true),
+  R('김세웅', '화평-20', '시온 찬양대', '신청완료', true),
+  R('이희순', '은혜-1', '희망푸드뱅크', '접수완료', false, '희망의복지재단'),
+  R('박 찬', '은혜-26', '시온 찬양대', '임명확정', false),
+  R('최호', '믿음-남성', '시온 찬양대', '임명확정', false),
+  R('가나', '화평-3', '월삭찬양팀', '임명확정', false),
+];
+const TEAMS = [
+  { committee: '찬양부', group: '', team: '시온 찬양대', kind: 'apply' },
+  { committee: '찬양부', group: '', team: '월삭찬양팀', kind: 'apply' },
+  { committee: '희망의복지재단', group: '', team: '희망푸드뱅크', kind: 'apply' },
+  { committee: '희망의복지재단', group: '', team: '카페운영', kind: 'apply' },
+  { committee: '교육위원회', group: '사역팀', team: '운영', kind: 'appoint' },
+];
+
+test('mvEsc — 서버 글자는 막아서 그린다', () => {
+  assert.equal(ctx.mvEsc('<b>"&'), '&lt;b&gt;&quot;&amp;');
+  assert.equal(ctx.mvEsc(null), '');
+});
+
+test('mvStatus — 신청 · 접수 · 임명', () => {
+  assert.deepEqual(J(ctx.mvStatus('신청완료')), { text: '신청', cls: 'apply' });
+  assert.deepEqual(J(ctx.mvStatus('접수완료')), { text: '접수', cls: 'recv' });
+  assert.deepEqual(J(ctx.mvStatus('임명확정')), { text: '임명', cls: 'done' });
+  assert.deepEqual(J(ctx.mvStatus('뭔가')), { text: '뭔가', cls: '' });
+});
+
+test('mvPeople — 이름+소속으로 묶고 교구 차례(믿음·소망·사랑·섬김·은혜·화평) · 목장 번호 · 이름순', () => {
+  const p = J(ctx.mvPeople(ROWS));
+  assert.deepEqual(p.map((x) => x.name + '/' + x.who), ['최호/믿음-남성', '이희순/은혜-1', '박 찬/은혜-26', '가나/화평-3', '김세웅/화평-20']);
+  const k = p.find((x) => x.name === '김세웅');
+  assert.equal(k.items.length, 2);
+  assert.equal(k.mine, true);
+  assert.deepEqual(k.items[0], { committee: '찬양부', team: '월삭찬양팀', status: '임명확정' });
+  assert.equal(p.find((x) => x.name === '가나').mine, false);
+});
+
+test('mvFind — 두 글자 이상 · 빈칸 무시', () => {
+  const p = ctx.mvPeople(ROWS);
+  assert.equal(ctx.mvFind(p, '').length, 0);
+  assert.equal(ctx.mvFind(p, '김').length, 0, '한 글자는 찾지 않는다');
+  assert.deepEqual(J(ctx.mvFind(p, '김세')).map((x) => x.name), ['김세웅']);
+  assert.deepEqual(J(ctx.mvFind(p, ' 박찬 ')).map((x) => x.name), ['박 찬'], '이름 가운데 빈칸이 있어도 찾는다');
+  assert.equal(ctx.mvFind(p, '없는이름').length, 0);
+});
+
+test('mvGuTabs · mvOfGu — 있는 교구만 차례대로', () => {
+  const p = ctx.mvPeople(ROWS);
+  assert.deepEqual(J(ctx.mvGuTabs(p)), [{ gu: '믿음', count: 1 }, { gu: '은혜', count: 2 }, { gu: '화평', count: 2 }]);
+  assert.deepEqual(J(ctx.mvOfGu(p, '화평')).map((x) => x.name), ['가나', '김세웅']);
+  assert.deepEqual(J(ctx.mvOfGu(p, '없는교구')), []);
+});
+
+test('mvTeamsView — 부서 → 팀 · 신청 수 · 필요 인원 칸이 없다 · 신청 0 팀도 보인다', () => {
+  const g = J(ctx.mvTeamsView(ROWS, TEAMS));
+  assert.deepEqual(g.map((x) => x.committee), ['찬양부', '희망의복지재단', '교육위원회']);
+  const z = g[0].teams.find((t) => t.team === '시온 찬양대');
+  assert.equal(z.count, 3);
+  assert.deepEqual(z.people.map((x) => x.name), ['최호', '박 찬', '김세웅'], '교구 차례 → 목장 → 이름');
+  assert.equal(g[0].teams.find((t) => t.team === '월삭찬양팀').count, 2);
+  assert.equal(g[1].teams.find((t) => t.team === '카페운영').count, 0);
+  assert.equal(g[2].teams[0].kind, 'appoint');
+  assert.ok(!('capacity' in z) && !('capacity_note' in z));
+});
+
+test('mvSummary — 사람 수 · 건수 · 교구별 인원', () => {
+  assert.deepEqual(J(ctx.mvSummary(ROWS)), { people: 5, count: 6, byGu: [{ gu: '믿음', count: 1 }, { gu: '은혜', count: 2 }, { gu: '화평', count: 2 }] });
+  assert.deepEqual(J(ctx.mvSummary([])), { people: 0, count: 0, byGu: [] });
+});
+
+test('mvMine — 내 줄만', () => {
+  assert.deepEqual(J(ctx.mvMine(ROWS)).map((x) => x.team), ['월삭찬양팀', '시온 찬양대']);
+  assert.deepEqual(J(ctx.mvMine([])), []);
+});
+
+test('mvErrText — 닫힘 · 로그인 · 그 밖', () => {
+  assert.equal(ctx.mvErrText('closed'), '아직 열리지 않았어요.');
+  assert.equal(ctx.mvErrText('no-user'), '로그인한 뒤에 볼 수 있어요.');
+  assert.equal(ctx.mvErrText('pin-needed'), '확인 번호를 먼저 눌러 주세요.');
+  assert.equal(ctx.mvErrText('x'), '지금 불러올 수 없어요. 잠시 뒤 다시 열어 주세요.');
+});
