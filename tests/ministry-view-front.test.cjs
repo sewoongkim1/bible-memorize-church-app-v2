@@ -147,10 +147,15 @@ test('내 신청 탭 — 내 신청 목록이 먼저, 안내 상자는 그 뒤',
   assert.doesNotMatch(js, /return warn \+/, '안내가 목록 앞에 있다');
 });
 
-test('내 신청 — 「신청하러 가기」 단추(신청 기간일 때만) · 사역신청 화면으로 가는 길은 첫 화면 단추와 같다', () => {
+test('내 신청 — 「신청하기 바로가기」 단추(신청 기간일 때만) · 사역신청 화면으로 가는 길은 첫 화면 단추와 같다', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'js', 'ministry-view.js'), 'utf8');
-  assert.match(js, /data-go=\"apply\">신청하러 가기</);
+  assert.match(js, /data-go=\"apply\">신청하기 바로가기</);
   assert.match(js, /typeof ministryVisible === 'function' && ministryVisible\(\)/, '신청 기간(문)을 안 본다');
   assert.match(js, /lifeEnter\(function \(\) \{ openMinistry\(\); \}\)/, '확인 번호 문을 거쳐 openMinistry 를 부르지 않는다');
   assert.match(js, /loadLazyJs\('ministry'\)/, '사역신청 화면 코드를 받지 않는다');
+});
+
+test('처음 열면 「내 신청」 탭(친구 2026-11-30)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'js', 'ministry-view.js'), 'utf8');
+  assert.match(js, /mvDraw\(tab \|\| 'mine'\)/, '기본 탭이 내 신청이 아니다');
 });

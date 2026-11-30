@@ -81,7 +81,7 @@ function renderMinistryView(tab) {
     if (my !== mvState.screen) return;   // 늦게 온 응답이 다른 화면을 덮지 않는다
     if (!r || r.ok !== true) { mvFail(mvErrText(r && r.error)); return; }
     mvState.rows = r.rows || []; mvState.teams = r.teams || []; mvState.truncated = r.truncated === true;
-    mvDraw(tab || 'gu');   // 처음에는 내 교구 보기
+    mvDraw(tab || 'mine');   // 처음에는 「내 신청」(친구 2026-11-30)
   }).catch(function (e) {
     if (my !== mvState.screen) return;
     var code = e && e.message;   // supaCall 은 서버의 error 코드를 Error.message 로 던진다
@@ -151,7 +151,7 @@ function mvBody(tab) {
   var warn = '<div class="mv-warn"><b>신청했는데 여기에 안 보이나요?</b>' +
     '<p>신청하실 때 <b>교구·목장을 다르게</b> 로그인하셨다면 「내 신청」에 안 보일 수 있어요.<br>먼저 <b>「이름」</b>에서 내 이름을 찾아, 신청이 들어 있는지 확인해 보세요.</p>' +
     '<div class="mv-btns"><button type="button" class="mv-go" data-go="name">이름에서 찾아보기</button>' +
-    (typeof ministryVisible === 'function' && ministryVisible() ? '<button type="button" class="mv-go apply" data-go="apply">신청하러 가기</button>' : '') + '</div></div>';   // 신청 기간이 아니면(문 ministryVisible) 신청 단추는 없다
+    (typeof ministryVisible === 'function' && ministryVisible() ? '<button type="button" class="mv-go apply" data-go="apply">신청하기 바로가기</button>' : '') + '</div></div>';   // 신청 기간이 아니면(문 ministryVisible) 신청 단추는 없다
   var list = mine.length ? '<div class="mv-card mine">' + mine.map(function (r) {
     return '<div class="mv-item"><span class="mv-team">' + mvEsc(r.committee) + ' · ' + mvEsc(r.team) + '</span>' + mvChip(r.status) + '</div>';
   }).join('') + '</div>' : '<p class="mv-empty">아직 신청한 사역이 없어요.</p>';
