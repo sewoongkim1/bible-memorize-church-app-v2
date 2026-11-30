@@ -139,7 +139,8 @@ function mvBody(tab) {
     return gr.map(function (g) {
       var n = g.teams.reduce(function (s, t) { return s + t.count; }, 0);
       return '<details class="mv-grp"><summary>' + mvEsc(g.committee) + '<span>' + n + '건</span></summary>' + g.teams.map(function (t) {
-        return '<details class="mv-tm" open><summary>' + mvEsc(t.team) + (t.kind === 'appoint' ? ' <i class="mv-ap">지명</i>' : '') + '<span>' + t.count + '명</span></summary>' +
+        // 팀 이름과 「임명직」 꼬리표는 한 덩이(b) — summary 가 양 끝 벌리기라 따로 두면 꼬리표가 가운데로 간다(친구 2026-11-30 「팀 옆에 임명직, 지명 빼고」)
+        return '<details class="mv-tm" open><summary><b class="mv-tn">' + mvEsc(t.team) + (t.kind === 'appoint' ? ' <i class="mv-ap">임명직</i>' : '') + '</b><span>' + t.count + '명</span></summary>' +
           (t.people.length ? t.people.map(function (p) {
             return '<div class="mv-item"><span class="mv-team"><b>' + mvEsc(p.name) + '</b> ' + mvEsc(p.who) + (p.mine ? ' <i class="mv-me">나</i>' : '') + '</span>' + mvChip(p.status) + '</div>';
           }).join('') : '<p class="mv-empty">아직 신청한 분이 없어요.</p>') + '</details>';
