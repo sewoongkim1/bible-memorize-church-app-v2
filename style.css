@@ -8713,6 +8713,9 @@ html[data-fs="xl"] .psh-tp-t b, html[data-fs="xl"] .psh-tp-back { font-size: 1.2
 .mv-tm .mv-team b { font-size: 1.02rem; color: var(--navy); }
 .mv-tm .mv-empty { padding: 8px 0; font-size: 0.9rem; }
 .dark .mv-grp > summary { background: #1d2a40; color: #8fb3e6; }
+/* 건수·라벨 글자 — 옅은 회색 대신 금갈색(눈에 더 띄게) */
+.mv-sum span, .mv-grp > summary span { opacity: 1; color: #8a5a00; font-weight: 700; }
+.dark .mv-sum span, .dark .mv-grp > summary span { color: #e6c879; }
 .dark .mv-tm { background: #1a2130; border-left-color: #c9a24a; }
 .dark .mv-tm > summary { color: #a9c8f0; }
 .dark .mv-tm > summary span { background: #2b4c80; }
