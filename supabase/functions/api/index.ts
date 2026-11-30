@@ -13,6 +13,7 @@ import { getNaviVerses } from "./navi.ts";   // 📚 네비게이토 성경암�
 import { getBlessings, blessingLog, getTodayBlessing, blessingUsage } from "./blessing.ts";
 import { clientError } from "./client-errors.ts";   // 화면 오류 모으기(2026-10-12 · 문 errorLogOn · docs/notes/client-errors.md)
 import { sermonAgentStream } from "./sermon-agent.ts";   // 💬 내게 주시는 말씀 에이전트(2026-11-20 · 문 scAgent · NDJSON 흐름 · docs/superpowers/specs/2026-11-20-sermon-agent-design.md)
+import { VIEW_STATUSES, VIEW_YEAR, viewGate, viewRows, viewTeams } from "./ministry-view.ts";   // 📋 2027년 사역신청 현황(2026-11-30 · 문 ministryView2027 · docs/superpowers/plans/2026-11-30-ministry-2027-view.md)
 import { widgetVerseBadge, queueVerseEmojiFill } from "./verse-emoji.ts";   // 이번주 말씀 위젯 머리말 「🐑 3일째」(2026-10-13)
 
 const VAPID_PUBLIC = Deno.env.get("VAPID_PUBLIC");
@@ -673,6 +674,7 @@ Deno.serve(async (req) => {
       // ---- 사역신청 ----
       case "ministryCatalog":  return json(await ministryCatalog(body));
       case "ministryMine":     return json(await ministryMine(body));
+      case "ministryView2027": return json(await ministryView2027(body));   // 📋 2027년 사역신청 현황(2026-11-30) — 읽기 전용 · 문 ministryView2027
       case "ministryTester":   return json(await ministryTester(body));   // 시험 참여자인가(2026-09-30)
       case "ministryHistoryMine":    return json(await ministryHistoryMine(body));      // 사역 이력 확인(2026-10-01)
       case "ministryHistoryCancel":  return json(await ministryHistoryCancel(body));   // 낸 정정 신청 취소(2026-10-25)
@@ -3002,7 +3004,7 @@ async function login(b: any) {
 
 // ---------- app_config: 관리자가 배포 없이 편집하는 설정(키-값) ----------
 // 공개로 읽어도 되는 키만 화이트리스트로 허용(임의 키 노출 방지).
-const PUBLIC_CONFIG_KEYS = new Set(["heartMessages", "dailyMessage", "introSlides", "milestoneMessages", "passagesPublic", "psalmPublic", "songPublic", "event", "ministry", "eduOpen", "dutyOpen", "errorLogOn", "naviPublic", "cardSeasons", "scAgent"]);
+const PUBLIC_CONFIG_KEYS = new Set(["heartMessages", "dailyMessage", "introSlides", "milestoneMessages", "passagesPublic", "psalmPublic", "songPublic", "event", "ministry", "eduOpen", "dutyOpen", "errorLogOn", "naviPublic", "cardSeasons", "scAgent", "ministryView2027"]);
 const STRICT_CONFIG_KEYS = new Set(["cardSeasons"]);   // 읽기 오류를 null 로 뭉개지 않는 키(getConfig) — 담당자 화면이 읽은 값 위에 덮어쓰는 키
 
 async function getConfig(b: any) {
@@ -6854,6 +6856,31 @@ async function ministryMine(b: any) {
   if (error) throw error;
   const rows = (data ?? []) as any[];
   return { ok: true, mine: rows.length ? ministryMineView(rows) : null, period };
+}
+// 📋 2027년 사역신청 현황(2026-11-30) — 성도님 앱의 읽기 전용 조회. 설계 docs/superpowers/specs/2026-11-30-ministry-2027-view-design.md §3
+// ⚠️ 응답 줄은 viewRows 가 만든다(name·who·gu·committee·team·status·mine) — user_id·연락처·직분·신청일을 싣지 않는다. 아래 select 도 그 칸만 읽는다.
+// ⚠️ user_id 는 users 에 실제로 있는 줄이어야 한다(아무 UUID 꼴로 읽지 못하게). 문 값은 앱 단추와 같다(viewGate).
+async function ministryView2027(b: any) {
+  const le = await lifeError(b); if (le) return { ok: false, error: le };
+  const uid = storeUid(b.user_id);
+  if (!uid) return { ok: false, error: "no-user" };
+  const u = await db.from("users").select("id").eq("id", uid).maybeSingle();
+  if (u.error) throw u.error;
+  if (!u.data) return { ok: false, error: "no-user" };
+  const cfg = await db.from("app_config").select("value").eq("key", "ministryView2027").maybeSingle();
+  if (cfg.error) throw cfg.error;
+  let tester = false;
+  try { tester = await ministryIsTester(uid); } catch (_) { tester = false; }   // 실패하면 닫힘 쪽
+  if (!viewGate(cfg.data?.value, tester)) return { ok: false, error: "closed" };
+  const { data, error } = await db.from("ministry_orders")
+    .select("user_id,name,who,committee,team,status")
+    .eq("year", VIEW_YEAR).in("status", VIEW_STATUSES).order("id", { ascending: true }).limit(4000);
+  if (error) throw error;
+  const cat = await db.from("ministry_catalog").select("committee,group_name,team,kind,sort_order")
+    .eq("year", VIEW_YEAR).order("sort_order", { ascending: true }).order("id", { ascending: true });
+  if (cat.error) throw cat.error;
+  const v = viewRows((data ?? []) as any[], uid);
+  return { ok: true, rows: v.rows, truncated: v.truncated, teams: viewTeams((cat.data ?? []) as any[]) };
 }
 
 

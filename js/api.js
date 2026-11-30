@@ -213,6 +213,7 @@ const api = {
   eduApply: (id, user_id) => supaCall("eduApply", { id, user_id }),
   eduCancel: (enrollment_id, user_id) => supaCall("eduCancel", { enrollment_id, user_id }),
   eduMine: (user_id) => supaCall("eduMine", { user_id }),
+  ministryView2027: (user_id) => supaCall("ministryView2027", { user_id }),   // 📋 2027년 사역신청 현황(2026-11-30 · 읽기 전용 · 문 ministryView2027)
   // 수료(3단계 · 2026-10-05) — eduCert 는 내 줄·수료·안 취소일 때만 수료증 자료 · eduVerify 는 로그인 없이(cert/ 진위 확인 페이지 · 가린 이름만)
   eduCert: (enrollment_id, user_id) => supaCall("eduCert", { enrollment_id, user_id }),
   eduVerify: (no) => supaCall("eduVerify", { no }),

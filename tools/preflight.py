@@ -173,6 +173,8 @@ PURE_TESTS += ["tests/feature-usage.test.cjs"]
 PURE_TESTS += ["tests/sermon-agent.test.cjs"]
 # 🌿 묵상 창 날마다 바뀌는 배경 · 제목 글꼴(2026-11-23) — 사진 파일이 다 있는가 · 철 · 이틀 잇달아 같지 않게 · 글꼴이 요일에 굳지 않게 · 문 · 어두운 모드 짝
 PURE_TESTS += ["tests/med-look.test.cjs"]
+# 2027년 사역신청 현황(2026-11-30 · 문 ministryView2027 닫힌 채) — 서버 순수 규칙(허용 칸 · 상태 거름 · 문) · index.ts 배선
+PURE_TESTS += ["tests/ministry-view.test.cjs"]
 
 print("\n[3] 순수 함수 검사 (node --test)")
 for t in PURE_TESTS:
