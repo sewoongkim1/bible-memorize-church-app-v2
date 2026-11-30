@@ -1196,6 +1196,41 @@ const CARD_SETS = {
         "id": "card-newyear-3",
         "label": "눈꽃",
         "focus": 0.55
+      },
+      {
+        "id": "card-newyear-4",
+        "label": "십자가",
+        "focus": 0.5
+      },
+      {
+        "id": "card-newyear-5",
+        "label": "등불",
+        "focus": 0.6
+      },
+      {
+        "id": "card-newyear-6",
+        "label": "예배당",
+        "focus": 0.4
+      },
+      {
+        "id": "card-newyear-7",
+        "label": "빛줄기",
+        "focus": 0.55
+      },
+      {
+        "id": "card-newyear-8",
+        "label": "새싹",
+        "focus": 0.62
+      },
+      {
+        "id": "card-newyear-9",
+        "label": "비둘기",
+        "focus": 0.42
+      },
+      {
+        "id": "card-newyear-10",
+        "label": "시냇가",
+        "focus": 0.5
       }
     ],
     "entries": [

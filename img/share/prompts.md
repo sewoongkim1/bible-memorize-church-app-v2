@@ -169,3 +169,26 @@ Gemini `gemini-3-pro-image` · `aspectRatio 4:5` · `2K`(1856×2304) → 가운�
 | `card-christmas-10` | 리스 | 10b | A festive evergreen Christmas wreath with red berries, pine cones and a red velvet ribbon, wrapped in warm glowing fairy lights, resting on soft fresh snow at dusk with gentle golden bokeh. | 10a 는 오른쪽 위에 검은 얼룩 |
 
 만든 도구(저장소 밖 스크래치 · 자료/card/tools/gen_img.py 와 같은 길 · 꼬리말만 위) — 원본 PNG 도 저장소 밖.
+
+## 🌅 새해 일곱 더(2026-11-30 · 친구 「새해에 맞게, 그리고 기독교의 성격에 맞는 이미지로」 · gemini-3-pro-image 4:5 2K → 1080×1350 WebP q80 + 128×160)
+
+꼬리말은 새해·기독교용으로 바꿨다(사람 · 글자 없음은 그대로 · 건물은 허용 — 예배당) — 그대로:
+
+> Vertical 4:5 photograph, bright, hopeful and reverent New Year morning atmosphere, soft warm golden light, natural colors, high detail, professional photography.
+> No people, no faces, no hands, no text, no letters, no numbers, no watermark, no logo.
+> Keep the main subject in the central part of the frame, and keep the top right corner simple and uncluttered (plain sky or softly blurred background).
+> One single continuous upright photograph — no collage, no panels, no inset pictures, no borders, no frames.
+
+장마다 같은 말로 두 벌(a · b)을 그려 골랐다.
+
+| 파일 | 이름 | 고른 것 | 장면(영어 그대로) | 버린 것 |
+|---|---|---|---|---|
+| `card-newyear-4` | 십자가 | 4b | A simple wooden cross standing on top of a gentle snow-covered hill at the first sunrise of the new year, the golden sun rising low behind it and warm light spreading across a clear pale sky and the fresh snow, peaceful and holy. | 4a 는 가장자리에 흰 테두리 |
+| `card-newyear-5` | 등불 | 5b | An old brass oil lamp glowing warmly beside an open Bible on a rustic wooden table near a frosted window at dawn, pale winter morning light outside, the open pages softly out of focus with no readable writing, quiet devotional mood. | 5a 도 깨끗함 — 오른쪽 위가 더 조용한 5b (focus 0.6 — 띠에 불꽃과 성경이 함께) |
+| `card-newyear-6` | 예배당 | 6a | A small white country church with a steeple and a simple cross on a snowy hillside at dawn, warm golden light glowing from its windows, soft pink and gold sunrise sky, fresh untouched snow, calm New Year morning. | 6b 도 깨끗함(작은 예배당 · 앞에 십자가) — 크게 보이는 6a (focus 0.4 — 띠에 첨탑 십자가가 들게) |
+| `card-newyear-7` | 빛줄기 | 7b | Rays of golden morning sunlight breaking through parting clouds and shining down over snow-capped mountains and a quiet winter valley, radiant beams of heavenly light, majestic and peaceful. | 7a 는 오른쪽 위가 밝은 햇살 · 헛간이 든다 |
+| `card-newyear-8` | 새싹 | 8b | Close-up of a tiny fresh green sprout pushing up through melting white snow, lit by soft warm morning sunlight, sparkling water droplets, shallow depth of field with a gently blurred bright background, a sign of new life and a new beginning. | 8a 는 오른쪽 위에 네모 조각 |
+| `card-newyear-9` | 비둘기 | 9a | A single white dove flying gracefully with a small green olive branch in its beak across a clear golden sunrise sky above a calm misty winter lake, gentle and hopeful. | 9b 는 비둘기가 가운데라 「그림 안」 판에 가린다 (9a focus 0.42) |
+| `card-newyear-10` | 시냇가 | 10b | A single strong tree planted beside a clear flowing stream in a snowy winter landscape at sunrise, the water sparkling in warm golden light, frost on the branches, calm and steadfast. | 10a 는 오른쪽 위에 네모 조각 |
+
+만든 도구(저장소 밖 스크래치 · 자료/card/tools/gen_img.py 와 같은 길 · 꼬리말만 위 · 넷씩 함께 그림) — 원본 PNG 도 저장소 밖.
