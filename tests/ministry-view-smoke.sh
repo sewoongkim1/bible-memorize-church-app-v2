@@ -35,9 +35,16 @@ if [ -n "${MV_UID:-}" ]; then
   r=$(call "{\"action\":\"ministryView2027\",\"user_id\":\"$MV_UID\"}")
   ok=$(echo "$r" | py "d.get('ok')")
   if [ "$ok" = "True" ]; then
-    chk "rows 칸 이름" "$(echo "$r" | py "sorted({k for x in d['rows'] for k in x})")" "['committee', 'gu', 'mine', 'name', 'status', 'team', 'who']"
-    chk "상태는 셋뿐" "$(echo "$r" | py "sorted({x['status'] for x in d['rows']} - {'신청완료','접수완료','임명확정'})")" "[]"
-    chk "teams 칸 이름" "$(echo "$r" | py "sorted({k for x in d['teams'] for k in x})")" "['committee', 'group', 'kind', 'team']"
+    chk "ok·truncated·teams·rows 키가 있다" "$(echo "$r" | py "all(k in d for k in ('ok','truncated','teams','rows'))")" "True"
+    chk "truncated 는 참/거짓" "$(echo "$r" | py "isinstance(d.get('truncated'), bool)")" "True"
+    # 데이터가 비어 있으면 칸 검사를 건너뛴다(부분집합 검사 — 빈 서버에서도 열린 길은 위에서 확인)
+    if [ "$(echo "$r" | py "len(d['rows'])")" = "0" ]; then echo "  - rows 가 비어 있어 칸 이름 검사는 건너뜀"; else
+      chk "rows 칸 ⊆ 허용 칸" "$(echo "$r" | py "sorted({k for x in d['rows'] for k in x} - {'committee','gu','mine','name','status','team','who'})")" "[]"
+      chk "상태는 셋뿐" "$(echo "$r" | py "sorted({x['status'] for x in d['rows']} - {'신청완료','접수완료','임명확정'})")" "[]"
+    fi
+    if [ "$(echo "$r" | py "len(d['teams'])")" = "0" ]; then echo "  - teams 가 비어 있어 칸 이름 검사는 건너뜀"; else
+      chk "teams 칸 ⊆ 허용 칸" "$(echo "$r" | py "sorted({k for x in d['teams'] for k in x} - {'committee','group','kind','team'})")" "[]"
+    fi
     chk "user_id 가 응답에 없다" "$(echo "$r" | grep -c 'user_id')" "0"
     chk "연락처가 응답에 없다" "$(echo "$r" | grep -c '010-')" "0"
   else

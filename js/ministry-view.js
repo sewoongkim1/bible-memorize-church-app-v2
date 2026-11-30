@@ -57,7 +57,7 @@ function mvSummary(rows) {
 }
 function mvMine(rows) { return (rows || []).filter(function (r) { return r.mine; }); }
 function mvErrText(code) {
-  return { 'closed': '아직 열리지 않았어요.', 'no-user': '로그인한 뒤에 볼 수 있어요.', 'pin-needed': '확인 번호를 먼저 눌러 주세요.' }[code]
+  return { 'closed': '아직 열리지 않았어요.', 'no-user': '로그인한 뒤에 볼 수 있어요.', 'pin-needed': '확인 번호를 먼저 눌러 주세요.', 'pin-locked': '확인 번호를 여러 번 틀려 오늘은 잠겼어요. 내일 다시 해 주세요.' }[code]
     || '지금 불러올 수 없어요. 잠시 뒤 다시 열어 주세요.';
 }
 // ── 사역신청 현황 순수 함수 (여기까지) ──
@@ -80,9 +80,11 @@ function renderMinistryView(tab) {
     if (!r || r.ok !== true) { mvFail(mvErrText(r && r.error)); return; }
     mvState.rows = r.rows || []; mvState.teams = r.teams || []; mvState.truncated = r.truncated === true;
     mvDraw(tab || 'name');
-  }).catch(function () {
+  }).catch(function (e) {
     if (my !== mvState.screen) return;
-    mvFail(mvErrText(''));
+    var code = e && e.message;   // supaCall 은 서버의 error 코드를 Error.message 로 던진다
+    if (code === 'closed') { try { if (typeof MV_KEY !== 'undefined') localStorage.setItem(MV_KEY, ''); } catch (e2) {} }   // 닫혔으면 첫 화면 단추가 다음번에 사라진다
+    mvFail(mvErrText(code));
   });
 }
 
@@ -150,7 +152,7 @@ function mvDraw(tab) {
       return '<button class="mv-tab' + (t[0] === tab ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
     (mvState.truncated ? '<p class="mv-note">신청이 많아 일부만 보여요.</p>' : '') +
     '<div id="mv-body">' + mvBody(tab) + '</div>' +
-    '<p class="mv-note">취소된 신청은 보이지 않아요. 연락처는 보이지 않아요.</p>';
+    '<p class="mv-note">취소·미채택된 신청은 보이지 않아요. 연락처는 보이지 않아요.</p>';
   Array.prototype.forEach.call(w.querySelectorAll('.mv-tab'), function (b) {
     b.addEventListener('click', function () { mvDraw(b.getAttribute('data-tab')); });
   });

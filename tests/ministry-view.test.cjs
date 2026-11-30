@@ -88,4 +88,8 @@ test('⑥ index.ts 배선 — case · 공개 키 · 허용 칸', () => {
   assert.doesNotMatch(body, /phone|position|capacity_note|created_at|decided_at/, '허용하지 않은 칸을 읽는다');
   assert.match(body, /lifeError\(b\)/, '확인 번호 문(lifeError)을 안 본다');
   assert.match(body, /viewGate\(/, '문을 안 본다');
+  assert.match(body, /fetchAllRows\(/, '1000줄 넘기기(fetchAllRows)를 안 쓴다');
+  assert.doesNotMatch(body, /\.limit\(/, '.limit 는 1000줄에서 조용히 잘린다');
+  assert.match(body, /from\("users"\)/, 'users 에 있는 줄인지 안 본다');
+  assert.match(body, /storeUid\(b\.user_id\)/, 'user_id 를 UUID 꼴로 거르지 않는다');
 });

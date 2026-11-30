@@ -6872,10 +6872,11 @@ async function ministryView2027(b: any) {
   let tester = false;
   try { tester = await ministryIsTester(uid); } catch (_) { tester = false; }   // 실패하면 닫힘 쪽
   if (!viewGate(cfg.data?.value, tester)) return { ok: false, error: "closed" };
-  const { data, error } = await db.from("ministry_orders")
+  // 1000줄씩 이어 받는다(PostgREST 한 번 최대 1000줄 — .limit 만으로는 뒤가 조용히 사라진다). 정렬은 이름 → id(쪽 넘기기에 안정적 · 신청 순서가 응답 순서로 새지 않게).
+  const data = await fetchAllRows(() => db.from("ministry_orders")
     .select("user_id,name,who,committee,team,status")
-    .eq("year", VIEW_YEAR).in("status", VIEW_STATUSES).order("id", { ascending: true }).limit(4000);
-  if (error) throw error;
+    .eq("year", VIEW_YEAR).in("status", VIEW_STATUSES)
+    .order("name", { ascending: true }).order("id", { ascending: true }));
   const cat = await db.from("ministry_catalog").select("committee,group_name,team,kind,sort_order")
     .eq("year", VIEW_YEAR).order("sort_order", { ascending: true }).order("id", { ascending: true });
   if (cat.error) throw cat.error;

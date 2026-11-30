@@ -89,6 +89,7 @@ test('mvErrText — 닫힘 · 로그인 · 그 밖', () => {
   assert.equal(ctx.mvErrText('closed'), '아직 열리지 않았어요.');
   assert.equal(ctx.mvErrText('no-user'), '로그인한 뒤에 볼 수 있어요.');
   assert.equal(ctx.mvErrText('pin-needed'), '확인 번호를 먼저 눌러 주세요.');
+  assert.equal(ctx.mvErrText('pin-locked'), '확인 번호를 여러 번 틀려 오늘은 잠겼어요. 내일 다시 해 주세요.');
   assert.equal(ctx.mvErrText('x'), '지금 불러올 수 없어요. 잠시 뒤 다시 열어 주세요.');
 });
 
@@ -106,4 +107,11 @@ test('앱 배선 — 지연 파일 · 문 · 단추 · 새 소식 줄 · 갱신 
   assert.ok(m && /d\.value === "on" \|\| d\.value === "test"/.test(m[0]), 'refreshMinistryView 가 on/test 만 담지 않는다');
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert.ok(!/ministry-view\.js/.test(html), 'index.html 이 지연 파일을 처음부터 받는다 — 지연이어야 한다(docs/notes/lazy-load.md)');
+});
+
+test('화면 — 오류 길: catch 가 서버 코드(e.message)를 mvErrText 로 넘기고, closed 면 문 캐시(MV_KEY)를 비운다', () => {
+  assert.match(src, /\.catch\(function \(e\) \{[\s\S]*?mvErrText\(code\)/, 'catch 가 오류 코드를 안 넘긴다');
+  assert.match(src, /var code = e && e\.message/, 'e.message 를 코드로 안 읽는다');
+  assert.match(src, /code === 'closed'[\s\S]*?localStorage\.setItem\(MV_KEY, ''\)/, 'closed 인데 MV_KEY 를 안 비운다');
+  assert.match(src, /취소·미채택된 신청은 보이지 않아요\./, '화면 아래 안내 문구가 다르다');
 });
