@@ -180,3 +180,6 @@ bible-note/**/*.pdf
 자료/navi/주제별_도우미_초안.json
 자료/navi/주제별_도우미_NIV_검토.xlsx
 자료/navi/navi_help_data.sql
+
+# ✍️ 릴레이 성경쓰기 본문 SQL(2026-12-02) — 개역개정 본문이 통째로 든다(공개 저장소) · 만드는 코드는 tools/relay-bible-sql.py
+supabase/relay_bible_text.sql
