@@ -180,6 +180,9 @@ PURE_TESTS += ["tests/relay.test.cjs"]
 # ✍️ 릴레이 성경쓰기 SQL — 표마다 RLS·revoke · TO authenticated 없음 · 함수 아홉 revoke · relay_claim skip locked · relay_write 가 run 을 먼저 잠금 · 상한 숫자가 relay.ts 와 같음
 PURE_TESTS += ["tests/relay-sql.test.cjs"]
 
+# ✍️ 릴레이 성경쓰기(2026-12-02 · 문 relayOpen 닫힌 채) — 화면 쪽: app.js 배선(문 · 단추 · 「함께」 · 초대 링크 ?relay=) · js/api.js 메서드 열 · js/relay.js 순수 함수(따라 치기 표시 · 서버 relayNorm 과 같은 결과)
+PURE_TESTS += ["tests/relay-front.test.cjs"]
+
 print("\n[3] 순수 함수 검사 (node --test)")
 for t in PURE_TESTS:
     if not os.path.exists(os.path.join(ROOT, t)):

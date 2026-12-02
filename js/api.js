@@ -214,6 +214,17 @@ const api = {
   eduCancel: (enrollment_id, user_id) => supaCall("eduCancel", { enrollment_id, user_id }),
   eduMine: (user_id) => supaCall("eduMine", { user_id }),
   ministryView2027: (user_id) => supaCall("ministryView2027", { user_id }),   // 📋 2027년 사역신청 현황(2026-11-30 · 읽기 전용 · 문 ministryView2027)
+  // ✍️ 릴레이 성경쓰기(2026-12-02 · 문 relayOpen · 화면 js/relay.js) — supaCall 은 응답에 error 가 있으면 Error(코드)로 throw 한다(코드 = e.message → rlErrMsg)
+  relayHome: (user_id) => supaCall("relayHome", { user_id }),
+  relayBooks: (user_id) => supaCall("relayBooks", { user_id }),   // 사람을 싣는다 — 문이 "test" 일 때 서버가 시험 참여자를 가른다(없으면 closed → 🧪 기간에 만들기 · 다음 책이 막힌다)
+  relayCreate: (user_id, name, book) => supaCall("relayCreate", { user_id, name, book }),
+  relayPeek: (user_id, code) => supaCall("relayPeek", { user_id, code }),   // 로그인 전이면 user_id 없이(모임 이름 · 책 · 인원만 — 멤버 이름은 안 온다)
+  relayJoin: (user_id, code) => supaCall("relayJoin", { user_id, code }),
+  relayLeave: (user_id, group) => supaCall("relayLeave", { user_id, group }),
+  relayClaim: (user_id, group) => supaCall("relayClaim", { user_id, group }),
+  relayWrite: (user_id, group, runId, idx, typed) => supaCall("relayWrite", { user_id, group, runId, idx, typed }),   // typed 는 서버가 견주기만 한다(저장 안 함)
+  relayNext: (user_id, group, book) => supaCall("relayNext", { user_id, group, book }),
+  relayManage: (user_id, group, op, extra) => supaCall("relayManage", { user_id, group, op, name: extra && extra.name, mid: extra && extra.mid }),   // op rename{name} · kick{mid} · recode · close
   // 수료(3단계 · 2026-10-05) — eduCert 는 내 줄·수료·안 취소일 때만 수료증 자료 · eduVerify 는 로그인 없이(cert/ 진위 확인 페이지 · 가린 이름만)
   eduCert: (enrollment_id, user_id) => supaCall("eduCert", { enrollment_id, user_id }),
   eduVerify: (no) => supaCall("eduVerify", { no }),

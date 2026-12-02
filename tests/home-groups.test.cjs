@@ -52,7 +52,7 @@ test('A안 묶음표 — 템플릿의 묶음 단추가 모두 정확히 한 번�
 test('A안 묶음 차례 — 「암송 과정」은 「함께」 바로 아래(친구 2026-10-29) · 쉴만한 물가 · 내 안에 거하는 말씀 · 네비게이토 · 퀴즈(친구 2026-10-13)', () => {
   assert.deepEqual(groups.map((g) => g.title), ['말씀 묵상', '내 기록', '교회 생활', '함께', '암송 과정', '교회 사이트']);
   assert.deepEqual(groups.find((g) => g.title === '암송 과정').ids, ['open-psalm', 'open-passages', 'open-navi', 'open-quiz']);
-  assert.deepEqual(groups.find((g) => g.title === '함께').ids, ['open-board', 'open-prayer', 'open-pilsa']);   // 💌 축복기도 말씀카드는 2026-11-10 「새 소식」 맨 위로(HA_NEWS)
+  assert.deepEqual(groups.find((g) => g.title === '함께').ids, ['open-board', 'open-prayer', 'open-pilsa', 'open-relay']);   // 💌 축복기도 말씀카드는 2026-11-10 「새 소식」 맨 위로(HA_NEWS)
   // 교회 사이트 — 찬양 · 말씀 아카이브 아래 고척교회 유튜브(친구 2026-10-13)
   assert.deepEqual(groups.find((g) => g.title === '교회 사이트').ids, ['open-praise', 'open-sermon-archive', 'open-youtube']);
   assert.ok(APP.includes('window.open("https://www.youtube.com/@GocheokCh", "_blank", "noopener")'), '고척교회 유튜브 주소');
@@ -76,7 +76,7 @@ test('💬 응원·기도·공감 한 주간 맨 위(친구 2026-11-06) — 11/1
   for (const at of ['2026-11-06T02:00:00+09:00', '2026-11-12T23:59:00+09:00']) {
     const gs = plain(ctx.haGroupsFor(at));
     assert.deepEqual(gs[0], { title: '새 소식', ids: ['open-ministry', 'open-ministry-view', 'open-cards', 'open-board'] }, at + ' — 맨 위 「새 소식」이 🤝 사역신청 · 💌 카드 · 💬 게시판이 아니다');
-    assert.deepEqual(gs.find((g) => g.title === '함께').ids, ['open-prayer', 'open-pilsa'], at + ' — 「함께」에 게시판이 남았다(두 번)');
+    assert.deepEqual(gs.find((g) => g.title === '함께').ids, ['open-prayer', 'open-pilsa', 'open-relay'], at + ' — 「함께」에 게시판이 남았다(두 번)');
     assert.deepEqual(ids(gs), ids(plain(ctx.HA_GROUPS)).concat(newsIds).sort(), at + ' — 단추가 빠지거나 늘었다');
   }
   // 11/13 0시(KST · UTC 로는 11/12 15시) — 원래 묶음표 그대로

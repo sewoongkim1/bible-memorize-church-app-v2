@@ -198,6 +198,7 @@ var LAZY_JS = {
   prayShare: { src: "js/pray-share.js", fn: "openPrayShare" },   // 📤 기도문 보내기(2026-11-04 · 기도문 화면의 단추를 누를 때 — js/prayer.js 안에서 부른다)
   scAgent: { src: "js/sc-agent.js", fn: "scAgentAsk" },     // 💬 내게 주시는 말씀 에이전트(2026-11-20 · 문 scAgentVisible 은 이 파일에 · 질문을 누를 때 받는다 — 미리 받지 않는다)
   ministryView: { src: "js/ministry-view.js", fn: "renderMinistryView" },   // 📋 2027년 사역신청 현황(2026-11-30 · 문 ministryViewVisible 은 app.js · 단추를 누를 때 받는다 — 문이 닫혔으면 받지 않는다)
+  relay: { src: "js/relay.js", fn: "renderRelayHome" },   // ✍️ 릴레이 성경쓰기(2026-12-02 · 문 relayVisible 은 app.js · 첫 화면 단추가 보이면 한가할 때 · 누를 때 · 초대 링크로 들어왔을 때 받는다)
 };
 var _lazyJsP = {};
 function lazyJsTag() {
@@ -378,6 +379,7 @@ function routeAfterLoad() {
   //    (?v=1&from=push 처럼 딥링크와 겹치는 경우가 실제로 그랬다). readPushMark 는
   //    from 파라미터만 지우고 v·lang 등 나머지는 그대로 두므로 먼저 불러도 안전하다.
   readPushMark();
+  relayTakeInvite();   // ✍️ 초대 링크 ?relay=코드 — 아래 미리보기 갈래들이 주소의 ? 뒤를 통째로 지우므로 그보다 먼저(relayTakeInvite 위 주석)
   readHomePreviewParam();   // ?home=old · ?home=b · ?home=off(· 롤백 뒤 ?home=a) — 이 기기에만(HOME_LAYOUT 위 주석)
   readAlbumPreviewParam();  // ?album=a · ?album=off — 나의 말씀 앨범 A안 미리보기(ALBUM_LAYOUT 위 주석)
   readMemoPreviewParam();   // ?memo=a|b|c · ?memo=off — 암송 화면 시안 미리보기(MEMO_KEY 위 주석)
@@ -391,6 +393,7 @@ function routeAfterLoad() {
   refreshNaviOpen();
   refreshScAgent();   // 💬 에이전트 문(app_config scAgent) — 질문할 때 본다(첫 화면은 그대로라 다시 그리지 않는다)
   refreshMinistryView();   // 📋 2027년 사역신청 현황 문(app_config ministryView2027) — 다음에 첫 화면을 그릴 때 단추가 선다
+  refreshRelayOpen();   // ✍️ 릴레이 성경쓰기 문(app_config relayOpen) — 다음에 첫 화면을 그릴 때 단추가 선다 · 받은 뒤 담긴 초대 코드가 있으면 연다
   refreshEduOpen();
   refreshDutyOpen();
   refreshSongPublic();
@@ -727,6 +730,63 @@ function ministryViewVisible() {
   const v = ministryViewCached();
   return v === "on" || (v === "test" && ministryTesterCached());
 }
+// ✍️ 릴레이 성경쓰기(2026-12-02 · 설계 docs/superpowers/specs/2026-12-02-relay-bible-writing-design.md) — app_config('relayOpen'):
+//   "on" = 모두 · "test" = 🧪 시험 참여자 · 그 밖(빈 값 · 없음 · 문자열 "true" · 모르는 값)은 닫힘. 「모름」(캐시 없음 · 못 받음)도 닫힘 쪽.
+//   막는 것은 서버다(relay* 액션이 같은 문을 보고 closed). 여기는 단추를 숨길 뿐. 화면 코드는 js/relay.js(지연 · LAZY_JS.relay).
+//   ⚠️ 교회 생활 확인 번호(lifeEnter)는 걸지 않는다 — 연락처를 받지 않는 「함께」 기능이다.
+const RELAY_KEY = "relayOpen:v1";
+function relayCached() {
+  try { const v = localStorage.getItem(RELAY_KEY); return v === "on" || v === "test" ? v : ""; } catch (e) { return ""; }
+}
+function refreshRelayOpen() {   // 값은 "on" · "test" 만 담는다(스킬 gated-feature ② — 다른 값을 참으로 읽지 않게)
+  if (!window.api || !api.getConfig) return;
+  const before = relayCached();
+  api.getConfig("relayOpen").then((d) => {
+    const v = d && (d.value === "on" || d.value === "test") ? d.value : "";
+    try { localStorage.setItem(RELAY_KEY, v); } catch (e) {}
+    // 값이 바뀌었고 첫 화면에 있으면 그 자리에서 다시 그린다(refreshNaviOpen 과 같은 까닭 — 여는 날 앱을 두 번 켜야 단추가 보이면 안 된다) · renderSummary 끝이 초대도 본다
+    if (before !== v && document.querySelector(".todo-go")) renderSummary();
+    else relayInviteMaybeOpen();   // 새로 설치해 캐시가 없던 기기 — 문 값을 받은 뒤 한 번 더(첫 화면이 떠 있고 로그인했을 때만 연다)
+  }).catch(() => {});   // 못 받으면 캐시를 그대로 둔다(통신이 잠깐 끊긴 것을 「닫힘」으로 바꾸지 않는다)
+}
+function relayVisible() {
+  const v = relayCached();
+  return v === "on" || (v === "test" && ministryTesterCached());
+}
+// 초대 링크(gocheok.onlybible.kr/?relay=코드) — routeAfterLoad 맨 앞(readPushMark 바로 뒤)에서 코드를 다듬어 sessionStorage 에 담고 주소에서 그 칸만 지운다.
+//   ⚠️ 아래로 내리지 말 것 — routeAfterLoad 의 갈래(?passages= · ?psalm= · ?song= · ?v= · ?w= · ?preview= · ?firstLogin=)는 주소의 ? 뒤를 통째로 지운다.
+//   카톡 안 브라우저 넘김(promptOpenExternal)은 loadVerses 보다 먼저 돌고 질의를 그대로 넘긴다(hostPath · openExternal ?url=) — 넘어간 쪽에서 다시 읽는다.
+//   여는 것은 relayInviteMaybeOpen — 첫 화면을 그린 끝 · 문 값을 받은 뒤. 로그인 전이면 코드를 둔 채 둔다(로그인 뒤 첫 화면에서 열린다).
+//   ⚠️ 초대 링크에 kk=1 을 붙이지 않는다 — routeKakaoCard 가 주소를 버리고 첫 화면 · 설치 안내로 보낸다.
+const RELAY_INVITE_KEY = "relay-invite";
+function relayCodeNormClient(raw) {   // 서버 relayCodeNorm(relay.ts)과 같은 규칙 — 대문자 · 글자표(0·O·1·I 없음)에 없는 글자는 버림 · 8자가 아니면 ""
+  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let out = "";
+  for (const ch of String(raw == null ? "" : raw).toUpperCase()) if (abc.indexOf(ch) >= 0) out += ch;
+  return out.length === 8 ? out : "";
+}
+function relayTakeInvite() {
+  try {
+    const url = new URL(location.href);
+    if (!url.searchParams.has("relay")) return;
+    const code = relayCodeNormClient(url.searchParams.get("relay"));
+    url.searchParams.delete("relay");
+    history.replaceState(null, "", url.pathname + url.search + url.hash);
+    if (code) sessionStorage.setItem(RELAY_INVITE_KEY, code);
+  } catch (e) {}
+}
+function relayInviteMaybeOpen() {
+  let code = "";
+  try { code = sessionStorage.getItem(RELAY_INVITE_KEY) || ""; } catch (e) { return; }
+  if (!code || !loadUser() || !relayVisible()) return;   // 로그인 전 · 문이 닫혔거나 모름 — 코드를 둔 채(다음 첫 화면에서 다시 본다)
+  if (!document.querySelector(".todo-go")) return;       // 첫 화면이 떠 있을 때만(늦게 온 문 값이 다른 화면을 덮지 않게 · refreshMinistryTester 와 같은 표식)
+  try { sessionStorage.removeItem(RELAY_INVITE_KEY); } catch (e) {}   // 한 번만 연다(첫 화면 끝 · 문 값 받은 뒤가 겹쳐도)
+  withLazyJs("relay", () => {
+    if (!document.querySelector(".todo-go")) { try { sessionStorage.setItem(RELAY_INVITE_KEY, code); } catch (e) {} return; }   // 받는 동안 다른 화면으로 갔다 — 덮지 않고 코드를 되돌려 둔다(다음 첫 화면에서 다시 본다)
+    if (typeof openRelayJoin === "function") openRelayJoin(code);
+    else appAlert("초대 화면을 못 불러왔어요. 초대 링크를 한 번 더 눌러 주세요.");
+  });
+}
 // ── 💬 에이전트 문 (여기까지) ──
 // 🎓 교육(2026-10-05) — app_config('eduOpen') 이 true 이거나 🧪 시험 참여자일 때만 첫 화면 단추. 막는 것은 서버(eduApply not-open).
 const EDU_PUB_KEY = "edu-open";
@@ -1009,7 +1069,7 @@ const HA_GROUPS = [
   { title: "말씀 묵상", ids: ["open-sermon-chat", "open-meditation"] },
   { title: "내 기록", ids: ["open-event-list", "open-album", "open-ranking"] },
   { title: "교회 생활", ids: ["open-ministry-history", "open-edu", "open-duty"] },   // 🤝 사역신청은 2026-11-29 「새 소식」 맨 위로(HA_NEWS · 친구)
-  { title: "함께", ids: ["open-board", "open-prayer", "open-pilsa"] },   // 💌 축복기도 말씀카드는 2026-11-10 「새 소식」 맨 위로 옮겼다(HA_NEWS · 친구)
+  { title: "함께", ids: ["open-board", "open-prayer", "open-pilsa", "open-relay"] },   // 💌 축복기도 말씀카드는 2026-11-10 「새 소식」 맨 위로 옮겼다(HA_NEWS · 친구) · ✍️ 릴레이 성경쓰기는 끝에(2026-12-02 · 문 relayVisible — 닫혀 있으면 줄째 없다)
   // 📚 암송 과정 — 「함께」 바로 아래(친구 2026-10-29 · 10-13 에는 「함께」 위였다) · 외우는 것 넷을 이 차례로(쉴만한 물가·내 안에 거하는 말씀·퀴즈는 「함께」에서 옮김).
   //   단추마다 문이 따로라(psalmVisible · passagesVisible · naviVisible) 닫힌 단추는 줄째 빠진다 · 설명서의 자리 말(MANUAL)도 이 묶음을 가리킨다.
   { title: "암송 과정", ids: ["open-psalm", "open-passages", "open-navi", "open-quiz"] },
@@ -1038,6 +1098,7 @@ const HA_ROW_ICON = {
   "open-sermon-chat": "message", "open-meditation": "leaf", "open-navi": "book", "open-event-list": "medal", "open-album": "album", "open-ranking": "trophy",
   "open-ministry": "users", "open-ministry-view": "list", "open-ministry-history": "folder", "open-edu": "cap", "open-duty": "calendar",
   "open-board": "heart", "open-prayer": "house", "open-cards": "mail", "open-psalm": "drop", "open-passages": "scroll", "open-pilsa": "pen", "open-quiz": "target",
+  "open-relay": "keyboard",   // ✍️ 릴레이 성경쓰기(2026-12-02) — 자판(따라 치기) · HA_ICON.keyboard 는 도구 칸 「카드 입력」과 같은 그림
   "open-praise": "music", "open-sermon-archive": "tv", "open-youtube": "play",
 };
 const HA_TOOL_ICON = { "toggle-ref-first": "bookmark", "toggle-card-input": "keyboard", "open-help-summary": "help", "open-alarm": "bell", "open-settings": "gear" };
@@ -3951,6 +4012,7 @@ function renderSummary() {
     <button class="grp-more" id="more-toggle" aria-expanded="false" aria-controls="more-box">더 보기 <span class="gm-caret">▾</span></button>
     <div id="more-box" hidden>
       <button class="summary-help" id="open-pilsa">✍️ 성경필사 노트 신청</button>
+      ${relayVisible() ? '<button class="summary-help" id="open-relay">✍️ 릴레이 성경쓰기</button>' : ""}
       <button class="summary-help" id="open-quiz">🎯 성경말씀 암송 퀴즈</button>
       <button class="summary-help" id="open-praise">🎵 찬양 아카이브 <span class="ext-mark">↗</span></button>
       <button class="summary-help" id="open-sermon-archive">📺 말씀 아카이브 <span class="ext-mark">↗</span></button>
@@ -4047,6 +4109,15 @@ function renderSummary() {
       }));
     });
     lazyJsSoon("ministryView"); } }   // 단추가 보이면 미리 받아 둔다(한가할 때)
+  { const b = document.getElementById("open-relay"); if (b) {   // ✍️ 릴레이 성경쓰기(2026-12-02 · 문 relayVisible) — 확인 번호 문은 걸지 않는다(relayVisible 위 주석)
+    b.addEventListener("click", () => {
+      logFeature("relay", 1);   // 열기 = item 1(feature_log relay — 값 표는 supabase/feature_log.sql 머리)
+      withLazyJs("relay", () => {
+        if (typeof renderRelayHome === "function") renderRelayHome();
+        else appAlert("릴레이 성경쓰기 화면을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.");
+      });
+    });
+    lazyJsSoon("relay"); } }   // 단추가 보이면 미리 받아 둔다(한가할 때)
   { const b = document.getElementById("open-duty"); if (b) b.addEventListener("click", () => {
       markFeatSeen("duty");
       loadLazyJs("duty").catch(() => {});   // 아직 못 받았으면 확인 번호 문을 묻는 동안 함께 받는다
@@ -4098,6 +4169,7 @@ function renderSummary() {
   fitTodoSub();   // 「말씀 암송」 둘째 줄을 꼭 한 줄로
   try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTodoSub); } catch (e) {}
   maybeAutumnPopup();   // 가을 말씀암송 동행 개시 1회 안내(열린 회차가 autumn-2026 이면 한 번만)
+  relayInviteMaybeOpen();   // ✍️ 초대 링크로 들어왔고 로그인 · 문이 열려 있으면 「들어갈까요?」(js/relay.js openRelayJoin · 한 번만)
 }
 
 // 「📖 말씀 암송」 둘째 줄(마친 구절 수)은 **꼭 한 줄**(친구 2026-10-12) — 꺾지도 자르지도 않는다.
