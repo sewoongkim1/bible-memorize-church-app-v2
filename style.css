@@ -8820,10 +8820,10 @@ html[data-fs="xl"] .psh-tp-t b, html[data-fs="xl"] .psh-tp-back { font-size: 1.2
 .rl-wcard { position: relative; background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 10px; }
 .rl-body { font-size: 20px; line-height: 1.75; word-break: keep-all; overflow-wrap: anywhere; }
 .rl-c { transition: color .12s; }
-.rl-ok { color: #1b2333; }
+.rl-ok { color: #0f172a; }
 .rl-pending { color: #3d4658; }
-.rl-todo { color: #b3aca0; }
-.rl-skip { color: #b3aca0; }
+.rl-todo { color: #736d62; }
+.rl-skip { color: #736d62; }
 .rl-bad { color: #c0392b; text-decoration: underline wavy; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .rl-okmark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 14px; font-size: 3.4rem; font-weight: 900; color: #2f6b4f; background: rgba(255, 255, 255, .82); opacity: 0; pointer-events: none; transition: opacity .15s; }
 .rl-okmark.on { opacity: 1; }
@@ -8890,9 +8890,9 @@ html[data-fs="xl"] .rl-code { font-size: 2.2rem; }
 .dark .rl-code { background: #1d2c46; color: #cfe0f7; }
 .dark .rl-sheet::before { background: #46587c; }
 .dark .rl-sheet-x { background: #2a3346; color: #cbd3e1; }
-.dark .rl-ok { color: #e6e9ef; }
+.dark .rl-ok { color: #f5f7fb; }
 .dark .rl-pending { color: #c4ccd8; }
-.dark .rl-todo, .dark .rl-skip { color: #5d6a80; }
+.dark .rl-todo, .dark .rl-skip { color: #8f9bb3; }
 .dark .rl-bad { color: #ff8a80; }
 .dark .rl-okmark { background: rgba(27, 34, 51, .85); color: #7fd1a4; }
 .dark .rl-input { color: #e6e9ef; }

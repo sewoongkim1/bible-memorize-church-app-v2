@@ -1,17 +1,26 @@
 #!/usr/bin/env bash
 # ✍️ 릴레이 성경쓰기 — 읽기 전용 스모크(개발 · 운영 공용). 쓰기는 하지 않는다.
-#   bash tests/relay-smoke.sh                       개발
-#   EVT_ENV=prod bash tests/relay-smoke.sh          운영(⚠️ 친구 허락 뒤 — Task 13)
+#   bash tests/relay-smoke.sh [dev]                 개발
+#   bash tests/relay-smoke.sh prod                  운영(= EVT_ENV=prod · 첫 인자가 먼저 · 모르는 값은 exit 1)
+#   (옛 방식) EVT_ENV=prod bash tests/relay-smoke.sh(⚠️ 친구 허락 뒤 — Task 13)
 #   RL_UID=<users.id> bash tests/relay-smoke.sh     있는 계정 하나로 relayHome 대답도 본다
 #                                                   (문 "on" — ok · 멤버 칸 여섯 / 그 밖 — closed · "test" 서버의 시험 참여자면 RL_TESTER=1)
 # 문 값(relayOpen)은 getConfig 로 읽어 기대값을 고른다 — "on" 이면 열린 대답, 그 밖(없음 · "test" · 빈 값 · 키를 모르는 옛 판)은 closed.
 # ⚠️ [1]~[6] 응답 어디에도 uuid 꼴(8-4-4-4-12)이 없어야 한다 — 책 목록 · 오류 · 엿보기는 id 를 싣지 않는다.
 # ⚠️ 본문에 한글을 넣지 않는다(curl 이 깨뜨린다).
 set -u
-if [ "${EVT_ENV:-dev}" = "prod" ]; then
+# 대상: 첫 인자(prod | dev) 가 먼저, 없으면 EVT_ENV, 둘 다 없으면 개발. 모르는 값이면 멈춘다(조용히 개발로 가지 않게).
+TARGET="${1:-${EVT_ENV:-dev}}"
+case "$TARGET" in
+  prod|dev) ;;
+  *) echo "모르는 대상: $TARGET (prod 또는 dev 만)" >&2; exit 1 ;;
+esac
+if [ "$TARGET" = "prod" ]; then
+  echo "대상: 운영(xnom...)"
   BASE="https://xnomlgydifiqiybervtf.supabase.co/functions/v1/api"
   KEY="sb_publishable_oLtieT_jw7Gjb8etEsy0jw_thBaDjl-"
 else
+  echo "대상: 개발(ktpw...)"
   BASE="https://ktpwthwqzgcqcrmsafdo.supabase.co/functions/v1/api"
   KEY="sb_publishable_eJKP6u95IU9_DBXTvnvYBA_-yGCf-0Y"
 fi
@@ -28,7 +37,7 @@ chk() { if [ "$2" = "$3" ]; then echo "  o $1 = $2"; pass=$((pass+1)); else echo
 py() { PYTHONIOENCODING=utf-8 python -c "import sys,json; d=json.loads(sys.stdin.read() or '{}'); print($1)"; }
 
 DOOR=$(call '{"action":"getConfig","key":"relayOpen"}' | py "d.get('value') if d.get('ok') else 'unknown'")
-echo "문 relayOpen = $DOOR (${EVT_ENV:-dev})"
+echo "문 relayOpen = $DOOR ($TARGET)"
 OPEN=0; [ "$DOOR" = "on" ] && OPEN=1
 
 echo "[1] relayBooks(사람 없이)"

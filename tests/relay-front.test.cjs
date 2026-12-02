@@ -798,3 +798,14 @@ S_test('style.css — ✍️ 릴레이 구간 · 새 글자색마다 .dark 짝 �
     'html[data-wf="gb"] .rl-body', 'html[data-wf="mj"] .rl-input', 'html:not([data-wf="gb"]):not([data-wf="mj"]) .rl-body']) S_ok.ok(sec.includes(s), s);
   S_ok.ok(!sec.includes('test-ref-sticky'));
 });
+
+S_test('style.css — 따라 칠 본문(.rl-todo · .rl-skip) 글자색 대비 4.5 이상(라이트 흰 카드 · 어두운 카드 #1b2233)', () => {
+  const CSS = S_read('style.css');
+  const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const col = (re) => { const m = CSS.match(re); S_ok.ok(m, String(re)); return m[1]; };
+  const light = col(/\n\.rl-todo \{ color: (#[0-9a-f]{6});/i), dark = col(/\n\.dark \.rl-todo, \.dark \.rl-skip \{ color: (#[0-9a-f]{6});/i);
+  S_ok.ok(CSS.includes('.rl-skip { color: ' + light + ';'), '.rl-skip 도 같은 색');
+  S_ok.ok(ratio(light, '#ffffff') >= 4.5, 'light ' + ratio(light, '#ffffff'));
+  S_ok.ok(ratio(dark, '#1b2233') >= 4.5, 'dark ' + ratio(dark, '#1b2233'));
+});
