@@ -319,6 +319,12 @@
 - **마지막 걷기(묶음 7)에 지울 것:** `admin-stats.html` 의 `renderMinistry*` 본문 · api 의 함수 본문(`ministryList` 등 · `ministryAdminError`) · `admin-ministry.html` · app_config `ministryAdmins`(이제 읽는 곳 없음) · 로컬 `.env`·`.env.dev` 의 `PROD_MINISTRY_SECRET`(친구) · 옛 화면용 도구 `tools/ministry-admin-shots.py`·`tools/ministry-progress-docx.js`(지난 보고서).
 - **확인:** 개발 14/0(얼린 열 · 공개 사역 목록 · 설교·찬양 문은 그대로) · 운영 `ministryAuth`·`ministryList` → moved · 공개 사역 목록 94팀 · 화면 배포 v3.611(`20261013r`) · 운영 스모크 셋(당번 17 · 교육 13 · 가을 동행 39).
 
+## 2026-12-02 모두에게 열림(친구 「열어 주시고 게시판 공지 해 주세요」)
+- **문 둘(코드 배포 없이 운영 app_config):** `ministry` 기간 `{"open":"2026-12-02","year":2027,"close":"2027-11-30"}`(12-03 → 12-02 로 당김 · 23시께) · `ministryView2027` `"test"` → `"on"`(「2027년 사역신청 현황」 · 설계 `docs/superpowers/specs/2026-11-30-ministry-2027-view-design.md`). ⚠️ 🗂️ 「25~26년 사역확인」도 `ministry` 문과 하나라 함께 열렸다.
+- **열기 전 확인:** 2027 신청 570줄이 모두 종이(`source='paper'` · 임명확정) — 앱 출처 시험 신청 0줄이라 지울 것 없음(시험 참여자 계정의 24줄은 진짜 종이 임명). 공개 사역 목록 108팀 · `isOpen: true`.
+- **NEW 배지:** `FEAT_SINCE.ministry` 12-13(처음 기간) → 12-02 · v3.763(`20261202b`). ⚠️ 기간 시작일을 옮기면 이 날짜도 함께.
+- **게시판:** 11/30 에 써 둔 「🤝 사역신청 도움말」 글 #69(사진 넷 · 문의 장로님 두 분)를 보이기 + 새 공지 #70(열렸어요 · 현황 소개 · 「바로 아래 도움말」 · 사진 = 첫 화면 단추 두 줄) — 교회 어드민 📢 공지 쓰기. 글 원본 `자료/2026사역신청/게시판/사역신청열림/`(커밋 안 함).
+
 ---
 
 ## CLAUDE.md 에서 옮김 2026-10-12
