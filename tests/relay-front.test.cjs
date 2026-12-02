@@ -242,3 +242,170 @@ test('⑥ js/api.js — 릴레이 메서드 열(액션 이름 · body 칸 = 계�
   assert.deepEqual(C(api.relayManage('u1', 'g1', 'recode')), ['relayManage', { user_id: 'u1', group: 'g1', op: 'recode' }]);
   assert.deepEqual(C(api.relayManage('u1', 'g1', 'close', { user_id: 'evil', group: 'g9', mid: 3 })), ['relayManage', { user_id: 'u1', group: 'g1', op: 'close', mid: 3 }], 'extra 는 name · mid 만 싣는다');
 });
+
+// ── Task 9 · js/relay.js 순수 함수 ──────────────────────────────────────────
+let _rl = null;
+function rl() {   // js/relay.js 의 표식 사이를 한 번만 떼어 vm 에(화면 코드는 그 아래라 들어오지 않는다)
+  if (_rl) return _rl;
+  const src = read('js', 'relay.js');
+  const a = src.indexOf('// ── 릴레이 성경쓰기 순수 함수 (여기부터) ──'), b = src.indexOf('// ── 릴레이 성경쓰기 순수 함수 (여기까지) ──');
+  assert.ok(a >= 0 && b > a, 'js/relay.js 순수 구간 표식을 못 찾았다');
+  const ctx = {}; vm.createContext(ctx); vm.runInContext(src.slice(a, b), ctx);
+  _rl = ctx;
+  return ctx;
+}
+const [O, B, T, S, P] = ['ok', 'bad', 'todo', 'skip', 'pending'];
+const BODY = '모든 성경은, 하나님의.';   // 글자 13 · 셀 글자 9(모든성경은하나님의) · 안 보는 자리 2 · 6 · 7 · 12
+const M = (typed, composing, body) => J(rl().rlMarks(typed, body == null ? BODY : body, !!composing));
+const ERR_CODES = ['closed', 'no-user', 'guardian', 'bad-name', 'bad-code', 'book', 'limit-own', 'limit-join', 'full', 'no-code', 'closed-group', 'kicked',
+  'not-member', 'not-owner', 'self', 'taken', 'finished', 'active', 'mismatch', 'no-run', 'no-cell', 'bad-op', 'no-member', 'code-taken', 'db'];   // 계획서 이름 표 「공통 오류 코드」
+
+test('⑦ rlEsc — 서버 글자는 막아서 그린다', () => {
+  const c = rl();
+  assert.equal(c.rlEsc('<b>"&\''), '&lt;b&gt;&quot;&amp;&#39;');
+  assert.equal(c.rlEsc(null), '');
+  assert.equal(c.rlEsc(0), '0');
+});
+
+test('⑧ rlNorm — NFC · 소문자 · 한글 음절 · 영문 · 숫자만(띄어쓰기 · 문장부호 · 자모 · 이모지 · 전각은 버림)', () => {
+  const c = rl();
+  assert.equal(c.rlNorm('모든 성경은 하나님의 감동으로 된 것으로,'), '모든성경은하나님의감동으로된것으로');
+  assert.equal(c.rlNorm('모든 성경은'.normalize('NFD')), '모든성경은', 'NFD 로 와도 같다');
+  assert.equal(c.rlNorm('Jesus Christ 2026'), 'jesuschrist2026');
+  assert.equal(c.rlNorm('ㅁ모ㄷ ㄱㄴ'), '모', '자모는 버린다');
+  assert.equal(c.rlNorm('ＡＢＣ１２３ 가'), '가', 'NFC 이지 NFKC 가 아니다 — 전각은 버린다');
+  assert.equal(c.rlNorm('말씀😀읽기'), '말씀읽기');
+  assert.equal(c.rlNorm(null), '');
+  assert.equal(c.rlNorm(undefined), '');
+});
+
+test('⑨ rlNorm 은 서버 relayNorm 과 같은 결과(표본 열)', () => {
+  const c = rl(), S_ = srv();
+  const SAMPLES = ['모든 성경은 하나님의 감동으로 된 것으로,', '모든 성경은 하나님의 감동으로 된 것으로'.normalize('NFD'),
+    '「여호와는 나의 목자시니」 내게 부족함이 없으리로다!', 'Jesus Christ 2026', '  \t띄어\n쓰기  ', 'ㅁ모ㄷ ㄱㄴ',
+    '(1) 첫째, 둘째; 셋째: 넷째? …', 'ＡＢＣ１２３ 가', '말씀😀읽기', ''];
+  assert.equal(SAMPLES.length, 10);
+  for (const s of SAMPLES) assert.equal(c.rlNorm(s), S_.relayNorm(s), JSON.stringify(s));
+});
+
+test('⑩ rlMarks — 본문 글자마다 하나 · 띄어쓰기 · 문장부호는 skip · 다 맞으면 done(띄어쓰기 · 문장부호 · NFD 상관없이)', () => {
+  const EMPTY = [T, T, S, T, T, T, S, S, T, T, T, T, S], ALL = [O, O, S, O, O, O, S, S, O, O, O, O, S];
+  assert.deepEqual(M(''), { marks: EMPTY, done: false });
+  assert.deepEqual(M(BODY), { marks: ALL, done: true });
+  assert.deepEqual(M('모든성경은하나님의'), { marks: ALL, done: true }, '띄어쓰기 · 문장부호 없이');
+  assert.deepEqual(M('  모 든 성경은 !! 하나님 의 '), { marks: ALL, done: true }, '띄어쓰기를 다르게');
+  assert.deepEqual(M(BODY.normalize('NFD')), { marks: ALL, done: true }, 'NFD 로 들어와도');
+  assert.deepEqual(M('모든 성경'), { marks: [O, O, S, O, O, T, S, S, T, T, T, T, S], done: false }, '아직 못 친 자리는 todo');
+  assert.deepEqual(M('jesus2말씀', false, 'Jesus 2 말씀'), { marks: [O, O, O, O, O, S, O, S, O, O], done: true }, '영문은 대소문자 상관없이 · 숫자');
+  assert.equal(M('', false, '').done, false, '셀 글자가 없는 본문은 done 이 아니다');
+  assert.equal(M(BODY).marks.length, Array.from(BODY).length, '표시 수 = 본문 글자 수');
+});
+
+test('⑪ rlMarks — 조합 중이면 친 글의 마지막 셀 글자는 같든 다르든 pending(빨강 금지) · done 은 거짓', () => {
+  // 두벌식 「모든 성경」: ㅁ → 모 → 몯 → 모드 → 모든 … — 어느 순간에도 bad 가 없다
+  for (const s of ['ㅁ', '모', '몯', '모드', '모든', '모든 ㅅ', '모든 서', '모든 성', '모든 성ㄱ', '모든 성겨', '모든 성경'])
+    assert.ok(!M(s, true).marks.includes(B), s + ' — 조합 중인데 빨강');
+  assert.deepEqual(M('ㅁ', true), { marks: [T, T, S, T, T, T, S, S, T, T, T, T, S], done: false }, '자모만 — 셀 글자가 없어 pending 도 없다');
+  assert.deepEqual(M('모ㄷ', true), { marks: [P, T, S, T, T, T, S, S, T, T, T, T, S], done: false }, '「모ㄷ」 — 자모는 버리고 마지막 셀 글자 「모」가 pending');
+  assert.deepEqual(M('몯', true).marks.slice(0, 2), [P, T], '「몯」 — 본문 「모」와 달라도 조합 중이면 pending');
+  assert.deepEqual(M('몯', false).marks.slice(0, 2), [B, T], '조합이 끝났으면 bad');
+  assert.deepEqual(M('모드', true).marks.slice(0, 2), [O, P]);
+  // 천지인 자판은 「모ㅅ」처럼 앞 음절까지 조합 칸에 둔다 — 「못」이 될 「모」를 빨갛게 칠하지 않는다
+  assert.deepEqual(M('모ㅅ', true, '못 박혀').marks, [P, S, T, T]);
+  assert.deepEqual(M('모ㅅ', false, '못 박혀').marks, [B, S, T, T]);
+  // 끝까지 맞게 쳤는데 마지막 글자가 아직 조합 중 — done 은 거짓 · composing=false 로 다시 보면 참(화면의 「띄어쓰기 한 번」 안내에 쓴다)
+  assert.deepEqual(M('모든 성경은, 하나님의', true), { marks: [O, O, S, O, O, O, S, S, O, O, O, P, S], done: false });
+  assert.equal(M('모든 성경은, 하나님의', false).done, true);
+});
+
+test('⑫ rlMarks — 틀린 글자 한 곳은 그 자리만 bad · 넘치면(본문보다 길면) done 이 거짓', () => {
+  const wrong = M('모든 성경는 하나님의');
+  assert.deepEqual(wrong, { marks: [O, O, S, O, O, B, S, S, O, O, O, O, S], done: false });
+  const over = M('모든 성경은 하나님의 말씀');
+  assert.deepEqual(over, { marks: [O, O, S, O, O, O, S, S, O, O, O, O, S], done: false }, '넘친 글자는 그릴 자리가 없고 done 이 아니다');
+  assert.equal(M('모든 성경은 하나님의 말씀', true).done, false);
+});
+
+test('⑬ rlMarks(…, false).done 은 서버 relayMatch 와 같다 — 화면의 ✓ 와 서버의 받음이 갈리지 않는다', () => {
+  const c = rl(), S_ = srv();
+  const pairs = [[BODY, BODY], ['모든성경은하나님의', BODY], ['모든 성경는 하나님의', BODY], ['모든 성경은 하나님의 말씀', BODY], ['', BODY],
+    [BODY.normalize('NFD'), BODY], ['모든 성경은', BODY], ['JESUS 2 말씀', 'Jesus 2 말씀'], ['  모든   성경은 ,,, 하나님의 ...  ', BODY], ['ㅁ모든성경은하나님의ㅇ', BODY]];
+  for (const [typed, body] of pairs) assert.equal(c.rlMarks(typed, body, false).done, S_.relayMatch(typed, body), JSON.stringify([typed, body]));
+});
+
+test('⑭ rlRef · rlCodeShow — 「빌 3:12」 · 「K7MP-3QXA」(서버 relayCodeShow 와 같다)', () => {
+  const c = rl(), S_ = srv();
+  assert.equal(c.rlRef('빌', 3, 12), '빌 3:12');
+  assert.equal(c.rlRef('요일', 1, 9), '요일 1:9');
+  assert.equal(c.rlCodeShow('K7MP3QXA'), 'K7MP-3QXA');
+  assert.equal(c.rlCodeShow('k7mp-3qxa'), 'K7MP-3QXA', '이미 나눈 것 · 소문자도');
+  assert.equal(c.rlCodeShow('K7MP3QXA'), S_.relayCodeShow('K7MP3QXA'));
+  assert.equal(c.rlCodeShow(''), '');
+  assert.equal(c.rlCodeShow(null), '');
+});
+
+test('⑮ rlBatonText — 오늘 · 어제 · 그 전(날짜) · 아직 없음(KST 날로 가른다)', () => {
+  const c = rl();
+  const Bt = (at) => ({ name: '김세웅', ch: 3, vs: 12, at });
+  const now = Date.parse('2026-12-02T14:00:00Z');   // KST 12/2 23:00
+  assert.equal(c.rlBatonText(Bt('2026-12-02T01:00:00Z'), now), '오늘 바통: 김세웅님이 3:12까지');
+  assert.equal(c.rlBatonText(Bt('2026-12-01T15:00:00Z'), now), '오늘 바통: 김세웅님이 3:12까지', 'KST 12/2 00:00 — 오늘');
+  assert.equal(c.rlBatonText(Bt('2026-12-01T14:59:00Z'), now), '어제 바통: 김세웅님이 3:12까지', 'KST 12/1 23:59 — 어제');
+  assert.equal(c.rlBatonText(Bt('2026-11-27T16:00:00Z'), now), '마지막 바통: 김세웅님이 3:12까지 (11/28)');
+  assert.equal(c.rlBatonText(Bt('이상한 값'), now), '마지막 바통: 김세웅님이 3:12까지', '시각을 못 읽으면 날짜 없이');
+  assert.equal(c.rlBatonText(null, now), '아직 아무도 안 썼어요. 첫 바통을 잡아 주세요.');
+  assert.equal(c.rlBatonText({ name: '' }, now), '아직 아무도 안 썼어요. 첫 바통을 잡아 주세요.', '자리(ch)가 없으면 아직 아무도');
+  assert.equal(c.rlBatonText({ name: null, ch: 3, vs: 12, at: '2026-12-02T01:00:00Z' }, now), '오늘 바통: 함께했던 분이 3:12까지', '쓴 분이 나갔거나 계정을 지움 — 이름 없이');
+  assert.equal(c.rlBatonText(Bt(new Date().toISOString())), '오늘 바통: 김세웅님이 3:12까지', 'now 를 안 주면 지금');
+});
+
+test('⑯ rlEtaText — 「5명이 하루 5절이면 약 N일」 · 올림 · 사람 · 절 0 은 1로 · 절 수 0 은 빈 글', () => {
+  const c = rl();
+  assert.equal(c.rlEtaText(104, 5, 5), '5명이 하루 5절이면 약 5일');    // 104/25 = 4.16 → 5
+  assert.equal(c.rlEtaText(104, 0, 3), '1명이 하루 3절이면 약 35일');   // 사람 0 → 1 · 104/3 = 34.7 → 35
+  assert.equal(c.rlEtaText(100, 5, 5), '5명이 하루 5절이면 약 4일');    // 나눠떨어지면 그대로
+  assert.equal(c.rlEtaText(10, 5, 5), '5명이 하루 5절이면 약 1일');
+  assert.equal(c.rlEtaText(678, 1, 0), '1명이 하루 1절이면 약 678일');  // 하루 0 → 1
+  assert.equal(c.rlEtaText(0, 5, 5), '');
+  assert.equal(c.rlEtaText(null, 5, 5), '');
+});
+
+test('⑰ rlPct — 0~100 정수 · 1절이라도 썼으면 1 이상 · 다 쓰기 전에는 99 이하', () => {
+  const c = rl();
+  assert.deepEqual([[0, 104], [1, 104], [52, 104], [103, 104], [104, 104], [5, 0], [200, 104], [-3, 10], ['7', '10']].map(([w, t]) => c.rlPct(w, t)),
+    [0, 1, 50, 99, 100, 0, 100, 0, 70]);
+});
+
+test('⑱ rlErrMsg — 공통 오류 코드 모두 제 말(존댓말 · 「요.」로 끝) · 모르는 코드는 기본 말 · supaCall 의 Error 도 받는다', () => {
+  const c = rl(), DEF = '잠시 뒤 다시 해 주세요.';
+  assert.equal(ERR_CODES.length, 25);
+  for (const code of ERR_CODES) {
+    const m = c.rlErrMsg(code);
+    assert.ok(typeof m === 'string' && m && m !== DEF, code + ' — 기본 말이다');
+    assert.match(m, /요\.$/, code + ' — 「요.」로 끝나지 않는다');
+    assert.doesNotMatch(m, /undefined|NaN|null/, code);
+  }
+  assert.equal(c.rlErrMsg('limit-join'), '들어갈 수 있는 모임은 5개까지예요. 다른 모임을 나간 뒤 다시 해 주세요.');
+  assert.equal(c.rlErrMsg('no-user'), '계정을 찾지 못했어요. 로그아웃한 뒤 다시 로그인해 주세요.', 'no-user — 앱은 로그인한 뒤에만 부른다(기기에 담긴 계정을 서버가 못 찾았다)');
+  for (const x of ['x', '', null, undefined, 'constructor', '__proto__', 'toString']) assert.equal(c.rlErrMsg(x), DEF, String(x));
+  assert.equal(c.rlErrMsg(new Error('limit-join')), c.rlErrMsg('limit-join'), 'supaCall 이 던진 Error(e.message = 코드)');
+  assert.equal(c.rlErrMsg(new Error('HTTP 500')), DEF);
+});
+
+test('⑲ 상한 숫자 — RL_LIMITS 는 서버 RELAY_LIMITS 와 같고, 말에 그 숫자가 든다', () => {
+  const c = rl(), S_ = srv(), L = S_.RELAY_LIMITS;
+  assert.deepEqual(J(c.RL_LIMITS), J(L));
+  assert.ok(c.rlErrMsg('full').includes(L.members + '명'), 'full');
+  assert.ok(c.rlErrMsg('limit-own').includes(L.own + '개'), 'limit-own');
+  assert.ok(c.rlErrMsg('limit-join').includes(L.join + '개'), 'limit-join');
+  assert.ok(c.rlErrMsg('bad-name').includes(L.name + '자'), 'bad-name');
+  assert.ok(c.rlErrMsg('taken').includes(L.minutes + '분'), 'taken');
+  assert.ok(c.rlErrMsg('bad-code').includes(S_.RELAY_CODE_LEN + '자'), 'bad-code');
+});
+
+test('⑳ js/relay.js — 맨 위 이름은 모두 rl · RL_ · render/open…Relay…(전역 스크립트 — 겹치면 파일이 통째로 안 실린다)', () => {
+  const src = read('js', 'relay.js');
+  const names = (src.match(/^(?:async )?function [A-Za-z0-9_$]+|^(?:var|let|const|class) [A-Za-z0-9_$]+/gm) || []).map((x) => x.split(' ').pop());
+  assert.ok(names.includes('rlMarks') && names.includes('RL_LIMITS'), '이름을 못 읽었다 — 이 검사가 낡았다');
+  assert.deepEqual(names.filter((n) => !/^(rl[A-Z]\w*|RL_[A-Z0-9_]+|(render|open)Relay[A-Z]\w*)$/.test(n)), [], '머리글자가 다른 맨 위 이름');
+});
