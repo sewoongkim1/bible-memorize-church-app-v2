@@ -726,8 +726,31 @@ S_test('rlSend — 묶음 끝 뒤 rlPaint 를 불러도 같은 절을 또 보내
   c.rlW.verses = [c.rlW.verses[0]];
   c.rlSend(); await S_tick();
   S_ok.equal([c.rlW.wrote, n].join(), '1,1');
+  S_ok.equal(els['rl-say'].textContent, '', '묶음을 마친 화면에 「보내는 중…」이 남지 않는다');
   els['rl-in'].value = '모든 성경은'; c.rlPaint(); await S_tick();
   S_ok.equal(n, 1);
+});
+
+S_test('다시 보내기 — 다 맞을 때만 보낸다(동작)', async () => {
+  let n = 0, click = null;
+  const { c, els } = S_env({ relayWrite: () => { n++; return Promise.reject(new Error('Failed to fetch')); } });
+  els['rl-resend'] = { addEventListener: (ev, fn) => { click = fn; } };
+  c.rlSend(); await S_tick();
+  S_ok.equal(n, 1); S_ok.ok(click, '다시 보내기 단추');
+  els['rl-in'].value = '모든 성경'; click(); await S_tick();
+  S_ok.equal(n, 1, '다 안 맞으면 보내지 않는다');
+  els['rl-in'].value = '모든 성경은'; click(); await S_tick();
+  S_ok.equal(n, 2, '다 맞으면 한 번 보낸다');
+});
+
+S_test('조합 중 비우기 — 비우기를 미룬 동안 새 절 본문이 옛 글과 같아도 보내지 않는다', async () => {
+  let n = 0;
+  const { c, els } = S_env({ relayWrite: () => { n++; return Promise.resolve({ ok: true, finished: false }); } });
+  c.rlW.verses[1].text = '모든 성경은';
+  c.rlW.composing = true; c.rlW.sending = true;
+  c.rlW.i = 1; c.rlShowVerse();
+  c.rlW.sending = false; c.rlW.composing = false; c.rlPaint(); await S_tick();
+  S_ok.equal(n, 0, '미룬 동안 rlPaint 는 옛 글을 보내지 않는다');
 });
 
 S_test('조합 중 비우기 — 다음 절로 넘어갈 때 조합 중이면 compositionend 뒤에 비운다 · 보내는 동안 input 은 무시', async () => {

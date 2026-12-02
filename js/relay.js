@@ -629,7 +629,7 @@ var RL_ALL_TAKEN = '지금은 남은 절을 다른 분들이 맡아 쓰고 계�
 var RL_RECLAIM_NOTE = '맡은 절을 다시 받았어요. 이어서 써 주세요.';   // no-cell · no-run 뒤 새로 받은 화면에 — rlErrMsg 의 「모임 화면을 다시 열어 주세요」는 이미 넘어간 화면에 맞지 않는다
 var RL_SEND_LIMIT = 20000;   // supaCall 에는 시한이 없다 — 쓰기 답이 이만큼 안 오면 풀고 「다시 보내기」(같은 절을 다시 보내도 relay_write 는 내가 쓴 칸이면 ok)
 var RL_SLOW = '답이 늦어요. 친 글은 그대로 있어요.';
-var RL_TAKEN_NOTE = '앞 절은 맡은 시간(30분)이 지나 다른 분이 이어 쓰셨을 수 있어요. 새로 받은 절을 써 주세요.';
+var RL_TAKEN_NOTE = '앞 절은 맡은 시간(' + RL_LIMITS.minutes + '분)이 지나 다른 분이 이어 쓰셨을 수 있어요. 새로 받은 절을 써 주세요.';
 var RL_SENDING = '보내는 중…';
 var RL_CLAIMING = '새 절을 받는 중…';
 var RL_MISMATCH = '서버에서 확인해 보니 다른 곳이 있었어요. 이 절을 처음부터 다시 쳐 주세요.';
@@ -729,6 +729,7 @@ function rlSend() {
     if (!rlWrap()) { rlW = null; return; }   // 다른 화면으로 갔다
     if (st !== rlW || t0 !== rlTick) return;   // 다른 따라 치기 화면 · 시한이 지나 버린 답
     st.wrote++;
+    rlSay('');   // 「보내는 중…」을 지운다 — 묶음 끝 화면에 남지 않게
     if (r && r.finished) { logFeature('relay', 4); logFeature('relay', 5); rlGoDone(u, st.gid, st.runId); return; }   // 마지막 절을 이분이 썼다 — 바로 축하
     rlFlash(function () {
       if (st !== rlW) return;
