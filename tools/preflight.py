@@ -175,6 +175,8 @@ PURE_TESTS += ["tests/sermon-agent.test.cjs"]
 PURE_TESTS += ["tests/med-look.test.cjs"]
 # 2027년 사역신청 현황(2026-11-30 · 문 ministryView2027 닫힌 채) — 서버 순수 규칙(허용 칸 · 상태 거름 · 문) · index.ts 배선 · 화면 순수 함수(js/ministry-view.js)
 PURE_TESTS += ["tests/ministry-view.test.cjs", "tests/ministry-view-front.test.cjs"]
+# ✍️ 릴레이 성경쓰기(2026-12-02 · 문 relayOpen 닫힌 채) — 서버 순수 규칙(문 세 값 · 모임 이름 · 초대 코드 · 따라 치기 견주기 · 같은 이름 꼬리표 · 역슬래시 없음)
+PURE_TESTS += ["tests/relay.test.cjs"]
 
 print("\n[3] 순수 함수 검사 (node --test)")
 for t in PURE_TESTS:
