@@ -403,5 +403,147 @@ test('⑥ 파일 꼴 — 역슬래시 없음 · import 없음 · 타입 없는 J
     assert.ok(!/(^|[^\w$.])db\./m.test(code), 'relay.ts 가 맨 이름 db 를 쓴다 — deps.db 로(api-split ⑤)');
   });
 
+  // ── ⑨ 처리 함수(쓰기 · 관리) — Task 6 ──
+  const BODY = '나의 하나님이 그리스도 예수 안에서 영광 가운데 그 풍성한 대로 너희 모든 쓸 것을 채우시리라';
+  // 쓰기 세상 — 모임 열림 · 멤버 · run(내 모임 것만) · 칸 4:19 · 본문. o 로 한 칸씩 바꾼다(null 은 없음)
+  function writeTables(o) {
+    const x = o || {};
+    return {
+      relay_groups: () => ({ data: x.group === undefined ? { id: GID, closed_at: null } : x.group, error: null }),
+      relay_members: () => ({ data: x.member === undefined ? { mid: 1 } : x.member, error: null }),
+      relay_runs: (q) => ({ data: x.run === undefined ? (eqv(q, 'group_id') === GID && eqv(q, 'id') === RUN ? { id: RUN, book: 'phil' } : null) : x.run, error: null }),
+      relay_cells: () => ({ data: x.cell === undefined ? { ch: 4, vs: 19 } : x.cell, error: null }),
+      bible_text: (q) => ({ data: x.text === undefined ? (eqv(q, 'book') === 'phil' && eqv(q, 'ch') === 4 && eqv(q, 'vs') === 19 ? { body: BODY } : null) : x.text, error: null }),
+    };
+  }
+
+  test('⑨ 열 액션 모두 처리 함수가 있다 · 모르는 이름은 DB 를 읽기 전에 bad-op', async () => {
+    for (const name of J(relay().RELAY_ACTION_NAMES)) {
+      const { r } = await run(name, { user_id: UID, group: GID }, { door: null });
+      assert.deepEqual(r, { ok: false, error: 'closed' }, name + ' — 문이 닫혔는데 closed 가 아니다(처리 함수가 없어 bad-op 로 떨어졌나)');
+    }
+    const u = await run('relayNope', { user_id: UID });
+    assert.deepEqual(u.r, { ok: false, error: 'bad-op' });
+    assert.equal(u.calls.length, 0);
+  });
+
+  test('⑨ relayClaim · relayWrite — 멤버가 아니면(나감 · 내보내짐 · 없는 모임) rpc 전에 not-member · 닫힌 모임은 closed-group', async () => {
+    for (const name of ['relayClaim', 'relayWrite']) {
+      const body = { user_id: UID, group: GID, runId: RUN, idx: 1, typed: BODY };
+      const a = await run(name, body, { tables: writeTables({ member: null }) });
+      assert.deepEqual(a.r, { ok: false, error: 'not-member' }, name);
+      assert.ok(!a.calls.some((c) => c.rpc), name + ' — 멤버가 아닌데 rpc 를 불렀다');
+      const m = a.calls.find((c) => c.table === 'relay_members');
+      assert.deepEqual(m.ops.filter((o) => o[0] !== 'select'), [['eq', 'group_id', GID], ['eq', 'user_id', UID], ['is', 'left_at', null], ['is', 'kicked_at', null]]);
+      assert.deepEqual((await run(name, body, { tables: writeTables({ group: null }) })).r, { ok: false, error: 'not-member' }, name + ' 없는 모임');
+      assert.deepEqual((await run(name, body, { tables: writeTables({ group: { id: GID, closed_at: '2026-12-01T00:00:00Z' } }) })).r, { ok: false, error: 'closed-group' }, name + ' 닫힌 모임');
+      const bad = await run(name, Object.assign({}, body, { group: 'x' }), { tables: writeTables() });
+      assert.deepEqual(bad.r, { ok: false, error: 'not-member' }, name + ' 모임 id 꼴');
+      assert.ok(!bad.calls.some((c) => c.table === 'relay_groups'), name + ' — 꼴이 틀린 id 로 표를 읽었다');
+    }
+  });
+
+  test('⑨ relayClaim — relay_claim(모임 · 나 · 3) · body 를 text 로 · idx 차례 · until 은 가장 늦은 시한 · 빈 결과면 finished', async () => {
+    const rows = [
+      { run_id: RUN, idx: 8, ch: 1, vs: 8, body: '셋째', claimed_until: '2026-12-02T01:30:00Z' },
+      { run_id: RUN, idx: 6, ch: 1, vs: 6, body: '첫째', claimed_until: '2026-12-02T01:29:00Z' },
+      { run_id: RUN, idx: 7, ch: 1, vs: 7, body: '둘째', claimed_until: '2026-12-02T01:31:00Z' },
+    ];
+    const { r } = await run('relayClaim', { user_id: UID, group: GID }, { tables: writeTables(), rpcs: { relay_claim: (a) => {
+      assert.deepEqual(J(a), { p_group: GID, p_user: UID, p_n: 3 });
+      return { data: rows, error: null };
+    } } });
+    assert.deepEqual(r, { ok: true, runId: RUN, until: '2026-12-02T01:31:00Z', verses: [
+      { idx: 6, ch: 1, vs: 6, text: '첫째' }, { idx: 7, ch: 1, vs: 7, text: '둘째' }, { idx: 8, ch: 1, vs: 8, text: '셋째' }] });
+    assert.deepEqual((await run('relayClaim', { user_id: UID, group: GID }, { tables: writeTables(), rpcs: { relay_claim: () => ({ data: [], error: null }) } })).r, { ok: false, error: 'finished' });
+    // 남은 칸을 모두 다른 분이 맡고 있다(진행 중인 run 은 있다) — finished 가 아니라 빈 verses
+    assert.deepEqual((await run('relayClaim', { user_id: UID, group: GID }, { tables: writeTables({ run: { id: RUN } }), rpcs: { relay_claim: () => ({ data: [], error: null }) } })).r, { ok: true, runId: RUN, until: '', verses: [] });
+    await assert.rejects(run('relayClaim', { user_id: UID, group: GID }, { tables: writeTables(), rpcs: { relay_claim: () => ({ data: null, error: { message: 'boom' } }) } }), (e) => String(e && e.message) === 'boom');   // DB 오류는 PostgrestError 꼴(Error 가 아닌 객체)로 던져진다
+  });
+
+  test('⑨ relayWrite — 서버가 본문과 견준다 · 띄어쓰기 · 문장부호는 안 본다 · 틀리거나 너무 길면 mismatch(relay_write 를 안 부른다) · typed 는 rpc 에 안 실린다', async () => {
+    const rpcs = { relay_write: () => ({ data: { ok: true, finished: false, written: 12, total: 104 }, error: null }) };
+    const base = { user_id: UID, group: GID, runId: RUN, idx: 5 };
+    const good = await run('relayWrite', Object.assign({}, base, { typed: BODY.split(' ').join('') + '.!' }), { tables: writeTables(), rpcs });
+    assert.deepEqual(good.r, { ok: true, finished: false, written: 12, total: 104 });
+    const w = good.calls.find((c) => c.rpc === 'relay_write');
+    assert.deepEqual(w.args, { p_group: GID, p_run: RUN, p_idx: 5, p_user: UID }, 'relay_write 인자 — typed 가 실렸거나 이름이 다르다');
+    assert.ok(!JSON.stringify(good.calls).includes('채우시리라'), '친 글이 DB 부름에 실렸다');
+    const runs = good.calls.find((c) => c.table === 'relay_runs');
+    assert.deepEqual(runs.ops.filter((o) => o[0] === 'eq'), [['eq', 'id', RUN], ['eq', 'group_id', GID]], 'run 을 모임과 함께 찾지 않는다(남의 모임 run 을 받아 준다)');
+    const cells = good.calls.find((c) => c.table === 'relay_cells');
+    assert.deepEqual(cells.ops.filter((o) => o[0] === 'eq'), [['eq', 'run_id', RUN], ['eq', 'idx', 5]]);
+    for (const typed of ['나의 하나님이', BODY + ' 아멘', '', 'x'.repeat(2001), 5]) {
+      const bad = await run('relayWrite', Object.assign({}, base, { typed }), { tables: writeTables(), rpcs });
+      assert.deepEqual(bad.r, { ok: false, error: 'mismatch' }, String(typed).slice(0, 20));
+      assert.ok(!bad.calls.some((c) => c.rpc), 'mismatch 인데 relay_write 를 불렀다');
+    }
+    const long = await run('relayWrite', Object.assign({}, base, { typed: 'x'.repeat(2001) }), { tables: writeTables(), rpcs });
+    assert.ok(!long.calls.some((c) => c.table === 'bible_text'), '너무 긴 글을 본문과 견주러 갔다');
+    assert.deepEqual((await run('relayWrite', Object.assign({}, base, { runId: 'x', typed: BODY }), { tables: writeTables(), rpcs })).r, { ok: false, error: 'no-run' });
+    assert.deepEqual((await run('relayWrite', Object.assign({}, base, { typed: BODY }), { tables: writeTables({ run: null }), rpcs })).r, { ok: false, error: 'no-run' });
+    for (const idx of [0, -1, 1.5, 'a', null, true]) {
+      assert.deepEqual((await run('relayWrite', Object.assign({}, base, { idx, typed: BODY }), { tables: writeTables(), rpcs })).r, { ok: false, error: 'no-cell' }, String(idx));
+    }
+    assert.equal((await run('relayWrite', Object.assign({}, base, { idx: '5', typed: BODY }), { tables: writeTables(), rpcs })).r.ok, true, '문자열 숫자 idx');
+    assert.deepEqual((await run('relayWrite', Object.assign({}, base, { typed: BODY }), { tables: writeTables({ cell: null }), rpcs })).r, { ok: false, error: 'no-cell' });
+    assert.deepEqual((await run('relayWrite', Object.assign({}, base, { typed: BODY }), { tables: writeTables({ text: null }), rpcs })).r, { ok: false, error: 'no-cell' });
+    for (const e of ['no-run', 'no-cell', 'taken', 'finished']) {
+      assert.deepEqual((await run('relayWrite', Object.assign({}, base, { typed: BODY }), { tables: writeTables(), rpcs: { relay_write: () => ({ data: { ok: false, error: e }, error: null }) } })).r, { ok: false, error: e });
+    }
+    const fin = await run('relayWrite', Object.assign({}, base, { typed: BODY }), { tables: writeTables(), rpcs: { relay_write: () => ({ data: { ok: true, finished: true, written: 104, total: 104 }, error: null }) } });
+    assert.deepEqual(fin.r, { ok: true, finished: true, written: 104, total: 104 });
+  });
+
+  test('⑨ relayNext — 책 꼴 검사 · relay_next 답 그대로 · raise relay-active 는 active · relay-no-text 는 book', async () => {
+    const ok = await run('relayNext', { user_id: UID, group: GID, book: 'jonah' }, { rpcs: { relay_next: (a) => {
+      assert.deepEqual(J(a), { p_group: GID, p_user: UID, p_book: 'jonah' });
+      return { data: { ok: true, run_id: RUN }, error: null };
+    } } });
+    assert.deepEqual(ok.r, { ok: true, runId: RUN });
+    assert.equal((await run('relayNext', { user_id: UID, group: GID, book: '1john' }, { rpcs: { relay_next: () => ({ data: { ok: true, run_id: RUN }, error: null }) } })).r.ok, true);
+    for (const book of ['', 'Jonah', 'jo nah', 'x'.repeat(21), null]) {
+      assert.deepEqual((await run('relayNext', { user_id: UID, group: GID, book })).r, { ok: false, error: 'book' }, String(book));
+    }
+    assert.deepEqual((await run('relayNext', { user_id: UID, group: 'x', book: 'jonah' })).r, { ok: false, error: 'not-member' });
+    for (const e of ['not-member', 'active', 'book']) {
+      assert.deepEqual((await run('relayNext', { user_id: UID, group: GID, book: 'jonah' }, { rpcs: { relay_next: () => ({ data: { ok: false, error: e }, error: null }) } })).r, { ok: false, error: e });
+    }
+    assert.deepEqual((await run('relayNext', { user_id: UID, group: GID, book: 'jonah' }, { rpcs: { relay_next: () => ({ data: null, error: { message: 'relay-active' } }) } })).r, { ok: false, error: 'active' });
+    assert.deepEqual((await run('relayNext', { user_id: UID, group: GID, book: 'jonah' }, { rpcs: { relay_next: () => ({ data: null, error: { message: 'relay-no-text' } }) } })).r, { ok: false, error: 'book' });
+    await assert.rejects(run('relayNext', { user_id: UID, group: GID, book: 'jonah' }, { rpcs: { relay_next: () => ({ data: null, error: { message: 'boom' } }) } }), (e) => String(e && e.message) === 'boom');   // DB 오류는 PostgrestError 꼴(Error 가 아닌 객체)로 던져진다
+  });
+
+  test('⑨ relayManage — op 넷 · rename 은 relayName · kick 은 mid 숫자 · recode 는 새 코드(code-taken 이면 다시) · 모임지기 검사는 SQL', async () => {
+    const seen = [];
+    const rp = (res) => ({ relay_manage: (a, n) => { seen.push(J(a)); return typeof res === 'function' ? res(n) : res; } });
+    const OK = { data: { ok: true }, error: null };
+    assert.deepEqual((await run('relayManage', { user_id: UID, group: GID, op: 'rename', name: ' 새  이름 ' }, { rpcs: rp(OK) })).r, { ok: true });
+    assert.deepEqual(seen.pop(), { p_group: GID, p_user: UID, p_op: 'rename', p_name: '새 이름', p_mid: null, p_code: null });
+    assert.deepEqual((await run('relayManage', { user_id: UID, group: GID, op: 'kick', mid: '7' }, { rpcs: rp(OK) })).r, { ok: true });
+    assert.deepEqual(seen.pop(), { p_group: GID, p_user: UID, p_op: 'kick', p_name: null, p_mid: 7, p_code: null });
+    assert.deepEqual((await run('relayManage', { user_id: UID, group: GID, op: 'close' }, { rpcs: rp(OK) })).r, { ok: true });
+    assert.deepEqual(seen.pop(), { p_group: GID, p_user: UID, p_op: 'close', p_name: null, p_mid: null, p_code: null });
+    seen.length = 0;
+    const rc = await run('relayManage', { user_id: UID, group: GID, op: 'recode' }, { rpcs: rp((n) => (n < 2 ? { data: { ok: false, error: 'code-taken' }, error: null } : OK)) });
+    assert.equal(seen.length, 2, '부딪힌 한 번 + 된 한 번');
+    assert.notEqual(seen[0].p_code, seen[1].p_code, '다시 할 때 같은 코드');
+    assert.equal(seen[1].p_code.length, 8);
+    assert.deepEqual(rc.r, { ok: true, code: relay().relayCodeShow(seen[1].p_code) });
+    seen.length = 0;
+    const many = await run('relayManage', { user_id: UID, group: GID, op: 'recode' }, { rpcs: rp({ data: { ok: false, error: 'code-taken' }, error: null }) });
+    assert.deepEqual(many.r, { ok: false, error: 'code-taken' });
+    assert.equal(seen.length, 4);
+    assert.deepEqual((await run('relayManage', { user_id: UID, group: GID, op: 'delete' })).r, { ok: false, error: 'bad-op' });
+    assert.deepEqual((await run('relayManage', { user_id: UID, group: GID, op: 'rename', name: '' })).r, { ok: false, error: 'bad-name' });
+    for (const mid of ['abc', 0, -3, 1.5, null, '']) {
+      assert.deepEqual((await run('relayManage', { user_id: UID, group: GID, op: 'kick', mid })).r, { ok: false, error: 'no-member' }, String(mid));
+    }
+    assert.deepEqual((await run('relayManage', { user_id: UID, group: 'x', op: 'close' })).r, { ok: false, error: 'not-owner' });
+    for (const e of ['not-owner', 'no-member', 'self']) {
+      assert.deepEqual((await run('relayManage', { user_id: UID, group: GID, op: 'kick', mid: 3 }, { rpcs: rp({ data: { ok: false, error: e }, error: null }) })).r, { ok: false, error: e });
+    }
+  });
+
   // ── ⑨ 자리 — Task 6 이 이 줄 바로 위에 더한다 ──
 }

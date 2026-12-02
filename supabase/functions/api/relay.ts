@@ -278,6 +278,124 @@ async function relayLeave(b, deps, f) {
   return err ? { ok: false, error: err } : { ok: true };
 }
 
-// 이름 → 처리 함수. ⚠️ RELAY_ACTION_NAMES 와 같은 열이어야 한다 — tests/relay.test.cjs ⑨ 가 맞댄다(Task 6 에서 넷을 더한다).
-const RELAY_HANDLERS = { relayHome, relayBooks, relayCreate, relayPeek, relayJoin, relayLeave };
+const RELAY_TYPED_MAX = 2000;   // 한 절을 친 글의 상한 — 가장 긴 절도 수백 자다. 넘으면 견주지 않고 mismatch
+const RELAY_OPS = ["rename", "kick", "recode", "close"];
+
+// 지금 이 모임의 멤버인가 — relayClaim · relayWrite 의 문지기(한 곳). "" 이면 멤버.
+//   ⚠️ 이 둘의 멤버 확인은 TS 가 한다: relay_claim 은 표를 돌려줘 오류 코드를 실을 자리가 없고 relay_write 의 오류 열에는 not-member 가 없다.
+//      relayLeave · relayNext · relayManage 는 SQL 함수가 not-member · not-owner 를 준다.
+async function relayMemberErr(deps, group, uid) {
+  if (!group) return "not-member";
+  const g = await deps.db.from("relay_groups").select("id,closed_at").eq("id", group).maybeSingle();
+  if (g.error) throw g.error;
+  if (!g.data) return "not-member";
+  if (g.data.closed_at) return "closed-group";
+  const m = await deps.db.from("relay_members").select("mid")
+    .eq("group_id", group).eq("user_id", uid).is("left_at", null).is("kicked_at", null).maybeSingle();
+  if (m.error) throw m.error;
+  return m.data ? "" : "not-member";
+}
+
+// 이어서 쓰기 — 다음 빈 3절(또는 시한 안에 이미 맡은 절)을 relay_claim 한 곳이 고른다. 화면은 절을 고르지 않는다
+async function relayClaim(b, deps, f) {
+  const group = deps.storeUid(b.group);
+  const me = await relayMemberErr(deps, group, f.uid);
+  if (me) return { ok: false, error: me };
+  const r = await deps.db.rpc("relay_claim", { p_group: group, p_user: f.uid, p_n: RELAY_LIMITS.claim });
+  if (r.error) throw r.error;
+  const rows = (Array.isArray(r.data) ? r.data : []).slice().sort((x, y) => Number(x.idx) - Number(y.idx));
+  if (!rows.length) {
+    // ⚠️ 빈 결과가 곧 완주는 아니다 — 남은 칸을 다른 분들이 모두 맡아 쓰는 중일 수 있다(30분 맡김).
+    //   진행 중인 run 이 있으면 ok + 빈 verses(화면 RL_ALL_TAKEN 「다른 분들이 맡아 쓰고 계세요」) · 없을 때만 finished.
+    const a = await deps.db.from("relay_runs").select("id").eq("group_id", group).is("finished_at", null).maybeSingle();
+    if (a.error) throw a.error;
+    if (a.data) return { ok: true, runId: a.data.id, until: "", verses: [] };
+    return { ok: false, error: "finished" };
+  }
+  let until = "";
+  for (const x of rows) {
+    const t = String(x.claimed_until || "");
+    if (t && (!until || Date.parse(t) > Date.parse(until))) until = t;
+  }
+  return {
+    ok: true, runId: rows[0].run_id, until,
+    verses: rows.map((x) => ({ idx: Number(x.idx), ch: Number(x.ch), vs: Number(x.vs), text: String(x.body || "") })),
+  };
+}
+
+// 한 절 쓰기 — 서버가 칸의 책 · 장 · 절로 본문을 찾아 relayMatch 로 견준 뒤에만 relay_write. typed 는 어디에도 남기지 않는다
+async function relayWrite(b, deps, f) {
+  const group = deps.storeUid(b.group);
+  const me = await relayMemberErr(deps, group, f.uid);
+  if (me) return { ok: false, error: me };
+  const runId = deps.storeUid(b.runId);
+  if (!runId) return { ok: false, error: "no-run" };
+  const idx = typeof b.idx === "number" || typeof b.idx === "string" ? Number(b.idx) : NaN;
+  if (!Number.isInteger(idx) || idx < 1) return { ok: false, error: "no-cell" };
+  const typed = typeof b.typed === "string" ? b.typed : "";
+  if (!typed || typed.length > RELAY_TYPED_MAX) return { ok: false, error: "mismatch" };
+  const run = await deps.db.from("relay_runs").select("id,book").eq("id", runId).eq("group_id", group).maybeSingle();
+  if (run.error) throw run.error;
+  if (!run.data) return { ok: false, error: "no-run" };
+  const cell = await deps.db.from("relay_cells").select("ch,vs").eq("run_id", runId).eq("idx", idx).maybeSingle();
+  if (cell.error) throw cell.error;
+  if (!cell.data) return { ok: false, error: "no-cell" };
+  const text = await deps.db.from("bible_text").select("body")
+    .eq("book", run.data.book).eq("ch", cell.data.ch).eq("vs", cell.data.vs).maybeSingle();
+  if (text.error) throw text.error;
+  if (!text.data) return { ok: false, error: "no-cell" };
+  if (!relayMatch(typed, String(text.data.body || ""))) return { ok: false, error: "mismatch" };
+  const r = await deps.db.rpc("relay_write", { p_group: group, p_run: runId, p_idx: idx, p_user: f.uid });
+  if (r.error) throw r.error;
+  const err = relayRpcErr(r.data);
+  if (err) return { ok: false, error: err };
+  return { ok: true, finished: r.data.finished === true, written: Number(r.data.written) || 0, total: Number(r.data.total) || 0 };
+}
+
+// 완주한 모임이 다음 책을 시작 — 멤버 확인 · 진행 중 확인은 relay_next 가 한다
+async function relayNext(b, deps, f) {
+  const group = deps.storeUid(b.group);
+  if (!group) return { ok: false, error: "not-member" };
+  const book = relayBookArg(b.book);
+  if (!book) return { ok: false, error: "book" };
+  const r = await deps.db.rpc("relay_next", { p_group: group, p_user: f.uid, p_book: book });
+  if (r.error) {
+    const k = relayRaised(r.error);
+    if (k) return { ok: false, error: k };
+    throw r.error;
+  }
+  const err = relayRpcErr(r.data);
+  return err ? { ok: false, error: err } : { ok: true, runId: r.data.run_id };
+}
+
+// 모임지기 — rename(이름) · kick(멤버 번호 mid) · recode(새 초대 코드 — 옛 링크가 막힌다) · close. 모임지기인지는 relay_manage 가 본다
+async function relayManage(b, deps, f) {
+  const group = deps.storeUid(b.group);
+  if (!group) return { ok: false, error: "not-owner" };
+  const op = String(b.op == null ? "" : b.op);
+  if (RELAY_OPS.indexOf(op) < 0) return { ok: false, error: "bad-op" };
+  let name = null;
+  let mid = null;
+  if (op === "rename") {
+    name = relayName(typeof b.name === "string" ? b.name : "");
+    if (!name) return { ok: false, error: "bad-name" };
+  }
+  if (op === "kick") {
+    mid = typeof b.mid === "number" || typeof b.mid === "string" ? Number(b.mid) : NaN;
+    if (!Number.isSafeInteger(mid) || mid < 1) return { ok: false, error: "no-member" };
+  }
+  const tries = op === "recode" ? RELAY_CODE_TRIES : 1;
+  for (let i = 0; i < tries; i++) {
+    const code = op === "recode" ? relayNewCode() : null;
+    const r = await deps.db.rpc("relay_manage", { p_group: group, p_user: f.uid, p_op: op, p_name: name, p_mid: mid, p_code: code });
+    if (r.error) throw r.error;
+    const err = relayRpcErr(r.data);
+    if (!err) return op === "recode" ? { ok: true, code: relayCodeShow(code) } : { ok: true };
+    if (err !== "code-taken") return { ok: false, error: err };
+  }
+  return { ok: false, error: "code-taken" };
+}
+
+// 이름 → 처리 함수. ⚠️ RELAY_ACTION_NAMES 와 같은 열이어야 한다 — tests/relay.test.cjs ⑨ 가 맞댄다.
+const RELAY_HANDLERS = { relayHome, relayBooks, relayCreate, relayPeek, relayJoin, relayLeave, relayClaim, relayWrite, relayNext, relayManage };
 // ── 릴레이 성경쓰기 — 처리 함수 (끝) ──
