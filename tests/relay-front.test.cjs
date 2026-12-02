@@ -777,3 +777,24 @@ S_test('rlKakaoSend — 실패 말을 넘길 수 있다(기본은 「링크 복�
   S_ok.match(S_SCREEN, /rlKakaoSend\(\{[^]*?'rl-say', '카카오톡을 열지 못했어요\. 잠시 뒤 다시 눌러 주세요\.'\)/);
   S_ok.match(S_SCREEN, /function rlKakaoSend\(tpl, sayId, failMsg\)/);
 });
+
+S_test('style.css — ✍️ 릴레이 구간 · 새 글자색마다 .dark 짝 · 큰 글씨 · 말씀 글꼴', () => {
+  const CSS = S_read('style.css');
+  const a = CSS.indexOf('/* ── ✍️ 릴레이 성경쓰기 ── */');
+  S_ok.ok(a >= 0, '구간 머리가 없다');
+  const sec = CSS.slice(a);
+  for (const s of ['.rl-wrap', '.rl-card', '.rl-bar', '.rl-map', '.rl-ch', '.rl-mem', '.rl-ref', '.rl-body', '.rl-input',
+    '.rl-ok', '.rl-bad', '.rl-todo', '.rl-pending', '.rl-skip', '.rl-sheet', '.rl-donecard', '.rl-code']) S_ok.ok(sec.includes(s + ' '), s + ' 규칙이 없다');
+  // 글자색을 쓴 규칙마다 같은 선택자의 .dark 규칙이 있어야 한다(토큰 색은 어두운 모드에서 안 바뀐다 — CLAUDE.md 프론트 체크리스트)
+  const missing = [];
+  for (const [, sel, body] of sec.matchAll(/^([^{}@\n][^{}\n]*)\{([^}]*)\}/gm)) {
+    const s = sel.trim();
+    if (/^(\.dark|html|from|to)\b/.test(s)) continue;
+    if (!/(^|[;{\s])color:\s*(#|rgba?\(|var\(--(navy|gold|green|error|white)\))/.test(body)) continue;
+    for (const one of s.split(',').map((x) => x.trim())) if (!sec.includes('.dark ' + one)) missing.push(one);
+  }
+  S_ok.deepEqual(missing, [], '.dark 짝이 없는 글자색');
+  for (const s of ['html[data-fs="lg"] .rl-body', 'html[data-fs="xl"] .rl-body', 'html[data-fs="xl"] .rl-input',
+    'html[data-wf="gb"] .rl-body', 'html[data-wf="mj"] .rl-input', 'html:not([data-wf="gb"]):not([data-wf="mj"]) .rl-body']) S_ok.ok(sec.includes(s), s);
+  S_ok.ok(!sec.includes('test-ref-sticky'));
+});

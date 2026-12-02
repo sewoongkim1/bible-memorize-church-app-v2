@@ -198,6 +198,36 @@ def clk(sel):
             % (json.dumps(sel), json.dumps(sel)))
 
 
+# ✍️ 릴레이 성경쓰기(2026-12) — 필요할 때 받는다(js/relay.js · LAZY_JS.relay). 화면 함수가 api.relay* 를 부르므로
+#   지어낸 자료를 돌려주는 함수로 바꿔 끼운 뒤 화면 함수를 바로 부른다 — 개발 DB 의 표 · 문(relayOpen)과 상관없이 찍힌다.
+#   이름 · 본문은 모두 지어낸 것(⚠️ 개역개정 본문을 저장소에 싣지 않는다 — 공개 저장소). 바꿔 끼운 api 는 그 조건(run)이 끝날 때까지 남는다(뒤 단계는 api.relay* 를 안 쓴다).
+#   완주(r-0)는 「본 것」으로 표시해 둔다 — 안 하면 55 가 모임 카드 대신 완주 카드를 먼저 띄운다(끝난 지 14일 안 · 안 본 완주).
+_RELAY_G = dict(
+    id="g-1", name="사랑방 모임", code="K7MP-3QXA", owner=True, created_at="2026-12-01T01:00:00+00:00",
+    run=dict(id="r-1", book="phil", title="빌립보서", short="빌", total=104, written=62, started_at="2026-12-01T01:00:00+00:00",
+             chapters=[dict(ch=1, total=30, written=30), dict(ch=2, total=30, written=24), dict(ch=3, total=21, written=8), dict(ch=4, total=23, written=0)],
+             baton=dict(name="가상하나", ch=3, vs=8, at="2026-12-02T03:00:00+00:00")),
+    finished=[dict(run_id="r-0", book="jonah", title="요나", started_at="2026-11-20T01:00:00+00:00", finished_at="2026-11-28T09:00:00+00:00", total=48)],
+    members=[dict(mid=1, name="화면점검", label="화면점검", count=20, today=True, me=True),
+             dict(mid=2, name="가상하나", label="가상하나", count=30, today=True, me=False),
+             dict(mid=3, name="가상둘", label="가상둘(화평)", count=12, today=False, me=False),
+             dict(mid=4, name="가상둘", label="가상둘(중등부)", count=0, today=False, me=False)])
+_RELAY_CLAIM = dict(ok=True, runId="r-1", until="2026-12-02T04:30:00+00:00", verses=[
+    dict(idx=63, ch=3, vs=9, text="이것은 화면 점검을 위해 지어낸 첫째 글입니다. 띄어쓰기와 문장부호는 보지 않아요."),
+    dict(idx=64, ch=3, vs=10, text="둘째 글도 지어낸 것이에요, 맞는 글자는 진하게 보여요!"),
+    dict(idx=65, ch=3, vs=11, text="셋째 글까지 마치면 바통이 다음 분께 넘어가요.")])
+_RELAY_LOAD = ("if (typeof LAZY_JS !== 'object' || !LAZY_JS.relay) throw new Error('NOBTN LAZY_JS.relay'); await loadLazyJs('relay'); "
+               "var _dm=document.getElementById('daily-message'); if(_dm) _dm.remove(); "
+               "var _G=" + json.dumps(_RELAY_G, ensure_ascii=False) + "; "
+               "api.relayHome=function(){ return Promise.resolve({ok:true, groups:[JSON.parse(JSON.stringify(_G))]}); }; "
+               "api.relayClaim=function(){ return Promise.resolve(" + json.dumps(_RELAY_CLAIM, ensure_ascii=False) + "); }; "
+               "api.relayWrite=function(){ return Promise.resolve({ok:true, finished:false, written:63, total:104}); }; "
+               "try{ localStorage.setItem('relay-seen:r-0','1'); }catch(e){} ")
+# 따라 치기 — 첫 절을 앞부분만 치고 마지막 글자를 틀리게(맞음 · 틀림 · 남음 세 색이 한 장에 보이게)
+_RELAY_TYPE = ("var t=document.querySelector('.rl-input'); if(!t) throw new Error('NOBTN .rl-input'); "
+               "t.value=" + json.dumps("이것은 화면 점검을 위해 지어난", ensure_ascii=False) + "; t.dispatchEvent(new Event('input'));")
+
+
 # (이름, [동작 JS…]) — 각 단계는 첫 화면에서 새로 시작한다(HOME). "NOHOME" 이면 바로 앞 화면에 이어 간다.
 STEPS = [
     ("01-summary", []),
@@ -290,6 +320,11 @@ STEPS = [
     ("52-navi-chapter", [_NAVI_LOAD + "if (typeof renderNaviChapter === 'function') renderNaviChapter('A');"]),
     ("53-navi-stage1", [_NAVI_LOAD + (_NAVI_PICK % "'A'") + "renderNaviTest(_nv[1], 1);"]),
     ("54-navi-stage3", [_NAVI_LOAD + (_NAVI_PICK % "'C'") + "renderNaviTest(_nv[_nv.length-1], 3);"]),
+    # ✍️ 릴레이 성경쓰기(2026-12) — 첫 화면(모임 카드) · 모임 자세히(장 지도 · 들어온 차례) · 따라 치기(맞음 · 틀림 · 남음) · 완주 카드
+    ("55-relay-home", [_RELAY_LOAD + "renderRelayHome();"]),
+    ("56-relay-group", [_RELAY_LOAD + "renderRelayGroup('g-1');"]),
+    ("57-relay-write", [_RELAY_LOAD + "renderRelayWrite('g-1');", _RELAY_TYPE]),
+    ("58-relay-done", [_RELAY_LOAD + "renderRelayDone(_G, _G.finished[0]);"]),
     ("P1-privacy-page", ["GOTO privacy/"]),
     ("P2-quiz-page", ["GOTO quiz/"]),
     ("P3-guide-page", ["GOTO guide/"]),
