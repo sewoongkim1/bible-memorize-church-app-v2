@@ -6,6 +6,7 @@
 //   ⚠️ 맨 위 이름은 모두 rl · RL_ · render/open…Relay… 로 시작한다 — 전역 스크립트라 app.js · 다른 js 와 이름이 겹치면(특히 const) 이 파일이 통째로 안 실린다
 //      (tests/relay-front.test.cjs ⑳ · tests/lazy-load.test.cjs 이름 겹침).
 //   ⚠️ supaCall(js/api.js)은 { ok:false, error } 를 Error(코드)로 던진다 — 화면은 .catch(function (e) { … rlErrMsg(e) … }) 로 받는다(rlErrMsg 는 Error 도 받는다).
+//   ⚠️ 붙여 넣기는 막는다(친구 2026-12-02) — 자판의 클립보드 추천처럼 이벤트 없이 들어오는 길까지 막지는 못한다.
 //   ⚠️ 위 구절 띠에 .test-ref-sticky 를 쓰지 않는다(아이폰 앱이 그 띠를 읽는다) — .rl-ref 를 쓴다.
 
 // ── 릴레이 성경쓰기 순수 함수 (여기부터) ──
@@ -219,6 +220,7 @@ function rlBooksHtml(books, sel, people) {   // 책 고르기 줄 — 책 이름
 
 // ── 화면 뼈대 ──
 function rlOn(id, fn) { var b = document.getElementById(id); if (b) b.addEventListener('click', function (e) { fn(e); }); }
+var RL_NO_PASTE = '붙여 넣기는 쓸 수 없어요. 본문을 보며 직접 따라 쳐 주세요.';
 function rlSay(msg, id) { var s = document.getElementById(id || 'rl-say'); if (s) s.textContent = msg || ''; }
 function rlWrap() { return document.querySelector('.rl-wrap'); }
 // noFab = 따라 치기 — 「첫 화면으로」 대신 위 「‹ 모임」(자판이 올라오면 아래 고정 단추가 입력칸을 가린다 · 암송 화면 위 줄과 같은 꼴)
@@ -685,6 +687,10 @@ function rlDrawWrite() {
   ta.addEventListener('compositionstart', function () { if (rlW) rlW.composing = true; });
   ta.addEventListener('compositionend', function () { rlComposeEnd(); });   // 마지막 글자가 끝난 때 — 여기서 다시 칠해야 「끝까지 맞음」을 안다
   ta.addEventListener('input', function () { if (rlW && !rlW.sending) rlPaint(); });   // 보내는 동안 오는 글자는 칠하지도 보내지도 않는다(글자는 그대로)
+  var rlNoPaste = function (e) { if (!rlWrap()) return; e.preventDefault(); rlSay(RL_NO_PASTE); };   // 화면이 바뀐 뒤 늦은 이벤트는 아무것도 안 한다
+  ta.addEventListener('paste', rlNoPaste);
+  ta.addEventListener('drop', rlNoPaste);
+  ta.addEventListener('beforeinput', function (e) { if (e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop' || e.inputType === 'insertFromPasteAsQuotation') rlNoPaste(e); });
   ta.addEventListener('blur', function () { if (rlW && rlW.composing) rlComposeEnd(); });   // 조합 끝 신호를 안 주는 자판 대비
   rlOn('rl-back', function () { var gid = rlW ? rlW.gid : rlState.cur; renderRelayGroup(gid); });
   rlShowVerse();

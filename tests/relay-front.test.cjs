@@ -809,3 +809,36 @@ S_test('style.css — 따라 칠 본문(.rl-todo · .rl-skip) 글자색 대비 4
   S_ok.ok(ratio(light, '#ffffff') >= 4.5, 'light ' + ratio(light, '#ffffff'));
   S_ok.ok(ratio(dark, '#1b2233') >= 4.5, 'dark ' + ratio(dark, '#1b2233'));
 });
+
+S_test('따라 치기 — 붙여 넣기 · 끌어 놓기는 막는다(paste · drop · beforeinput) · 보통 글자는 막지 않는다', () => {
+  const c = S_load(), L = {};
+  const els = { 'rl-in': { value: '모든', addEventListener: (n, f) => { L[n] = f; }, focus() {} }, 'rl-body': { innerHTML: '' }, 'rl-hint': { textContent: '' }, 'rl-say': { textContent: '', innerHTML: '' }, 'rl-ref': { textContent: '' }, 'rl-step': { textContent: '' } };
+  const wrap = { innerHTML: '' };
+  let wrapOn = true;
+  c.document = { getElementById: (id) => els[id] || null, querySelector: (s) => (s === '.rl-wrap' && wrapOn ? wrap : null) };
+  c.setTimeout = () => 1; c.clearTimeout = () => {};
+  c.loadUser = () => ({ user_id: 'u1' }); c.logFeature = () => {};
+  let wrote = 0;
+  c.api = { relayWrite: () => { wrote++; return new Promise(() => {}); } };
+  c.rlW = { gid: 'g1', runId: 'r1', short: '빌', verses: [{ idx: 1, ch: 1, vs: 1, text: '모든 성경은' }], i: 0, composing: false, sending: false, wrote: 0 };
+  c.rlDrawWrite();
+  for (const n of ['paste', 'drop', 'beforeinput']) S_ok.equal(typeof L[n], 'function', n + ' 듣개');
+  const ev = (o) => { const e = Object.assign({ prevented: 0, preventDefault() { this.prevented++; } }, o); return e; };
+  for (const n of ['paste', 'drop']) {
+    els['rl-say'].textContent = ''; els['rl-in'].value = '모든';
+    const e = ev({}); L[n](e);
+    S_ok.equal(e.prevented, 1, n); S_ok.equal(els['rl-in'].value, '모든');
+    S_ok.equal(els['rl-say'].textContent, c.RL_NO_PASTE);
+  }
+  for (const t of ['insertFromPaste', 'insertFromDrop', 'insertFromPasteAsQuotation']) {
+    els['rl-say'].textContent = ''; const e = ev({ inputType: t }); L.beforeinput(e);
+    S_ok.equal(e.prevented, 1, t); S_ok.equal(els['rl-say'].textContent, c.RL_NO_PASTE);
+  }
+  for (const t of ['insertText', 'insertCompositionText']) {
+    els['rl-say'].textContent = ''; const e = ev({ inputType: t }); L.beforeinput(e);
+    S_ok.equal(e.prevented, 0, t); S_ok.equal(els['rl-say'].textContent, '');
+  }
+  S_ok.equal(wrote, 0, 'relayWrite 는 불리지 않는다');
+  wrapOn = false; els['rl-say'].textContent = ''; const late = ev({}); L.paste(late);
+  S_ok.equal(late.prevented, 0, '화면이 바뀐 뒤엔 아무것도 안 한다'); S_ok.equal(els['rl-say'].textContent, '');
+});
