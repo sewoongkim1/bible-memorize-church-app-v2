@@ -64,6 +64,8 @@
 --                                    ⚠️ 만 14세 미만 어린 부서(needsGuardian)는 앱 · 서버(featureLog) 둘 다 남기지 않는다.
 --                                    「누가」는 교회 어드민 📊 성경암송 통계 「📤 보내기 · 💬 게시판」 탭(api featureUsage) · 아래 ⑨.
 --                                    설계 docs/superpowers/specs/2026-11-06-share-board-usage-log-design.md
+--     relay                       = 1 열기 · 2 만들기 · 3 들어가기 · 4 쓰기(맡은 3절 묶음을 마칠 때) · 5 완주 — ✍️ 릴레이 성경쓰기(2026-12-02).
+--                                    앱(app.js #open-relay · js/relay.js)이 남긴다 — 서버 relay.ts 는 남기지 않는다. 「누가」(USAGE_FEATURES)에는 넣지 않는다.
 --     ranking-scope               = 숫자가 아니라 **깃발**이다 — 1=우리 교구 · 0=전체
 --                                    (app.js 의 logFeature("ranking-scope", v==="mine"?1:0))
 --     song("오늘의 찬양")           = 0 고정 — index.ts 의 logSongClick 이 FEATURES 를 거치지

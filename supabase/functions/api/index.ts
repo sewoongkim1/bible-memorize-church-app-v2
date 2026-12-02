@@ -14,6 +14,7 @@ import { getBlessings, blessingLog, getTodayBlessing, blessingUsage } from "./bl
 import { clientError } from "./client-errors.ts";   // 화면 오류 모으기(2026-10-12 · 문 errorLogOn · docs/notes/client-errors.md)
 import { sermonAgentStream } from "./sermon-agent.ts";   // 💬 내게 주시는 말씀 에이전트(2026-11-20 · 문 scAgent · NDJSON 흐름 · docs/superpowers/specs/2026-11-20-sermon-agent-design.md)
 import { VIEW_STATUSES, VIEW_YEAR, viewGate, viewRows, viewTeams } from "./ministry-view.ts";   // 📋 2027년 사역신청 현황(2026-11-30 · 문 ministryView2027 · docs/superpowers/plans/2026-11-30-ministry-2027-view.md)
+import { relayAction } from "./relay.ts";   // ✍️ 릴레이 성경쓰기(2026-12-02 · 문 relayOpen · 액션 열은 relay.ts RELAY_ACTION_NAMES · docs/superpowers/specs/2026-12-02-relay-bible-writing-design.md)
 import { widgetVerseBadge, queueVerseEmojiFill } from "./verse-emoji.ts";   // 이번주 말씀 위젯 머리말 「🐑 3일째」(2026-10-13)
 
 const VAPID_PUBLIC = Deno.env.get("VAPID_PUBLIC");
@@ -670,6 +671,20 @@ Deno.serve(async (req) => {
       case "pilsaCancel":    return json(await pilsaCancel(body));
       case "pilsaList":      return json(await pilsaList(body));
       case "pilsaSetStatus": return json(await pilsaSetStatus(body));
+
+      // ---- ✍️ 릴레이 성경쓰기(2026-12-02 · 문 relayOpen · 처리는 relay.ts relayAction 한 곳) ----
+      //   ⚠️ 한 줄에 case 하나 — tools/deploy-fn.py 는 줄 머리의 case 만 센다. 이 열은 RELAY_ACTION_NAMES 와 같게(tests/relay.test.cjs ⑧).
+      case "relayHome":
+      case "relayBooks":
+      case "relayCreate":
+      case "relayPeek":
+      case "relayJoin":
+      case "relayLeave":
+      case "relayClaim":
+      case "relayWrite":
+      case "relayNext":
+      case "relayManage":
+        return json(await relayAction(body.action, body, RELAY_DEPS));
 
       // ---- 사역신청 ----
       case "ministryCatalog":  return json(await ministryCatalog(body));
@@ -1939,6 +1954,7 @@ const FEATURES = new Set([
   "share-kakao",      // 📤 카카오톡을 엶(pshKakaoGo — sendDefault 가 예외 없이 끝남) — item = 3 (2026-11-06)
   "share-sheet",      // 📤 공유 창으로 넘김(navigator.share 가 resolve) — item = 종류 코드 (2026-11-06)
   "share-save",       // 📤 그림 내려받기 시작 · 글 · 주소 복사 끝 — item = 종류 코드 (2026-11-06)
+  "relay",            // ✍️ 릴레이 성경쓰기 — item 1 열기(첫 화면 단추) · 2 만들기 · 3 들어가기 · 4 쓰기(맡은 3절 묶음을 마칠 때) · 5 완주 (2026-12-02 · 앱 logFeature 가 남긴다 — relay.ts 는 안 남긴다 · 「누가」(USAGE_FEATURES)에는 넣지 않는다)
 ]);
 // 「누가」를 보는 다섯 값(2026-11-06 · 설계 docs/superpowers/specs/2026-11-06-share-board-usage-log-design.md) —
 //   만 14세 미만 어린 부서(needsGuardian)는 남기지 않는다: 앱 logFeature · 아래 featureLog · 읽기 featureUsage 세 겹.
@@ -3004,7 +3020,7 @@ async function login(b: any) {
 
 // ---------- app_config: 관리자가 배포 없이 편집하는 설정(키-값) ----------
 // 공개로 읽어도 되는 키만 화이트리스트로 허용(임의 키 노출 방지).
-const PUBLIC_CONFIG_KEYS = new Set(["heartMessages", "dailyMessage", "introSlides", "milestoneMessages", "passagesPublic", "psalmPublic", "songPublic", "event", "ministry", "eduOpen", "dutyOpen", "errorLogOn", "naviPublic", "cardSeasons", "scAgent", "ministryView2027"]);
+const PUBLIC_CONFIG_KEYS = new Set(["heartMessages", "dailyMessage", "introSlides", "milestoneMessages", "passagesPublic", "psalmPublic", "songPublic", "event", "ministry", "eduOpen", "dutyOpen", "errorLogOn", "naviPublic", "cardSeasons", "scAgent", "ministryView2027", "relayOpen"]);
 const STRICT_CONFIG_KEYS = new Set(["cardSeasons"]);   // 읽기 오류를 null 로 뭉개지 않는 키(getConfig) — 담당자 화면이 읽은 값 위에 덮어쓰는 키
 
 async function getConfig(b: any) {
@@ -4616,6 +4632,10 @@ const AGENT_DEPS = {
   db, embedVoyage, sermonQuestionKey, kstDayStartIso, ministryIsTester, readConfig: agentReadConfig, cors,
   chat: { maxChars: SERMON_CHAT_MAX_CHARS, perDay: SERMON_CHAT_PER_DAY, allPerDay: SERMON_CHAT_ALL_PER_DAY },
 };
+// ✍️ 릴레이 성경쓰기(relay.ts)에 넘기는 index.ts 의 도우미 — AGENT_DEPS 와 같은 꼴(영역 파일은 index.ts 를 들여오지 않는다 · 고리).
+//   db 는 _shared.ts import · storeUid · needsGuardian · ministryIsTester 는 function 선언(끌어올려진다)이라 이 자리에서 담아도 된다.
+//   ⚠️ 여기에 const 로 만든 도우미를 더하려면 그 선언이 이 줄보다 위에 있어야 한다(아니면 모듈을 읽는 순간 ReferenceError).
+const RELAY_DEPS = { db, storeUid, needsGuardian, ministryIsTester };
 
 // 하루 지난 주인 없는 사진 치우기 — 올릴 때마다 조금씩(열 장). 표가 없으면(SQL 전) 아무것도 안 한다.
 // ⚠️ **지우기 전에 글을 다시 찾아본다.** 어느 글이든 그 이름을 갖고 있으면 지우지 않고 kept 로 적는다 —

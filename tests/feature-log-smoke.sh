@@ -70,8 +70,9 @@ echo "■ 올바른 기록은 ok"
 #    2026-10-13 — edu·duty 가 빠져 있던 것을 채우고 navi(네비게이토)를 더했다.
 #    2026-11-06 — 보내기 · 게시판 다섯 값(board · share-*)을 더했다. 보내기 값의 item 은 종류 코드(1~9)라 3(이번 주 말씀)으로 보낸다 —
 #    0 으로 보내면 교회 어드민 탭에 「종류 0」으로 뜬다. 다섯 값은 어른 계정이면 어린 부서 거르기(skipped guardian…)에 안 걸려야 한다.
-for F in psalm meditation meditation-widget meditation-auto album album-play guide push ranking-scope event edu duty navi board share-open share-kakao share-sheet share-save; do
-  I=0; case "$F" in share-*) I=3 ;; esac
+#    2026-12-02 — relay(✍️ 릴레이 성경쓰기)를 더했다. item 은 1(열기)로 보낸다 — 0 은 뜻이 없는 값이다.
+for F in psalm meditation meditation-widget meditation-auto album album-play guide push ranking-scope event edu duty navi board share-open share-kakao share-sheet share-save relay; do
+  I=0; case "$F" in share-*) I=3 ;; relay) I=1 ;; esac
   U="$TEST_UID"
   #    운영에서는 다섯 값을 시험 계정 이름으로 남기지 않는다(교회 어드민 「📤 보내기 · 💬 게시판」 탭에 「계측시험」이 뜨지 않게 · 2026-11-06) —
   #    없는 계정(0 uuid)으로 보내 새 관문이 받는지만 본다: 다섯 값이 FEATURES 에 있으면 users 를 못 찾아 skipped "guardian-check" · 옛 판이면 skipped true.
