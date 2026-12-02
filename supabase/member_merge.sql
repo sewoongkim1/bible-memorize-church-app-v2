@@ -9,7 +9,7 @@
 --   2) 사용자 연관 표·칸을 만드는 SQL — users_consents.sql · board_blocks.sql · board_reports.sql ·
 --      sermon_answer_reports.sql (2026-10-01) · ios_push_tokens.sql · push_evening.sql (2026-09-15·23) ·
 --      교회 어드민 저장소 supabase/sql/008_ministry_history_requests.sql (2026-10-01 · 정정 신청) ·
---      edu.sql (2026-10-05 · 교육신청) · duty.sql (2026-10-06 · 봉사 당번).
+--      edu.sql (2026-10-05 · 교육신청) · duty.sql (2026-10-06 · 봉사 당번) · relay.sql (2026-12-02 · 릴레이 성경쓰기).
 --      ⚠️ 표가 **먼저** 있어야 아래 쓰기 연결 트리거가 그 표에 붙는다. 없는 표는 건너뛴다(to_regclass) —
 --      나중에 그 표를 만들면 이 파일을 **다시** 돌린다(교회 어드민이 008 표를 지웠다 다시 만들어도 마찬가지).
 --   3) 이 파일 전체
@@ -19,6 +19,7 @@
 --      supabase/tests/member_merge_edu.dev.sql               (교육신청 · 같은 강좌 충돌 · 취소 줄 정리와 납부·메모·출석 이어받기 · 출석 상태가 다르면 멈춤 ·
 --                                                             수료번호가 있는 취소 겹침 줄은 지우지 않고 멈춤 — 2026-10-05 3단계)
 --      supabase/tests/member_merge_duty.dev.sql              (봉사 당번 · 같은 자리의 두 줄은 한 줄로 · 앞날의 겹치는 자리는 멈춤 — 2026-10-06)
+--      supabase/tests/member_merge_relay.dev.sql             (릴레이 성경쓰기 · 같은 모임의 두 줄은 한 줄로 · 모임지기 · 맡은 칸 · 쓴 칸 — 2026-12-02)
 --      「통과」 줄이 나오거나 오류 없이 끝나야 한다.
 --   ⚠️ 새 사용자 연관 표를 만들면 ① 합치기 본체의 옮기기 ② 두 허용 목록(FK·user_id) ③ member_merge_counts
 --      ④ 쓰기 연결 트리거 — 넷을 함께 더하고 이 파일을 다시 돌린다. 빠뜨리면 그 기록이 있는 계정은
@@ -86,7 +87,7 @@ begin
     'board_posts','board_replies','board_reactions','event_entries','push_subscriptions',
     'pilsa_orders','ministry_orders','event_signups','daily_activity',
     'ios_push_tokens','ministry_history_requests','edu_enrollments','duty_signups',
-    'life_devices','life_pins','life_reset_requests','life_contacts'] loop
+    'life_devices','life_pins','life_reset_requests','life_contacts','relay_members'] loop
     if to_regclass('public.' || t) is not null then
       execute format('drop trigger if exists redirect_merged_member_write on public.%I', t);
       execute format('create trigger redirect_merged_member_write before insert or update on public.%I for each row execute function public.redirect_merged_member_write(''user_id'')', t);
@@ -109,6 +110,16 @@ begin
       execute format('create trigger redirect_merged_member_write before insert or update on public.%I for each row execute function public.redirect_merged_member_write(''reporter_id'')', t);
     end if;
   end loop;
+  -- ✍️ 릴레이 성경쓰기(2026-12-02) — 모임지기 칸(owner_id). 멤버 줄(relay_members)은 위 user_id 목록에 있다.
+  --   ⚠️ 절 칸(relay_cells)에는 달지 않는다 — 사용자 칸이 둘(claimed_by · written_by)이라 두 칸 트리거의
+  --   「옮긴 결과 두 칸이 같은 사람이면 줄을 버린다」(tg_nargs = 2 → return null)에 걸려, 맡은 분이 쓰는 평범한 쓰기가 말없이 사라진다.
+  --   칸은 relay_claim · relay_write 만 쓰고, 둘 다 api 입구(Deno.serve)가 남는 번호로 바꾼 p_user 로 「맡은 사람 = p_user」를 견주므로
+  --   합치는 순간 옛 번호로 온 쓰기는 taken 으로 끝난다(고아 줄이 생기지 않는다 — 다시 맡으면 된다).
+  if to_regclass('public.relay_groups') is not null then
+    drop trigger if exists redirect_merged_member_write on public.relay_groups;
+    create trigger redirect_merged_member_write before insert or update on public.relay_groups
+      for each row execute function public.redirect_merged_member_write('owner_id');
+  end if;
 end $$;
 
 create or replace function public.member_merge_counts(p_id uuid)
@@ -124,7 +135,7 @@ begin
   foreach t in array array['challenge_log','progress','reviews','passage_progress','board_posts',
     'board_replies','event_entries','pilsa_orders','ministry_orders','event_signups','push_subscriptions',
     'blessing_log','daily_activity','feature_log','ios_push_tokens','ministry_history_requests','edu_enrollments','duty_signups',
-    'life_pins','life_devices','life_reset_requests','life_contacts'] loop
+    'life_pins','life_devices','life_reset_requests','life_contacts','relay_members'] loop
     if to_regclass('public.' || t) is not null then
       execute format('select count(*) from public.%I where user_id::text=$1',t) into n using p_id::text;
       result := result || jsonb_build_object(t,n);
@@ -142,6 +153,15 @@ begin
   if to_regclass('public.sermon_answer_reports') is not null then
     select count(*) into n from public.sermon_answer_reports where reporter_id=p_id;
     result := result || jsonb_build_object('sermon_answer_reports',n);
+  end if;
+  -- ✍️ 릴레이(2026-12-02) — 모임지기인 모임 · 맡거나 쓴 칸(멤버 줄은 위 user_id 목록)
+  if to_regclass('public.relay_groups') is not null then
+    select count(*) into n from public.relay_groups where owner_id=p_id;
+    result := result || jsonb_build_object('relay_groups',n);
+  end if;
+  if to_regclass('public.relay_cells') is not null then
+    select count(*) into n from public.relay_cells where claimed_by=p_id or written_by=p_id;
+    result := result || jsonb_build_object('relay_cells',n);
   end if;
   return result;
 end;
@@ -253,7 +273,8 @@ begin
     if ref.tbl::text not in ('progress','challenge_log','reviews','passage_progress','blessing_log','feature_log',
       'push_subscriptions','board_posts','board_replies','event_signups',
       'board_blocks','board_reports','sermon_answer_reports',
-      'ios_push_tokens','ministry_history_requests','edu_enrollments','duty_signups') then
+      'ios_push_tokens','ministry_history_requests','edu_enrollments','duty_signups',
+      'relay_groups','relay_members','relay_cells') then
       execute format('select count(*) from %s where %I::text=$1',ref.tbl,ref.col) into n using s.id::text;
       if n>0 then return jsonb_build_object('ok',false,'error','merge-unsupported-records'); end if;
     end if;
@@ -267,7 +288,7 @@ begin
         'daily_activity','pilsa_orders','ministry_orders','event_signups','user_identity_aliases','user_profile_changes',
         'board_blocks','board_reports','sermon_answer_reports',
         'ios_push_tokens','ministry_history_requests','edu_enrollments','duty_signups',
-        'life_pins','life_devices','life_reset_requests','life_contacts')
+        'life_pins','life_devices','life_reset_requests','life_contacts','relay_members')
   loop
     execute format('select count(*) from public.%I where %I::text=$1',ref.tbl,ref.col) into n using s.id::text;
     if n>0 then return jsonb_build_object('ok',false,'error','merge-unsupported-records'); end if;
@@ -465,6 +486,32 @@ begin
     delete from public.duty_signups b using public.duty_signups a
       where a.slot_id=b.slot_id and a.user_id=s.id and b.user_id=t.id;
     update public.duty_signups set user_id=t.id where user_id=s.id;
+  end if;
+  -- ✍️ 릴레이 성경쓰기(2026-12-02) — 멤버 줄은 **모임·사람에 한 줄**(PK(group_id, user_id))이라 두 계정이 같은 모임에 줄을 가지면
+  --   남는 쪽(t) 줄 하나만 남긴다: 들어온 날은 이른 것(멤버 차례 · 모임지기 잇기 차례) · 둘 중 하나라도 활동 중이면 활동 중(left_at null) ·
+  --   내보냄(kicked_at)은 **둘 다** 내보내졌을 때만(한쪽 계정으로는 아직 그 모임에 있었다). 멤버 번호(mid)는 남는 쪽 것.
+  --   차례: 남는 줄 고치기 → 원본 겹친 줄 지우기 → 나머지 옮기기(거꾸로면 옮기는 순간 PK 23505 로 합치기가 멈춘다).
+  --   모임지기(owner_id) · 맡은 칸(claimed_by) · 쓴 칸(written_by)도 남는 번호로. 주인 옮기기는 아래 일반 반복에만 맡기지 않는다 —
+  --   멤버 줄은 FK 가 on delete cascade 라 건너뛰면 원본 사용자를 지울 때 **조용히** 함께 지워지고,
+  --   모임지기 · 칸은 on delete set null 이라 「쓴 분」이 비워진다(진행 막대는 그대로지만 그분 셈이 사라진다).
+  --   합친 뒤 한 분이 만든 열린 모임이 3개를 · 들어간 열린 모임이 5개를 넘을 수 있다 — 상한은 만들기 · 들어가기 때만 본다(그대로 둔다).
+  if to_regclass('public.relay_members') is not null then
+    update public.relay_members b set
+        joined_at = least(a.joined_at, b.joined_at),
+        left_at   = case when a.left_at is null or b.left_at is null then null else greatest(a.left_at, b.left_at) end,
+        kicked_at = case when a.kicked_at is not null and b.kicked_at is not null then greatest(a.kicked_at, b.kicked_at) else null end
+      from public.relay_members a
+      where a.group_id=b.group_id and a.user_id=s.id and b.user_id=t.id;
+    delete from public.relay_members a using public.relay_members b
+      where a.group_id=b.group_id and a.user_id=s.id and b.user_id=t.id;
+    update public.relay_members set user_id=t.id where user_id=s.id;
+  end if;
+  if to_regclass('public.relay_groups') is not null then
+    update public.relay_groups set owner_id=t.id where owner_id=s.id;
+  end if;
+  if to_regclass('public.relay_cells') is not null then
+    update public.relay_cells set claimed_by=t.id where claimed_by=s.id;
+    update public.relay_cells set written_by=t.id where written_by=s.id;
   end if;
   -- 로그/게시물/신청/구독은 행을 삭제하거나 다시 생성하지 않고 소유자만 옮긴다.
   for ref in select table_name,data_type from information_schema.columns where table_schema='public'

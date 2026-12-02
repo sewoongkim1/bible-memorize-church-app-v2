@@ -34,13 +34,7 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
 // 알고 있는 빈틈 — 합치기가 이 표의 원본 줄을 보면 멈춘다. 고치면 이 줄을 지운다(④가 알려 준다).
 //   2026-10-02 둘째 판에서 ios_push_tokens(아이폰 알림 기기 · 2026-09-15 부터 멈추던 것)를 옮기게 해 비웠다.
-const KNOWN_GAPS = {
-  // ✍️ 릴레이 성경쓰기(2026-12-02) — supabase/relay.sql(계획 Task 2)이 먼저 들어오고 합치기는 Task 4 에서 더한다.
-  //   그 사이 릴레이를 쓴 계정은 합치기가 merge-unsupported-records 로 멈춘다(문 relayOpen 이 닫혀 있어 쓴 계정이 없다). Task 4 가 이 셋을 지운다.
-  relay_groups: '릴레이 모임지기(owner_id) — 합치기는 계획 Task 4',
-  relay_members: '릴레이 멤버(user_id) — 합치기는 계획 Task 4',
-  relay_cells: '릴레이 맡은 칸 · 쓴 칸(claimed_by · written_by) — 합치기는 계획 Task 4',
-};
+const KNOWN_GAPS = {};
 
 // 이 저장소 밖(교회 어드민 supabase/sql)에서 만드는 표 — 같은 DB 라 합치기가 본다. 칸 모양은 그 파일에서 옮겨 적는다.
 const EXTERNAL_USER_TABLES = {
@@ -209,4 +203,34 @@ test('2026-10-02 둘째 판 — 아이폰 알림 기기 · 정정 신청 · 합�
   assert.doesNotMatch(merge, /to\s+(anon|authenticated)\b/i, 'member_merge.sql 이 anon·authenticated 에게 무엇을 열면 안 된다');
   for (const f of ['member_merge_counts(uuid)', 'admin_preview_member_merge(uuid,text,text)', 'admin_merge_members(uuid,uuid,text,text,text)'])
     assert.ok(merge.includes('revoke all on function public.' + f + ' from public,anon,authenticated'), f + ' 의 revoke 줄');
+});
+
+test('2026-12-02 릴레이 성경쓰기 — 같은 모임 두 줄 · 모임지기 · 맡은 칸 · 쓴 칸 · 허용 목록 · 기록 수 · 트리거', () => {
+  for (const t of ['relay_groups', 'relay_members', 'relay_cells']) {
+    assert.ok(tables[t], t + ' 를 supabase/*.sql 에서 못 찾았다(relay.sql)');
+    assert.ok(mentioned(t), t + ' 를 합치기 본체가 옮겨야 한다');
+    assert.ok(fkAllowed.has(t), t + ' 가 FK 허용 목록에 있어야 한다');
+    assert.match(body, new RegExp("if to_regclass\\('public\\." + t + "'\\) is not null then"), t + ' 는 표가 있을 때만(없는 DB 에서 건너뛴다)');
+  }
+  assert.ok(userIdAllowed.has('relay_members'), 'relay_members 가 user_id 허용 목록에 있어야 한다');
+  const at = body.indexOf("if to_regclass('public.relay_members')");
+  const blk = body.slice(at, body.indexOf('end if;', at));
+  assert.match(blk, /joined_at = least\(a\.joined_at, b\.joined_at\)/, '들어온 날은 이른 것');
+  assert.match(blk, /left_at\s+= case when a\.left_at is null or b\.left_at is null then null/, '한쪽이라도 활동 중이면 활동 중');
+  assert.match(blk, /kicked_at = case when a\.kicked_at is not null and b\.kicked_at is not null then/, '내보냄은 둘 다일 때만');
+  const fix = blk.indexOf('update public.relay_members b set');
+  const del = blk.indexOf('delete from public.relay_members a using public.relay_members b');
+  const mov = blk.indexOf('update public.relay_members set user_id=t.id where user_id=s.id;');
+  assert.ok(fix >= 0 && del > fix && mov > del, '남는 줄 고치기 → 원본 겹친 줄 지우기 → 나머지 옮기기(거꾸로면 PK 23505 로 멈춘다)');
+  assert.match(body, /update public\.relay_groups set owner_id=t\.id where owner_id=s\.id;/, '모임지기');
+  assert.match(body, /update public\.relay_cells set claimed_by=t\.id where claimed_by=s\.id;/, '맡은 칸');
+  assert.match(body, /update public\.relay_cells set written_by=t\.id where written_by=s\.id;/, '쓴 칸');
+  const counts = merge.slice(merge.indexOf('function public.member_merge_counts'), merge.indexOf('function public.admin_preview_member_merge'));
+  assert.match(counts, /'relay_members'/, '기록 수 — 멤버');
+  assert.match(counts, /from public\.relay_groups where owner_id=p_id/, '기록 수 — 모임지기');
+  assert.match(counts, /from public\.relay_cells where claimed_by=p_id or written_by=p_id/, '기록 수 — 칸');
+  const trig = merge.slice(merge.indexOf('create or replace function public.redirect_merged_member_write'), merge.indexOf('create or replace function public.member_merge_counts'));
+  assert.match(trig, /'relay_members'[^;]*?\] loop[\s\S]*?redirect_merged_member_write\(''user_id''\)/, '쓰기 연결 트리거 — relay_members(user_id)');
+  assert.match(trig, /create trigger redirect_merged_member_write before insert or update on public\.relay_groups\s+for each row execute function public\.redirect_merged_member_write\('owner_id'\);/, '쓰기 연결 트리거 — relay_groups(owner_id)');
+  assert.doesNotMatch(trig, /relay_cells/, 'relay_cells 에는 트리거를 달지 않는다 — 두 칸 트리거가 맡은 분의 쓰기를 「두 사람 사이 줄」로 보고 버린다');
 });

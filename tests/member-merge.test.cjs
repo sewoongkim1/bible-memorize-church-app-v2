@@ -77,7 +77,8 @@ before(async()=>{
  await db.exec(read('supabase/member_profile.sql'));
  // 2026-10-01 구글 출시 심사 전 — 실제 파일 그대로(칸·unique·CHECK 가 운영과 같게). 합치기 SQL 보다 먼저 있어야 쓰기 연결 트리거가 붙는다.
  // 2026-10-02 둘째 판 — 아이폰 알림 기기(실제 파일 둘) · 정정 신청(교회 어드민 008 사본).
- for(const f of ['users_consents','board_blocks','board_reports','sermon_answer_reports','ios_push_tokens','push_evening'])await db.exec(read(`supabase/${f}.sql`));
+ // 2026-12-02 릴레이 성경쓰기 — 실제 파일(모임 · 멤버 · 칸 · 함수 아홉). 합치기 SQL 보다 먼저(쓰기 연결 트리거가 relay_members · relay_groups 에 붙는다).
+ for(const f of ['users_consents','board_blocks','board_reports','sermon_answer_reports','ios_push_tokens','push_evening','relay'])await db.exec(read(`supabase/${f}.sql`));
  await db.exec('create table admin_members(id uuid primary key)');
  await db.exec(MHR_008);
  await db.exec(read('supabase/member_merge.sql'));
@@ -282,6 +283,60 @@ test('merge carries iPhone push devices and ministry history requests; stale two
   assert.equal(r3.ok,true,JSON.stringify(r3));
   assert.equal('ministry_history_requests' in r3.after_counts,false);assert.equal(r3.after_counts.ios_push_tokens,0);
  }finally{await db.exec('alter table mhr_away rename to ministry_history_requests')}
+});
+
+test('relay: same-group rows collapse into the surviving account; owner, claims and written cells follow (2026-12-02)',async()=>{
+ const s=await login(profile('릴레이이전')),t=await login(profile('릴레이현재')),o=await login(profile('릴레이모임지기'));
+ await query("insert into bible_text(book,ch,vs,body) values('ruth',1,1,'첫 절'),('ruth',1,2,'둘째 절'),('ruth',1,3,'셋째 절'),('ruth',1,4,'넷째 절') on conflict do nothing");
+ const make=async(u,code)=>(await query("select relay_create($1,'합치기 모임','ruth',$2) r",[u.id,code]))[0].r.group_id;
+ const join=async(code,u)=>(await query('select relay_join($1,$2) r',[code,u.id]))[0].r;
+ const mid=async(g,u)=>(await query('select mid from relay_members where group_id=$1 and user_id=$2',[g,u.id]))[0].mid;
+ // g1 — s 가 만들고(먼저 들어옴 · 모임지기) t 는 나중에 들어왔다 나갔다 · s 가 세 칸을 맡고 한 칸을 썼다
+ const g1=await make(s,'MRGRLYAA');
+ await query("update relay_members set joined_at=now()-interval '2 days' where group_id=$1 and user_id=$2",[g1,s.id]);
+ assert.equal((await join('MRGRLYAA',t)).ok,true);
+ const tMid=await mid(g1,t);
+ await query('select relay_leave($1,$2)',[g1,t.id]);
+ const claimed=await query('select idx from relay_claim($1,$2,3) order by idx',[g1,s.id]);
+ assert.deepEqual(claimed.map(r=>r.idx),[1,2,3]);
+ const run1=(await query('select id from relay_runs where group_id=$1',[g1]))[0].id;
+ assert.equal((await query('select relay_write($1,$2,1,$3) r',[g1,run1,s.id]))[0].r.ok,true);
+ const sJoined=(await query('select joined_at from relay_members where group_id=$1 and user_id=$2',[g1,s.id]))[0].joined_at;
+ // g2 — o 의 모임 · 두 계정 다 내보내졌다 · g3 — o 의 모임 · s 만
+ const g2=await make(o,'MRGRLYAB'),g3=await make(o,'MRGRLYAC');
+ await join('MRGRLYAB',s);await join('MRGRLYAB',t);await join('MRGRLYAC',s);
+ for(const u of [s,t])await query("select relay_manage($1,$2,'kick',null,$3,null)",[g2,o.id,await mid(g2,u)]);
+ const r=await merge(s,t);
+ assert.equal(r.ok,true,JSON.stringify(r));
+ assert.equal(r.before_counts.source.relay_members,3);
+ assert.equal(r.before_counts.source.relay_groups,1);
+ assert.equal(r.before_counts.source.relay_cells,3);
+ assert.equal(r.after_counts.relay_members,3);
+ assert.equal(r.after_counts.relay_groups,1);
+ assert.equal(r.after_counts.relay_cells,3);
+ const rows=async g=>await query('select user_id,mid,joined_at,left_at,kicked_at from relay_members where group_id=$1 and user_id in($2,$3)',[g,s.id,t.id]);
+ const [a]=await rows(g1);
+ assert.equal((await rows(g1)).length,1,'같은 모임의 두 줄은 한 줄로');
+ assert.equal(a.user_id,t.id);
+ assert.equal(Number(a.mid),Number(tMid),'멤버 번호는 남는 쪽 것');
+ assert.equal(a.joined_at.getTime(),sJoined.getTime(),'들어온 날은 이른 것');
+ assert.equal(a.left_at,null,'한쪽이라도 활동 중이면 활동 중');
+ assert.equal(a.kicked_at,null);
+ const [b]=await rows(g2);
+ assert.ok(b.kicked_at&&b.left_at,'둘 다 내보내졌으면 내보낸 채');
+ const [c]=await rows(g3);
+ assert.equal(c.user_id,t.id);
+ assert.equal(c.left_at,null);
+ assert.equal((await query('select owner_id from relay_groups where id=$1',[g1]))[0].owner_id,t.id,'모임지기');
+ const cells=await query('select idx,claimed_by,written_by from relay_cells where run_id=$1 order by idx',[run1]);
+ assert.equal(cells[0].written_by,t.id,'쓴 칸');
+ assert.deepEqual([cells[1].claimed_by,cells[2].claimed_by],[t.id,t.id],'맡은 칸');
+ assert.equal((await query('select count(*)::int n from relay_cells where claimed_by=$1 or written_by=$1',[s.id]))[0].n,0);
+ // 합친 뒤 첫 화면 — g1(모임지기) · g3 · 계정 번호는 실리지 않는다
+ const home=(await query('select relay_home($1) h',[t.id]))[0].h;
+ assert.deepEqual(home.groups.map(x=>x.id).sort(),[g1,g3].sort());
+ assert.equal(home.groups.find(x=>x.id===g1).owner,true);
+ for(const id of [s.id,t.id,o.id])assert.ok(!JSON.stringify(home).includes(id),'relay_home 에 계정 번호');
 });
 
 test('duplicate complex applications and unknown foreign keys block with no partial changes',async()=>{
