@@ -1270,10 +1270,10 @@ begin
   if r->>'error' is distinct from 'closed-group' then raise exception '⑧ 닫힌 모임: %', r; end if;
 
   -- ⑨ 모임지기 계정이 지워짐(owner_id → null) — 남은 분 가운데 먼저 들어온 분이 첫 화면에서 모임지기 · 관리하면 그분이 이어받는다
-  r := public.relay_create(u[31], '지기 없음', bk, tag || 'AAG');
+  r := public.relay_create(u[31], '지기 없음', bk, tag || 'AAK');
   if (r->>'ok')::boolean is not true then raise exception '⑨ 만들기: %', r; end if;
   g2 := (r->>'group_id')::uuid;
-  r := public.relay_join(tag || 'AAG', u[32]);
+  r := public.relay_join(tag || 'AAK', u[32]);
   if (r->>'ok')::boolean is not true then raise exception '⑨ 들어가기: %', r; end if;
   delete from public.users where id = u[31];
   if (select owner_id from public.relay_groups where id = g2) is not null then raise exception '⑨ owner_id 가 비어야 한다'; end if;
