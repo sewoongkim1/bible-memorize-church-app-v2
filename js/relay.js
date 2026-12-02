@@ -620,3 +620,213 @@ function rlDrawManage(u, g, note) {
       });
   });
 }
+
+// ── 따라 치기 (Task 11) — 맡은 세 절을 하나씩. 맞는 글자는 진하게 · 틀린 글자는 빨강 · 남은 글자는 흐리게 ──
+//   ⚠️ 조합 중인 마지막 글자는 빨갛게 칠하지 않는다(rlMarks 의 pending) — compositionstart/end 로 조합 중인지 안다.
+//   절을 고르는 것은 서버 한 곳(relay_claim · 30분)이다. 화면은 받은 절만 쓴다.
+var RL_ALL_TAKEN = '지금은 남은 절을 다른 분들이 맡아 쓰고 계세요. 잠시 뒤 다시 열어 주세요.';
+var RL_RECLAIM_NOTE = '맡은 절을 다시 받았어요. 이어서 써 주세요.';   // no-cell · no-run 뒤 새로 받은 화면에 — rlErrMsg 의 「모임 화면을 다시 열어 주세요」는 이미 넘어간 화면에 맞지 않는다
+var RL_SEND_LIMIT = 20000;   // supaCall 에는 시한이 없다 — 쓰기 답이 이만큼 안 오면 풀고 「다시 보내기」(같은 절을 다시 보내도 relay_write 는 내가 쓴 칸이면 ok)
+var RL_SLOW = '답이 늦어요. 친 글은 그대로 있어요.';
+function rlLock(on) { var ta = document.getElementById('rl-in'); if (ta) ta.readOnly = !!on; }   // 보내는 동안 칸을 잠근다 — 안드로이드에서 「✓」 동안 조합이 다시 끼어들지 않게
+function rlVerseHtml(text, marks) {   // 본문 글자마다 칸 하나 — 표시는 rlMarks 결과 그대로(ok · bad · todo · skip · pending)
+  return Array.from(String(text == null ? '' : text)).map(function (ch, i) {
+    return '<span class="rl-c rl-' + ((marks && marks[i]) || 'todo') + '">' + rlEsc(ch) + '</span>';
+  }).join('');
+}
+function renderRelayWrite(groupId) {
+  var u = loadUser(); if (!u) { renderEntryScreen(); return; }
+  var my = rlShell(u, true);
+  rlState.cur = groupId;
+  Promise.all([rlFetchHome(u), api.relayClaim(u.user_id || '', groupId)]).then(function (res) {
+    if (my !== rlTick) return;
+    var c = res[1] || {}, vs = c.verses || [];
+    var go = function () {
+      if (my !== rlTick || !rlWrap()) return;
+      var g = rlGroupById(groupId);
+      if (!g) { rlFail(rlErrMsg('not-member'), function () { renderRelayHome(); }); return; }
+      if (!vs.length) { rlFail(RL_ALL_TAKEN, function () { renderRelayGroup(groupId); }); return; }
+      rlW = { gid: groupId, runId: c.runId, short: g.run ? g.run.short : '', verses: vs, i: 0, composing: false, sending: false, wrote: 0 };
+      rlDrawWrite();
+    };
+    var g0 = rlGroupById(groupId);
+    if (g0 && g0.run && g0.run.id !== c.runId) rlFetchHome(u).then(go, go);   // 두 요청 사이에 다음 책이 시작됐다 — 책 줄머리(short)를 새로 받는다
+    else go();
+  }).catch(function (e) {
+    if (my !== rlTick) return;
+    if (rlCode(e) === 'finished') { rlGoDone(u, groupId, ''); return; }   // 그사이 책이 끝났다
+    rlFail(rlErrOf(e), function () { renderRelayGroup(groupId); });
+  });
+}
+function rlDrawWrite() {
+  var w = rlWrap(); if (!w || !rlW) return;
+  w.innerHTML = '<div class="rl-top rl-wtop"><span class="rl-ref" id="rl-ref"></span><span class="rl-step" id="rl-step"></span>' +
+    '<button class="back-btn" id="rl-back">‹ 모임</button></div>' +
+    '<div class="rl-wcard"><div class="rl-body" id="rl-body"></div><div class="rl-okmark" id="rl-ok" aria-hidden="true">✓</div></div>' +
+    '<textarea id="rl-in" class="rl-input" rows="3" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="위 말씀을 따라 쳐 주세요" placeholder="위 말씀을 따라 쳐 주세요"></textarea>' +
+    '<p class="rl-hint" id="rl-hint"></p>' +
+    '<p class="rl-say" id="rl-say" role="status"></p>' +
+    '<div id="rl-after"></div>';
+  var ta = document.getElementById('rl-in');
+  ta.addEventListener('compositionstart', function () { if (rlW) rlW.composing = true; });
+  ta.addEventListener('compositionend', function () { if (rlW) { rlW.composing = false; rlPaint(); } });   // 마지막 글자가 끝난 때 — 여기서 다시 칠해야 「끝까지 맞음」을 안다
+  ta.addEventListener('input', function () { rlPaint(); });
+  ta.addEventListener('blur', function () { if (rlW && rlW.composing) { rlW.composing = false; rlPaint(); } });   // 조합 끝 신호를 안 주는 자판 대비
+  rlOn('rl-back', function () { var gid = rlW ? rlW.gid : rlState.cur; renderRelayGroup(gid); });
+  rlShowVerse();
+}
+function rlShowVerse() {
+  if (!rlWrap()) { rlW = null; return; }   // 다른 화면으로 갔다 — 따라 치기 상태를 버린다
+  var st = rlW, v = st && st.verses[st.i];
+  if (!v) return;
+  document.getElementById('rl-ref').textContent = rlRef(st.short, v.ch, v.vs);
+  document.getElementById('rl-step').textContent = (st.i + 1) + '/' + st.verses.length;
+  var ta = document.getElementById('rl-in');
+  if (ta) { ta.value = ''; ta.readOnly = false; }   // 칸은 그대로 — 값만 비우고 잠금을 푼다(자판이 닫히지 않게)
+  rlSay('');
+  rlPaint();
+}
+function rlPaint() {
+  var st = rlW; if (!st) return;
+  var v = st.verses[st.i], ta = document.getElementById('rl-in'), body = document.getElementById('rl-body'), hint = document.getElementById('rl-hint');
+  if (!v || !ta || !body) return;
+  var m = rlMarks(ta.value, v.text, st.composing);
+  var full = rlMarks(ta.value, v.text, false);   // 조합을 끝냈다고 보고 — 다 맞았는지 · 넘쳤는지
+  var over = !full.done && full.marks.indexOf('ok') >= 0 && full.marks.indexOf('todo') < 0 && full.marks.indexOf('bad') < 0;   // 셀 글자는 다 맞는데 끝에 더 쳤다 — done 이 영영 안 서니 까닭을 보인다
+  body.innerHTML = rlVerseHtml(v.text, m.marks);
+  if (hint) hint.textContent = over ? '끝에 더 치신 글자가 있어요. 마지막 글자를 지워 주세요.'
+    : st.composing && full.done ? '띄어쓰기를 한 번 누르면 다음 절로 넘어가요.'   // 다 맞았는데 마지막 글자가 아직 조합 중
+    : '띄어쓰기 · 문장부호는 안 봐요. 끝까지 맞으면 다음 절로 넘어가요.';
+  if (m.done && !st.composing && !st.sending) rlSend();
+}
+function rlSend() {
+  var u = loadUser(), st = rlW; if (!u || !st) return;
+  var v = st.verses[st.i], ta = document.getElementById('rl-in'), t0 = rlTick;
+  st.sending = true;   // ✓ 를 보이는 동안까지 — 그 사이 더 친 글자가 같은 절을 두 번 보내지 않게
+  rlLock(true);        // 칸도 잠근다 — 안드로이드는 「✓」 동안 조합이 다시 끼어든다(다음 절을 그릴 때 rlShowVerse 가 푼다)
+  rlSay('');
+  var timer = setTimeout(function () {   // 시한 — 넘으면 풀고 「다시 보내기」 · rlTick 을 올려 늦게 온 답은 버린다(t0)
+    if (st !== rlW || t0 !== rlTick || !rlWrap()) return;
+    rlTick++;
+    st.sending = false; rlLock(false);
+    rlSayRetry(RL_SLOW);
+  }, RL_SEND_LIMIT);
+  api.relayWrite(u.user_id || '', st.gid, st.runId, v.idx, ta ? ta.value : '').then(function (r) {
+    clearTimeout(timer);
+    if (!rlWrap()) { rlW = null; return; }   // 다른 화면으로 갔다
+    if (st !== rlW || t0 !== rlTick) return;   // 다른 따라 치기 화면 · 시한이 지나 버린 답
+    st.wrote++;
+    if (r && r.finished) { logFeature('relay', 4); logFeature('relay', 5); rlGoDone(u, st.gid, st.runId); return; }   // 마지막 절을 이분이 썼다 — 바로 축하
+    rlFlash(function () {
+      if (st !== rlW) return;
+      st.sending = false;
+      if (st.i + 1 < st.verses.length) { st.i++; rlShowVerse(); return; }
+      logFeature('relay', 4);
+      rlBatchDone(st);
+    });
+  }).catch(function (e) {
+    clearTimeout(timer);
+    if (!rlWrap()) { rlW = null; return; }
+    if (st !== rlW || t0 !== rlTick) return;
+    st.sending = false; rlLock(false);
+    var c = rlCode(e);
+    if (c === 'finished') { rlGoDone(u, st.gid, st.runId); return; }
+    if (c === 'taken' || c === 'no-cell' || c === 'no-run') { rlReclaim(st, c === 'taken' ? rlErrMsg('taken') : RL_RECLAIM_NOTE); return; }   // 30분이 지나 풀렸거나 맡은 절이 바뀌었다 — 다음 빈 절을 새로 받는다(no-run · no-cell 의 「모임 화면을 다시 열어 주세요」는 이 화면에 맞지 않는다)
+    if (c === 'mismatch') {   // 화면은 맞다 했는데 서버가 아니라 했다 — 그 절을 처음부터 다시
+      rlSay(rlErrMsg(c));
+      if (ta) { ta.value = ''; rlPaint(); try { ta.focus(); } catch (x) {} }
+      return;
+    }
+    if (!c) { rlSayRetry(rlErrMsg('')); return; }   // 통신 — 친 글은 그대로 두고 「다시 보내기」
+    rlFail(rlErrMsg(c), function () { renderRelayGroup(st.gid); });
+  });
+}
+function rlFlash(fn) {   // 짧은 「✓」 — 그 뒤 다음 절
+  var ok = document.getElementById('rl-ok');
+  if (ok) ok.classList.add('on');
+  setTimeout(function () { if (ok) ok.classList.remove('on'); fn(); }, 550);
+}
+function rlSayRetry(msg) {
+  var s = document.getElementById('rl-say'); if (!s) return;
+  s.innerHTML = rlEsc(msg) + ' <button class="rl-btn small" id="rl-resend">다시 보내기</button>';
+  rlOn('rl-resend', function () { if (rlW && !rlW.sending) rlSend(); });
+}
+function rlReclaim(st, note) {
+  var u = loadUser(); if (!u) return;
+  st.sending = true;
+  api.relayClaim(u.user_id || '', st.gid).then(function (c) {
+    if (!rlWrap()) { rlW = null; return; }   // 다른 화면으로 갔다
+    if (st !== rlW) return;
+    st.sending = false;
+    var vs = (c && c.verses) || [];
+    if (!vs.length) { rlFail(RL_ALL_TAKEN, function () { renderRelayGroup(st.gid); }); return; }
+    if (c.runId !== st.runId) { renderRelayWrite(st.gid); return; }   // 그사이 다음 책 — 처음부터 다시 받는다
+    st.verses = vs; st.i = 0;
+    rlShowVerse();
+    rlSay(note);
+  }).catch(function (e) {
+    if (!rlWrap()) { rlW = null; return; }
+    if (st !== rlW) return;
+    st.sending = false;
+    if (rlCode(e) === 'finished') { rlGoDone(u, st.gid, st.runId); return; }
+    rlFail(rlErrOf(e), function () { renderRelayGroup(st.gid); });
+  });
+}
+function rlBatchDone(st) {   // 세 절(받은 만큼)을 마쳤다 — [3절 더 쓰기] [마치기]
+  var ta = document.getElementById('rl-in'), hint = document.getElementById('rl-hint'), a = document.getElementById('rl-after');
+  if (ta) { ta.blur(); ta.hidden = true; }
+  if (hint) hint.hidden = true;
+  if (!a) return;
+  a.innerHTML = '<div class="rl-batch"><b>' + st.wrote + '절을 이어 썼어요 · 바통을 넘겼어요</b>' +
+    '<div class="rl-row"><button class="rl-btn ghost" id="rl-stop">마치기</button><button class="rl-btn" id="rl-more">3절 더 쓰기</button></div></div>';
+  rlOn('rl-more', function () { renderRelayWrite(st.gid); });
+  rlOn('rl-stop', function () { renderRelayGroup(st.gid); });
+}
+
+// ── 완주 ──
+function rlGoDone(u, gid, runId) {   // 완주한 책을 다시 받아(시작~끝 날짜 · 절 수) 완주 화면으로
+  if (!rlWrap()) { rlW = null; return; }   // 다른 화면으로 갔다 — 완주 화면으로 덮지 않는다(다음에 릴레이를 열면 rlUnseenDone 이 한 번 띄운다)
+  var my = ++rlTick;
+  rlW = null;
+  rlFetchHome(u).then(function () {
+    if (my !== rlTick || !rlWrap()) return;
+    var g = rlGroupById(gid);
+    if (!g) { renderRelayHome(); return; }
+    var fs = g.finished || [], f = null;
+    for (var i = 0; i < fs.length; i++) if (fs[i].run_id === runId) f = fs[i];
+    renderRelayDone(g, f || fs[0] || null);
+  }).catch(function (e) { if (my === rlTick) rlFail(rlErrOf(e)); });
+}
+// 카톡 글(200자까지) — ⚠️ 다른 멤버 이름은 싣지 않는다(이름은 앱 안 카드에만 · 같은 모임 멤버에게만 보인다는 약속)
+function rlDoneText(g, f) {
+  var n = ((g && g.members) || []).length;
+  return rlCut('✍️ 릴레이 성경쓰기\n「' + String((g && g.name) || '') + '」 모임이 ' + String((f && f.title) || '') + ' 한 권을 함께 다 썼어요.\n' +
+    rlDayText(f && f.started_at) + ' ~ ' + rlDayText(f && f.finished_at) + ' · ' + (Number(f && f.total) || 0) + '절 · 모임 ' + n + '명', 200);
+}
+function renderRelayDone(group, run) {
+  var u = loadUser(); if (!u) { renderEntryScreen(); return; }
+  var g = group || {}, f = run || null;
+  if (!f) { renderRelayGroup(g.id); return; }
+  rlShell(u);
+  rlMarkSeen(f.run_id);   // 한 번만 — 다음에 릴레이를 열면 첫 화면이 바로 뜬다
+  var w = rlWrap(); if (!w) return;
+  var names = (g.members || []).map(function (m) { return rlEsc(m.label || m.name); }).join(' · ');   // 지금 멤버만(나간 분은 이름 없이)
+  var kakao = !!(rlKakaoKey() && rlKakaoDevice());
+  w.innerHTML = '<div class="rl-donecard">' +
+    '<div class="rl-done-ic" aria-hidden="true">🎉</div>' +
+    '<p class="rl-done-kick">함께 다 썼어요</p>' +
+    '<h2 class="rl-done-t">' + rlEsc(f.title) + '</h2>' +
+    '<p class="rl-done-g">' + rlEsc(g.name) + '</p>' +
+    '<p class="rl-done-d">' + rlEsc(rlDayText(f.started_at)) + ' ~ ' + rlEsc(rlDayText(f.finished_at)) + ' · ' + (Number(f.total) || 0) + '절</p>' +
+    (names ? '<p class="rl-done-m">' + names + '</p>' : '') + '</div>' +
+    (kakao ? '<button class="rl-btn big rl-kakao" id="rl-dk">카카오톡으로 알리기</button>' : '') +
+    (g.run ? '' : '<button class="rl-btn big" data-next="' + rlEsc(g.id) + '">다음 책 고르기</button>') +   // 다른 분이 이미 다음 책을 시작했으면 단추를 안 보인다
+    '<button class="rl-btn big ghost" id="rl-dg">모임으로</button>' +
+    '<p class="rl-say" id="rl-say" role="status"></p>';
+  if (kakao) rlKakaoLoad().catch(function () {});
+  rlOn('rl-dk', function () {
+    rlKakaoSend({ objectType: 'text', text: rlDoneText(g, f), link: { mobileWebUrl: RL_SITE, webUrl: RL_SITE }, buttonTitle: '성경암송 앱 열기' }, 'rl-say');   // 링크는 사이트 첫 화면(카드 표 없이)
+  });
+  rlOn('rl-dg', function () { renderRelayGroup(g.id); });
+  rlWire(w);
+}

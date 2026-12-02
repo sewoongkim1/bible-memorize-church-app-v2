@@ -579,3 +579,92 @@ S_test('맨 위 이름이 app.js · 다른 js 파일과 겹치지 않는다(지�
   for (const f of others) { const t = top(S_fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n')); for (const n of mine) if (t.has(n)) hit.push(S_path.basename(f) + ':' + n); }
   S_ok.deepEqual(hit, []);
 });
+
+S_test('따라 치기 · 완주 화면 함수 둘도 전역 함수', () => {
+  const c = S_load();
+  for (const n of ['renderRelayWrite', 'renderRelayDone', 'rlVerseHtml', 'rlDoneText']) S_ok.equal(typeof c[n], 'function', n + ' 이 없다');
+});
+
+S_test('rlVerseHtml — 글자마다 칸 하나 · rlMarks 의 표시를 그대로 칠한다 · 글자 막기', () => {
+  const c = S_load();
+  const body = '가나<다, 라';
+  const m = c.rlMarks('가나<', body, false);
+  const h = c.rlVerseHtml(body, m.marks);
+  S_ok.equal((h.match(/<span class="rl-c /g) || []).length, Array.from(body).length);
+  for (const k of ['ok', 'bad', 'todo', 'skip', 'pending']) {
+    S_ok.equal((h.match(new RegExp('rl-' + k + '"', 'g')) || []).length, m.marks.filter((x) => x === k).length, k);
+  }
+  S_ok.ok(h.includes('&lt;') && !h.includes('<다'));
+  S_ok.ok(c.rlVerseHtml('가', []).includes('rl-todo'), '표시가 모자라면 남은 글자(todo)로');
+});
+
+S_test('rlDoneText — 200자 안 · 다른 분 이름을 싣지 않는다 · 날짜 · 절 수 · 카드 표 없음', () => {
+  const c = S_load(), g = S_G();
+  g.name = '가'.repeat(20);
+  const t = c.rlDoneText(g, g.finished[0]);
+  S_ok.ok(Array.from(t).length <= 200);
+  S_ok.ok(!t.includes('둘째분') && !t.includes('셋째분'), '카톡으로 나가는 글에 다른 분 이름');
+  S_ok.ok(t.includes('2026.11.20') && t.includes('2026.11.28') && t.includes('48절') && t.includes('모임 3명'));
+  S_ok.ok(!t.includes('kk='));
+});
+
+S_test('글자 검사 — 입력칸 속성 넷 · 조합 이벤트 둘 · rlMarks · 위 띠 .rl-ref · 측정 4·5 · 완주 표시', () => {
+  const ta = /<textarea[^>]*class="rl-input"[^>]*>/.exec(S_SCREEN);
+  S_ok.ok(ta, 'rl-input 입력칸이 없다');
+  for (const a of ['autocomplete="off"', 'autocorrect="off"', 'autocapitalize="off"', 'spellcheck="false"']) S_ok.ok(ta[0].includes(a), a);
+  S_ok.match(S_SCREEN, /addEventListener\('compositionstart'/);
+  S_ok.match(S_SCREEN, /addEventListener\('compositionend'/);
+  S_ok.match(S_SCREEN, /rlMarks\(/);
+  S_ok.match(S_SCREEN, /class="rl-ref"/);
+  S_ok.match(S_SCREEN, /logFeature\('relay', 4\)/);
+  S_ok.match(S_SCREEN, /logFeature\('relay', 5\)/);
+  S_ok.match(S_SCREEN, /'relay-seen:'/);
+  S_ok.match(S_SCREEN, /api\.relayClaim\(/);
+  S_ok.match(S_SCREEN, /api\.relayWrite\(/);
+  S_ok.doesNotMatch(S_SCREEN, /rlReclaim\([^)]*rlErrMsg\(c\)/, '새 절로 넘어간 화면에 no-run · no-cell 말(「모임 화면을 다시 열어 주세요」)을 띄우지 않는다');
+  const note = S_load().RL_RECLAIM_NOTE;
+  S_ok.ok(typeof note === 'string' && note && !/다시 열어/.test(note), 'RL_RECLAIM_NOTE');
+});
+
+S_test('rlPaint — 본문보다 더 치면 「끝에 더 친 글자」 안내(done 이 영영 안 서는 까닭을 보인다)', () => {
+  const c = S_load();
+  const els = { 'rl-in': { value: '' }, 'rl-body': { innerHTML: '' }, 'rl-hint': { textContent: '' } };
+  c.document = { getElementById: (id) => els[id] || null, querySelector: () => null };
+  c.rlW = { gid: 'g1', runId: 'r1', short: '빌', verses: [{ idx: 1, ch: 1, vs: 1, text: '모든 성경은' }], i: 0, composing: false, sending: false, wrote: 0 };
+  const OVER = '끝에 더 치신 글자가 있어요. 마지막 글자를 지워 주세요.';
+  els['rl-in'].value = '모든 성경은 하나';
+  c.rlPaint();
+  S_ok.equal(els['rl-hint'].textContent, OVER);
+  c.rlW.composing = true; els['rl-in'].value = '모든 성경은 하';
+  c.rlPaint();
+  S_ok.equal(els['rl-hint'].textContent, OVER, '조합 중이어도');
+  els['rl-in'].value = '모든 성경은';
+  c.rlPaint();
+  S_ok.equal(els['rl-hint'].textContent, '띄어쓰기를 한 번 누르면 다음 절로 넘어가요.', '다 맞았는데 마지막 글자만 조합 중');
+  c.rlW.composing = false; els['rl-in'].value = '모든 성';
+  c.rlPaint();
+  S_ok.equal(els['rl-hint'].textContent, '띄어쓰기 · 문장부호는 안 봐요. 끝까지 맞으면 다음 절로 넘어가요.');
+});
+
+S_test('rlSend — 보내는 동안 칸을 잠근다 · 20초가 넘으면 풀고 「다시 보내기」 · 늦게 온 답은 버린다', async () => {
+  const c = S_load(), timers = [];
+  let reply;
+  const els = { 'rl-in': { value: '모든 성경은', readOnly: false }, 'rl-body': { innerHTML: '' }, 'rl-hint': { textContent: '' }, 'rl-say': { textContent: '', innerHTML: '' } };
+  c.document = { getElementById: (id) => els[id] || null, querySelector: (s) => (s === '.rl-wrap' ? {} : null) };
+  c.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
+  c.clearTimeout = () => {};
+  c.loadUser = () => ({ user_id: 'u1' });
+  c.logFeature = () => {};
+  c.api = { relayWrite: () => new Promise((r) => { reply = r; }) };
+  c.rlW = { gid: 'g1', runId: 'r1', short: '빌', verses: [{ idx: 1, ch: 1, vs: 1, text: '모든 성경은' }, { idx: 2, ch: 1, vs: 2, text: '하나님의' }], i: 0, composing: false, sending: false, wrote: 0 };
+  c.rlSend();
+  S_ok.deepEqual([c.rlW.sending, els['rl-in'].readOnly], [true, true], '보내는 동안 칸을 잠근다');
+  const lim = timers.find((t) => t.ms === 20000);
+  S_ok.ok(lim && c.RL_SEND_LIMIT === 20000, '20초 시한');
+  lim.fn();
+  S_ok.deepEqual([c.rlW.sending, els['rl-in'].readOnly], [false, false], '시한이 지나면 푼다');
+  S_ok.ok(els['rl-say'].innerHTML.includes('id="rl-resend"'), '「다시 보내기」');
+  reply({ ok: true, finished: false, written: 1, total: 2 });
+  await new Promise((r) => setImmediate(r));
+  S_ok.deepEqual([c.rlW.wrote, c.rlW.i], [0, 0], '시한이 지나 버린 답은 버린다');
+});
