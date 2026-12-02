@@ -331,7 +331,7 @@ async function relayWrite(b, deps, f) {
   const runId = deps.storeUid(b.runId);
   if (!runId) return { ok: false, error: "no-run" };
   const idx = typeof b.idx === "number" || typeof b.idx === "string" ? Number(b.idx) : NaN;
-  if (!Number.isInteger(idx) || idx < 1) return { ok: false, error: "no-cell" };
+  if (!Number.isSafeInteger(idx) || idx < 1 || idx > 2147483647) return { ok: false, error: "no-cell" };
   const typed = typeof b.typed === "string" ? b.typed : "";
   if (!typed || typed.length > RELAY_TYPED_MAX) return { ok: false, error: "mismatch" };
   const run = await deps.db.from("relay_runs").select("id,book").eq("id", runId).eq("group_id", group).maybeSingle();

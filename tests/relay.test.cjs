@@ -457,7 +457,17 @@ test('⑥ 파일 꼴 — 역슬래시 없음 · import 없음 · 타입 없는 J
       { idx: 6, ch: 1, vs: 6, text: '첫째' }, { idx: 7, ch: 1, vs: 7, text: '둘째' }, { idx: 8, ch: 1, vs: 8, text: '셋째' }] });
     assert.deepEqual((await run('relayClaim', { user_id: UID, group: GID }, { tables: writeTables(), rpcs: { relay_claim: () => ({ data: [], error: null }) } })).r, { ok: false, error: 'finished' });
     // 남은 칸을 모두 다른 분이 맡고 있다(진행 중인 run 은 있다) — finished 가 아니라 빈 verses
-    assert.deepEqual((await run('relayClaim', { user_id: UID, group: GID }, { tables: writeTables({ run: { id: RUN } }), rpcs: { relay_claim: () => ({ data: [], error: null }) } })).r, { ok: true, runId: RUN, until: '', verses: [] });
+    // 진행 중인 run 찾기 — 조건(모임 · finished_at 없음)이 맞을 때만 줄을 주는 가짜 표 · 질의의 거르기 조건도 단언
+    const openRun = (q) => ({ data: eqv(q, 'group_id') === GID && q.ops.some((o) => o[0] === 'is' && o[1] === 'finished_at' && o[2] === null) ? { id: RUN } : null, error: null });
+    const empty = { relay_claim: () => ({ data: [], error: null }) };
+    const none = await run('relayClaim', { user_id: UID, group: GID }, { tables: Object.assign(writeTables(), { relay_runs: openRun }), rpcs: empty });
+    assert.deepEqual(none.r, { ok: true, runId: RUN, until: '', verses: [] });
+    const rq = none.calls.filter((c) => c.table === 'relay_runs');
+    assert.equal(rq.length, 1);
+    assert.deepEqual(rq[0].ops.filter((o) => o[0] !== 'select'), [['eq', 'group_id', GID], ['is', 'finished_at', null]], '진행 중인 책 찾기 조건');
+    const fin = await run('relayClaim', { user_id: UID, group: GID }, { tables: Object.assign(writeTables(), { relay_runs: (q) => ({ data: null, error: null }) }), rpcs: empty });
+    assert.deepEqual(fin.r, { ok: false, error: 'finished' });
+    assert.deepEqual(fin.calls.find((c) => c.table === 'relay_runs').ops.filter((o) => o[0] !== 'select'), [['eq', 'group_id', GID], ['is', 'finished_at', null]]);
     await assert.rejects(run('relayClaim', { user_id: UID, group: GID }, { tables: writeTables(), rpcs: { relay_claim: () => ({ data: null, error: { message: 'boom' } }) } }), (e) => String(e && e.message) === 'boom');   // DB 오류는 PostgrestError 꼴(Error 가 아닌 객체)로 던져진다
   });
 
@@ -482,7 +492,7 @@ test('⑥ 파일 꼴 — 역슬래시 없음 · import 없음 · 타입 없는 J
     assert.ok(!long.calls.some((c) => c.table === 'bible_text'), '너무 긴 글을 본문과 견주러 갔다');
     assert.deepEqual((await run('relayWrite', Object.assign({}, base, { runId: 'x', typed: BODY }), { tables: writeTables(), rpcs })).r, { ok: false, error: 'no-run' });
     assert.deepEqual((await run('relayWrite', Object.assign({}, base, { typed: BODY }), { tables: writeTables({ run: null }), rpcs })).r, { ok: false, error: 'no-run' });
-    for (const idx of [0, -1, 1.5, 'a', null, true]) {
+    for (const idx of [0, -1, 1.5, 'a', null, true, 1e21, 2147483648]) {
       assert.deepEqual((await run('relayWrite', Object.assign({}, base, { idx, typed: BODY }), { tables: writeTables(), rpcs })).r, { ok: false, error: 'no-cell' }, String(idx));
     }
     assert.equal((await run('relayWrite', Object.assign({}, base, { idx: '5', typed: BODY }), { tables: writeTables(), rpcs })).r.ok, true, '문자열 숫자 idx');
