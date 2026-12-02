@@ -124,3 +124,499 @@ function rlErrMsg(code) {
   return Object.prototype.hasOwnProperty.call(RL_ERR, c) ? RL_ERR[c] : RL_ERR_DEFAULT;
 }
 // ── 릴레이 성경쓰기 순수 함수 (여기까지) ──
+
+// ── 화면 (여기부터 · 순수 구간 아래) ──
+//   본보기: js/ministry-view.js(화면 번호로 늦은 응답 막기 · 아래 「첫 화면으로」 .home-fab) · js/duty.js(appConfirm 확인 창).
+//   ⚠️ 서버 글자(모임 이름 · 책 이름 · 멤버 이름 · 코드 · id)는 모두 rlEsc 를 거쳐 그린다 — tests/relay-front.test.cjs 가 HTML 줄을 훑는다.
+//   ⚠️ 맨 위 이름은 모두 rl · RL_ 로 시작한다 — app.js 의 let/const 와 겹치면 이 파일을 받는 순간 SyntaxError(docs/notes/lazy-load.md).
+//   supaCall 은 서버의 { ok:false, error } 를 Error 로 던진다(message = 코드 · e.data = 응답) — 코드는 rlCode(e) 로 읽는다. 통신이 끊기면 ''.
+//   멤버는 들어온 차례 그대로 그린다 — 쓴 절 수로 늘어놓지 않는다(순위 화면이 아니다 · 설계 ②-4).
+var rlState = { groups: [], books: [], cur: null };   // groups = relayHome 의 모임들 · books = relayBooks · cur = 지금 보는 모임 id
+var rlTick = 0;     // 화면을 그릴 때마다 올라간다 — 늦게 온 응답이 다른 화면을 덮지 않게(mvState.screen 과 같은 꼴)
+var rlW = null;     // 따라 치기 상태(Task 11) — 다른 화면으로 가면 null(늦게 온 쓰기 답을 버린다)
+var rlKakaoP = null;
+var RL_SITE = 'https://gocheok.onlybible.kr/';
+var RL_DONE_DAYS = 14;   // 완주 카드는 끝난 지 이만큼 안에서만 한 번 — 나중에 들어온 분께 오래된 완주를 띄우지 않는다
+// 카카오 SDK — js/pray-share.js 의 KAKAO_SDK 와 같은 주소 · 같은 SRI(시험이 맞댄다 · 판을 바꾸면 둘을 함께).
+//   이름을 따로 두는 까닭: 두 파일이 함께 실리면 같은 const 이름은 SyntaxError.
+var RL_KAKAO_SDK = { src: 'https://t1.kakaocdn.net/kakao_js_sdk/2.8.4/kakao.min.js', integrity: 'sha384-BGX7Wb16GmRFagri4bLJV2DgipVZaU2AI812GZtHtHzzDQJnfHasDXN5houxv45w' };
+
+function rlCode(e) { return e && e.data && typeof e.data.error === 'string' ? e.data.error : ''; }
+function rlRaw(code) { return String(code == null ? '' : code).toUpperCase().replace(/[^A-Z0-9]/g, ''); }   // 「K7MP-3QXA」 → 「K7MP3QXA」
+// 초대 코드 칸 — 링크나 초대 글을 통째로 붙여 넣으면 relay= 뒤만 떼어 쓴다 · 그다음 app.js relayCodeNormClient(서버 relayCodeNorm 과 같은 규칙 · 없으면 같은 뜻으로)
+function rlCodeFromInput(v) {
+  var s = String(v == null ? '' : v), m = /[?&]relay=([^&#\s]*)/i.exec(s);
+  if (m) s = m[1];
+  if (typeof relayCodeNormClient === 'function') return relayCodeNormClient(s);
+  var r = rlRaw(s); return r.length === 8 ? r : '';
+}
+function rlCut(s, n) { var a = Array.from(String(s == null ? '' : s)); return a.length > n ? a.slice(0, n - 1).join('') + '…' : a.join(''); }
+// 초대 링크 — 코드 8자만. ⚠️ 카카오 카드 표(kk)를 붙이지 않는다: routeKakaoCard 가 그 표를 보면 주소를 버리고 첫 화면(설치 안내)으로 보낸다.
+function rlInviteUrl(code) { return RL_SITE + '?relay=' + encodeURIComponent(rlRaw(code)); }
+// 카톡 글 템플릿(200자까지) — 모임 이름 · 책 · 코드 · 코드 넣는 곳. 링크는 템플릿의 link · 단추로 따로 간다.
+function rlInviteText(g) {
+  var title = g && g.run && g.run.title ? String(g.run.title) : '';
+  return rlCut('✍️ 릴레이 성경쓰기 초대\n「' + String((g && g.name) || '') + '」 모임' + (title ? ' · ' + title : '') +
+    '\n성경 한 권을 함께 이어 써요.\n초대 코드 ' + rlCodeShow(rlRaw(g && g.code)) +
+    '\n앱의 「✍️ 릴레이 성경쓰기」 → 「초대 코드 넣기」에 이 코드를 넣어도 돼요.', 200);
+}
+function rlDayText(iso) {   // 한국 날짜 2026.12.02 — 틀린 값은 빈 글
+  var t = Date.parse(iso || '');
+  if (isNaN(t)) return '';
+  var d = new Date(t + 9 * 3600000);
+  return d.getUTCFullYear() + '.' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '.' + ('0' + d.getUTCDate()).slice(-2);
+}
+function rlSeen(runId) { try { return localStorage.getItem('relay-seen:' + runId) === '1'; } catch (e) { return true; } }   // 못 읽으면 본 것으로 — 열 때마다 같은 카드가 뜨지 않게
+function rlMarkSeen(runId) { try { localStorage.setItem('relay-seen:' + runId, '1'); } catch (e) {} }
+// 아직 안 본 완주 — 모임마다 가장 최근 완주 하나(finished 는 최근 것부터) · 끝난 지 RL_DONE_DAYS 안 · isSeen 이 거짓
+function rlUnseenDone(groups, now, isSeen) {
+  for (var i = 0; i < (groups || []).length; i++) {
+    var g = groups[i], f = g && g.finished && g.finished[0];
+    if (!f || !f.run_id) continue;
+    var t = Date.parse(f.finished_at || '');
+    if (isNaN(t) || now - t > RL_DONE_DAYS * 86400000) continue;
+    if (!isSeen(f.run_id)) return { group: g, run: f };
+  }
+  return null;
+}
+function rlBarHtml(p) {
+  return '<div class="rl-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + p + '"><span style="width:' + p + '%"></span></div>';
+}
+function rlCardHtml(g) {   // 릴레이 첫 화면의 모임 카드
+  var r = g.run;
+  var head = '<div class="rl-card-h"><b class="rl-gname">' + rlEsc(g.name) + '</b>' + (g.owner ? '<i class="rl-tag">모임지기</i>' : '') + '</div>';
+  if (!r) {
+    return '<div class="rl-card">' + head + '<p class="rl-sub">책 한 권을 다 썼어요. 다음 책을 골라 주세요.</p>' +
+      '<div class="rl-card-b"><button class="rl-btn rl-go" data-next="' + rlEsc(g.id) + '">다음 책 고르기</button>' +
+      '<button class="rl-btn ghost" data-open="' + rlEsc(g.id) + '">모임 보기</button></div></div>';
+  }
+  var p = rlPct(r.written, r.total), baton = rlBatonText(r.baton);
+  return '<div class="rl-card">' + head +
+    '<p class="rl-sub">' + rlEsc(r.title) + ' · ' + (Number(r.written) || 0) + '/' + (Number(r.total) || 0) + '절</p>' + rlBarHtml(p) +
+    (baton ? '<p class="rl-baton">' + rlEsc(baton) + '</p>' : '') +
+    '<div class="rl-card-b"><button class="rl-btn rl-go" data-write="' + rlEsc(g.id) + '">이어 쓰기</button>' +
+    '<button class="rl-btn ghost" data-open="' + rlEsc(g.id) + '">모임 보기</button></div></div>';
+}
+function rlMapHtml(chapters) {   // 장별 지도 — 장마다 칸 하나 · 채운 만큼 아래에서 위로 칠한다(--p)
+  return '<div class="rl-map">' + (chapters || []).map(function (c) {
+    var p = rlPct(c.written, c.total);
+    return '<div class="rl-ch' + (p >= 100 ? ' full' : '') + '" style="--p:' + p + '%" aria-label="' + (Number(c.ch) || 0) + '장 ' + (Number(c.written) || 0) + '/' + (Number(c.total) || 0) + '절">' + (Number(c.ch) || 0) + '</div>';
+  }).join('') + '</div>';
+}
+function rlMembersHtml(members) {   // 들어온 차례 그대로 — 이름 · 쓴 절 수 · 오늘 쓴 분 ✍️ · 나
+  return '<div class="rl-mems">' + (members || []).map(function (m) {
+    return '<div class="rl-mem' + (m.me ? ' me' : '') + '"><span class="rl-mname">' + rlEsc(m.label || m.name) + (m.me ? '<i class="rl-me">나</i>' : '') + '</span>' +
+      '<span class="rl-mcnt">' + (m.today ? '<span class="rl-today" aria-label="오늘 쓰셨어요">✍️</span> ' : '') + (Number(m.count) || 0) + '절</span></div>';
+  }).join('') + '</div>';
+}
+function rlBooksHtml(books, sel, people) {   // 책 고르기 줄 — 책 이름 · 절 수 · 「N명이 하루 5절이면 약 N일」
+  return '<div class="rl-books" role="radiogroup" aria-label="책 고르기">' + (books || []).map(function (b) {
+    var on = b.book === sel;
+    return '<button type="button" class="rl-book' + (on ? ' on' : '') + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" data-book="' + rlEsc(b.book) + '">' +
+      '<b>' + rlEsc(b.title) + '</b><span>' + (Number(b.verseCount) || 0) + '절 · ' + rlEsc(rlEtaText(b.verseCount, people, 5)) + '</span></button>';
+  }).join('') + '</div>';
+}
+
+// ── 화면 뼈대 ──
+function rlOn(id, fn) { var b = document.getElementById(id); if (b) b.addEventListener('click', function (e) { fn(e); }); }
+function rlSay(msg, id) { var s = document.getElementById(id || 'rl-say'); if (s) s.textContent = msg || ''; }
+function rlWrap() { return document.querySelector('.rl-wrap'); }
+// noFab = 따라 치기 — 「첫 화면으로」 대신 위 「‹ 모임」(자판이 올라오면 아래 고정 단추가 입력칸을 가린다 · 암송 화면 위 줄과 같은 꼴)
+function rlShell(u, noFab) {
+  var sh = document.getElementById('rl-sheet'); if (sh) sh.remove();   // 떠 있던 판은 화면이 바뀌면 닫는다
+  rlW = null;
+  var el = document.getElementById('app');
+  el.innerHTML = '<div class="rl-wrap' + (noFab ? ' rl-writing' : '') + '"><div class="ev-loading">불러오는 중…</div></div>' +
+    (noFab ? '' : '<button class="home-fab" id="rl-home" aria-label="첫 화면으로">' + homeFabLabel(u, true) + '</button>');
+  window.scrollTo(0, 0);
+  rlOn('rl-home', function () { rlTick++; rlW = null; renderSummary(); });
+  return ++rlTick;
+}
+function rlFail(text, back) {
+  var w = rlWrap(); if (!w) return;
+  w.innerHTML = '<h2 class="rl-title">✍️ 릴레이 성경쓰기</h2><p class="rl-empty">' + rlEsc(text) + '</p>' +
+    '<button class="rl-btn big ghost" id="rl-retry">' + (back ? '돌아가기' : '다시 열기') + '</button>';
+  rlOn('rl-retry', function () { if (back) back(); else renderRelayHome(); });
+}
+function rlErrOf(e) {   // 오류 글 — 문이 닫혔다는 답이면 첫 화면 단추가 다음번에 사라지게 캐시를 비운다(사역신청 현황과 같은 꼴)
+  var c = rlCode(e);
+  if (c === 'closed') { try { if (typeof RELAY_KEY !== 'undefined') localStorage.setItem(RELAY_KEY, ''); } catch (x) {} }
+  return rlErrMsg(c);
+}
+function rlFetchHome(u) {
+  return api.relayHome(u.user_id || '').then(function (r) {
+    if (!r || r.ok !== true) { var e = new Error((r && r.error) || 'db'); e.data = r || { error: 'db' }; throw e; }
+    rlState.groups = r.groups || [];
+    return rlState.groups;
+  });
+}
+function rlGroupById(gid) {
+  for (var i = 0; i < rlState.groups.length; i++) if (rlState.groups[i].id === gid) return rlState.groups[i];
+  return null;
+}
+function rlBooks(u) {   // 사람을 싣는다 — 문이 "test" 일 때 서버가 시험 참여자를 가른다(없으면 closed → 🧪 기간에 만들기 · 다음 책이 막힌다)
+  if (rlState.books.length) return Promise.resolve(rlState.books);
+  return api.relayBooks((u && u.user_id) || '').then(function (r) { rlState.books = (r && r.books) || []; return rlState.books; });
+}
+// 카드 · 자세히 · 완주 화면의 단추 셋(이어 쓰기 · 모임 보기 · 다음 책) — 한 곳에서 받는다(onclick 이라 다시 그려도 겹치지 않는다)
+function rlWire(w) {
+  w.onclick = function (e) {
+    var b = e.target.closest('[data-write],[data-open],[data-next]');
+    if (!b) return;
+    if (b.hasAttribute('data-write')) renderRelayWrite(b.getAttribute('data-write'));
+    else if (b.hasAttribute('data-next')) rlPickNext(b.getAttribute('data-next'));
+    else renderRelayGroup(b.getAttribute('data-open'));
+  };
+}
+
+// ── 릴레이 첫 화면 ──
+function renderRelayHome() {
+  var u = loadUser(); if (!u) { renderEntryScreen(); return; }
+  var my = rlShell(u);
+  rlState.cur = null;
+  rlFetchHome(u).then(function (groups) {
+    if (my !== rlTick || !rlWrap()) return;   // 그사이 다른 화면으로 갔다(완주 화면이 덮지 않게)
+    var d = rlUnseenDone(groups, Date.now(), rlSeen);
+    if (d && typeof renderRelayDone === 'function') { renderRelayDone(d.group, d.run); return; }   // 다른 분이 마지막 절을 쓴 완주 — 다음에 열 때 한 번
+    rlDrawHome(groups);
+  }).catch(function (e) { if (my === rlTick) rlFail(rlErrOf(e)); });
+}
+function rlDrawHome(groups) {
+  var w = rlWrap(); if (!w) return;
+  if (!groups.length) {
+    w.innerHTML = '<h2 class="rl-title">✍️ 릴레이 성경쓰기</h2>' +
+      '<div class="rl-intro"><p>모임을 만들어 가족 · 목장 · 친구를 초대하고, 성경 한 권을 함께 이어 써요.</p>' +
+      '<p>한 번에 세 절씩 앱에 따라 치면 다음 분께 바통이 넘어가요.</p></div>' +
+      '<button class="rl-btn big" id="rl-new">모임 만들기</button>' +
+      '<button class="rl-btn big ghost" id="rl-code">초대 코드 넣기</button>' +
+      '<p class="rl-note">초대 링크를 받으셨으면 그 링크를 눌러 주세요.</p>';
+  } else {
+    w.innerHTML = '<h2 class="rl-title">✍️ 릴레이 성경쓰기</h2>' + groups.map(rlCardHtml).join('') +
+      '<div class="rl-more"><button class="rl-btn ghost" id="rl-new">모임 만들기</button><button class="rl-btn ghost" id="rl-code">초대 코드 넣기</button></div>';
+  }
+  rlOn('rl-new', function () { renderRelayCreate(); });
+  rlOn('rl-code', function () { openRelayJoin(''); });
+  rlWire(w);
+}
+
+// ── 모임 만들기 — 이름 → 책 → 만들기 → 모임 자세히 위에 초대 판 ──
+function renderRelayCreate() {
+  var u = loadUser(); if (!u) { renderEntryScreen(); return; }
+  var my = rlShell(u), pick = '';
+  rlBooks(u).then(function (list) {
+    if (my !== rlTick) return;
+    var w = rlWrap(); if (!w) return;
+    w.innerHTML = '<div class="rl-top"><h2 class="rl-title">모임 만들기</h2><button class="back-btn" id="rl-back">‹ 릴레이</button></div>' +
+      '<label class="rl-lbl" for="rl-name">모임 이름 <span>20자까지</span></label>' +
+      '<input id="rl-name" class="rl-field" type="text" maxlength="20" autocomplete="off" enterkeyhint="done" placeholder="예: 사랑방 모임">' +
+      '<p class="rl-lbl">함께 쓸 책</p><div id="rl-books">' + rlBooksHtml(list, '', 5) + '</div>' +
+      '<p class="rl-note">책을 다 쓰면 모임이 다음 책을 골라 이어 갈 수 있어요.</p>' +
+      '<p class="rl-say" id="rl-say" role="status"></p>' +
+      '<button class="rl-btn big" id="rl-make" disabled>만들기</button>';
+    var inp = document.getElementById('rl-name'), make = document.getElementById('rl-make'), box = document.getElementById('rl-books');
+    var name = function () { return String(inp.value || '').replace(/\s+/g, ' ').trim(); };   // 서버 relayName 도 같은 정리를 한 번 더 한다
+    var sync = function () { make.disabled = !name() || !pick; };
+    rlOn('rl-back', function () { renderRelayHome(); });
+    inp.addEventListener('input', sync);
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-book]'); if (!b) return;
+      pick = b.getAttribute('data-book');
+      box.innerHTML = rlBooksHtml(list, pick, 5);
+      sync();
+    });
+    make.addEventListener('click', function () {
+      var n = name(); if (!n || !pick) return;
+      make.disabled = true; rlSay('만드는 중…');
+      api.relayCreate(u.user_id || '', n, pick).then(function (r) {
+        if (my !== rlTick || !rlWrap()) return;
+        logFeature('relay', 2);
+        var b = list.filter(function (x) { return x.book === pick; })[0];
+        var g = { id: r.groupId, name: n, code: r.code, owner: true, run: { title: b ? b.title : '' } };
+        renderRelayGroup(r.groupId);   // 아래에 모임 자세히를 그리고(받는 중) — 그 위에 초대 판을 바로 띄운다
+        openRelayInvite(g);
+      }).catch(function (e) { if (my !== rlTick) return; make.disabled = false; rlSay(rlErrMsg(rlCode(e))); });
+    });
+  }).catch(function (e) { if (my === rlTick) rlFail(rlErrOf(e)); });
+}
+
+// ── 아래에서 올라오는 판(초대 · 다음 책) — 바깥 · ✕ · Esc 로 닫힌다 ──
+function rlSheet(title, html) {
+  var old = document.getElementById('rl-sheet'); if (old) old.remove();
+  var wrap = document.createElement('div');
+  wrap.id = 'rl-sheet'; wrap.className = 'rl-sheet-wrap';
+  wrap.innerHTML = '<div class="rl-sheet" role="dialog" aria-modal="true" aria-label="' + rlEsc(title) + '">' +
+    '<div class="rl-sheet-h"><b>' + rlEsc(title) + '</b><button class="rl-sheet-x" aria-label="닫기">✕</button></div>' +
+    '<div class="rl-sheet-b">' + html + '</div></div>';
+  var onKey = function (e) { if (e.key === 'Escape') close(); };
+  function close() { document.removeEventListener('keydown', onKey); if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }
+  wrap.addEventListener('click', function (e) { if (e.target === wrap || e.target.closest('.rl-sheet-x')) close(); });
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(wrap);
+  return { el: wrap, close: close };
+}
+
+// ── 카카오 — SDK 는 한 번만(못 받았으면 다음에 다시) · 글 템플릿만 보낸다(그림 올리기 없음) ──
+function rlKakaoKey() { return typeof KAKAO_JS_KEY === 'string' ? KAKAO_JS_KEY.trim() : ''; }   // js/config.js — 운영 주소에서만 값(개발은 빈 글 → 단추를 안 보인다)
+function rlKakaoDevice() {   // 카카오톡 앱으로 여는 기기만 — pray-share pshKakaoTalkDevice 와 같은 판별(PC · 안드로이드 태블릿은 카카오 웹 로그인 창이 뜬다)
+  var ua = String((typeof navigator !== 'undefined' && navigator.userAgent) || '').toLowerCase();
+  if (/kakaotalk/.test(ua)) return true;
+  if (/opr\/|opt\/|huawei/.test(ua)) return false;
+  return /iphone|ipod|ipad|android.+mobi/.test(ua) || (/macintosh/.test(ua) && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1);
+}
+function rlKakaoLoad() {
+  if (rlKakaoP) return rlKakaoP;
+  var key = rlKakaoKey();
+  if (!key) return Promise.reject(new Error('kakao-key'));
+  rlKakaoP = new Promise(function (ok, no) {
+    var ready = function () { try { var K = window.Kakao; if (!K.isInitialized()) K.init(key); ok(K); } catch (e) { no(e); } };
+    if (window.Kakao && window.Kakao.Share) { ready(); return; }   // 기도문 · 묵상 보내기가 이미 받아 두었다
+    var s = document.createElement('script');
+    s.src = RL_KAKAO_SDK.src; s.integrity = RL_KAKAO_SDK.integrity; s.crossOrigin = 'anonymous'; s.async = true;
+    s.onload = ready; s.onerror = function () { no(new Error('kakao-sdk')); };
+    document.head.appendChild(s);
+    setTimeout(function () { no(new Error('timeout')); }, 20000);   // 멈춘 통신에서 단추가 굳지 않게(pray-share KAKAO_LIMIT 와 같은 20초)
+  }).catch(function (e) { rlKakaoP = null; throw e; });
+  return rlKakaoP;
+}
+// ⚠️ sendDefault 는 결과를 돌려주지 않는다 — 통신이 끊겼으면 부르지 않는다(SDK 가 화면을 실패 쪽으로 옮긴다 · pray-share pshKakaoGo 주석)
+function rlKakaoSend(tpl, sayId) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) { rlSay('인터넷에 연결되지 않았어요. 연결된 뒤 다시 눌러 주세요.', sayId); return; }
+  rlKakaoLoad().then(function (K) { K.Share.sendDefault(tpl); })
+    .catch(function () { rlSay('카카오톡을 열지 못했어요. 「링크 복사」로 보내 주세요.', sayId); });
+}
+
+// ── 초대하기 판 — 코드 크게 · 카카오톡 · 링크 복사 · 다른 앱 ──
+function openRelayInvite(group) {
+  var g = group || {}, raw = rlRaw(g.code), url = rlInviteUrl(raw), text = rlInviteText(g), all = text + '\n' + url;
+  var kakao = !!(rlKakaoKey() && rlKakaoDevice());
+  var share = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  var s = rlSheet('모임에 초대하기',
+    '<p class="rl-sheet-lead">「' + rlEsc(g.name) + '」 초대 코드</p>' +
+    '<div class="rl-code">' + rlEsc(rlCodeShow(raw)) + '</div>' +
+    '<p class="rl-note">받은 분이 링크를 누르면 들어갈지 묻는 화면이 떠요. 링크가 앱으로 열리지 않으면 앱의 「초대 코드 넣기」에 이 코드를 넣으면 돼요.</p>' +
+    (kakao ? '<button class="rl-btn big rl-kakao" id="rl-ik">카카오톡으로 보내기</button>' : '') +
+    '<button class="rl-btn big ghost" id="rl-ic">링크 복사</button>' +
+    (share ? '<button class="rl-btn big ghost" id="rl-is">다른 앱으로 보내기</button>' : '') +
+    '<textarea class="rl-copybox" id="rl-ibox" readonly hidden></textarea>' +
+    '<p class="rl-say" id="rl-isay" role="status"></p>');
+  if (kakao) rlKakaoLoad().catch(function () {});   // 판을 열 때 미리 받는다 — 누르는 순간엔 준비돼 있게(크롬은 누른 뒤 몇 초가 지나면 카톡 열기를 막는다)
+  rlOn('rl-ik', function () {
+    rlKakaoSend({ objectType: 'text', text: text, link: { mobileWebUrl: url, webUrl: url }, buttonTitle: '모임에 들어가기' }, 'rl-isay');
+  });
+  rlOn('rl-ic', function () {
+    var box = document.getElementById('rl-ibox');
+    var show = function () {   // 복사를 못 하는 기기 — 글을 보여 주고 길게 눌러 복사하게
+      if (!box) return;
+      box.hidden = false; box.value = all;
+      try { box.focus(); box.select(); } catch (e) {}
+      rlSay('아래 글을 길게 눌러 복사해 주세요.', 'rl-isay');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(all).then(function () { rlSay('복사했어요. 카톡이나 문자 창에 붙여 넣어 주세요.', 'rl-isay'); }, show);
+    } else show();
+  });
+  rlOn('rl-is', function () { navigator.share({ title: '릴레이 성경쓰기 초대', text: text, url: url }).catch(function () {}); });
+  return s;
+}
+
+// ── 초대 코드로 들어가기 — code 가 있으면(초대 링크) 바로 묻는다 · 없으면 넣는 칸 ──
+function openRelayJoin(code) {
+  var u = loadUser(); if (!u) { renderEntryScreen(); return; }
+  var my = rlShell(u);
+  var w = rlWrap(); if (!w) return;
+  var norm = rlCodeFromInput;   // 링크나 초대 글을 통째로 붙여 넣어도 relay= 뒤만 · 그다음 relayCodeNormClient
+  w.innerHTML = '<div class="rl-top"><h2 class="rl-title">모임에 들어가기</h2><button class="back-btn" id="rl-back">‹ 릴레이</button></div>' +
+    '<label class="rl-lbl" for="rl-cin">초대 코드 <span>8자</span></label>' +
+    '<input id="rl-cin" class="rl-field rl-cin" type="text" maxlength="400" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="예: K7MP-3QXA" value="' + rlEsc(code ? rlCodeShow(rlRaw(code)) : '') + '">' +
+    '<button class="rl-btn big" id="rl-peek">확인</button>' +
+    '<div id="rl-ask"></div><p class="rl-say" id="rl-say" role="status"></p>';
+  var inp = document.getElementById('rl-cin'), btn = document.getElementById('rl-peek'), ask = document.getElementById('rl-ask');
+  rlOn('rl-back', function () { renderRelayHome(); });
+  inp.addEventListener('input', function () {   // 링크를 붙여 넣었으면 칸에는 코드만 보인다(maxlength 12 였으면 링크가 잘려 못 읽었다)
+    if (!/relay=/i.test(inp.value)) return;
+    var c0 = rlCodeFromInput(inp.value); if (c0) inp.value = rlCodeShow(c0);
+  });
+  var join = function (c, yes) {
+    yes.disabled = true; rlSay('들어가는 중…');
+    api.relayJoin(u.user_id || '', c).then(function (r) {
+      if (my !== rlTick || !rlWrap()) return;
+      if (!r.already) logFeature('relay', 3);
+      renderRelayGroup(r.groupId);
+    }).catch(function (e) { if (my !== rlTick) return; yes.disabled = false; rlSay(rlErrMsg(rlCode(e))); });
+  };
+  var peek = function () {
+    var c = norm(inp.value);
+    ask.innerHTML = '';
+    if (!c) { rlSay(rlErrMsg('bad-code')); return; }
+    btn.disabled = true; rlSay('찾는 중…');
+    api.relayPeek(u.user_id || '', c).then(function (r) {
+      if (my !== rlTick) return;
+      btn.disabled = false; rlSay('');
+      var g = (r && r.group) || {};
+      if (g.closed) { rlSay(rlErrMsg('closed-group')); return; }
+      if (g.full) { rlSay(rlErrMsg('full')); return; }
+      ask.innerHTML = '<div class="rl-askbox"><p>「' + rlEsc(g.name) + '」 모임(' + (g.title ? rlEsc(g.title) + ' · ' : '') + (Number(g.members) || 0) + '명)에 들어갈까요?</p>' +
+        '<div class="rl-row"><button class="rl-btn ghost" id="rl-no">그만두기</button><button class="rl-btn" id="rl-yes">들어가기</button></div></div>';
+      rlOn('rl-no', function () { ask.innerHTML = ''; });
+      rlOn('rl-yes', function (e) { join(c, e.currentTarget); });
+    }).catch(function (e) { if (my !== rlTick) return; btn.disabled = false; rlSay(rlErrMsg(rlCode(e))); });
+  };
+  btn.addEventListener('click', peek);
+  inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); peek(); } });
+  if (code) peek();
+}
+
+// ── 모임 자세히 — 진행 · 장별 지도 · 멤버(들어온 차례) · 다 쓴 책 · 초대하기 · 모임 관리(모임지기) · 나가기 ──
+function renderRelayGroup(groupId) {
+  var u = loadUser(); if (!u) { renderEntryScreen(); return; }
+  var my = rlShell(u);
+  rlState.cur = groupId;
+  rlFetchHome(u).then(function () {
+    if (my !== rlTick) return;
+    var g = rlGroupById(groupId);
+    if (!g) { rlFail(rlErrMsg('not-member')); return; }   // 나갔거나 · 내보내졌거나 · 모임이 닫혔다
+    rlDrawGroup(u, g);
+  }).catch(function (e) { if (my === rlTick) rlFail(rlErrOf(e)); });
+}
+function rlDrawGroup(u, g) {
+  var w = rlWrap(); if (!w) return;
+  var r = g.run, mem = g.members || [], fin = g.finished || [], now;
+  if (r) {
+    var p = rlPct(r.written, r.total), baton = rlBatonText(r.baton);
+    now = '<div class="rl-card"><p class="rl-sub">' + rlEsc(r.title) + ' · ' + (Number(r.written) || 0) + '/' + (Number(r.total) || 0) + '절 · ' + p + '%</p>' +
+      rlBarHtml(p) + (baton ? '<p class="rl-baton">' + rlEsc(baton) + '</p>' : '') +
+      '<button class="rl-btn big" data-write="' + rlEsc(g.id) + '">이어 쓰기</button></div>' +
+      '<h3 class="rl-h3">장마다 채운 만큼</h3>' + rlMapHtml(r.chapters);
+  } else {
+    now = '<div class="rl-card"><p class="rl-sub">책 한 권을 다 썼어요. 다음 책을 골라 주세요.</p>' +
+      '<button class="rl-btn big" data-next="' + rlEsc(g.id) + '">다음 책 고르기</button></div>';
+  }
+  var done = fin.length ? '<h3 class="rl-h3">다 쓴 책</h3><div class="rl-fins">' + fin.map(function (f) {
+    return '<div class="rl-fin"><b>' + rlEsc(f.title) + '</b><span>' + rlEsc(rlDayText(f.started_at)) + ' ~ ' + rlEsc(rlDayText(f.finished_at)) + '</span></div>';
+  }).join('') + '</div>' : '';
+  w.innerHTML = '<div class="rl-top"><h2 class="rl-title">' + rlEsc(g.name) + '</h2><button class="back-btn" id="rl-back">‹ 릴레이</button></div>' + now +
+    '<h3 class="rl-h3">함께하는 분 ' + mem.length + '명 <span>들어온 차례</span></h3>' + rlMembersHtml(mem) + done +
+    '<div class="rl-acts"><button class="rl-btn ghost" id="rl-inv">초대하기</button>' +
+    (g.owner ? '<button class="rl-btn ghost" id="rl-mng">모임 관리</button>' : '') +
+    '<button class="rl-btn ghost danger" id="rl-leave">모임 나가기</button></div>';
+  rlOn('rl-back', function () { renderRelayHome(); });
+  rlOn('rl-inv', function () { openRelayInvite(g); });
+  rlOn('rl-mng', function () { renderRelayManage(g.id); });
+  rlOn('rl-leave', function () { rlLeave(u, g); });
+  rlWire(w);
+}
+function rlLeave(u, g) {
+  var n = (g.members || []).length;
+  var msg = n <= 1 ? '마지막 한 분이라 나가시면 모임이 닫혀요. 나갈까요?'
+    : g.owner ? '모임에서 나갈까요? 모임지기는 가장 먼저 들어온 분이 이어받아요. 쓰신 절은 진행에 남아요.'
+    : '모임에서 나갈까요? 쓰신 절은 진행에 남아요.';
+  appConfirm(rlEsc(msg), { title: '모임 나가기', okText: '나가기', cancelText: '돌아가기', danger: true }).then(function (yes) {
+    if (!yes) return;
+    var t0 = rlTick;   // 늦게 온 답이 그사이 연 다른 화면을 덮지 않게
+    api.relayLeave(u.user_id || '', g.id).then(function () { if (t0 !== rlTick || !rlWrap()) return; renderRelayHome(); })
+      .catch(function (e) { if (t0 !== rlTick || !rlWrap()) return; appAlert(rlEsc(rlErrMsg(rlCode(e)))); });
+  });
+}
+
+// ── 다음 책 고르기(완주한 모임 · 아무 멤버나) — 판에서 고르면 relayNext → 바로 이어 쓰기 ──
+function rlPickNext(gid) {
+  var u = loadUser(); if (!u) { renderEntryScreen(); return; }
+  var g = rlGroupById(gid) || { id: gid, members: [] };
+  var people = Math.max(1, (g.members || []).length);
+  var t0 = rlTick;   // 책 목록 · relayNext 답이 늦게 오면 — 그사이 다른 화면으로 갔거나 판을 닫았으면 그만
+  rlBooks(u).then(function (list) {
+    if (t0 !== rlTick || !rlWrap()) return;
+    var s = rlSheet('다음 책 고르기', '<p class="rl-note">모임이 함께 쓸 다음 책을 골라 주세요.</p>' + rlBooksHtml(list, '', people) +
+      '<p class="rl-say" id="rl-nsay" role="status"></p>');
+    s.el.querySelector('.rl-books').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-book]'); if (!b || b.disabled) return;
+      b.disabled = true; rlSay('시작하는 중…', 'rl-nsay');
+      api.relayNext(u.user_id || '', gid, b.getAttribute('data-book')).then(function () {
+        if (!s.el.parentNode) return;   // 판을 닫았다(✕ · 바깥 · 화면이 바뀜) — 책은 시작됐으니 「다음 책 고르기」를 다시 누르면 active 로 이어 쓴다
+        s.close();
+        if (t0 === rlTick && rlWrap()) renderRelayWrite(gid);
+      }).catch(function (e2) {
+        if (!s.el.parentNode) return;
+        var c = rlCode(e2);
+        if (c === 'active') { s.close(); if (t0 === rlTick && rlWrap()) renderRelayWrite(gid); return; }   // 다른 분이 먼저 다음 책을 시작했다 — 그 책을 이어 쓴다
+        b.disabled = false; rlSay(rlErrMsg(c), 'rl-nsay');
+      });
+    });
+  }).catch(function (e) { if (t0 !== rlTick || !rlWrap()) return; appAlert(rlEsc(rlErrOf(e))); });
+}
+
+// ── 모임 관리(모임지기만) — 이름 바꾸기 · 멤버 내보내기 · 초대 코드 새로 · 모임 닫기 ──
+function renderRelayManage(groupId) {
+  var u = loadUser(); if (!u) { renderEntryScreen(); return; }
+  var my = rlShell(u);
+  rlState.cur = groupId;
+  rlFetchHome(u).then(function () {
+    if (my !== rlTick) return;
+    var g = rlGroupById(groupId);
+    if (!g) { rlFail(rlErrMsg('not-member')); return; }
+    if (!g.owner) { rlFail(rlErrMsg('not-owner'), function () { renderRelayGroup(groupId); }); return; }
+    rlDrawManage(u, g, '');
+  }).catch(function (e) { if (my === rlTick) rlFail(rlErrOf(e)); });
+}
+function rlAfterManage(u, gid, note, then) {   // 바꾼 뒤 다시 받아 다시 그린다(「첫 화면으로」는 그대로 둔다)
+  // ⚠️ 여기서 ++rlTick 을 한다 — 부르는 쪽(run)이 요청 앞에서 잡은 rlTick 을 견준 뒤에만 부른다(늦게 온 관리 답이 부르면 그사이 연 화면의 응답을 버리고 관리 화면으로 덮는다)
+  var my = ++rlTick;
+  rlFetchHome(u).then(function () {
+    if (my !== rlTick || !rlWrap()) return;
+    var g = rlGroupById(gid);
+    if (!g) { renderRelayHome(); return; }
+    rlDrawManage(u, g, note);
+    if (then && rlWrap()) then(g);   // 판(새 코드 초대 판)은 관리 화면이 그대로일 때만
+  }).catch(function (e) { if (my === rlTick) rlFail(rlErrOf(e)); });
+}
+function rlDrawManage(u, g, note) {
+  var w = rlWrap(); if (!w) return;
+  var others = (g.members || []).filter(function (m) { return !m.me; });
+  w.innerHTML = '<div class="rl-top"><h2 class="rl-title">모임 관리</h2><button class="back-btn" id="rl-back">‹ 모임</button></div>' +
+    (note ? '<p class="rl-done-note" role="status">' + rlEsc(note) + '</p>' : '') +
+    '<h3 class="rl-h3">모임 이름</h3><div class="rl-row"><input id="rl-rn" class="rl-field" type="text" maxlength="20" autocomplete="off" value="' + rlEsc(g.name) + '">' +
+    '<button class="rl-btn" id="rl-rn-go">바꾸기</button></div>' +
+    '<h3 class="rl-h3">멤버 내보내기</h3>' + (others.length ? '<div class="rl-mems">' + others.map(function (m) {
+      return '<div class="rl-mem"><span class="rl-mname">' + rlEsc(m.label || m.name) + '</span><button class="rl-btn ghost small danger" data-kick="' + (Number(m.mid) || 0) + '">내보내기</button></div>';
+    }).join('') + '</div>' : '<p class="rl-empty">아직 다른 분이 없어요.</p>') +
+    '<h3 class="rl-h3">초대 코드</h3><div class="rl-code small">' + rlEsc(rlCodeShow(rlRaw(g.code))) + '</div>' +
+    '<p class="rl-note">링크가 모르는 곳으로 퍼졌으면 새 코드를 만들어 주세요. 옛 링크로는 더 못 들어와요.</p>' +
+    '<button class="rl-btn ghost" id="rl-recode">새 코드 만들기</button>' +
+    '<h3 class="rl-h3">모임 닫기</h3><p class="rl-note">닫으면 멤버 모두의 화면에서 이 모임이 사라져요.</p>' +
+    '<button class="rl-btn ghost danger" id="rl-close">모임 닫기</button>' +
+    '<p class="rl-say" id="rl-say" role="status"></p>';
+  var run = function (op, extra, okNote, then) {
+    var t0 = rlTick;   // 늦게 온 답이 그사이 연 다른 화면을 덮지 않게(rlAfterManage 는 스스로 ++rlTick 한다)
+    rlSay('보내는 중…');
+    api.relayManage(u.user_id || '', g.id, op, extra || {}).then(function () { if (t0 !== rlTick || !rlWrap()) return; rlAfterManage(u, g.id, okNote, then); })
+      .catch(function (e) { if (t0 !== rlTick) return; rlSay(rlErrMsg(rlCode(e))); });
+  };
+  rlOn('rl-back', function () { renderRelayGroup(g.id); });
+  rlOn('rl-rn-go', function () {
+    var n = String(document.getElementById('rl-rn').value || '').replace(/\s+/g, ' ').trim();
+    if (!n) { rlSay(rlErrMsg('bad-name')); return; }
+    run('rename', { name: n }, '모임 이름을 바꿨어요.');
+  });
+  Array.prototype.forEach.call(w.querySelectorAll('[data-kick]'), function (b) {
+    b.addEventListener('click', function () {
+      var mid = Number(b.getAttribute('data-kick'));
+      var m = others.filter(function (x) { return Number(x.mid) === mid; })[0];
+      appConfirm(rlEsc((m ? (m.label || m.name) : '이 분') + '님을 모임에서 내보낼까요? 내보낸 분은 이 모임에 다시 들어올 수 없어요. 쓰신 절은 진행에 남아요.'),
+        { title: '멤버 내보내기', okText: '내보내기', cancelText: '돌아가기', danger: true })
+        .then(function (yes) { if (yes) run('kick', { mid: mid }, '내보냈어요.'); });
+    });
+  });
+  rlOn('rl-recode', function () {
+    appConfirm(rlEsc('새 초대 코드를 만들까요? 옛 링크로는 더 못 들어와요.'), { title: '초대 코드 새로 만들기', okText: '새로 만들기', cancelText: '돌아가기' })
+      .then(function (yes) { if (yes) run('recode', {}, '새 초대 코드를 만들었어요.', function (ng) { openRelayInvite(ng); }); });
+  });
+  rlOn('rl-close', function () {
+    appConfirm(rlEsc('모임을 닫을까요? 멤버 모두의 화면에서 이 모임이 사라지고, 다시 열 수 없어요.'), { title: '모임 닫기', okText: '닫기', cancelText: '돌아가기', danger: true })
+      .then(function (yes) {
+        if (!yes) return;
+        var t0 = rlTick;
+        api.relayManage(u.user_id || '', g.id, 'close', {}).then(function () { if (t0 !== rlTick || !rlWrap()) return; renderRelayHome(); })
+          .catch(function (e) { if (t0 !== rlTick) return; rlSay(rlErrMsg(rlCode(e))); });
+      });
+  });
+}

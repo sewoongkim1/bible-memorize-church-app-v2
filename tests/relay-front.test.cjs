@@ -409,3 +409,173 @@ test('⑳ js/relay.js — 맨 위 이름은 모두 rl · RL_ · render/open…Re
   assert.ok(names.includes('rlMarks') && names.includes('RL_LIMITS'), '이름을 못 읽었다 — 이 검사가 낡았다');
   assert.deepEqual(names.filter((n) => !/^(rl[A-Z]\w*|RL_[A-Z0-9_]+|(render|open)Relay[A-Z]\w*)$/.test(n)), [], '머리글자가 다른 맨 위 이름');
 });
+
+// ── 화면(Task 10~12) — js/relay.js 파일 전체를 DOM 없이 싣고 HTML 조각 함수를 부른다 · 글자 검사 ──
+//   ⚠️ 위쪽 시험(Task 8 · 9)의 이름과 겹치지 않게 여기 이름은 모두 S_ 로 시작한다.
+const S_fs = require('node:fs'), S_path = require('node:path'), S_vm = require('node:vm');
+const S_test = require('node:test').test, S_ok = require('node:assert/strict');
+const S_read = (...f) => S_fs.readFileSync(S_path.join(__dirname, '..', ...f), 'utf8').replace(/\r\n/g, '\n');   // 윈도 체크아웃의 CRLF — 줄 끝 정규식이 빗나가지 않게
+const S_SRC = S_read('js', 'relay.js');
+const S_END = '// ── 릴레이 성경쓰기 순수 함수 (여기까지) ──';
+const S_SCREEN = S_SRC.slice(S_SRC.indexOf(S_END) + S_END.length);   // 화면 구간(순수 구간 아래 전부)
+const S_CODE = S_SRC.split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '')).join('\n');   // 주석을 뗀 코드(파일 머리 주석이 「쓰지 말 것」으로 그 이름을 적어 둔다)
+function S_load() { const c = {}; S_vm.createContext(c); S_vm.runInContext(S_SRC, c); return c; }   // 맨 위 코드가 DOM 을 건드리면 여기서 던진다
+const S_G = () => ({
+  id: 'g"1', name: '<img src=x onerror=alert(1)>', code: 'K7MP-3QXA', owner: true, created_at: '2026-12-01T01:00:00Z',
+  run: {
+    id: 'r-1', book: 'phil', title: '<b>빌립보서</b>', short: '빌', total: 104, written: 62, started_at: '2026-12-01T01:00:00Z',
+    chapters: [{ ch: 1, total: 30, written: 30 }, { ch: 2, total: 30, written: 24 }, { ch: 3, total: 21, written: 8 }, { ch: 4, total: 23, written: 0 }],
+    baton: { name: '<i>가상</i>', ch: 3, vs: 8, at: '2026-12-02T03:00:00Z' },
+  },
+  finished: [{ run_id: 'r-0', book: 'jonah', title: '요나', started_at: '2026-11-20T01:00:00Z', finished_at: '2026-11-28T09:00:00Z', total: 48 }],
+  members: [
+    { mid: 1, name: '첫째분', label: '첫째분', count: 5, today: true, me: true },
+    { mid: 2, name: '둘째분', label: '둘째분', count: 30, today: true, me: false },
+    { mid: 3, name: '<s>셋째분</s>', label: '<s>셋째분</s>(화평)', count: 12, today: false, me: false },
+  ],
+});
+
+S_test('화면 함수 여섯은 전역 함수 — 파일 전체를 DOM 없이 실어도 던지지 않는다', () => {
+  const c = S_load();
+  for (const n of ['renderRelayHome', 'renderRelayCreate', 'openRelayInvite', 'openRelayJoin', 'renderRelayGroup', 'renderRelayManage', 'rlKakaoLoad']) {
+    S_ok.equal(typeof c[n], 'function', n + ' 이 없다');
+  }
+  S_ok.deepEqual(JSON.parse(JSON.stringify(c.rlState)), { groups: [], books: [], cur: null });
+});
+
+S_test('rlCardHtml — 서버 글자는 막아서 그린다 · 진행 막대 · 바통 · 다 쓴 모임은 다음 책', () => {
+  const c = S_load(), g = S_G();
+  const h = c.rlCardHtml(g);
+  S_ok.ok(!h.includes('<img') && !h.includes('<b>빌') && !h.includes('<i>가상'), '서버 글자가 그대로 들어갔다');
+  S_ok.ok(h.includes('&lt;img') && h.includes('g&quot;1'));
+  S_ok.match(h, /<span style="width:\d{1,3}%">/);
+  S_ok.match(h, /data-write="g&quot;1"/);
+  S_ok.ok(h.includes('62/104절'));
+  g.run = null;
+  const h2 = c.rlCardHtml(g);
+  S_ok.match(h2, /data-next="g&quot;1"/);
+  S_ok.ok(!h2.includes('data-write'));
+});
+
+S_test('rlMembersHtml — 들어온 차례 그대로(쓴 절 수로 늘어놓지 않는다) · 오늘 ✍️ · 나', () => {
+  const c = S_load(), h = c.rlMembersHtml(S_G().members);
+  const a = h.indexOf('첫째분'), b = h.indexOf('둘째분'), d = h.indexOf('셋째분');
+  S_ok.ok(a >= 0 && a < b && b < d, '들어온 차례가 아니다');
+  S_ok.equal((h.match(/✍️/g) || []).length, 2);
+  S_ok.equal((h.match(/class="rl-me"/g) || []).length, 1);
+  S_ok.ok(!h.includes('<s>') && h.includes('&lt;s&gt;'));
+  S_ok.ok(h.includes('30절') && h.includes('12절'));
+});
+
+S_test('rlMapHtml — 장마다 칸 하나 · 다 쓴 장은 full · 채운 만큼 --p', () => {
+  const c = S_load(), h = c.rlMapHtml(S_G().run.chapters);
+  S_ok.equal((h.match(/class="rl-ch/g) || []).length, 4);
+  S_ok.equal((h.match(/rl-ch full/g) || []).length, 1);
+  S_ok.match(h, /style="--p:\d{1,3}%"/);
+  S_ok.equal(c.rlMapHtml(null), '<div class="rl-map"></div>');
+});
+
+S_test('rlBooksHtml — 고른 책 하나 · 절 수 · 이름 막기', () => {
+  const c = S_load();
+  const h = c.rlBooksHtml([{ book: 'phil', title: '<b>빌</b>', short: '빌', verseCount: 104 }, { book: 'jas', title: '야고보서', short: '약', verseCount: 108 }], 'jas', 5);
+  S_ok.equal((h.match(/aria-checked="true"/g) || []).length, 1);
+  S_ok.match(h, /class="rl-book on" role="radio" aria-checked="true" data-book="jas"/);
+  S_ok.ok(h.includes('104절') && h.includes('108절'));
+  S_ok.ok(!h.includes('<b>빌'));
+});
+
+S_test('초대 링크 · 카톡 글 — 코드 8자 · 카드 표 없음 · 200자 안', () => {
+  const c = S_load();
+  S_ok.equal(c.rlInviteUrl('k7mp-3qxa'), 'https://gocheok.onlybible.kr/?relay=K7MP3QXA');
+  const g = S_G(); g.name = '가'.repeat(20); g.run.title = '데살로니가후서';
+  const t = c.rlInviteText(g);
+  S_ok.ok(Array.from(t).length <= 200, '카톡 글 템플릿은 200자까지');
+  S_ok.ok(t.includes(c.rlCodeShow('K7MP3QXA')), '코드가 없다');
+  S_ok.ok(!t.includes('kk=') && !c.rlInviteUrl('K7MP3QXA').includes('kk='));
+});
+
+S_test('rlDayText — 한국 날짜 · 틀린 값은 빈 글', () => {
+  const c = S_load();
+  S_ok.equal(c.rlDayText('2026-12-01T16:00:00Z'), '2026.12.02');
+  S_ok.equal(c.rlDayText('x'), '');
+  S_ok.equal(c.rlDayText(null), '');
+});
+
+S_test('rlUnseenDone — 끝난 지 14일 안 · 아직 안 본 완주만', () => {
+  const c = S_load(), gs = [S_G()], now = Date.parse('2026-12-02T00:00:00Z');
+  const d = c.rlUnseenDone(gs, now, () => false);
+  S_ok.equal(d && d.run.run_id, 'r-0');
+  S_ok.equal(c.rlUnseenDone(gs, now, () => true), null);
+  S_ok.equal(c.rlUnseenDone(gs, Date.parse('2026-12-20T00:00:00Z'), () => false), null);
+  S_ok.equal(c.rlUnseenDone([], now, () => false), null);
+});
+
+S_test('rlCode — 서버 코드만 · 통신 오류는 빈 글', () => {
+  const c = S_load();
+  S_ok.equal(c.rlCode({ data: { error: 'full' } }), 'full');
+  S_ok.equal(c.rlCode(new Error('Failed to fetch')), '');
+  S_ok.equal(c.rlCode(null), '');
+});
+
+S_test('rlCodeFromInput — 링크나 초대 글을 통째로 붙여 넣어도 relay= 뒤만 · 그다음 코드 다듬기', () => {
+  const c = S_load();
+  S_ok.equal(c.rlCodeFromInput('https://gocheok.onlybible.kr/?relay=K7MP3QXA'), 'K7MP3QXA');
+  S_ok.equal(c.rlCodeFromInput('✍️ 릴레이 성경쓰기 초대 「사랑방」 모임 · 빌립보서 초대 코드 K7MP-3QXA 앱의 「✍️ 릴레이 성경쓰기」 https://gocheok.onlybible.kr/?relay=K7MP3QXA&x=1'), 'K7MP3QXA', '초대 글 전체(「링크 복사」로 보낸 글)');
+  S_ok.equal(c.rlCodeFromInput(' k7mp-3qxa '), 'K7MP3QXA');
+  S_ok.equal(c.rlCodeFromInput('K7MP-3QX'), '');
+  S_ok.equal(c.rlCodeFromInput(null), '');
+});
+
+S_test('늦게 온 응답은 다른 화면을 덮지 않는다 — 나가기(요청 앞에서 잡은 rlTick 과 견준다)', async () => {
+  const c = S_load(), seen = { home: 0, alerts: 0 };
+  let res;
+  c.document = { querySelector: (s) => (s === '.rl-wrap' ? {} : null), getElementById: () => null };
+  c.loadUser = () => ({ user_id: 'u1' });
+  c.renderRelayHome = () => { seen.home++; };
+  c.appConfirm = () => Promise.resolve(true);
+  c.appAlert = () => { seen.alerts++; };
+  c.api = { relayLeave: () => new Promise((r) => { res = r; }) };
+  c.rlLeave({ user_id: 'u1' }, { id: 'g1', owner: false, members: [{ mid: 1 }, { mid: 2 }] });
+  await new Promise((r) => setImmediate(r));
+  S_ok.equal(typeof res, 'function', '나가기를 보내지 않았다');
+  c.rlTick++;   // 그사이 다른 화면으로 갔다
+  res({ ok: true });
+  await new Promise((r) => setImmediate(r));
+  S_ok.deepEqual(seen, { home: 0, alerts: 0 }, '늦게 온 나가기 답이 다른 화면을 릴레이 첫 화면으로 덮었다');
+});
+
+S_test('글자 검사 — HTML 줄에 서버 글자를 rlEsc 없이 넣지 않는다 · 위 띠 클래스 · 카드 표 · 측정 2·3 · 카카오 글 템플릿', () => {
+  const html = S_SCREEN.split('\n').filter((l) => /['"]</.test(l));
+  const raw = html.filter((l) => /\+\s*[A-Za-z_$][\w$.]*\.(name|title|label|short|code|text|book|id)\s*\+/.test(l));
+  S_ok.deepEqual(raw, [], 'rlEsc 없이 서버 글자를 넣는 줄');
+  S_ok.ok(!S_CODE.includes('test-ref-sticky'), '아이폰 앱이 읽는 위 띠 클래스를 쓰면 안 된다');
+  S_ok.ok(!S_CODE.includes('kk=1'), '초대 링크에 카드 표를 붙이면 routeKakaoCard 가 주소를 버린다');
+  S_ok.match(S_SCREEN, /logFeature\('relay', 2\)/);
+  S_ok.match(S_SCREEN, /logFeature\('relay', 3\)/);
+  S_ok.match(S_SCREEN, /objectType: 'text'/);
+  S_ok.match(S_SCREEN, /buttonTitle: '모임에 들어가기'/);
+  S_ok.match(S_SCREEN, /api\.relayBooks\(\(u && u\.user_id\) \|\| ''\)/, '책 목록도 사람을 싣는다(🧪 기간 — 서버가 시험 참여자를 가른다)');
+  S_ok.ok(!/rlBooks\(\)/.test(S_CODE), 'rlBooks(u) 로 부른다');
+  S_ok.match(S_SCREEN, /if \(then && rlWrap\(\)\) then\(g\);/, '관리 뒤 판(새 코드 초대 판)은 화면이 그대로일 때만');
+  S_ok.ok(S_SCREEN.includes('받은 분이 링크를 누르면 들어갈지 묻는 화면이 떠요.') && !S_SCREEN.includes('바로 들어올 수 있어요'), '초대 판 말 — 링크를 누르면 묻는 화면이 뜬다(바로 들어오지 않는다)');
+  S_ok.ok(!/maxlength="12"/.test(S_SCREEN), '초대 코드 칸 — 링크를 통째로 붙여 넣으면 잘린다');
+});
+
+S_test('카카오 SDK — pray-share 의 KAKAO_SDK 와 같은 주소 · 같은 SRI', () => {
+  const PSH = S_read('js', 'pray-share.js');
+  const want = /const KAKAO_SDK = \{ src: "([^"]+)", integrity: "([^"]+)" \}/.exec(PSH);
+  const got = /var RL_KAKAO_SDK = \{ src: '([^']+)', integrity: '([^']+)' \}/.exec(S_SRC);
+  S_ok.ok(want && got, '둘 중 하나를 못 찾았다');
+  S_ok.equal(got[1], want[1]);
+  S_ok.equal(got[2], want[2]);
+});
+
+S_test('맨 위 이름이 app.js · 다른 js 파일과 겹치지 않는다(지연 파일은 받는 순간 SyntaxError)', () => {
+  const top = (s) => new Set([...s.matchAll(/^(?:var|let|const|function|async function|class)\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]));
+  const mine = top(S_SRC);
+  const dir = S_path.join(__dirname, '..', 'js');
+  const others = [S_path.join(__dirname, '..', 'app.js')].concat(S_fs.readdirSync(dir).filter((f) => f.endsWith('.js') && f !== 'relay.js').map((f) => S_path.join(dir, f)));
+  const hit = [];
+  for (const f of others) { const t = top(S_fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n')); for (const n of mine) if (t.has(n)) hit.push(S_path.basename(f) + ':' + n); }
+  S_ok.deepEqual(hit, []);
+});
