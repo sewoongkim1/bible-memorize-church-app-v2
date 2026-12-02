@@ -621,6 +621,8 @@ S_test('글자 검사 — 입력칸 속성 넷 · 조합 이벤트 둘 · rlMark
   S_ok.match(S_SCREEN, /'relay-seen:'/);
   S_ok.match(S_SCREEN, /api\.relayClaim\(/);
   S_ok.match(S_SCREEN, /api\.relayWrite\(/);
+  S_ok.doesNotMatch(S_SCREEN, /rlReclaim\([^)]*rlErrMsg\(/, 'taken 도 rlErrMsg 말을 새 절 옆에 띄우지 않는다');
+  S_ok.doesNotMatch(S_CODE, /readOnly\s*=|rlLock/, 'readOnly 를 걸지 않는다');
   S_ok.doesNotMatch(S_SCREEN, /rlReclaim\([^)]*rlErrMsg\(c\)/, '새 절로 넘어간 화면에 no-run · no-cell 말(「모임 화면을 다시 열어 주세요」)을 띄우지 않는다');
   const note = S_load().RL_RECLAIM_NOTE;
   S_ok.ok(typeof note === 'string' && note && !/다시 열어/.test(note), 'RL_RECLAIM_NOTE');
@@ -646,7 +648,7 @@ S_test('rlPaint — 본문보다 더 치면 「끝에 더 친 글자」 안내(d
   S_ok.equal(els['rl-hint'].textContent, '띄어쓰기 · 문장부호는 안 봐요. 끝까지 맞으면 다음 절로 넘어가요.');
 });
 
-S_test('rlSend — 보내는 동안 칸을 잠근다 · 20초가 넘으면 풀고 「다시 보내기」 · 늦게 온 답은 버린다', async () => {
+S_test('rlSend — 보내는 동안 readOnly 를 걸지 않는다 · 20초가 넘으면 풀고 「다시 보내기」 · 늦게 온 답은 버린다', async () => {
   const c = S_load(), timers = [];
   let reply;
   const els = { 'rl-in': { value: '모든 성경은', readOnly: false }, 'rl-body': { innerHTML: '' }, 'rl-hint': { textContent: '' }, 'rl-say': { textContent: '', innerHTML: '' } };
@@ -658,13 +660,97 @@ S_test('rlSend — 보내는 동안 칸을 잠근다 · 20초가 넘으면 풀�
   c.api = { relayWrite: () => new Promise((r) => { reply = r; }) };
   c.rlW = { gid: 'g1', runId: 'r1', short: '빌', verses: [{ idx: 1, ch: 1, vs: 1, text: '모든 성경은' }, { idx: 2, ch: 1, vs: 2, text: '하나님의' }], i: 0, composing: false, sending: false, wrote: 0 };
   c.rlSend();
-  S_ok.deepEqual([c.rlW.sending, els['rl-in'].readOnly], [true, true], '보내는 동안 칸을 잠근다');
+  S_ok.deepEqual([c.rlW.sending, els['rl-in'].readOnly], [true, false], '보내는 동안 readOnly 는 걸지 않는다(자판이 내려간다)');
+  S_ok.equal(els['rl-say'].textContent, '보내는 중…');
   const lim = timers.find((t) => t.ms === 20000);
   S_ok.ok(lim && c.RL_SEND_LIMIT === 20000, '20초 시한');
   lim.fn();
-  S_ok.deepEqual([c.rlW.sending, els['rl-in'].readOnly], [false, false], '시한이 지나면 푼다');
+  S_ok.equal(c.rlW.sending, false, '시한이 지나면 푼다');
   S_ok.ok(els['rl-say'].innerHTML.includes('id="rl-resend"'), '「다시 보내기」');
   reply({ ok: true, finished: false, written: 1, total: 2 });
   await new Promise((r) => setImmediate(r));
   S_ok.deepEqual([c.rlW.wrote, c.rlW.i], [0, 0], '시한이 지나 버린 답은 버린다');
+});
+
+// ── Task 11 검토 뒤 — 동작 시험(가짜 api · 가짜 DOM) ──
+function S_env(over) {
+  const c = S_load(), els = { 'rl-in': { value: '모든 성경은', readOnly: false, focus() {}, blur() {} }, 'rl-body': { innerHTML: '' }, 'rl-hint': { textContent: '' }, 'rl-say': { textContent: '', innerHTML: '' }, 'rl-ok': { classList: { add() {}, remove() {} } }, 'rl-ref': { textContent: '' }, 'rl-step': { textContent: '' } };
+  const logs = [], fails = [];
+  c.document = { getElementById: (id) => els[id] || null, querySelector: (q) => (q === '.rl-wrap' ? {} : null) };
+  c.setTimeout = (fn, ms) => { if (ms === 550) fn(); return 1; };
+  c.clearTimeout = () => {};
+  c.loadUser = () => ({ user_id: 'u1' });
+  c.logFeature = (a, b) => logs.push([a, b]);
+  c.rlGoDone = () => logs.push('done');
+  c.rlFail = (m) => fails.push(m);
+  c.api = Object.assign({ relayWrite: () => Promise.resolve({ ok: true, finished: false }), relayClaim: () => Promise.resolve({ runId: 'r1', verses: [{ idx: 9, ch: 1, vs: 9, text: '새 절이에요' }] }) }, over || {});
+  c.rlW = { gid: 'g1', runId: 'r1', short: '빌', verses: [{ idx: 1, ch: 1, vs: 1, text: '모든 성경은' }, { idx: 2, ch: 1, vs: 2, text: '하나님의' }], i: 0, composing: false, sending: false, clearAfterCompose: false, wrote: 0 };
+  return { c, els, logs, fails };
+}
+const S_tick = () => new Promise((r) => setImmediate(r));
+const S_err = (code) => { const e = new Error(code); e.data = { error: code }; return e; };
+
+S_test('rlSend — finished:true 면 측정 4 와 5', async () => {
+  const { c, logs } = S_env({ relayWrite: () => Promise.resolve({ ok: true, finished: true }) });
+  c.rlSend(); await S_tick();
+  S_ok.deepEqual(logs, [['relay', 4], ['relay', 5], 'done']);
+});
+
+S_test('rlSend — mismatch 면 칸이 비고 처음부터 다시 쳐 달라는 말', async () => {
+  const { c, els } = S_env({ relayWrite: () => Promise.reject(S_err('mismatch')) });
+  c.rlSend(); await S_tick();
+  S_ok.equal(els['rl-in'].value, '');
+  S_ok.equal(els['rl-say'].textContent, '서버에서 확인해 보니 다른 곳이 있었어요. 이 절을 처음부터 다시 쳐 주세요.');
+});
+
+S_test('rlSend — 통신 오류(코드 없음)면 친 글 그대로 · 「다시 보내기」 · 다 안 맞으면 다시 보내기는 안 보낸다', async () => {
+  let n = 0;
+  const { c, els } = S_env({ relayWrite: () => { n++; return Promise.reject(new Error('Failed to fetch')); } });
+  c.rlSend(); await S_tick();
+  S_ok.equal(els['rl-in'].value, '모든 성경은');
+  S_ok.ok(els['rl-say'].innerHTML.includes('id="rl-resend"'));
+  S_ok.equal(n, 1);
+});
+
+S_test('rlSend — taken 뒤 새 절 옆의 말은 RL_TAKEN_NOTE(넘어갔다는 rlErrMsg 가 아니다)', async () => {
+  const { c, els } = S_env({ relayWrite: () => Promise.reject(S_err('taken')) });
+  c.rlSend(); await S_tick(); await S_tick();
+  S_ok.equal(els['rl-say'].textContent, c.RL_TAKEN_NOTE);
+  S_ok.notEqual(els['rl-say'].textContent, c.rlErrMsg('taken'));
+  S_ok.equal(c.rlW.verses[0].idx, 9);
+});
+
+S_test('rlSend — 묶음 끝 뒤 rlPaint 를 불러도 같은 절을 또 보내지 않는다', async () => {
+  let n = 0;
+  const { c, els } = S_env({ relayWrite: () => { n++; return Promise.resolve({ ok: true, finished: false }); } });
+  c.rlW.verses = [c.rlW.verses[0]];
+  c.rlSend(); await S_tick();
+  S_ok.equal([c.rlW.wrote, n].join(), '1,1');
+  els['rl-in'].value = '모든 성경은'; c.rlPaint(); await S_tick();
+  S_ok.equal(n, 1);
+});
+
+S_test('조합 중 비우기 — 다음 절로 넘어갈 때 조합 중이면 compositionend 뒤에 비운다 · 보내는 동안 input 은 무시', async () => {
+  const { c, els } = S_env();
+  c.rlW.composing = true; c.rlW.sending = true;
+  c.rlW.i = 1; c.rlShowVerse();
+  S_ok.equal(els['rl-in'].value, '모든 성경은', '조합 중에는 바로 비우지 않는다');
+  c.rlW.sending = false; c.rlPaint();   // 옛 글은 새 절에 견주지도 보내지도 않는다
+  c.rlComposeEnd();
+  S_ok.equal(els['rl-in'].value, '');
+  S_ok.equal(c.rlW.clearAfterCompose, false);
+});
+
+S_test('rlReclaim — 받는 중 한 줄 · rlGoDone 은 그대로, 빈 verses 면 RL_ALL_TAKEN', async () => {
+  const { c, els, fails } = S_env({ relayClaim: () => Promise.resolve({ runId: 'r1', verses: [] }) });
+  c.rlReclaim(c.rlW, 'x');
+  S_ok.equal(els['rl-say'].textContent, '새 절을 받는 중…');
+  S_ok.equal(c.rlW.sending, true);
+  await S_tick();
+  S_ok.deepEqual(fails, [c.RL_ALL_TAKEN]);
+});
+
+S_test('rlKakaoSend — 실패 말을 넘길 수 있다(기본은 「링크 복사」) · 완주 화면은 링크 복사를 말하지 않는다', () => {
+  S_ok.match(S_SCREEN, /rlKakaoSend\(\{[^]*?'rl-say', '카카오톡을 열지 못했어요\. 잠시 뒤 다시 눌러 주세요\.'\)/);
+  S_ok.match(S_SCREEN, /function rlKakaoSend\(tpl, sayId, failMsg\)/);
 });
