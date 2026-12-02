@@ -72,8 +72,10 @@ done
 RUTH_N=$(sq "select count(*) from bible_text where book='ruth'")
 echo "dev users=$N · ruth=$RUTH_N"
 
-OLD_STATE=""; OLD_VAL=""; TAG=""; G=""
+OLD_STATE=""; OLD_VAL=""; TAG=""; G=""; TST_STATE=""; TST_VAL=""
 cleanup() {
+  if [ "$TST_STATE" = "missing" ]; then sx "delete from app_config where key='ministryTesters'"
+  elif [ "$TST_STATE" = "had" ]; then sx "update app_config set value='$TST_VAL'::jsonb where key='ministryTesters'"; fi
   [ -n "$G" ] && sx "delete from relay_groups where id='$G'"
   if [ -n "$TAG" ]; then
     sx "delete from relay_groups where name like 'e2e$TAG%'"
@@ -211,6 +213,29 @@ chk "A 나가기" "$(jqn 'd.get("ok")' "$(call "{\"action\":\"relayLeave\",\"use
 chk "모임 닫힘(DB)" "$(sq "select count(*) from relay_groups where id='$G' and closed_at is not null")" "1"
 chk "A 첫 화면 비었다" "$(jqn 'len(d["groups"])' "$(call "{\"action\":\"relayHome\",\"user_id\":\"$UA\"}")")" "0"
 chk "엿보기 — closed" "$(jqn 'd["group"]["closed"]' "$(call "{\"action\":\"relayPeek\",\"code\":\"$NEWCODE\"}")")" "True"
+
+echo "13) test 문 — 시험 참여자(A)만 들어간다 · B · 사람 없음은 closed"
+if [ "$(sq "select count(*) from app_config where key='ministryTesters'")" = "0" ]; then TST_STATE=missing
+else TST_VAL=$(sq "select value::text from app_config where key='ministryTesters'"); TST_STATE=had; fi
+echo "ministryTesters 원래: $TST_STATE"
+sx "insert into app_config(key,value) values('ministryTesters', jsonb_build_array('relaye2e|$TAG|a')) on conflict (key) do update set value = (case when jsonb_typeof(app_config.value)='array' then app_config.value else '[]'::jsonb end) || to_jsonb('relaye2e|$TAG|a'::text)"
+sx "update app_config set value='\"test\"'::jsonb where key='relayOpen'"
+chk "문 값 test(DB)" "$(sq "select value::text from app_config where key='relayOpen'")" '"test"'
+TB=$(call "{\"action\":\"relayBooks\",\"user_id\":\"$UA\"}")
+chk "A relayBooks ok" "$(jqn 'd.get("ok")' "$TB")" "True"
+chk "A 책 목록 7" "$(jqn 'len(d["books"])' "$TB")" "7"
+TC=$(call "{\"action\":\"relayCreate\",\"user_id\":\"$UA\",\"name\":\"e2e${TAG}t\",\"book\":\"jonah\"}")
+chk "A relayCreate ok" "$(jqn 'd.get("ok")' "$TC")" "True"
+TCODE=$(jqn 'd.get("code") or ""' "$TC")
+chk "A relayHome ok" "$(jqn 'd.get("ok")' "$(call "{\"action\":\"relayHome\",\"user_id\":\"$UA\"}")")" "True"
+chk "B relayBooks → closed" "$(jqn 'd.get("error")' "$(call "{\"action\":\"relayBooks\",\"user_id\":\"$UB\"}")")" "closed"
+chk "B relayHome → closed" "$(jqn 'd.get("error")' "$(call "{\"action\":\"relayHome\",\"user_id\":\"$UB\"}")")" "closed"
+chk "B relayJoin(A 코드) → closed" "$(jqn 'd.get("error")' "$(call "{\"action\":\"relayJoin\",\"user_id\":\"$UB\",\"code\":\"$TCODE\"}")")" "closed"
+chk "user_id 없이 relayBooks → closed" "$(jqn 'd.get("error")' "$(call '{"action":"relayBooks"}')")" "closed"
+# 되돌림(trap 도 같은 일을 한다)
+if [ "$TST_STATE" = "missing" ]; then sx "delete from app_config where key='ministryTesters'"; else sx "update app_config set value='$TST_VAL'::jsonb where key='ministryTesters'"; fi
+TST_STATE=""
+sx "update app_config set value='\"on\"'::jsonb where key='relayOpen'"
 
 echo "통과 $pass · 실패 $fail"
 [ "$fail" = "0" ]
