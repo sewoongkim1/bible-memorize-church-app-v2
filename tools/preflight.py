@@ -177,6 +177,8 @@ PURE_TESTS += ["tests/med-look.test.cjs"]
 PURE_TESTS += ["tests/ministry-view.test.cjs", "tests/ministry-view-front.test.cjs"]
 # ✍️ 릴레이 성경쓰기(2026-12-02 · 문 relayOpen 닫힌 채) — 서버 순수 규칙(문 세 값 · 모임 이름 · 초대 코드 · 따라 치기 견주기 · 같은 이름 꼬리표 · 역슬래시 없음)
 PURE_TESTS += ["tests/relay.test.cjs"]
+# ✍️ 릴레이 성경쓰기 SQL — 표마다 RLS·revoke · TO authenticated 없음 · 함수 아홉 revoke · relay_claim skip locked · relay_write 가 run 을 먼저 잠금 · 상한 숫자가 relay.ts 와 같음
+PURE_TESTS += ["tests/relay-sql.test.cjs"]
 
 print("\n[3] 순수 함수 검사 (node --test)")
 for t in PURE_TESTS:

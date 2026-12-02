@@ -34,7 +34,13 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
 // 알고 있는 빈틈 — 합치기가 이 표의 원본 줄을 보면 멈춘다. 고치면 이 줄을 지운다(④가 알려 준다).
 //   2026-10-02 둘째 판에서 ios_push_tokens(아이폰 알림 기기 · 2026-09-15 부터 멈추던 것)를 옮기게 해 비웠다.
-const KNOWN_GAPS = {};
+const KNOWN_GAPS = {
+  // ✍️ 릴레이 성경쓰기(2026-12-02) — supabase/relay.sql(계획 Task 2)이 먼저 들어오고 합치기는 Task 4 에서 더한다.
+  //   그 사이 릴레이를 쓴 계정은 합치기가 merge-unsupported-records 로 멈춘다(문 relayOpen 이 닫혀 있어 쓴 계정이 없다). Task 4 가 이 셋을 지운다.
+  relay_groups: '릴레이 모임지기(owner_id) — 합치기는 계획 Task 4',
+  relay_members: '릴레이 멤버(user_id) — 합치기는 계획 Task 4',
+  relay_cells: '릴레이 맡은 칸 · 쓴 칸(claimed_by · written_by) — 합치기는 계획 Task 4',
+};
 
 // 이 저장소 밖(교회 어드민 supabase/sql)에서 만드는 표 — 같은 DB 라 합치기가 본다. 칸 모양은 그 파일에서 옮겨 적는다.
 const EXTERNAL_USER_TABLES = {
