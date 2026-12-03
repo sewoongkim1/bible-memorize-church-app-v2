@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261203b";
+const APP_BUILD = "20261203c";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -3882,7 +3882,7 @@ function renderSummary() {
   const weeklyVerse = weeklyInfo && weeklyInfo.verse;
   const weeklyStage = weeklyVerse ? getPassedStage(weeklyVerse.no) : 0;
   const weeklyStatus = weeklyVerse ? STATUS_LABEL[weeklyStage] : null;
-  // 「하기」를 뺀 짧은 이름(친구 2026-12-03 — 「나눔」 단추가 더해져 한 줄에 넷 · 「복습하기」로는 넘쳤다)
+  // 단추 이름은 모두 두 글자 — 암송(복습) · 설교 · 요약 · 나눔(친구 2026-12-03 「하기 빼고」 · 「설교보기 → 설교, 요약보기 → 요약」 — 넷이 한 줄에)
   const weeklyActionText = weeklyStage >= 3 ? "복습" : "암송";
   const weeklyHeart = weeklyVerse ? isHearted(weeklyVerse.no) : false;
   const weeklyHtml = weeklyVerse ? `
@@ -3899,7 +3899,7 @@ function renderSummary() {
       <div class="weekly-text">${weeklyVerse.text} <span class="weekly-inref">(${weeklyVerse.refShort})</span></div>
       <div class="weekly-actions ${weeklyVerse.url ? "" : "single"}">
         <button class="weekly-primary" id="weekly-start">${weeklyActionText}</button>
-        ${weeklyVerse.url ? `<a class="weekly-secondary" id="weekly-sermon" href="${weeklyVerse.url}" target="_blank" rel="noopener">설교보기</a>` : ""}
+        ${weeklyVerse.url ? `<a class="weekly-secondary" id="weekly-sermon" href="${weeklyVerse.url}" target="_blank" rel="noopener">설교</a>` : ""}
         <span id="weekly-summary-slot"></span>
       </div>
       ${WEEKLY_SHARE ? `<button class="weekly-share" id="weekly-share">🔗 이번주 말씀 함께 나누기</button>` : ""}
@@ -7829,10 +7829,8 @@ function fillWeeklySummaryBtn(verse) {
     // 💬 나눔(친구 2026-12-03) — 소그룹이 함께 나눌 질문 셋. 설교를 정리할 때 만든 questions(말씀 아카이브 2-notes · 「삶에 적용할 질문 3개」)를 쓴다.
     //   질문이 있는 설교에만 단추를 단다 · 누르면 요약 화면을 열고 맺음말 아래 「나눔」 칸으로 내려간다(ssShareQs · renderSermonSummary 의 opts.focus).
     const talk = ssShareQs(s).length > 0;
-    const row = el.parentElement;
-    el.outerHTML = `<button class="weekly-secondary" id="weekly-summary">요약보기</button>` +
+    el.outerHTML = `<button class="weekly-secondary" id="weekly-summary">요약</button>` +
       (talk ? `<button class="weekly-secondary" id="weekly-talk">나눔</button>` : "");
-    if (talk && row) row.classList.add("four");   // 단추 넷 — 한 줄에 맞게 여백을 줄인다(style.css .weekly-actions.four)
     document.getElementById("weekly-summary")
       .addEventListener("click", () => renderSermonSummary(verse, s, renderSummary, "← 뒤로"));
     const tb = document.getElementById("weekly-talk");

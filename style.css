@@ -7445,19 +7445,6 @@ html[data-fs="xl"] .test-screen.memo-c .test-sentence, html[data-fs="xl"] .test-
 .home-a .weekly-actions .weekly-primary { background: #1e3a6b; border-color: #1e3a6b; color: #fff; }
 .home-a .weekly-actions .weekly-secondary { background: transparent; border-color: #8da3c8; color: #1e3a6b; }
 .home-a .weekly-actions .weekly-secondary:hover { background: #eaf0f9; }
-/* 단추 넷(💬 나눔이 더해진 주 · 2026-12-03 친구 「한 줄로 · 하기 빼고」) — 틈·안쪽 여백·글자를 조금 줄여 360px 폰에서도 한 줄에 */
-.weekly-actions.four { gap: 6px; }
-.weekly-actions.four .weekly-primary,
-.weekly-actions.four .weekly-secondary { padding: 0 3px; }
-.weekly-actions.four > #weekly-sermon,
-.weekly-actions.four > #weekly-summary { flex-grow: 1.25; }   /* 네 글자 단추만 조금 넓게 — 글자를 줄이지 않고 숨 쉴 틈을 준다 */
-.home-a .weekly-actions.four { gap: 6px; }
-.home-a .weekly-actions.four .weekly-primary,
-.home-a .weekly-actions.four .weekly-secondary { font-size: .96rem; }
-@media (max-width: 340px) {
-  .home-a .weekly-actions.four .weekly-primary,
-  .home-a .weekly-actions.four .weekly-secondary { font-size: .9rem; }
-}
 .dark .home-a .ha-top-btns .summary-icon.ha-round { background: #1a202b; border-color: #2c3442; color: #f1eee7; }
 .dark .home-a .ha-top-btns .summary-icon.ha-round:hover { background: #222a37; }
 .dark .home-a .ha-top-btns .summary-icon.icon-alarm.ha-round { background: #3a3320; border-color: #5a4e2a; color: #eccf87; }
