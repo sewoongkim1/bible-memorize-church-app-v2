@@ -179,3 +179,9 @@
 - ⚠️ 위젯 코드 두 벌(`ios-app/native/TodayVerseWidget/` · `ios-app/ios/App/TodayVerseWidget/`)은 같아야 한다 — `tests/verse-badge.test.cjs` ⑤ 가 다섯 파일을 견준다(preflight).
 - ⚠️ **맥 컴파일 미확인** — Codemagic `ios-testflight` 첫 빌드 로그를 끝까지 본다. `MARKETING_VERSION = 1.1.2` 네 곳.
 - 문구·모양·끄기는 api 만(`supabase/functions/api/verse-emoji.ts`) — 스토어 판이 필요 없다.
+
+## 1.1.4 — 앱스토어 이름 「고척교회 성경말씀 암송」(2026-12-03 친구 「아이폰도 수정하시죠」)
+- 코드 변경 없음 — `MARKETING_VERSION = 1.1.4` 네 곳만(1.1.3 은 10/16 승인·출시 — 같은 번호로는 업로드가 거부된다). 바탕화면 아이콘 밑 이름(`CFBundleDisplayName` 「고척교회 성경암송」)은 그대로.
+- 까닭: 플레이 이름이 「고척교회 성경말씀 암송」이고 사역신청 광고 영상 자막도 그 이름으로 고쳤다 — 두 스토어 이름을 하나로. 개인정보 페이지 「앱 이름」 줄(`privacy/index.html`)은 이미 이 이름이다.
+- 친구가 할 일: Codemagic `ios-testflight` → App Store Connect 「앱 정보」에서 이름을 바꾸고 1.1.4 에 빌드를 붙여 제출(이름은 새 판 제출 때만 바뀐다) → 승인 뒤 「출시」. 키워드(`listing-ios-ko.txt`)는 그대로 — 이름에 든 낱말과 겹치는 「고척교회」는 빼도 되고 둬도 해는 없다.
+- 승인 전까지 아이폰 스토어에는 옛 이름 「성경말씀 암송 (고척교회)」가 보인다.
