@@ -878,6 +878,11 @@ html[data-fs="xl"] .sermon-sum-card .ss-top > .back-btn { font-size: 17px; paddi
 .sermon-sum-card .ss-summary strong,
 .sermon-sum-card .ss-point-body strong { font-weight: 800; color: var(--ss-ink); }
 
+/* --- 💬 나눔(2026-12-03 친구) — 맺음말 아래 소그룹 질문 셋 · 대지 카드와 같은 꼴 · 색은 --ss-* 토큰만(어두운 모드는 토큰이) --- */
+#ss-share { scroll-margin-top: 12px; }   /* 첫 화면 「나눔」으로 열면 이 칸이 맨 위에 오게 내려간다 */
+.ss-share-lead { margin: -4px 0 12px; font-size: .92rem; line-height: 1.6; color: var(--ss-ink-soft); word-break: keep-all; }
+.ss-share-q { margin: 0; font-size: 1rem; line-height: 1.7; color: var(--ss-ink); word-break: keep-all; }
+
 /* 다크는 .dark .sermon-sum-card 의 --ss-* 토큰이 처리한다.
    여기서 개별 색을 다시 지정하면 토큰을 덮어써 라이트/다크가 어긋난다. */
 
@@ -7440,6 +7445,19 @@ html[data-fs="xl"] .test-screen.memo-c .test-sentence, html[data-fs="xl"] .test-
 .home-a .weekly-actions .weekly-primary { background: #1e3a6b; border-color: #1e3a6b; color: #fff; }
 .home-a .weekly-actions .weekly-secondary { background: transparent; border-color: #8da3c8; color: #1e3a6b; }
 .home-a .weekly-actions .weekly-secondary:hover { background: #eaf0f9; }
+/* 단추 넷(💬 나눔이 더해진 주 · 2026-12-03 친구 「한 줄로 · 하기 빼고」) — 틈·안쪽 여백·글자를 조금 줄여 360px 폰에서도 한 줄에 */
+.weekly-actions.four { gap: 6px; }
+.weekly-actions.four .weekly-primary,
+.weekly-actions.four .weekly-secondary { padding: 0 3px; }
+.weekly-actions.four > #weekly-sermon,
+.weekly-actions.four > #weekly-summary { flex-grow: 1.25; }   /* 네 글자 단추만 조금 넓게 — 글자를 줄이지 않고 숨 쉴 틈을 준다 */
+.home-a .weekly-actions.four { gap: 6px; }
+.home-a .weekly-actions.four .weekly-primary,
+.home-a .weekly-actions.four .weekly-secondary { font-size: .96rem; }
+@media (max-width: 340px) {
+  .home-a .weekly-actions.four .weekly-primary,
+  .home-a .weekly-actions.four .weekly-secondary { font-size: .9rem; }
+}
 .dark .home-a .ha-top-btns .summary-icon.ha-round { background: #1a202b; border-color: #2c3442; color: #f1eee7; }
 .dark .home-a .ha-top-btns .summary-icon.ha-round:hover { background: #222a37; }
 .dark .home-a .ha-top-btns .summary-icon.icon-alarm.ha-round { background: #3a3320; border-color: #5a4e2a; color: #eccf87; }
@@ -8148,6 +8166,7 @@ html[data-fs="xl"] .scg-card-x, html[data-fs="xl"] .scg-chip { font-size: 18px; 
   background: #1e3a6b; color: #fff; font-family: inherit; font-size: .82rem;
 }
 .ss-a .ss-point-body { padding-left: 36px; }
+.ss-a .ss-share .ss-point-top { align-items: flex-start; }   /* 질문은 두세 줄 — 번호 동그라미는 첫 줄 옆에 */
 html[data-fs="lg"] .sermon-sum-card.ss-a .ss-top > #ss-back { font-size: 16px; min-height: 44px; }
 html[data-fs="xl"] .sermon-sum-card.ss-a .ss-top > #ss-back { font-size: 18px; min-height: 48px; }
 html[data-fs="lg"] .sermon-sum-card.ss-a #ss-read { font-size: 1.18rem; min-height: 58px; }

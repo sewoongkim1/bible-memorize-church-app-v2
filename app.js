@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261202b";
+const APP_BUILD = "20261203a";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -3882,7 +3882,8 @@ function renderSummary() {
   const weeklyVerse = weeklyInfo && weeklyInfo.verse;
   const weeklyStage = weeklyVerse ? getPassedStage(weeklyVerse.no) : 0;
   const weeklyStatus = weeklyVerse ? STATUS_LABEL[weeklyStage] : null;
-  const weeklyActionText = weeklyStage >= 3 ? "복습하기" : "암송하기";
+  // 「하기」를 뺀 짧은 이름(친구 2026-12-03 — 「나눔」 단추가 더해져 한 줄에 넷 · 「복습하기」로는 넘쳤다)
+  const weeklyActionText = weeklyStage >= 3 ? "복습" : "암송";
   const weeklyHeart = weeklyVerse ? isHearted(weeklyVerse.no) : false;
   const weeklyHtml = weeklyVerse ? `
     <div class="weekly-card${weeklyHeart ? " hearted" : ""}">
@@ -7825,9 +7826,17 @@ function fillWeeklySummaryBtn(verse) {
     const s = findSermonForVerse(verse.no, sermons);
     const el = document.getElementById("weekly-summary-slot");
     if (!s || !el) return;
-    el.outerHTML = `<button class="weekly-secondary" id="weekly-summary">요약보기</button>`;
+    // 💬 나눔(친구 2026-12-03) — 소그룹이 함께 나눌 질문 셋. 설교를 정리할 때 만든 questions(말씀 아카이브 2-notes · 「삶에 적용할 질문 3개」)를 쓴다.
+    //   질문이 있는 설교에만 단추를 단다 · 누르면 요약 화면을 열고 맺음말 아래 「나눔」 칸으로 내려간다(ssShareQs · renderSermonSummary 의 opts.focus).
+    const talk = ssShareQs(s).length > 0;
+    const row = el.parentElement;
+    el.outerHTML = `<button class="weekly-secondary" id="weekly-summary">요약보기</button>` +
+      (talk ? `<button class="weekly-secondary" id="weekly-talk">나눔</button>` : "");
+    if (talk && row) row.classList.add("four");   // 단추 넷 — 한 줄에 맞게 여백을 줄인다(style.css .weekly-actions.four)
     document.getElementById("weekly-summary")
       .addEventListener("click", () => renderSermonSummary(verse, s, renderSummary, "← 뒤로"));
+    const tb = document.getElementById("weekly-talk");
+    if (tb) tb.addEventListener("click", () => renderSermonSummary(verse, s, renderSummary, "← 뒤로", { focus: "share" }));
   });
 }
 
@@ -7859,11 +7868,33 @@ function scriptureUrl(scripture) {
   return `https://www.bskorea.or.kr/bible/korbibReadpage.php?version=GAE&book=${code}&chap=${m[2]}`;
 }
 
+// 💬 나눔 질문(친구 2026-12-03) — 설교 자료의 questions 중 글이 있는 것 셋까지. 강조 별표는 뗀다(질문은 굵게 그리지 않는다).
+function ssShareQs(sermon) {
+  const qs = sermon && Array.isArray(sermon.questions) ? sermon.questions : [];
+  return qs.map((q) => String(q == null ? "" : q).replace(/\*\*/g, "").trim()).filter(Boolean).slice(0, 3);
+}
+
 // onBack: 뒤로 눌렀을 때 돌아갈 화면(암송 화면 / 요약 화면)
-function renderSermonSummary(verse, sermon, onBack, backLabel) {
+// opts.focus = "share" — 그린 뒤 맺음말 아래 「나눔」 칸으로 내려간다(첫 화면 「나눔」 단추)
+function renderSermonSummary(verse, sermon, onBack, backLabel, opts) {
   stopSpeaking();
   const appEl = document.getElementById("app");
   const points = Array.isArray(sermon.points) ? sermon.points : [];
+  const shareQs = ssShareQs(sermon);
+  const shareHtml = shareQs.length ? `
+        <section class="ss-section ss-share" id="ss-share">
+          <div class="ss-label">나눔</div>
+          <p class="ss-share-lead">소그룹에서 함께 나눠 보세요.</p>
+          <ol class="ss-points ss-share-list">
+            ${shareQs.map((q, i) => `
+              <li>
+                <div class="ss-point-top">
+                  <span class="ss-point-no">${i + 1}</span>
+                  <p class="ss-share-q">${boardEsc(q)}</p>
+                </div>
+              </li>`).join("")}
+          </ol>
+        </section>` : "";
   const pointsHtml = points.length ? `
         <section class="ss-section">
           <div class="ss-label">핵심 포인트</div>
@@ -7919,10 +7950,15 @@ function renderSermonSummary(verse, sermon, onBack, backLabel) {
           <div class="ss-label">맺음말</div>
           <blockquote class="ss-summary ss-conclusion">${scEmphasis(sermon.conclusion)}</blockquote>
         </section>` : ""}
+        ${shareHtml}
       </div>
     </div>`;
   document.getElementById("ss-back").addEventListener("click", onBack);
   if (SS_LAYOUT === "a") applySsA(appEl);
+  if (opts && opts.focus === "share") {   // 첫 화면 「나눔」 — 칸이 없으면(질문 없는 설교) 맨 위 그대로
+    const sh = document.getElementById("ss-share");
+    if (sh) requestAnimationFrame(() => { try { sh.scrollIntoView({ block: "start" }); } catch (e) { sh.scrollIntoView(); } });
+  }
 
   // 화면에 보이는 그대로(제목 → 요약 → 핵심 포인트) 읽어준다. **강조 별표**는 음성에서 제거.
   const readText = [
@@ -10825,7 +10861,7 @@ const MANUAL = [
       "틀리면 잠깐 <b>빨간색</b>이 되고, 다시 넣으면 돼요.",
       "첫 화면 <b>이번 주 말씀</b> 카드 오른쪽 위 <b>노란 카카오톡 단추</b>를 누르면, 이번 주 말씀을 <b>그림</b>으로 가족·목장 단톡방에 보낼 수 있어요.",
     ],
-    tip: "막히면 말씀 위 도구 칸의 <b>보기</b>를 누르세요. 정답이 나와요. 다른 구절로 가시려면 위쪽 <b>‹ 목록으로</b>를 누르세요. <b>이번주 말씀</b>은 첫 화면 가운데 카드의 <b>암송하기</b>로 바로 갈 수 있어요.",
+    tip: "막히면 말씀 위 도구 칸의 <b>보기</b>를 누르세요. 정답이 나와요. 다른 구절로 가시려면 위쪽 <b>‹ 목록으로</b>를 누르세요. <b>이번주 말씀</b>은 첫 화면 가운데 카드의 <b>암송</b> 단추로 바로 갈 수 있어요.",
   },
   {
     icon: "👆", title: "카드로 채우기",
