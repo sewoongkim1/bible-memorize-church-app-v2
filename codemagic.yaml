@@ -12,7 +12,9 @@ workflows:
         WIDGET_BUNDLE_ID: "kr.onlybible.gocheok.memorize.todayverse"
         APP_ID: "6811724527"
       node: 20.11.1
-      xcode: latest
+      # ⚠️ latest 로 두지 말 것(2026-12-04) — Codemagic 기본이 Xcode 27.2 로 오르자 1.1.4 가 코드 변경 없이 Archive 에서 실패(65).
+      #   26.x 로 묶는다(애플 업로드 조건 「Xcode 26 이상」은 충족). 27 로 올릴 때는 실패 로그(/tmp/xcodebuild_logs)를 보고 따로.
+      xcode: 26.6
       cocoapods: default
     scripts:
       - name: 네이티브 iOS 프로젝트 동기화 (기존 ios/ 유지, 위젯 타겟 보존)
@@ -48,6 +50,7 @@ workflows:
             --scheme App
     artifacts:
       - ios-app/ios/App/build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log   # 실패하면 진짜 error: 줄이 여기 있다(화면 로그는 끝 몇 줄만 보인다)
     publishing:
       app_store_connect:
         auth: integration
