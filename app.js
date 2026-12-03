@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261203a";
+const APP_BUILD = "20261203b";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -10022,7 +10022,7 @@ function maybeShowOldPlayAppNotice() {
       <div class="cheer-card dmsg-card notice" role="dialog" aria-modal="true">
         <div class="cheer-ref dmsg-badge">📱 새 앱 안내</div>
         <div class="dmsg-title">새 앱으로 옮겨 주세요</div>
-        <div class="cheer-msg dmsg-body">지금 쓰시는 앱은 시험하던 옛 앱이에요.<br>플레이스토어에 정식 앱 <b>「성경말씀 암송 (고척교회)」</b>이 나왔어요.<br><br>
+        <div class="cheer-msg dmsg-body">지금 쓰시는 앱은 시험하던 옛 앱이에요.<br>플레이스토어에 정식 앱 <b>「고척교회 성경말씀 암송」</b>이 나왔어요.<br><br>
           ① 아래 「새 앱 받기」로 설치해 주세요.<br>
           ② 새 앱에서 같은 소속·이름으로 들어오시면 기록이 그대로 이어져요.<br>
           ③ 설정에서 「매일 암송 알림 받기」를 한 번 다시 눌러 주세요(알림은 앱마다 따로 켜야 해요).<br>
