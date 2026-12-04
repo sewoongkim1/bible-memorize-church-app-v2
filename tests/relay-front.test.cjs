@@ -621,6 +621,18 @@ S_test('자판 위에 맞추기(2026-12-04) — 본문 칸 높이 · 두 줄 바
   S_ok.match(CSS, /\.rl-body \{[^}]*overflow-y: auto/);
 });
 
+S_test('입력칸 줄바꿈 = 본문 줄바꿈(2026-12-04 친구 — 글씨 크기가 달라 줄이 엇갈렸다) · 크기 · 줄 간격 · 끊는 법 · 글자 폭', () => {
+  const flat = S_read('style.css').split('\r').join('');
+  const rule = (sel) => { const k = flat.indexOf('\n' + sel + ' {'); S_ok.ok(k >= 0, sel + ' 규칙이 없다'); const s = flat.indexOf('{', k) + 1; return flat.slice(s, flat.indexOf('}', s)); };
+  const val = (body, prop) => { const hit = body.split(';').map(x => x.trim()).find(x => x.startsWith(prop + ':')); return hit ? hit.slice(prop.length + 1).trim() : null; };
+  const b = rule('.rl-body'), i = rule('.rl-input'), c = rule('.rl-wcard');
+  for (const p of ['font-size', 'line-height', 'word-break', 'overflow-wrap']) S_ok.equal(val(i, p), val(b, p), '입력칸 ' + p + ' 이 본문과 다르다');
+  S_ok.equal(val(i, 'border'), val(c, 'border'), '입력칸 테두리 = 카드 테두리(1.5px 은 크롬이 1px 로 깎아 폭이 엇갈린다)');
+  S_ok.equal(val(i, 'padding').split(' ')[1], val(c, 'padding'), '입력칸 좌우 안쪽 = 카드 안쪽');
+  for (const fs of ['lg', 'xl']) S_ok.ok(flat.includes('html[data-fs="' + fs + '"] .rl-body, html[data-fs="' + fs + '"] .rl-input { font-size'), fs + ' 에서도 같은 크기');
+  S_ok.ok(!flat.split('\n').some(l => /^html\[data-fs="(lg|xl)"\] \.rl-input \{ font-size/.test(l)), '입력칸만 따로 크기를 주지 않는다');
+});
+
 S_test('글자 검사 — 입력칸 속성 넷 · 조합 이벤트 둘 · rlMarks · 위 띠 .rl-ref · 측정 4·5 · 완주 표시', () => {
   const ta = /<textarea[^>]*class="rl-input"[^>]*>/.exec(S_SCREEN);
   S_ok.ok(ta, 'rl-input 입력칸이 없다');
