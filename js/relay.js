@@ -693,7 +693,7 @@ function rlDrawWrite() {
   ta.addEventListener('beforeinput', function (e) { if (e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop' || e.inputType === 'insertFromPasteAsQuotation') rlNoPaste(e); });
   ta.addEventListener('blur', function () { if (rlW && rlW.composing) rlComposeEnd(); });   // 조합 끝 신호를 안 주는 자판 대비
   ta.addEventListener('focus', function () { rlFit(true); });   // 자판 위에 맞추기 — 자판이 이미 떠 있으면 바로 · 아니면 visualViewport resize 가 다시 부른다
-  ta.addEventListener('blur', function () { var w = rlWrap(); if (w && w.classList) w.classList.remove('rl-kb'); });
+  ta.addEventListener('blur', function () { setTimeout(function () { if (rlWrap() && document.activeElement !== ta) rlFit(false); }, 250); });   // 자판이 내려간다 — 입력칸을 늘리고 본문 칸을 푼다 · 바로 하면 누른 단추가 밀려 눌림이 빗나간다
   rlFitWatch();
   rlOn('rl-back', function () { var gid = rlW ? rlW.gid : rlState.cur; renderRelayGroup(gid); });
   rlShowVerse();
@@ -725,7 +725,7 @@ function rlPaint() {
   if (m.done && !st.composing && !st.sending && !st.clearAfterCompose) rlSend();
 }
 // ── 자판 위에 맞추기(2026-12-04 친구 — 큰 글씨 갤럭시에서 자판이 올라오면 본문이 위로 밀려 잘려 칠 수 없었다) ──
-// 보이는 높이(visualViewport)에 「위 구절 띠 · 본문 · 입력칸 · 안내」가 다 들어가게 본문 칸(.rl-body)만 줄이고,
+// 보이는 높이(visualViewport)에 「위 구절 띠 · 본문 · 입력칸 · 안내」가 다 들어가게 본문 칸(.rl-body)만 줄이고(입력칸은 두 줄 — 자판이 내려가면 친 글이 다 보이게 늘린다 · 2026-12-04),
 // 본문은 그 안에서 지금 칠 자리를 따라간다. 글씨 크기는 그대로 · 한글 조합 · 자판 처리(compositionend · readOnly 금지)는 건드리지 않는다.
 // ✓ 표시(.rl-okmark)는 카드(.rl-wcard)에 붙어 있어 본문 칸이 굴러도 카드 위에 그대로 뜬다 — 카드에 overflow 를 주지 말 것.
 var RL_FIT_PAD = 10;   // 위 · 아래 숨 쉴 틈(px)
@@ -734,22 +734,46 @@ function rlFitMax(avail, other, line) {   // 순수 — 본문 칸의 최대 높
   var n = Math.max(2, Math.floor((avail - other - RL_FIT_PAD * 2) / line));
   return Math.ceil(n * line);
 }
+var rlKbBase = { w: 0, h: 0 };   // 자판 없을 때의 창 높이(폭마다 · 가장 큰 값) — 창까지 줄어드는 기기에서도 자판을 알아본다
+function rlKbIs(vvH, innerH, baseH) {   // 순수 — 자판이 떠 있나: 보이는 높이만 줄었거나(안드로이드 크롬 · 아이폰) 창이 통째로 줄었다(15% 넘게 — 주소창이 숨는 정도는 아님)
+  return vvH < innerH * 0.85 || (baseH > 0 && innerH < baseH * 0.85);
+}
+function rlKbUp(ta) {
+  var iw = window.innerWidth, ih = window.innerHeight, vv = window.visualViewport;
+  if (rlKbBase.w !== iw) rlKbBase = { w: iw, h: ih };   // 폭이 바뀌었다(돌렸다) — 새로 잰다
+  else if (ih > rlKbBase.h) rlKbBase.h = ih;
+  if (document.activeElement !== ta) return false;
+  return rlKbIs(vv ? vv.height : ih, ih, rlKbBase.h);
+}
+function rlGrow(ta, grow) {   // 자판이 내려가 있으면 친 글이 다 보이게 입력칸을 늘린다 · 자판이 떠 있으면 두 줄(rows)로 줄이고 칸 안에서 끝(지금 치는 줄)을 보인다(2026-12-04 친구)
+  if (!grow) {
+    if (ta.style.height) { ta.style.height = ''; ta.style.overflowY = ''; ta.scrollTop = ta.scrollHeight; }
+    return;
+  }
+  var y = window.scrollY;
+  ta.style.overflowY = 'hidden';   // 재는 동안 스크롤 막대가 폭을 먹어 줄바꿈이 달라지지 않게
+  ta.style.height = 'auto';        // rows(두 줄)로 돌려 놓고 잰다 — 짧아도 두 줄은 남는다
+  var cs = getComputedStyle(ta);
+  ta.style.height = Math.ceil(ta.scrollHeight + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0)) + 'px';
+  if (window.scrollY !== y) window.scrollTo(0, y);   // 잠깐 줄었다 늘며 화면이 튀지 않게
+}
 function rlFit(align) {
   if (typeof window === 'undefined') return;
   var body = document.getElementById('rl-body'), ta = document.getElementById('rl-in'), top = document.querySelector('.rl-wtop'), w = rlWrap();
   if (!rlW || !body || !ta || !top || !w || typeof body.getBoundingClientRect !== 'function') return;
   if (ta.hidden) { body.style.maxHeight = ''; w.classList.remove('rl-kb'); return; }   // 세 절을 마쳤다 — 자판이 내려가니 본문을 다 보인다
-  var vv = window.visualViewport, avail = vv ? vv.height : window.innerHeight;
+  var up = rlKbUp(ta);
+  rlGrow(ta, !up);
+  if (!up) { body.style.maxHeight = ''; w.classList.remove('rl-kb'); return; }   // 자판이 내려가 있다 — 본문도 친 글도 다 보인다(길면 화면을 굴린다)
+  var vv = window.visualViewport, avail = vv ? vv.height : window.innerHeight, vTop = vv ? vv.offsetTop || 0 : 0;
   var hint = document.getElementById('rl-hint'), say = document.getElementById('rl-say');
   var last = say && say.textContent ? say : hint && !hint.hidden ? hint : ta;   // 「다시 보내기」 글이 있으면 그것까지
   var other = last.getBoundingClientRect().bottom - top.getBoundingClientRect().top - body.getBoundingClientRect().height;
   var line = parseFloat(getComputedStyle(body).lineHeight) || 32;
   body.style.maxHeight = rlFitMax(avail, other, line) + 'px';
-  var kb = vv && vv.height < window.innerHeight * 0.85;   // 자판이 떠 있다(보이는 높이만 줄었다 — 안드로이드 크롬 · 아이폰)
-  var spill = last.getBoundingClientRect().bottom > (vv ? vv.offsetTop : 0) + avail;   // 내용까지 줄어드는 기기 — 안내 줄이 보이는 칸 밖이면
-  if (!align || !(kb || spill) || document.activeElement !== ta) return;
+  if (!align) return;
   w.classList.add('rl-kb');   // 아래에 굴릴 자리를 둔다(문서가 짧으면 위 구절 띠를 맨 위로 못 올린다)
-  var y = window.scrollY + top.getBoundingClientRect().top - (vv.offsetTop || 0) - RL_FIT_PAD;
+  var y = window.scrollY + top.getBoundingClientRect().top - vTop - RL_FIT_PAD;
   window.scrollTo(0, Math.max(0, Math.round(y)));
 }
 function rlFollow(body) {   // 본문 칸이 넘치면 지금 칠 자리(첫 틀림 · 조합 중 · 남은 글자)가 든 줄을 칸의 위 1/3 쯤에 — 줄 단위로 굴린다

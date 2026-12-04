@@ -621,6 +621,18 @@ S_test('자판 위에 맞추기(2026-12-04) — 본문 칸 높이 · 두 줄 바
   S_ok.match(CSS, /\.rl-body \{[^}]*overflow-y: auto/);
 });
 
+S_test('자판이 내려가면 입력칸을 늘린다(2026-12-04 친구) — 자판 알아보기 · 떠 있으면 두 줄 · 손잡이 없음 · 떠날 때는 늦춰서', () => {
+  const c = S_load(), CSS = S_read('style.css');
+  S_ok.equal(c.rlKbIs(450, 860, 860), true);    // 보이는 높이만 줄었다 — 안드로이드 크롬 · 아이폰
+  S_ok.equal(c.rlKbIs(860, 860, 860), false);   // 자판 없음
+  S_ok.equal(c.rlKbIs(450, 450, 860), true);    // 창까지 줄어드는 기기
+  S_ok.equal(c.rlKbIs(800, 800, 860), false);   // 주소창이 숨고 나오는 정도(7%)는 자판이 아니다
+  S_ok.equal(c.rlKbIs(860, 860, 0), false);     // 아직 잰 적 없음
+  S_ok.match(S_SCREEN, /var up = rlKbUp\(ta\);\s*rlGrow\(ta, !up\);/);
+  S_ok.match(CSS, /\.rl-input \{[^}]*resize: none/);
+  S_ok.match(S_SCREEN, /addEventListener\('blur', function \(\) \{ setTimeout\(/, '떠날 때 바로 늘리면 누른 단추가 밀려 눌림이 빗나간다');
+});
+
 S_test('입력칸 줄바꿈 = 본문 줄바꿈(2026-12-04 친구 — 글씨 크기가 달라 줄이 엇갈렸다) · 크기 · 줄 간격 · 끊는 법 · 글자 폭', () => {
   const flat = S_read('style.css').split('\r').join('');
   const rule = (sel) => { const k = flat.indexOf('\n' + sel + ' {'); S_ok.ok(k >= 0, sel + ' 규칙이 없다'); const s = flat.indexOf('{', k) + 1; return flat.slice(s, flat.indexOf('}', s)); };

@@ -8834,7 +8834,7 @@ html[data-fs="xl"] .psh-tp-t b, html[data-fs="xl"] .psh-tp-back { font-size: 1.2
 .rl-bad { color: #c0392b; text-decoration: underline wavy; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .rl-okmark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 14px; font-size: 3.4rem; font-weight: 900; color: #2f6b4f; background: rgba(255, 255, 255, .82); opacity: 0; pointer-events: none; transition: opacity .15s; }
 .rl-okmark.on { opacity: 1; }
-.rl-input { display: block; width: 100%; box-sizing: border-box; min-height: 64px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--white); color: #1b2333; font-size: 20px; line-height: 1.75; word-break: keep-all; overflow-wrap: anywhere; resize: vertical; }
+.rl-input { display: block; width: 100%; box-sizing: border-box; min-height: 64px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--white); color: #1b2333; font-size: 20px; line-height: 1.75; word-break: keep-all; overflow-wrap: anywhere; resize: none; }   /* 높이는 rlGrow 가 — 자판이 내려가면 친 글만큼 · 떠 있으면 두 줄(2026-12-04) */
 /* ⚠️ 입력칸 줄바꿈 = 본문 줄바꿈(2026-12-04 친구 — 글씨 크기가 달라 줄이 엇갈렸다): 글씨 크기 · 줄 간격 · 끊는 법 · 글자 폭(카드와 같은 테두리 1 + 안쪽 16 — 1.5px 테두리는 크롬이 1px 로 깎아 폭이 1px 엇갈렸다)을 .rl-body 와 같게 둔다.
    띄어쓰기를 본문과 다르게 치시면 그만큼은 달라진다. */
 .rl-hint { font-size: .84rem; color: #6b7280; margin: 6px 0 0; line-height: 1.5; }
