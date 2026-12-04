@@ -122,15 +122,18 @@ def poster_simple():
 
 # 엘리베이터 판 2 — 머리 글 · 큰 QR · 아래 문구(2026-12-04 · 친구 「타이틀은 넣고 아래 내용도 · 다른 파일로」)
 # 같은 날 친구: 교회 마크 오른쪽 · 머리 글 더 크게 · QR 조금 작게 · QR 위에 「2027년에 섬길 사역을…」(한 줄 · 자주색 굵게)
-#   · 「2027년 사역신청」 띠는 빼고 가운데 제목 「온라인 사역신청」 · 머리 글은 제목보다 작게 · 줄 간격 넓게
+#   · 「2027년 사역신청」 띠는 빼고 가운데 제목 「온라인 사역신청」 · 머리 글은 제목보다 작게 · 줄 간격 넓게 · 제목은 자주색 상자
 CSS_SIMPLE2 = """
 .page.s { display: flex; flex-direction: column; padding: 12mm 15mm 13mm; }
 .s .brand { font-size: 13pt; }
 .s .brand img { width: 10mm; height: 10mm; }
 .s .top { justify-content: flex-end; }
-.s .title { margin: 3mm 0 0; font-size: 44pt; font-weight: 900; letter-spacing: -0.02em; line-height: 1.2; text-align: center; }
-.s .hero { margin: 9mm 0 0; font-size: 38pt; line-height: 1.55; text-align: center; }   /* 제목(44pt)보다 작게 · 줄 간격 넓게 */
-.s .lead { margin: 9mm 0 0; font-size: 20pt; font-weight: 800; color: #b2008c; text-align: center; letter-spacing: -0.02em; white-space: nowrap; }
+.s .title { margin: 2mm 0 0; text-align: center; }
+.s .title .box { display: inline-block; background: #b2008c; color: #fff; border-radius: 6mm; padding: 2.6mm 12mm 3.4mm;
+                 font-size: 42pt; font-weight: 900; letter-spacing: -0.02em; line-height: 1.2; }   /* 제목 상자(친구 「박스로 포인트」) */
+.s .title .box .lt { color: #ffd1f2; }
+.s .hero { margin: 7mm 0 0; font-size: 38pt; line-height: 1.55; text-align: center; }   /* 제목(44pt)보다 작게 · 줄 간격 넓게 */
+.s .lead { margin: 7mm 0 0; font-size: 20pt; font-weight: 800; color: #b2008c; text-align: center; letter-spacing: -0.02em; white-space: nowrap; }
 .s .qrarea { margin: 6mm 0 0; display: flex; flex-direction: column; align-items: center; }
 .s .qrwrap { padding: 6mm; border: 1.3mm solid #b2008c; border-radius: 8mm; background: #fff; }
 .s .qr-svg { width: 70mm; height: 70mm; }
@@ -149,7 +152,7 @@ def poster_simple2():
   <div class="top">
     <div class="brand"><img src="{LOGO}" alt="">고척교회</div>
   </div>
-  <div class="title"><span class="mag">온라인</span> 사역신청</div>
+  <div class="title"><span class="box"><span class="lt">온라인</span> 사역신청</span></div>
   <div class="hero">다양한 <b>사역</b>들 속에서<br>나의 <b class="mag">달란트</b>를 펼칠<br>귀한 <b>섬김</b>의 기회<span class="dot">.</span></div>
   <div class="lead">2027년에 섬길 사역을 휴대폰으로 바로 신청할 수 있어요.</div>
   <div class="qrarea">
