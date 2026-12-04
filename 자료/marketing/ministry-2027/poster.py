@@ -10,6 +10,8 @@
 QR = https://gocheok.onlybible.kr/go/ministry/ → 지금은 설치 안내(/install/) · 종이를 뽑은 뒤에도 go/ministry/index.html 만 고치면 된다.
 
 뽑기:  python 자료/marketing/ministry-2027/poster.py   → 같은 폴더에 사역신청-A4.pdf · 사역신청-A4.png
+       + 엘리베이터 판 사역신청-A4-엘리베이터.pdf · .png(2026-12-04 친구 「엘베는 2~3층만 타고 다녀서 타이틀과 QR 정도만」)
+       — 제목 · 한 줄 · 큰 QR 만. 몇 초 안에 읽히게 글을 더하지 말 것(더할 것은 위 A4 판에).
 """
 import io, os
 import qrcode
@@ -86,6 +88,35 @@ body { font-family: "Noto Sans KR", sans-serif; color: #1b2333; word-break: keep
 """
 
 
+# 엘리베이터 판 — 몇 초 안에: 제목 · 한 줄 · 큰 QR(2026-12-04)
+CSS_SIMPLE = """
+.page.s { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 16mm 16mm 14mm; }
+.s .brand { font-size: 13pt; }
+.s .brand img { width: 10mm; height: 10mm; }
+.s .t1 { margin: 16mm 0 0; font-size: 36pt; font-weight: 800; color: #b2008c; letter-spacing: -0.01em; line-height: 1.2; }
+.s .t2 { margin: 1mm 0 0; font-size: 92pt; font-weight: 900; letter-spacing: -0.03em; line-height: 1.1; }
+.s .sub { margin: 7mm 0 0; font-size: 22pt; font-weight: 500; color: #3a4356; }
+.s .qrwrap { margin: 14mm 0 0; padding: 7mm; border: 1.3mm solid #b2008c; border-radius: 8mm; background: #fff; }
+.s .qr-svg { width: 100mm; height: 100mm; }
+.s .cap { margin: 7mm 0 0; font-size: 21pt; font-weight: 800; color: #1e3a6b; }
+.s .app { margin: auto 0 0; font-size: 12.5pt; color: #5b6577; }
+.s .app b { color: #b2008c; }
+"""
+
+
+def poster_simple():
+    return f"""<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<style>{CSS}{CSS_SIMPLE}</style></head><body><div class="page s">
+  <div class="brand"><img src="{LOGO}" alt="">고척교회</div>
+  <div class="t1">2027년</div>
+  <div class="t2">사역신청</div>
+  <div class="sub">휴대폰으로 바로 신청하세요</div>
+  <div class="qrwrap">{qr_svg()}</div>
+  <div class="cap">카메라로 찍어 보세요</div>
+  <div class="app">앱 <b>“고척교회 성경말씀 암송”</b></div>
+</div></body></html>"""
+
 def poster():
     steps = [
         ('앱 받기', '휴대폰 카메라로 <b>아래 QR</b>을 찍거나, 플레이스토어·앱스토어에서 <b>“고척교회 성경말씀 암송”</b>을 찾아 받으세요.'),
@@ -138,24 +169,27 @@ def poster():
 
 if __name__ == '__main__':
     from playwright.sync_api import sync_playwright
-    html = poster()
     with sync_playwright() as pw:
         b = pw.chromium.launch(channel='chrome', headless=True)
-        p = b.new_page(viewport={'width': 794, 'height': 1123}, device_scale_factor=2)
-        p.set_content(html, wait_until='networkidle')
-        p.evaluate('document.fonts.ready')
-        p.wait_for_timeout(800)
-        # 넘침 재기 — 아래 띠(.foot)와 본문이 겹치면 안 된다
-        m = p.evaluate("""() => { const pg = document.querySelector('.page').getBoundingClientRect();
-            const last = document.querySelector('.depts').getBoundingClientRect();
-            const foot = document.querySelector('.foot').getBoundingClientRect();
-            const over = [...document.querySelectorAll('.page *')].filter(e => { const r = e.getBoundingClientRect();
-                return r.right > pg.right + 0.5 || r.bottom > pg.bottom + 0.5; }).map(e => e.className || e.tagName).slice(0, 5);
-            return { gap_px: Math.round(foot.top - last.bottom), over,
-                     fonts: [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family + ' ' + f.weight).filter((v, i, a) => a.indexOf(v) === i).slice(0, 8) }; }""")
-        print('본문 끝 ~ 아래 띠 사이(px, 96dpi):', m['gap_px'], '| 쪽 밖으로 나간 것:', m['over'] or '없음')
-        print('실린 글꼴:', m['fonts'])
-        p.pdf(path=os.path.join(HERE, '사역신청-A4.pdf'), print_background=True, format='A4')
-        p.screenshot(path=os.path.join(HERE, '사역신청-A4.png'), full_page=False)
+        for name, html, last_sel, foot_sel in (('사역신청-A4', poster(), '.depts', '.foot'),
+                                               ('사역신청-A4-엘리베이터', poster_simple(), '.cap', '.app')):
+            p = b.new_page(viewport={'width': 794, 'height': 1123}, device_scale_factor=2)
+            p.set_content(html, wait_until='networkidle')
+            p.evaluate('document.fonts.ready')
+            p.wait_for_timeout(800)
+            # 넘침 재기 — 아래 띠와 본문이 겹치면 안 된다
+            m = p.evaluate("""([lastSel, footSel]) => { const pg = document.querySelector('.page').getBoundingClientRect();
+                const last = document.querySelector(lastSel).getBoundingClientRect();
+                const foot = document.querySelector(footSel).getBoundingClientRect();
+                const over = [...document.querySelectorAll('.page *')].filter(e => { const r = e.getBoundingClientRect();
+                    return r.right > pg.right + 0.5 || r.bottom > pg.bottom + 0.5; }).map(e => e.className || e.tagName).slice(0, 5);
+                return { gap_px: Math.round(foot.top - last.bottom), over,
+                         fonts: [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family + ' ' + f.weight).filter((v, i, a) => a.indexOf(v) === i).slice(0, 8) }; }""",
+                [last_sel, foot_sel])
+            print(name, '| 본문 끝 ~ 아래 줄 사이(px, 96dpi):', m['gap_px'], '| 쪽 밖으로 나간 것:', m['over'] or '없음')
+            print('  실린 글꼴:', m['fonts'])
+            p.pdf(path=os.path.join(HERE, name + '.pdf'), print_background=True, format='A4')
+            p.screenshot(path=os.path.join(HERE, name + '.png'), full_page=False)
+            p.close()
         b.close()
     print('ok')
