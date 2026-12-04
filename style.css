@@ -8736,6 +8736,7 @@ html[data-fs="xl"] .psh-tp-t b, html[data-fs="xl"] .psh-tp-back { font-size: 1.2
    ⚠️ 새 글자색마다 .dark 짝(tests/relay-front.test.cjs 가 맞댄다). 말씀(.rl-body · .rl-input)은 말씀 글꼴(html[data-wf]) · 큰 글씨(html[data-fs])를 따른다. */
 .rl-wrap { padding: 12px 14px calc(110px + env(safe-area-inset-bottom, 0px)); max-width: 640px; margin: 0 auto; }
 .rl-wrap.rl-writing { padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
+.rl-wrap.rl-writing.rl-kb { min-height: calc(100vh + 60px); }   /* 자판이 떠 있는 동안 — 위 구절 띠를 보이는 칸 맨 위로 올릴 굴림 자리(rlFit) */
 .rl-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; row-gap: 6px; margin: 4px 0 12px; }
 .rl-title { font-size: 1.15rem; font-weight: 800; color: var(--navy); margin: 6px 0 12px; min-width: 0; overflow-wrap: anywhere; }
 .rl-top .rl-title { margin: 0; flex: 1 1 auto; }
@@ -8824,7 +8825,7 @@ html[data-fs="xl"] .psh-tp-t b, html[data-fs="xl"] .psh-tp-back { font-size: 1.2
 .rl-ref { font-size: 1.15rem; font-weight: 800; color: var(--navy); }
 .rl-step { font-size: .85rem; font-weight: 700; color: #6b7280; margin-right: auto; }
 .rl-wcard { position: relative; background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 10px; }
-.rl-body { font-size: 20px; line-height: 1.75; word-break: keep-all; overflow-wrap: anywhere; }
+.rl-body { font-size: 20px; line-height: 1.75; word-break: keep-all; overflow-wrap: anywhere; position: relative; overflow-y: auto; overscroll-behavior: contain; }   /* 높이 상한은 rlFit 이 자판 위 공간에 맞춰 단다(2026-12-04) · position 은 rlFollow 의 offsetTop 기준 */
 .rl-c { transition: color .12s; }
 .rl-ok { color: #0f172a; }
 .rl-pending { color: #3d4658; }
@@ -8833,7 +8834,7 @@ html[data-fs="xl"] .psh-tp-t b, html[data-fs="xl"] .psh-tp-back { font-size: 1.2
 .rl-bad { color: #c0392b; text-decoration: underline wavy; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .rl-okmark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 14px; font-size: 3.4rem; font-weight: 900; color: #2f6b4f; background: rgba(255, 255, 255, .82); opacity: 0; pointer-events: none; transition: opacity .15s; }
 .rl-okmark.on { opacity: 1; }
-.rl-input { display: block; width: 100%; box-sizing: border-box; min-height: 96px; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--white); color: #1b2333; font-size: 18px; line-height: 1.6; resize: vertical; }
+.rl-input { display: block; width: 100%; box-sizing: border-box; min-height: 64px; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--white); color: #1b2333; font-size: 18px; line-height: 1.6; resize: vertical; }
 .rl-hint { font-size: .84rem; color: #6b7280; margin: 6px 0 0; line-height: 1.5; }
 .rl-batch { background: #e6f4ec; border: 1.5px solid #2f6b4f; border-radius: 14px; padding: 14px 16px; margin-top: 10px; }
 .rl-batch b { display: block; font-size: 1.02rem; color: #1f5f3f; }

@@ -608,6 +608,19 @@ S_test('rlDoneText — 200자 안 · 다른 분 이름을 싣지 않는다 · �
   S_ok.ok(!t.includes('kk='));
 });
 
+S_test('자판 위에 맞추기(2026-12-04) — 본문 칸 높이 · 두 줄 바닥 · 입력칸 두 줄 · 칠할 때마다 맞춤 · 카드에는 overflow 없음', () => {
+  const c = S_load(), CSS = S_read('style.css');
+  S_ok.equal(c.rlFitMax(448, 230, 47), 188);    // 보이는 448 − 나머지 230 − 틈 20 = 198 → 온 줄 넷(47 × 4)
+  S_ok.equal(c.rlFitMax(448, 230, 47.25), 189); // 줄 높이가 소수여도 넷째 줄이 잘리지 않게 올림
+  S_ok.equal(c.rlFitMax(300, 290, 40), 80);     // 모자라도 두 줄(40 × 2)은 보인다
+  S_ok.equal(c.rlFitMax(300, 290, 40.5), 81);
+  S_ok.match(S_SCREEN, /<textarea[^>]*class="rl-input" rows="2"/);
+  S_ok.match(S_SCREEN, /rlFit\(false\);\s*rlFollow\(body\);/);
+  S_ok.match(S_SCREEN, /addEventListener\('focus', function \(\) \{ rlFit\(true\); \}\)/);
+  S_ok.ok(!/\.rl-wcard \{[^}]*overflow/.test(CSS), '.rl-wcard 에 overflow 를 주면 ✓ 표시가 본문과 함께 굴러 안 보인다');
+  S_ok.match(CSS, /\.rl-body \{[^}]*overflow-y: auto/);
+});
+
 S_test('글자 검사 — 입력칸 속성 넷 · 조합 이벤트 둘 · rlMarks · 위 띠 .rl-ref · 측정 4·5 · 완주 표시', () => {
   const ta = /<textarea[^>]*class="rl-input"[^>]*>/.exec(S_SCREEN);
   S_ok.ok(ta, 'rl-input 입력칸이 없다');
