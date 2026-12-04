@@ -131,7 +131,7 @@ CSS_SIMPLE2 = """
 .s .title { margin: 2mm 0 0; text-align: center; }
 .s .title .box { display: inline-block; background: #b2008c; color: #fff; border-radius: 6mm; padding: 2.6mm 12mm 3.4mm;
                  font-size: 42pt; font-weight: 900; letter-spacing: -0.02em; line-height: 1.2; }   /* 제목 상자(친구 「박스로 포인트」) */
-.s .title .box .lt { color: #ffd1f2; }
+.s .title .box .lt { color: #ffe14d; }   /* 「온라인」 — 연분홍은 자주색에 묻혀 노랑으로(친구 2026-12-04 「눈에 잘 안 띄어요」) */
 .s .hero { margin: 7mm 0 0; font-size: 38pt; line-height: 1.55; text-align: center; }   /* 제목(44pt)보다 작게 · 줄 간격 넓게 */
 .s .lead { margin: 7mm 0 0; font-size: 20pt; font-weight: 800; color: #b2008c; text-align: center; letter-spacing: -0.02em; white-space: nowrap; }
 .s .qrarea { margin: 6mm 0 0; display: flex; flex-direction: column; align-items: center; }
