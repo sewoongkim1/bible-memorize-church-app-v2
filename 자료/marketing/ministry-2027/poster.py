@@ -121,14 +121,16 @@ def poster_simple():
 
 
 # 엘리베이터 판 2 — 머리 글 · 큰 QR · 아래 문구(2026-12-04 · 친구 「타이틀은 넣고 아래 내용도 · 다른 파일로」)
-# 같은 날 친구: 「2027년 사역신청」 왼쪽 · 교회 마크 오른쪽 · 머리 글 더 크게 · QR 조금 작게 · QR 위에 「2027년에 섬길 사역을…」(두 줄 · 크게 · 자주색 굵게)
+# 같은 날 친구: 교회 마크 오른쪽 · 머리 글 더 크게 · QR 조금 작게 · QR 위에 「2027년에 섬길 사역을…」(한 줄 · 자주색 굵게)
+#   · 「2027년 사역신청」 띠는 빼고 가운데 제목 「온라인 사역신청」
 CSS_SIMPLE2 = """
 .page.s { display: flex; flex-direction: column; padding: 12mm 15mm 13mm; }
 .s .brand { font-size: 13pt; }
 .s .brand img { width: 10mm; height: 10mm; }
-.s .pill { font-size: 17pt; padding: 2mm 6mm; }
-.s .hero { margin: 11mm 0 0; font-size: 47pt; line-height: 1.28; text-align: center; }
-.s .lead { margin: 8mm 0 0; font-size: 26pt; font-weight: 800; line-height: 1.38; color: #b2008c; text-align: center; letter-spacing: -0.01em; }
+.s .top { justify-content: flex-end; }
+.s .title { margin: 3mm 0 0; font-size: 44pt; font-weight: 900; letter-spacing: -0.02em; line-height: 1.2; text-align: center; }
+.s .hero { margin: 9mm 0 0; font-size: 47pt; line-height: 1.28; text-align: center; }
+.s .lead { margin: 9mm 0 0; font-size: 20pt; font-weight: 800; color: #b2008c; text-align: center; letter-spacing: -0.02em; white-space: nowrap; }
 .s .qrarea { margin: 6mm 0 0; display: flex; flex-direction: column; align-items: center; }
 .s .qrwrap { padding: 6mm; border: 1.3mm solid #b2008c; border-radius: 8mm; background: #fff; }
 .s .qr-svg { width: 70mm; height: 70mm; }
@@ -145,11 +147,11 @@ def poster_simple2():
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap" rel="stylesheet">
 <style>{CSS}{CSS_SIMPLE2}</style></head><body><div class="page s">
   <div class="top">
-    <div class="pill">2027년 사역신청</div>
     <div class="brand"><img src="{LOGO}" alt="">고척교회</div>
   </div>
+  <div class="title"><span class="mag">온라인</span> 사역신청</div>
   <div class="hero">다양한 <b>사역</b>들 속에서<br>나의 <b class="mag">달란트</b>를 펼칠<br>귀한 <b>섬김</b>의 기회<span class="dot">.</span></div>
-  <div class="lead">2027년에 섬길 사역을<br>휴대폰으로 바로 신청할 수 있어요.</div>
+  <div class="lead">2027년에 섬길 사역을 휴대폰으로 바로 신청할 수 있어요.</div>
   <div class="qrarea">
     <div class="qrwrap">{qr_svg()}</div>
     <div class="cap">카메라로 찍어 보세요</div>
