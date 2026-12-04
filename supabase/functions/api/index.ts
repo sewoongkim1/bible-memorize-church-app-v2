@@ -5997,7 +5997,8 @@ async function eduDevicesOf(userIds: string[]) {
 //   ⚠️ monitor 는 push_log 의 daily 줄만 본다 — mode edu-* 줄이 0건이어도 헛경보가 나지 않는다.
 //   돌려주는 것 {sent, failed, total} 은 **기기** 수다. okWeb·okIos = 받아들여진 기기 줄(받은 그 객체 — 두 표의 번호가 섞이지 않게 따로) —
 //   받는 분마다 세는 쪽(봉사 당번)만 쓴다. 응답·기록에 싣지 말 것(고침 검토 반영 2026-10-07).
-async function eduPushDevices(web: any[], ios: any[], title: string, body: string, url: string, mode: string) {
+//   logBody — push_log 에 남길 글(기본은 보낸 글 그대로). 보낸 글에 성도님 이름이 들면 이름 없는 글을 넘긴다(사역신청 알림 2026-12-04).
+async function eduPushDevices(web: any[], ios: any[], title: string, body: string, url: string, mode: string, logBody: string = body) {
   const w = await webPushList(web, JSON.stringify({ title, body, url }));
   let sent = w.sent, failed = w.failed;
   const why: Record<string, number> = {};
@@ -6016,7 +6017,7 @@ async function eduPushDevices(web: any[], ios: any[], title: string, body: strin
   try {
     const note = Object.keys(why).map((k) => `${k} ${why[k]}건`).join(" · ").slice(0, 300) || null;
     const logBase = { mode, title, sent, failed, total, ok: sent > 0 };
-    const { error } = await db.from("push_log").insert({ ...logBase, body, note });
+    const { error } = await db.from("push_log").insert({ ...logBase, body: logBody, note });
     if (error) await db.from("push_log").insert(logBase);   // body·note 칸이 없는 옛 표
   } catch (_) { /* 로그 실패는 발송 결과에 영향 없음 */ }
   return { sent, failed, total, okWeb: w.ok, okIos };
@@ -6905,6 +6906,46 @@ async function ministryView2027(b: any) {
 }
 
 
+// 사역신청이 새로 들어오면 받기로 한 분 폰에 알린다(친구 2026-12-04 「사역신청자가 있으면 … 폰으로 알람을」 · 기간 2026-12-02~).
+//   받는 분: app_config `ministryApplyNotify`(identity_key 배열 — pilsaAdmins 와 같은 까닭으로 이름을 코드에 두지 않는다 · 공개 저장소).
+//     비우면 아무에게도 안 간다(끄기 — 코드 배포 없이). PUBLIC_CONFIG_KEYS 에 넣지 않는다(누가 받는지는 앱이 알 일이 없다).
+//   ⚠️ 옛 `ministryAdmins`(사역 담당자 명단 · 2026-10-13 교회 어드민으로 옮기며 얼림)와 **다른 키**다 — 그 명단에는 옛 담당자들이 있을 수 있다.
+//   웹 푸시 + 아이폰 앱(APNs) 둘 다(eduPushDevices — configAdminSubs 는 웹 푸시만 간다) · 키는 계정을 합쳐 옛 키가 되어도 사람으로 푼다.
+//   보내는 글: 소속 · 이름 · 새로 고른 사역(필사 신청 알림과 같은 꼴 — 잠금 화면에 뜬다) · 누르면 교회 어드민.
+//   push_log 에는 mode "ministry-apply" 한 줄 — 이름 없이 「새 사역 N개」만(기기 0이어도 남는다) · 실패는 로그에만, 신청은 그대로.
+async function ministryApplyNotify(name: string | null, who: string | null, teams: any[], edited: boolean) {
+  const { data, error } = await db.from("app_config").select("value").eq("key", "ministryApplyNotify").maybeSingle();
+  if (error) throw error;
+  const keys = Array.isArray(data?.value) ? (data!.value as any[]).map((x) => norm(String(x))).filter(Boolean) : [];
+  if (!keys.length) return { sent: 0, total: 0 };
+  const ids = [...new Set((await ministryKeysToUsers(keys)).values())];
+  if (!ids.length) return { sent: 0, total: 0 };
+  const devs = await eduDevicesOf(ids);
+  const web: any[] = [], ios: any[] = [];
+  for (const d of devs.values()) { web.push(...d.web); ios.push(...d.ios); }
+  const t = ministryApplyNoticeText(name, who, teams, edited);
+  return await eduPushDevices(web, ios, t.title, t.body, "https://admin.onlybible.kr/", "ministry-apply",
+    (edited ? "더 신청 · 새 사역 " : "새 신청 · 사역 ") + teams.length + "개");
+}
+
+// ── 사역신청 알림 글 — 순수 함수 (여기부터) ──
+// teams: [{committee, team}] — 새로 더한 사역만. 팀 이름이 부서 이름으로 시작하면 부서를 한 번만. 120자를 넘으면 자른다(잠금 화면).
+// ⚠️ 이 구간에는 타입 표기를 쓰지 않는다 — tests/ministry-apply-notify.test.cjs 가 node:vm 으로 돌린다.
+function ministryApplyNoticeText(name, who, teams, edited) {
+  const nm = String(name == null ? "" : name).trim();
+  const wh = String(who == null ? "" : who).trim();
+  const person = [wh, nm].filter(Boolean).join(" ") || "성도";
+  const picks = (Array.isArray(teams) ? teams : []).map((t) => {
+    const c = String((t && t.committee) || "").trim();
+    const m = String((t && t.team) || "").trim();
+    return c && m && m.indexOf(c) !== 0 ? c + " " + m : (m || c);
+  }).filter(Boolean);
+  let body = person + "님이 사역을 " + (edited ? "더 " : "") + "신청하셨습니다" + (picks.length ? " — " + picks.join(" · ") : "");
+  if (body.length > 120) body = body.slice(0, 119) + "…";
+  return { title: edited ? "[사역신청 더함]" : "[사역신청]", body };
+}
+// ── 사역신청 알림 글 — 순수 함수 (여기까지) ──
+
 // 신청·수정 — 같은 해 신청이 있으면 그 건을 고친다
 async function ministryApply(b: any) {
   const le = await lifeError(b); if (le) return { ok: false, error: le };
@@ -7056,6 +7097,10 @@ async function ministryApply(b: any) {
       .delete().in("id", toDrop.map((r) => r.id));
     if (e4) throw e4;
   }
+
+  // 새로 더한 사역이 있으면 받기로 한 분 폰에 알린다(2026-12-04) — 응답을 기다리게 하지 않는다 · 빼기만 한 저장 · 취소는 안 보낸다
+  if (toAdd.length) eduAfterResponse(ministryApplyNotify(name, who, toAdd.map((id: number) => byId.get(id)),
+    openRows.length + held > 0), "ministryApplyNotify");
 
   const { data: after } = await db.from("ministry_orders").select("*")
     .eq("year", cfg.year).eq("user_id", userId).order("created_at", { ascending: true });

@@ -613,7 +613,8 @@ test('보내는 길 — 내부 액션 둘은 서비스 키(sameSecret)부터 · 
   const p = fn('eduPushDevices');
   assert.ok(p.includes('webPushList(web,') && p.includes('sendApns(t.device_token, title, body, o)'), '웹 푸시 + 아이폰');
   const logPart = p.slice(p.indexOf('const note'));
-  assert.ok(p.includes('insert({ ...logBase, body, note })') && !/user_id|device_token|endpoint/.test(logPart), 'push_log 에 user_id·기기 없음');
+  // body: logBody — 기본은 보낸 글 그대로(교육 알림은 그대로다) · 사역신청 알림만 이름 없는 글을 넘긴다(2026-12-04)
+  assert.ok(p.includes('logBody: string = body') && p.includes('insert({ ...logBase, body: logBody, note })') && !/user_id|device_token|endpoint/.test(logPart), 'push_log 에 user_id·기기 없음');
   const c = fn('eduCancel');
   assert.ok(c.includes('if (r.ok && r.promoted != null) eduAfterResponse(eduNotifyConfirmed([Number(r.promoted)], true), "eduCancel notify");'),
     '취소로 올라간 분 — 안에서 · 응답 뒤에(기다리지 않는다)');
