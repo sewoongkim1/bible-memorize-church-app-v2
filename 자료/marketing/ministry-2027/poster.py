@@ -121,15 +121,16 @@ def poster_simple():
 
 
 # 엘리베이터 판 2 — 머리 글 · 큰 QR · 아래 문구(2026-12-04 · 친구 「타이틀은 넣고 아래 내용도 · 다른 파일로」)
+# 같은 날 친구: 「2027년 사역신청」 왼쪽 · 교회 마크 오른쪽 · 머리 글 더 크게 · QR 조금 작게
 CSS_SIMPLE2 = """
 .page.s { display: flex; flex-direction: column; padding: 14mm 15mm 14mm; }
 .s .brand { font-size: 13pt; }
 .s .brand img { width: 10mm; height: 10mm; }
 .s .pill { font-size: 17pt; padding: 2mm 6mm; }
-.s .hero { margin: 17mm 0 0; font-size: 38pt; line-height: 1.36; text-align: center; }
+.s .hero { margin: 16mm 0 0; font-size: 47pt; line-height: 1.34; text-align: center; }
 .s .qrarea { margin: 14mm 0 0; display: flex; flex-direction: column; align-items: center; }
 .s .qrwrap { padding: 6mm; border: 1.3mm solid #b2008c; border-radius: 8mm; background: #fff; }
-.s .qr-svg { width: 82mm; height: 82mm; }
+.s .qr-svg { width: 70mm; height: 70mm; }
 .s .cap { margin: 5mm 0 0; font-size: 18pt; font-weight: 800; color: #1e3a6b; }
 .s .bottom { margin: auto 0 0; text-align: center; border-top: 0.5mm solid #ead7e5; padding-top: 7mm; }
 .s .slogan { font-size: 27pt; font-weight: 900; letter-spacing: -0.01em; }
@@ -143,8 +144,8 @@ def poster_simple2():
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap" rel="stylesheet">
 <style>{CSS}{CSS_SIMPLE2}</style></head><body><div class="page s">
   <div class="top">
-    <div class="brand"><img src="{LOGO}" alt="">고척교회</div>
     <div class="pill">2027년 사역신청</div>
+    <div class="brand"><img src="{LOGO}" alt="">고척교회</div>
   </div>
   <div class="hero">다양한 <b>사역</b>들 속에서<br>나의 <b class="mag">달란트</b>를 펼칠<br>귀한 <b>섬김</b>의 기회<span class="dot">.</span></div>
   <div class="qrarea">
