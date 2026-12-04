@@ -115,7 +115,7 @@ def poster_simple():
   <div class="t2">사역신청</div>
   <div class="sub">휴대폰으로 바로 신청하세요</div>
   <div class="qrwrap">{qr_svg()}</div>
-  <div class="cap">카메라로 찍어 보세요</div>
+  <div class="cap">카메라로 비춰 보세요</div>
   <div class="app">앱 <b>“고척교회 성경말씀 암송”</b></div>
 </div></body></html>"""
 
@@ -154,7 +154,7 @@ def poster_simple2():
   <div class="lead">2027년에 섬길 사역을 휴대폰으로 바로 신청할 수 있어요.</div>
   <div class="qrarea">
     <div class="qrwrap">{qr_svg()}</div>
-    <div class="cap">카메라로 찍어 보세요</div>
+    <div class="cap">카메라로 비춰 보세요</div>
   </div>
   <div class="bottom">
     <div class="slogan">언제 어디서나<span class="mag">.</span> 쉽고 간편하게<span class="mag">.</span></div>
@@ -164,7 +164,7 @@ def poster_simple2():
 
 def poster():
     steps = [
-        ('앱 받기', '휴대폰 카메라로 <b>아래 QR</b>을 찍거나, 플레이스토어·앱스토어에서 <b>“고척교회 성경말씀 암송”</b>을 찾아 받으세요.'),
+        ('앱 받기', '휴대폰 카메라로 <b>아래 QR</b>을 비추거나, 플레이스토어·앱스토어에서 <b>“고척교회 성경말씀 암송”</b>을 찾아 받으세요.'),
         ('“2027년 사역신청” 누르기', '앱 첫 화면 <b>“새 소식”</b>에 있어요. 처음이면 소속과 이름만 넣으면 돼요(비밀번호 없음). '
                                   '처음 들어갈 땐 숫자 4자리 <b>확인 번호</b>를 정해요.'),
         ('사역 고르기', '원하시는 <b>부서</b>를 누르면 그 부서의 <b>사역</b>이 펼쳐져요. <b>최대 3개</b>까지 고를 수 있어요.'),
@@ -201,7 +201,7 @@ def poster():
   <div class="depts">{dept_html}</div>
 
   <div class="foot">
-    <div class="qrbox">{qr_svg()}<div class="cap">카메라로 찍어 보세요</div></div>
+    <div class="qrbox">{qr_svg()}<div class="cap">카메라로 비춰 보세요</div></div>
     <div class="fx">
       <div class="slogan">언제 어디서나<span class="mag">.</span> 쉽고 간편하게<span class="mag">.</span></div>
       <div class="name">플레이스토어·앱스토어에서<br><b>“고척교회 성경말씀 암송”</b> 검색 · 지금 다운로드 받으세요.</div>
