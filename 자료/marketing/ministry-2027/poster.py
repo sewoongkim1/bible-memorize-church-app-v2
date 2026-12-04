@@ -122,14 +122,14 @@ def poster_simple():
 
 # 엘리베이터 판 2 — 머리 글 · 큰 QR · 아래 문구(2026-12-04 · 친구 「타이틀은 넣고 아래 내용도 · 다른 파일로」)
 # 같은 날 친구: 교회 마크 오른쪽 · 머리 글 더 크게 · QR 조금 작게 · QR 위에 「2027년에 섬길 사역을…」(한 줄 · 자주색 굵게)
-#   · 「2027년 사역신청」 띠는 빼고 가운데 제목 「온라인 사역신청」
+#   · 「2027년 사역신청」 띠는 빼고 가운데 제목 「온라인 사역신청」 · 머리 글은 제목보다 작게 · 줄 간격 넓게
 CSS_SIMPLE2 = """
 .page.s { display: flex; flex-direction: column; padding: 12mm 15mm 13mm; }
 .s .brand { font-size: 13pt; }
 .s .brand img { width: 10mm; height: 10mm; }
 .s .top { justify-content: flex-end; }
 .s .title { margin: 3mm 0 0; font-size: 44pt; font-weight: 900; letter-spacing: -0.02em; line-height: 1.2; text-align: center; }
-.s .hero { margin: 9mm 0 0; font-size: 47pt; line-height: 1.28; text-align: center; }
+.s .hero { margin: 9mm 0 0; font-size: 38pt; line-height: 1.55; text-align: center; }   /* 제목(44pt)보다 작게 · 줄 간격 넓게 */
 .s .lead { margin: 9mm 0 0; font-size: 20pt; font-weight: 800; color: #b2008c; text-align: center; letter-spacing: -0.02em; white-space: nowrap; }
 .s .qrarea { margin: 6mm 0 0; display: flex; flex-direction: column; align-items: center; }
 .s .qrwrap { padding: 6mm; border: 1.3mm solid #b2008c; border-radius: 8mm; background: #fff; }
