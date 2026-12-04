@@ -12,6 +12,8 @@ QR = https://gocheok.onlybible.kr/go/ministry/ → 지금은 설치 안내(/inst
 뽑기:  python 자료/marketing/ministry-2027/poster.py   → 같은 폴더에 사역신청-A4.pdf · 사역신청-A4.png
        + 엘리베이터 판 사역신청-A4-엘리베이터.pdf · .png(2026-12-04 친구 「엘베는 2~3층만 타고 다녀서 타이틀과 QR 정도만」)
        — 제목 · 한 줄 · 큰 QR 만. 몇 초 안에 읽히게 글을 더하지 말 것(더할 것은 위 A4 판에).
+       + 엘리베이터 판 2 사역신청-A4-엘리베이터2.pdf · .png(같은 날 친구 「타이틀은 넣고 아래 내용도 · 다른 파일로」)
+       — 머리 글(다양한 사역들 속에서…) · 큰 QR · 아래 「언제 어디서나…」와 앱 이름. 신청하는 법·부서는 넣지 않는다.
 """
 import io, os
 import qrcode
@@ -117,6 +119,44 @@ def poster_simple():
   <div class="app">앱 <b>“고척교회 성경말씀 암송”</b></div>
 </div></body></html>"""
 
+
+# 엘리베이터 판 2 — 머리 글 · 큰 QR · 아래 문구(2026-12-04 · 친구 「타이틀은 넣고 아래 내용도 · 다른 파일로」)
+CSS_SIMPLE2 = """
+.page.s { display: flex; flex-direction: column; padding: 14mm 15mm 14mm; }
+.s .brand { font-size: 13pt; }
+.s .brand img { width: 10mm; height: 10mm; }
+.s .pill { font-size: 17pt; padding: 2mm 6mm; }
+.s .hero { margin: 17mm 0 0; font-size: 38pt; line-height: 1.36; text-align: center; }
+.s .qrarea { margin: 14mm 0 0; display: flex; flex-direction: column; align-items: center; }
+.s .qrwrap { padding: 6mm; border: 1.3mm solid #b2008c; border-radius: 8mm; background: #fff; }
+.s .qr-svg { width: 82mm; height: 82mm; }
+.s .cap { margin: 5mm 0 0; font-size: 18pt; font-weight: 800; color: #1e3a6b; }
+.s .bottom { margin: auto 0 0; text-align: center; border-top: 0.5mm solid #ead7e5; padding-top: 7mm; }
+.s .slogan { font-size: 27pt; font-weight: 900; letter-spacing: -0.01em; }
+.s .name { margin: 3mm 0 0; font-size: 16pt; line-height: 1.55; }
+.s .name b { color: #b2008c; }
+"""
+
+
+def poster_simple2():
+    return f"""<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<style>{CSS}{CSS_SIMPLE2}</style></head><body><div class="page s">
+  <div class="top">
+    <div class="brand"><img src="{LOGO}" alt="">고척교회</div>
+    <div class="pill">2027년 사역신청</div>
+  </div>
+  <div class="hero">다양한 <b>사역</b>들 속에서<br>나의 <b class="mag">달란트</b>를 펼칠<br>귀한 <b>섬김</b>의 기회<span class="dot">.</span></div>
+  <div class="qrarea">
+    <div class="qrwrap">{qr_svg()}</div>
+    <div class="cap">카메라로 찍어 보세요</div>
+  </div>
+  <div class="bottom">
+    <div class="slogan">언제 어디서나<span class="mag">.</span> 쉽고 간편하게<span class="mag">.</span></div>
+    <div class="name">플레이스토어·앱스토어에서<br><b>“고척교회 성경말씀 암송”</b> 검색 · 지금 다운로드 받으세요.</div>
+  </div>
+</div></body></html>"""
+
 def poster():
     steps = [
         ('앱 받기', '휴대폰 카메라로 <b>아래 QR</b>을 찍거나, 플레이스토어·앱스토어에서 <b>“고척교회 성경말씀 암송”</b>을 찾아 받으세요.'),
@@ -172,7 +212,8 @@ if __name__ == '__main__':
     with sync_playwright() as pw:
         b = pw.chromium.launch(channel='chrome', headless=True)
         for name, html, last_sel, foot_sel in (('사역신청-A4', poster(), '.depts', '.foot'),
-                                               ('사역신청-A4-엘리베이터', poster_simple(), '.cap', '.app')):
+                                               ('사역신청-A4-엘리베이터', poster_simple(), '.cap', '.app'),
+                                               ('사역신청-A4-엘리베이터2', poster_simple2(), '.cap', '.bottom')):
             p = b.new_page(viewport={'width': 794, 'height': 1123}, device_scale_factor=2)
             p.set_content(html, wait_until='networkidle')
             p.evaluate('document.fonts.ready')
