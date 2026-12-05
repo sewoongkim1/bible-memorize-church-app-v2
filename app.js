@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261205b";
+const APP_BUILD = "20261205c";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -4635,7 +4635,7 @@ async function alarmFromHome() {
   }
 }
 
-// ---------- 응원·기도·공감 공개 게시판 ----------
+// ---------- 문의·응원·기도 공개 게시판(2026-12-05 까지 이름 「응원·기도·공감」) ----------
 function boardTime(iso) {
   try {
     const k = new Date(new Date(iso).getTime() + 9 * 3600 * 1000);
@@ -5106,7 +5106,7 @@ function renderBoard() {
     <div class="summary-screen">
       <div class="summary-card">
         <div class="settings-head">
-          <h2 class="rank-title">💬 응원·기도·공감</h2>
+          <h2 class="rank-title">💬 문의·응원·기도</h2>
           <button class="settings-back-btn" id="board-back">← 뒤로</button>
         </div>
         <p class="board-intro">암송하며 받은 은혜, 기도 부탁드릴 일, 서로에게 힘이 되는 이야기를 나눠 주세요. 모든 글과 답글은 공개됩니다. 🙌</p>
@@ -5464,7 +5464,7 @@ async function submitBoardReply(btn) {
 // 규칙을 바꾸면 이 날짜를 올린다 — index.ts BOARD_RULES_SINCE 와 같아야 한다(다르면 앱은 「동의함」이라 믿는데 서버가 막는다).
 const BOARD_RULES_VER = "2026-10-01";
 const BOARD_RULES = [
-  "「💬 응원·기도·공감」은 <b>성경암송</b>과 신앙 이야기, 서로를 위한 <b>격려와 기도 제목</b>을 나누는 곳이에요.",
+  "「💬 문의·응원·기도」는 <b>궁금한 점</b>을 묻고, <b>성경암송</b>과 신앙 이야기, 서로를 위한 <b>격려와 기도 제목</b>을 나누는 곳이에요.",   // 2026-12-05 이름만 바뀜(옛 「응원·기도·공감」) — 규칙이 아니라 BOARD_RULES_VER 는 그대로(올리면 모두 다시 동의해야 한다)
   "이런 글은 올리지 않아요 — <b>욕설·비방·다툼을 부르는 말</b>, <b>음란하거나 폭력적인 내용</b>, <b>광고·홍보·도배</b>, <b>정치·선거 운동</b>, <b>거짓 정보나 남을 속이는 글</b>.",
   "<b>전화번호·주소 같은 개인정보</b>와 <b>허락받지 않은 다른 분의 사진</b>은 올리지 않아요.",
   "규칙에 맞지 않는 글은 운영진(신앙운동팀)이 <b>숨기거나 지울 수 있고</b>, 되풀이되면 그분의 글을 모두 숨길 수 있어요.",
@@ -10927,8 +10927,8 @@ const MANUAL = [
     tip: "<b>오늘 말씀을 한 번이라도 암송</b>(암송·도전)하셔야 응원을 보낼 수 있어요. 받는 분도 오늘 암송하신 분이어야 해요.",
   },
   {
-    icon: "💬", title: "응원·기도·공감 게시판",
-    lead: "서로 격려하는 자리예요.",
+    icon: "💬", title: "문의·응원·기도 게시판",   // 2026-12-05 옛 「응원·기도·공감 게시판」 — MANUAL_GROUPS 의 이름도 함께
+    lead: "궁금한 점을 묻고 서로 격려하는 자리예요.",
     art: '<div class="mn-row"><span class="mn-chip">👍</span><span class="mn-chip">🙏</span><span class="mn-chip">❤️</span></div>',
     steps: [
       HOME_LAYOUT === "a"   // 2026-12-05 A안은 「새 소식」(HA_NEWS) · 옛 첫 화면은 「함께」 덩이 그대로
@@ -11232,7 +11232,7 @@ function renderManual(onClose, idx) {
 const MANUAL_GROUPS = [
   { title: "시작하기", names: ["홈 화면에 앱 만들기", "알림 켜기", "바탕화면에 말씀 두기 (위젯)", "처음 시작하기"] },
   { title: "말씀 외우기", names: ["말씀 암송", "카드로 채우기", "말씀 듣기", "소리 내어 암송하기", "말씀 도전", "마음에 둠 · 나의 말씀 앨범"] },
-  { title: "함께 · 말씀 묵상", names: ["순위와 응원", "응원·기도·공감 게시판", "내게 주시는 말씀", "매일 묵상", "쉴만한 물가", "주제별 성경암송", "가정 축복 기도문", "성경필사 노트 신청"] },
+  { title: "함께 · 말씀 묵상", names: ["순위와 응원", "문의·응원·기도 게시판","내게 주시는 말씀", "매일 묵상", "쉴만한 물가", "주제별 성경암송", "가정 축복 기도문", "성경필사 노트 신청"] },
   { title: "설정", names: ["글씨 크게 하기"] },
 ];
 function hpClose(btn, label) {

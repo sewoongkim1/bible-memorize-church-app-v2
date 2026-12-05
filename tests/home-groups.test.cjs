@@ -62,6 +62,15 @@ test('💬 문의·응원·기도(친구 2026-12-05) — 「새 소식」 2027�
   assert.deepEqual(newsIds, ['open-ministry', 'open-ministry-view', 'open-board', 'open-cards'], '「새 소식」 차례 — 🤝 사역신청 · 현황 · 💬 게시판 · 💌 카드');
   assert.ok(RS.includes('<button class="summary-help" id="open-board">💬 문의·응원·기도</button>'), '첫 화면 단추 이름이 「💬 문의·응원·기도」가 아니다');
   assert.ok(!/BOARD_TOP_UNTIL|boardTopOn/.test(APP), '걷은 한 주간 장치(BOARD_TOP_UNTIL · boardTopOn)가 남았다');
+  // 이름은 한 가지로(2026-12-05 친구 「네」) — 게시판 제목 · 규칙 첫 줄 · 설명서 장(과 묶음 이름) · 개인정보 방침 두 곳. 옛 이름은 주석에만 남는다.
+  assert.ok(APP.includes('<h2 class="rank-title">💬 문의·응원·기도</h2>'), '게시판 화면 제목');
+  assert.ok(APP.includes('"「💬 문의·응원·기도」는 '), '게시판 이용 규칙 첫 줄');
+  assert.equal(APP.split('"문의·응원·기도 게시판"').length - 1, 2, '설명서 장 이름과 MANUAL_GROUPS 이름이 같아야 한다(다르면 목차에서 빠진다)');
+  const live = APP.split('\n').filter((l) => !/^\s*\/\//.test(l)).map((l) => l.replace(/\s\/\/ .*$/, '')).join('\n');
+  assert.ok(!live.includes('응원·기도·공감'), '화면 글에 옛 이름 「응원·기도·공감」이 남았다');
+  const PRIV = fs.readFileSync(path.join(__dirname, '..', 'privacy', 'index.html'), 'utf8');
+  assert.equal(PRIV.split('💬 문의·응원·기도</b> 게시판').length - 1, 2, '개인정보 방침 — 삭제 요청 · 문의 두 곳');
+  assert.ok(!PRIV.includes('응원·기도·공감'), '개인정보 방침에 옛 이름이 남았다');
   // 조립은 「새 소식」 + HA_GROUPS 그대로
   const vm = require('node:vm');
   const a = APP.indexOf('function haGroupsFor() {'), b = APP.indexOf('\n}\n', a);
