@@ -3,7 +3,8 @@
 //   설계 docs/superpowers/specs/2026-11-30-ministry-2027-view-design.md · 계획 docs/superpowers/plans/2026-11-30-ministry-2027-view.md
 //   액션 ministryView2027 은 index.ts 의 switch 가 부른다. 이 파일은 순수 규칙만 둔다(DB 를 부르지 않는다).
 //   ⚠️ index.ts 를 들여오지 않는다(들머리와 고리). ⚠️ 정규식 역슬래시를 쓰지 않는다(껍데기를 거쳐 풀린 적이 있다).
-//   ⚠️ 응답 줄에는 name·who·gu·committee·team·status·mine 일곱 칸뿐 — user_id · 연락처 · 직분 · 신청일 · 메모 · 필요 인원은 싣지 않는다.
+//   ⚠️ 응답 줄에는 name·who·gu·committee·team·status·mine·day 여덟 칸뿐 — user_id · 연락처 · 직분 · 신청일 · 메모 · 필요 인원은 싣지 않는다.
+//      day = 임명 월/일(「12/19」 · 임명확정에만 · 친구 2026-12-05 「(12/19) 이런 형식으로」) — 화면이 「임명 (12/19)」로 그린다.
 // ============================================================
 
 // ── 사역신청 현황 — 순수 함수 (여기부터) ──
@@ -28,6 +29,14 @@ export function viewWho(who) {
 // 교구 — who 의 첫 낱말
 export function viewGu(who) { return squash(who).split(" ")[0] || ""; }
 
+// 임명 월/일 — 한국 날짜 「12/19」(앞 0 없음). 읽을 수 없으면 빈 글
+export function viewDay(iso) {
+  const t = Date.parse(String(iso == null ? "" : iso));
+  if (!isFinite(t)) return "";
+  const d = new Date(t + 9 * 3600 * 1000);
+  return (d.getUTCMonth() + 1) + "/" + d.getUTCDate();
+}
+
 // 응답 줄 하나 — 허용 칸만. 보일 수 없는 상태 · 이름 없는 줄은 null
 export function viewRow(o, userId) {
   if (!o || VIEW_STATUSES.indexOf(o.status) < 0) return null;
@@ -36,6 +45,7 @@ export function viewRow(o, userId) {
   return {
     name, who: viewWho(o.who), gu: viewGu(o.who), committee: squash(o.committee), team: squash(o.team),
     status: o.status, mine: !!userId && o.user_id === userId,
+    day: o.status === "임명확정" ? viewDay(o.decided_at) : "",
   };
 }
 export function viewRows(orders, userId) {

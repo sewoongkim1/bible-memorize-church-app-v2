@@ -21,7 +21,7 @@ const S = SRC.indexOf('// ── 사역신청 현황 — 순수 함수 (여기�
 const E = SRC.indexOf('// ── 사역신청 현황 — 순수 함수 (여기까지) ──');
 assert.ok(S >= 0 && E > S, 'ministry-view.ts 에서 순수 구간 표식을 못 찾았다');
 const pure = SRC.slice(S, E).replace(/^export /gm, '');
-const P = vm.runInContext(pure + '\n;({ VIEW_YEAR, VIEW_STATUSES, VIEW_ROW_MAX, viewGate, viewWho, viewGu, viewRow, viewRows, viewTeams })', vm.createContext({}));
+const P = vm.runInContext(pure + '\n;({ VIEW_YEAR, VIEW_STATUSES, VIEW_ROW_MAX, viewGate, viewWho, viewGu, viewDay, viewRow, viewRows, viewTeams })', vm.createContext({}));
 const J = (x) => JSON.parse(JSON.stringify(x));
 
 test('① viewGate — 세 값만 · 모르면 닫힘', () => {
@@ -49,14 +49,23 @@ const ORDER = { year: 2027, user_id: 'u-1', name: ' 김세웅 ', who: '화평 20
 
 test('③ viewRow — 허용 칸만 · mine · 상태 거름', () => {
   const r = J(P.viewRow(ORDER, 'u-2'));
-  assert.deepEqual(Object.keys(r).sort(), ['committee', 'gu', 'mine', 'name', 'status', 'team', 'who']);
-  assert.deepEqual(r, { name: '김세웅', who: '화평-20', gu: '화평', committee: '제자양육부', team: '신앙운동', status: '임명확정', mine: false });
+  assert.deepEqual(Object.keys(r).sort(), ['committee', 'day', 'gu', 'mine', 'name', 'status', 'team', 'who']);
+  assert.deepEqual(r, { name: '김세웅', who: '화평-20', gu: '화평', committee: '제자양육부', team: '신앙운동', status: '임명확정', mine: false, day: '11/29' });
   assert.equal(P.viewRow(ORDER, 'u-1').mine, true);
   assert.equal(P.viewRow(ORDER, '').mine, false);
   for (const st of ['취소', '미채택', '', undefined]) assert.equal(P.viewRow({ ...ORDER, status: st }, 'u-1'), null, String(st));
   assert.equal(P.viewRow({ ...ORDER, name: '   ' }, 'u-1'), null);
   assert.equal(P.viewRow(null, 'u-1'), null);
   for (const st of ['신청완료', '접수완료']) assert.ok(P.viewRow({ ...ORDER, status: st }, 'u-1'));
+});
+
+test('③-2 임명 월/일(친구 2026-12-05 「(12/19) 이런 형식으로」) — 한국 날짜 · 앞 0 없음 · 임명확정에만', () => {
+  assert.equal(P.viewDay('2026-12-19T03:00:00+00:00'), '12/19');
+  assert.equal(P.viewDay('2026-12-18T15:00:00+00:00'), '12/19');   // 한국 0시 = 전날 15시(UTC)
+  assert.equal(P.viewDay('2027-01-04T20:00:00Z'), '1/5');
+  for (const v of [null, undefined, '', '엉뚱한 값']) assert.equal(P.viewDay(v), '', String(v));
+  for (const st of ['신청완료', '접수완료']) assert.equal(P.viewRow({ ...ORDER, status: st }, 'u-1').day, '', st);
+  assert.equal(P.viewRow({ ...ORDER, decided_at: null }, 'u-1').day, '');
 });
 
 test('④ viewRows — 상한에서 자르고 알린다', () => {
@@ -84,8 +93,8 @@ test('⑥ index.ts 배선 — case · 공개 키 · 허용 칸', () => {
   const a = INDEX.indexOf('async function ministryView2027(');
   assert.ok(a > 0, 'ministryView2027 함수가 없다');
   const body = INDEX.slice(a, INDEX.indexOf('\n}\n', a));
-  assert.match(body, /\.select\("user_id,name,who,committee,team,status"\)/, '주문에서 읽는 칸이 허용 칸과 다르다');
-  assert.doesNotMatch(body, /phone|position|capacity_note|created_at|decided_at/, '허용하지 않은 칸을 읽는다');
+  assert.match(body, /\.select\("user_id,name,who,committee,team,status,decided_at"\)/, '주문에서 읽는 칸이 허용 칸과 다르다');   // decided_at = 임명 월/일(2026-12-05)
+  assert.doesNotMatch(body, /phone|position|capacity_note|created_at/, '허용하지 않은 칸을 읽는다');
   assert.match(body, /lifeError\(b\)/, '확인 번호 문(lifeError)을 안 본다');
   assert.match(body, /viewGate\(/, '문을 안 본다');
   assert.match(body, /fetchAllRows\(/, '1000줄 넘기기(fetchAllRows)를 안 쓴다');

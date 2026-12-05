@@ -7,6 +7,8 @@ var MV_GU = ['믿음', '소망', '사랑', '섬김', '은혜', '화평', '기쁨
 var MV_STATUS = { '신청완료': ['신청', 'apply'], '접수완료': ['접수', 'recv'], '임명확정': ['임명', 'done'] };
 function mvEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function mvStatus(st) { var v = MV_STATUS[st]; return v ? { text: v[0], cls: v[1] } : { text: String(st || ''), cls: '' }; }
+// 딱지 글 — 임명이면 서버가 준 임명 월/일(day · 「12/19」)을 「임명 (12/19)」로(친구 2026-12-05). 옛 서버는 day 가 없어 「임명」 그대로
+function mvStLabel(st, day) { var t = mvStatus(st).text; return st === '임명확정' && day ? t + ' (' + day + ')' : t; }
 function mvGuRank(gu) { var i = MV_GU.indexOf(gu); return i < 0 ? MV_GU.length : i; }
 function mvMokNo(who) { var m = /(\d+)/.exec(String(who || '')); return m ? Number(m[1]) : 9999; }   // 「화평-2」→2 · 「믿음-남성」은 뒤로
 function mvSq(s) { return String(s == null ? '' : s).replace(/\s+/g, ''); }
@@ -19,7 +21,7 @@ function mvPeople(rows) {
     var k = r.name + '|' + r.who, p = by[k];
     if (!p) { p = by[k] = { name: r.name, who: r.who, gu: r.gu, mine: false, items: [] }; out.push(p); }
     if (r.mine) p.mine = true;
-    p.items.push({ committee: r.committee, team: r.team, status: r.status });
+    p.items.push({ committee: r.committee, team: r.team, status: r.status, day: r.day });
   });
   out.sort(mvPersonCmp);
   return out;
@@ -47,7 +49,7 @@ function mvTeamsView(rows, teams) {
   (teams || []).forEach(function (t) {
     var g = gi[t.committee];
     if (!g) { g = gi[t.committee] = { committee: t.committee, teams: [] }; groups.push(g); }
-    var list = (by[t.committee + '|' + t.team] || []).map(function (r) { return { name: r.name, who: r.who, gu: r.gu, status: r.status, mine: r.mine }; });
+    var list = (by[t.committee + '|' + t.team] || []).map(function (r) { return { name: r.name, who: r.who, gu: r.gu, status: r.status, mine: r.mine, day: r.day }; });
     list.sort(function (a, b) { return mvCmp(a.name, b.name) || mvPersonCmp(a, b); });   // 팀 안 신청자는 가나다순(같은 이름은 교구 → 목장 차례 · 친구 2026-11-30)
     g.teams.push({ team: t.team, group: t.group, kind: t.kind, count: list.length, people: list });
   });
@@ -104,13 +106,13 @@ function mvFail(text) {
   if (w) w.innerHTML = '<h2 class="mv-title">🤝 2027년 사역신청 현황</h2><p class="mv-empty">' + mvEsc(text) + '</p>';
 }
 
-function mvChip(st) { var s = mvStatus(st); return '<span class="mv-st ' + s.cls + '">' + mvEsc(s.text) + '</span>'; }
+function mvChip(st, day) { var s = mvStatus(st); return '<span class="mv-st ' + s.cls + '">' + mvEsc(mvStLabel(st, day)) + '</span>'; }
 
 function mvPersonCard(p) {
   return '<div class="mv-card' + (p.mine ? ' mine' : '') + '"><div class="mv-who"><b>' + mvEsc(p.name) + '</b><span>' + mvEsc(p.who) + '</span>' +
     (p.mine ? '<i class="mv-me">나</i>' : '') + '</div>' +
     p.items.map(function (it) {
-      return '<div class="mv-item"><span class="mv-team">' + mvEsc(it.committee) + ' · ' + mvEsc(it.team) + '</span>' + mvChip(it.status) + '</div>';
+      return '<div class="mv-item"><span class="mv-team">' + mvEsc(it.committee) + ' · ' + mvEsc(it.team) + '</span>' + mvChip(it.status, it.day) + '</div>';
     }).join('') + '</div>';
 }
 
@@ -142,7 +144,7 @@ function mvBody(tab) {
         // 팀 이름과 「임명직」 꼬리표는 한 덩이(b) — summary 가 양 끝 벌리기라 따로 두면 꼬리표가 가운데로 간다(친구 2026-11-30 「팀 옆에 임명직, 지명 빼고」)
         return '<details class="mv-tm" open><summary><b class="mv-tn">' + mvEsc(t.team) + (t.kind === 'appoint' ? ' <i class="mv-ap">임명직</i>' : '') + '</b><span>' + t.count + '명</span></summary>' +
           (t.people.length ? t.people.map(function (p) {
-            return '<div class="mv-item"><span class="mv-team"><b>' + mvEsc(p.name) + '</b> ' + mvEsc(p.who) + (p.mine ? ' <i class="mv-me">나</i>' : '') + '</span>' + mvChip(p.status) + '</div>';
+            return '<div class="mv-item"><span class="mv-team"><b>' + mvEsc(p.name) + '</b> ' + mvEsc(p.who) + (p.mine ? ' <i class="mv-me">나</i>' : '') + '</span>' + mvChip(p.status, p.day) + '</div>';
           }).join('') : '<p class="mv-empty">아직 신청한 분이 없어요.</p>') + '</details>';
       }).join('') + '</details>';
     }).join('');
@@ -154,7 +156,7 @@ function mvBody(tab) {
     '<div class="mv-btns"><button type="button" class="mv-go" data-go="name">이름에서 찾아보기</button>' +
     (typeof ministryVisible === 'function' && ministryVisible() ? '<button type="button" class="mv-go apply" data-go="apply">신청하기 바로가기</button>' : '') + '</div></div>';   // 신청 기간이 아니면(문 ministryVisible) 신청 단추는 없다
   var list = mine.length ? '<div class="mv-card mine">' + mine.map(function (r) {
-    return '<div class="mv-item"><span class="mv-team">' + mvEsc(r.committee) + ' · ' + mvEsc(r.team) + '</span>' + mvChip(r.status) + '</div>';
+    return '<div class="mv-item"><span class="mv-team">' + mvEsc(r.committee) + ' · ' + mvEsc(r.team) + '</span>' + mvChip(r.status, r.day) + '</div>';
   }).join('') + '</div>' : '<p class="mv-empty">아직 신청한 사역이 없어요.</p>';
   return list + warn;
 }

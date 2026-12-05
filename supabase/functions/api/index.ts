@@ -6879,7 +6879,8 @@ async function ministryMine(b: any) {
   return { ok: true, mine: rows.length ? ministryMineView(rows) : null, period };
 }
 // 📋 2027년 사역신청 현황(2026-11-30) — 성도님 앱의 읽기 전용 조회. 설계 docs/superpowers/specs/2026-11-30-ministry-2027-view-design.md §3
-// ⚠️ 응답 줄은 viewRows 가 만든다(name·who·gu·committee·team·status·mine) — user_id·연락처·직분·신청일을 싣지 않는다. 아래 select 도 그 칸만 읽는다.
+// ⚠️ 응답 줄은 viewRows 가 만든다(name·who·gu·committee·team·status·mine·day) — user_id·연락처·직분·신청일을 싣지 않는다. 아래 select 도 그 칸만 읽는다.
+//    decided_at 은 임명 월/일(day · 「12/19」)로만 나간다(친구 2026-12-05).
 // ⚠️ user_id 는 users 에 실제로 있는 줄이어야 한다(아무 UUID 꼴로 읽지 못하게). 문 값은 앱 단추와 같다(viewGate).
 async function ministryView2027(b: any) {
   const le = await lifeError(b); if (le) return { ok: false, error: le };
@@ -6895,7 +6896,7 @@ async function ministryView2027(b: any) {
   if (!viewGate(cfg.data?.value, tester)) return { ok: false, error: "closed" };
   // 1000줄씩 이어 받는다(PostgREST 한 번 최대 1000줄 — .limit 만으로는 뒤가 조용히 사라진다). 정렬은 이름 → id(쪽 넘기기에 안정적 · 신청 순서가 응답 순서로 새지 않게).
   const data = await fetchAllRows(() => db.from("ministry_orders")
-    .select("user_id,name,who,committee,team,status")
+    .select("user_id,name,who,committee,team,status,decided_at")
     .eq("year", VIEW_YEAR).in("status", VIEW_STATUSES)
     .order("name", { ascending: true }).order("id", { ascending: true }));
   const cat = await db.from("ministry_catalog").select("committee,group_name,team,kind,sort_order")

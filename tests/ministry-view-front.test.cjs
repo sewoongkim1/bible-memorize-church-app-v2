@@ -37,6 +37,21 @@ test('mvStatus — 신청 · 접수 · 임명', () => {
   assert.deepEqual(J(ctx.mvStatus('뭔가')), { text: '뭔가', cls: '' });
 });
 
+test('mvStLabel — 임명이면 「임명 (12/19)」(친구 2026-12-05) · 날짜가 없거나 다른 상태면 그대로', () => {
+  assert.equal(ctx.mvStLabel('임명확정', '12/19'), '임명 (12/19)');
+  assert.equal(ctx.mvStLabel('임명확정', ''), '임명');
+  assert.equal(ctx.mvStLabel('임명확정'), '임명');   // 옛 서버 — day 칸이 없다
+  assert.equal(ctx.mvStLabel('접수완료', '12/19'), '접수');
+  assert.equal(ctx.mvStLabel('신청완료'), '신청');
+});
+
+test('임명 월/일(day)이 사람별 · 부서별 줄에 따라간다', () => {
+  const rows = [{ ...ROWS[0], day: '12/19' }, ROWS[1]];
+  assert.equal(ctx.mvPeople(rows)[0].items[0].day, '12/19');
+  const t = ctx.mvTeamsView(rows, TEAMS)[0].teams.find((x) => x.team === '월삭찬양팀');
+  assert.equal(t.people[0].day, '12/19');
+});
+
 test('mvPeople — 이름+소속으로 묶고 교구 차례(믿음·소망·사랑·섬김·은혜·화평) · 목장 번호 · 이름순', () => {
   const p = J(ctx.mvPeople(ROWS));
   assert.deepEqual(p.map((x) => x.name + '/' + x.who), ['최호/믿음-남성', '이희순/은혜-1', '박 찬/은혜-26', '가나/화평-3', '김세웅/화평-20']);
