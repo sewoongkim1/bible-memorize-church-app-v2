@@ -52,43 +52,32 @@ test('A안 묶음표 — 템플릿의 묶음 단추가 모두 정확히 한 번�
 test('A안 묶음 차례 — 「암송 과정」은 「함께」 바로 아래(친구 2026-10-29) · 쉴만한 물가 · 내 안에 거하는 말씀 · 네비게이토 · 퀴즈(친구 2026-10-13)', () => {
   assert.deepEqual(groups.map((g) => g.title), ['말씀 묵상', '내 기록', '교회 생활', '함께', '암송 과정', '교회 사이트']);
   assert.deepEqual(groups.find((g) => g.title === '암송 과정').ids, ['open-psalm', 'open-passages', 'open-navi', 'open-quiz']);
-  assert.deepEqual(groups.find((g) => g.title === '함께').ids, ['open-board', 'open-prayer', 'open-pilsa', 'open-relay']);   // 💌 축복기도 말씀카드는 2026-11-10 「새 소식」 맨 위로(HA_NEWS)
+  assert.deepEqual(groups.find((g) => g.title === '함께').ids, ['open-prayer', 'open-pilsa', 'open-relay']);   // 💌 축복기도 말씀카드는 2026-11-10 · 💬 게시판은 2026-12-05 「새 소식」으로(HA_NEWS)
   // 교회 사이트 — 찬양 · 말씀 아카이브 아래 고척교회 유튜브(친구 2026-10-13)
   assert.deepEqual(groups.find((g) => g.title === '교회 사이트').ids, ['open-praise', 'open-sermon-archive', 'open-youtube']);
   assert.ok(APP.includes('window.open("https://www.youtube.com/@GocheokCh", "_blank", "noopener")'), '고척교회 유튜브 주소');
 });
 
-test('💬 응원·기도·공감 한 주간 맨 위(친구 2026-11-06) — 11/12(목)까지 이번 주 말씀 바로 아래 「새 소식」 · 11/13 부터 저절로 「함께」 첫 줄', () => {
+test('💬 문의·응원·기도(친구 2026-12-05) — 「새 소식」 2027년 사역신청 현황 바로 아래 · 「함께」에는 없다 · 설명서 자리 말', () => {
+  assert.deepEqual(newsIds, ['open-ministry', 'open-ministry-view', 'open-board', 'open-cards'], '「새 소식」 차례 — 🤝 사역신청 · 현황 · 💬 게시판 · 💌 카드');
+  assert.ok(RS.includes('<button class="summary-help" id="open-board">💬 문의·응원·기도</button>'), '첫 화면 단추 이름이 「💬 문의·응원·기도」가 아니다');
+  assert.ok(!/BOARD_TOP_UNTIL|boardTopOn/.test(APP), '걷은 한 주간 장치(BOARD_TOP_UNTIL · boardTopOn)가 남았다');
+  // 조립은 「새 소식」 + HA_GROUPS 그대로
   const vm = require('node:vm');
-  const cut = (head) => {
-    const a = APP.indexOf(head);
-    const b = APP.indexOf('\n}\n', a);
-    assert.ok(a >= 0 && b > a, head + ' 를 못 찾았다 — 이 검사가 낡았다');
-    return APP.slice(a, b + 3);
-  };
-  const until = /const BOARD_TOP_UNTIL = "(\d{4}-\d{2}-\d{2})";/.exec(APP);
-  assert.ok(until, 'BOARD_TOP_UNTIL 을 못 찾았다');
-  assert.equal(until[1], '2026-11-12', '기간 끝 — 공지 #62 「11월 12일(목)까지」와 같은 날');
-  const src = HA + '];\n' + newsM[0] + '\n' + until[0] + '\n' + cut('function kstDateParts(raw) {') + cut('function boardTopOn(raw) {') + cut('function haGroupsFor(raw) {');
-  const ctx = vm.runInNewContext(src + '\n({ HA_GROUPS, boardTopOn, haGroupsFor })');
+  const a = APP.indexOf('function haGroupsFor() {'), b = APP.indexOf('\n}\n', a);
+  assert.ok(a >= 0 && b > a, 'haGroupsFor 를 못 찾았다 — 이 검사가 낡았다');
+  const ctx = vm.runInNewContext(HA + '];\n' + newsM[0] + '\n' + APP.slice(a, b + 3) + '\n({ HA_GROUPS, haGroupsFor })');
   const plain = (gs) => JSON.parse(JSON.stringify(gs.map((g) => ({ title: g.title, ids: g.ids }))));
-  const ids = (gs) => gs.flatMap((g) => g.ids).slice().sort();
-  for (const at of ['2026-11-06T02:00:00+09:00', '2026-11-12T23:59:00+09:00']) {
-    const gs = plain(ctx.haGroupsFor(at));
-    assert.deepEqual(gs[0], { title: '새 소식', ids: ['open-ministry', 'open-ministry-view', 'open-cards', 'open-board'] }, at + ' — 맨 위 「새 소식」이 🤝 사역신청 · 💌 카드 · 💬 게시판이 아니다');
-    assert.deepEqual(gs.find((g) => g.title === '함께').ids, ['open-prayer', 'open-pilsa', 'open-relay'], at + ' — 「함께」에 게시판이 남았다(두 번)');
-    assert.deepEqual(ids(gs), ids(plain(ctx.HA_GROUPS)).concat(newsIds).sort(), at + ' — 단추가 빠지거나 늘었다');
-  }
-  // 11/13 0시(KST · UTC 로는 11/12 15시) — 원래 묶음표 그대로
-  const after = plain(ctx.haGroupsFor('2026-11-12T15:00:00Z'));
-  assert.deepEqual(after[0], { title: '새 소식', ids: ['open-ministry', 'open-ministry-view', 'open-cards'] }, '11/13(KST) — 「새 소식」은 🤝 사역신청 · 💌 카드 세 줄뿐');
-  assert.deepEqual(after.slice(1), plain(ctx.HA_GROUPS), '11/13(KST)인데 아직 게시판이 맨 위다');
-  assert.equal(ctx.boardTopOn('2026-11-12T14:59:00Z'), true, '11/12 23:59(KST)인데 벌써 내려갔다');
-  // 조립은 오늘 날짜의 묶음표로 · 설명서 첫 걸음도 같은 문으로 갈라 쓴다
+  const gs = plain(ctx.haGroupsFor());
+  assert.deepEqual(gs[0], { title: '새 소식', ids: newsIds });
+  assert.deepEqual(gs.slice(1), plain(ctx.HA_GROUPS));
   assert.match(APP, /haGroupsFor\(\)\.forEach\(\(g\) => \{/, 'applyHomeA 가 haGroupsFor() 를 쓰지 않는다');
-  assert.ok(!/\n\s*HA_GROUPS\.forEach\(/.test(APP), 'HA_GROUPS 를 바로 도는 곳이 남았다(한 주간 자리가 안 바뀐다)');
-  assert.ok(/HOME_LAYOUT === "a" && boardTopOn\(\)[^\n]*\n\s*\? "첫 화면 <b>「이번 주 말씀」<\/b> 바로 아래 <b>「새 소식」<\/b>에서 <b>💬 응원·기도·공감<\/b>을 누르세요\."\n\s*: "첫 화면 <b>「함께」<\/b>에서 <b>💬 응원·기도·공감<\/b>을 누르세요\."/.test(APP),
-    '설명서 게시판 첫 걸음이 한 주간 자리와 갈라져 있지 않다');
+  assert.ok(!/\n\s*HA_GROUPS\.forEach\(/.test(APP), 'HA_GROUPS 를 바로 도는 곳이 남았다(「새 소식」이 빠진다)');
+  // 설명서 첫 걸음 — A안 「새 소식」 · 옛 첫 화면 「함께」(그 덩이에 단추가 그대로 있다)
+  assert.ok(/HOME_LAYOUT === "a"[^\n]*\n\s*\? "첫 화면 <b>「새 소식」<\/b>에서 <b>💬 문의·응원·기도<\/b>를 누르세요\."\n\s*: "첫 화면 <b>「함께」<\/b>에서 <b>💬 문의·응원·기도<\/b>를 누르세요\."/.test(APP),
+    '설명서 게시판 첫 걸음이 두 꼴(새 소식 · 함께)로 갈라져 있지 않다');
+  const together = RS.slice(RS.indexOf('<div class="grp-title">함께</div>'), RS.indexOf('id="more-toggle"'));
+  assert.ok(together.includes('id="open-board"'), '옛 첫 화면 「함께」에 게시판이 없다 — 설명서 옛 말을 고칠 것');
 });
 
 test('설명서 — 자리를 말하는 쉴만한 물가 줄은 첫 화면 꼴(HOME_LAYOUT)로 갈라 쓴다(A안 「암송 과정」 · 옛 첫 화면 「함께」)', () => {
@@ -117,7 +106,7 @@ test('💌 축복기도 말씀카드(친구 2026-11-07 「늘 쓰는 축하, 위
   assert.match(APP, /const CARD_MORE_OPEN = true;/, '2026-11-08 모두에게(닫으려면 false 한 줄 + bump)');
   assert.match(APP, /function cardMoreVisible\(\) \{ return CARD_MORE_OPEN \|\| \(typeof ministryTesterCached === "function" && ministryTesterCached\(\)\); \}/);
   assert.match(RS, /<div class="grp-title">함께<\/div>\n\s*\$\{\/\*[^\n]*\n[^\n]*\*\/""\}\n\s*\$\{cardMoreVisible\(\) \? `<button class="summary-help" id="open-cards">💌 축복기도 말씀카드\$\{newBadge\("cards"\)\}<\/button>` : ""\}\n\s*<button class="summary-help" id="open-board">/, '옛 첫 화면 — 「함께」 맨 위(🎓 가 있던 자리 · 게시판 위) · 문 안에만 그린다');
-  assert.deepEqual(newsIds, ['open-ministry', 'open-ministry-view', 'open-cards'], 'A안 — 「새 소식」 맨 위는 🤝 사역신청(2026-11-29) · 그 아래 💌 카드(한 주간 게시판은 그 아래)');
+  assert.deepEqual(newsIds, ['open-ministry', 'open-ministry-view', 'open-board', 'open-cards'], 'A안 — 「새 소식」 맨 위는 🤝 사역신청(2026-11-29) · 현황 · 💬 문의·응원·기도(2026-12-05) · 그 아래 💌 카드');
   assert.ok(!groups.some((g) => g.ids.includes('open-cards')), 'A안 — 「함께」 같은 다른 묶음에 두 번 들어 있다');
   assert.equal(RS.split('id="open-cards"').length - 1, 1, '옛 첫 화면에 💌 단추가 두 번 있다');
   assert.match(APP, /"open-cards": "mail"/); assert.match(APP, /\n  mail: "M[^"]+",/, '편지 아이콘');

@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261205a";
+const APP_BUILD = "20261205b";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -1069,30 +1069,20 @@ const HA_GROUPS = [
   { title: "말씀 묵상", ids: ["open-sermon-chat", "open-meditation"] },
   { title: "내 기록", ids: ["open-event-list", "open-album", "open-ranking"] },
   { title: "교회 생활", ids: ["open-ministry-history", "open-edu", "open-duty"] },   // 🤝 사역신청은 2026-11-29 「새 소식」 맨 위로(HA_NEWS · 친구)
-  { title: "함께", ids: ["open-board", "open-prayer", "open-pilsa", "open-relay"] },   // 💌 축복기도 말씀카드는 2026-11-10 「새 소식」 맨 위로 옮겼다(HA_NEWS · 친구) · ✍️ 릴레이 성경쓰기는 끝에(2026-12-02 · 문 relayVisible — 닫혀 있으면 줄째 없다)
+  { title: "함께", ids: ["open-prayer", "open-pilsa", "open-relay"] },   // 💬 게시판은 2026-12-05 「새 소식」 사역신청 현황 아래로(HA_NEWS · 친구) · 💌 축복기도 말씀카드는 2026-11-10 「새 소식」 맨 위로 옮겼다(HA_NEWS · 친구) · ✍️ 릴레이 성경쓰기는 끝에(2026-12-02 · 문 relayVisible — 닫혀 있으면 줄째 없다)
   // 📚 암송 과정 — 「함께」 바로 아래(친구 2026-10-29 · 10-13 에는 「함께」 위였다) · 외우는 것 넷을 이 차례로(쉴만한 물가·내 안에 거하는 말씀·퀴즈는 「함께」에서 옮김).
   //   단추마다 문이 따로라(psalmVisible · passagesVisible · naviVisible) 닫힌 단추는 줄째 빠진다 · 설명서의 자리 말(MANUAL)도 이 묶음을 가리킨다.
   { title: "암송 과정", ids: ["open-psalm", "open-passages", "open-navi", "open-quiz"] },
   { title: "교회 사이트", note: "앱 밖으로 나가요", ext: true, ids: ["open-praise", "open-sermon-archive", "open-youtube"] },
 ];
-// 💬 응원·기도·공감 한 주간 맨 위로(친구 2026-11-06 「화면 아래에 있어서 보이지 않는다」 → 「이번 주 말씀 바로 아래」 · 공지 #62 「가족·목장 식구를 초대해 주세요」와 함께)
-//   이번 주 말씀 바로 아래 「새 소식」 한 줄로 옮기고 「함께」에서는 뺀다(단추는 하나 — 옮겨 담기만 한다 · 「새글 N」 배지도 따라간다).
-//   11/12(목)까지(KST — 공지의 「11월 12일(목)까지 시작하시면」과 같은 날) · 11/13 부터는 다시 배포하지 않아도 저절로 「함께」 첫 줄로 돌아간다.
-//   ⚠️ 설명서 게시판 장의 첫 걸음도 boardTopOn() 으로 갈라 쓴다. 기간이 지나면 이 넷(상수 · 두 함수 · 설명서 줄)을 걷어도 된다.
-const BOARD_TOP_UNTIL = "2026-11-12";
-function boardTopOn(raw) {
-  const p = kstDateParts(raw);
-  if (!p) return false;
-  return p.y + "-" + String(p.m).padStart(2, "0") + "-" + String(p.d).padStart(2, "0") <= BOARD_TOP_UNTIL;
-}
-// 「새 소식」 맨 위 줄 — 💌 축복기도 말씀카드(2026-11-10 친구 「수험생 응원기도카드 자리로 · 수험생 단추는 없애기」 · 문 cardMoreVisible) · 그 아래 한 주간 💬 게시판.
+// 「새 소식」 맨 위 줄 — 💌 축복기도 말씀카드(2026-11-10 친구 「수험생 응원기도카드 자리로 · 수험생 단추는 없애기」 · 문 cardMoreVisible).
 //   🎓 수험생 카드는 따로 단추 없이 💌 판 맨 위 카드 고르기에서 고른다(12/11 까지 맨 앞 · cardSuneungOn). 단추가 하나도 없으면 묶음째 없다(applyHomeA 가 단추 없는 묶음을 건너뛴다).
+//   (2026-11-06~12 한 주간 💬 게시판을 맨 위에 두던 날짜 장치는 2026-12-05 걷었다 — 게시판이 늘 「새 소식」에 있다)
 // 🤝 2027년 사역신청(2026-11-29 친구 「교회 생활 → 새 소식 맨 위로」) — 단추는 하나(문 ministryVisible 그대로 · 기간 밖엔 줄째 없다 · NEW 배지도 따라간다)
-const HA_NEWS = ["open-ministry", "open-ministry-view", "open-cards"];
-function haGroupsFor(raw) {
-  if (!boardTopOn(raw)) return [{ title: "새 소식", ids: HA_NEWS }].concat(HA_GROUPS);
-  return [{ title: "새 소식", ids: HA_NEWS.concat(["open-board"]) }]
-    .concat(HA_GROUPS.map((g) => (g.ids.includes("open-board") ? Object.assign({}, g, { ids: g.ids.filter((id) => id !== "open-board") }) : g)));
+// 💬 문의·응원·기도(2026-12-05 친구 「응원·기도·공감 → 문의·응원·기도로 바꿔 2027년 사역신청 현황 아래로」 · 정정 공지 #72 답글을 받는 곳) — 단추는 하나(「새글 N」 배지도 따라간다)
+const HA_NEWS = ["open-ministry", "open-ministry-view", "open-board", "open-cards"];
+function haGroupsFor() {
+  return [{ title: "새 소식", ids: HA_NEWS }].concat(HA_GROUPS);
 }
 const HA_ROW_ICON = {
   "open-sermon-chat": "message", "open-meditation": "leaf", "open-navi": "book", "open-event-list": "medal", "open-album": "album", "open-ranking": "trophy",
@@ -1210,7 +1200,7 @@ function applyHomeA() {
   haTop(card);   // 맨 위 머리 줄 · 인사 · 두 단추 아이콘 · 이번 주 말씀(2026-10-14) — 🔔 · ⚙ 를 도구 칸에서 먼저 옮긴다
   const wrap = document.createElement("div");
   wrap.className = "ha-groups";
-  haGroupsFor().forEach((g) => {   // 2026-11-06~12 한 주간은 맨 위에 「새 소식」(💬 응원·기도·공감) — 위 BOARD_TOP_UNTIL
+  haGroupsFor().forEach((g) => {   // 맨 위에 「새 소식」(HA_NEWS) · 그 아래 HA_GROUPS
     const rows = g.ids.map((id) => document.getElementById(id)).filter(Boolean);
     if (!rows.length) return;   // 문이 닫힌 묶음(교회 생활 등)은 제목째 없다
     const sec = document.createElement("section");
@@ -3985,7 +3975,7 @@ function renderSummary() {
     ${/* 💌 축복기도 말씀카드(2026-11-07 · 11-10 친구 — 🎓 수험생 응원기도카드 자리로 옮기고 🎓 단추는 걷음) — 문(cardMoreVisible · 🧪 시험 참여자 먼저) 안에만.
           판은 js/pray-share.js openCardPick(맨 위에서 카드 고르기 · 🎓 수험생은 12/11 까지 맨 앞). A안은 「새 소식」 맨 위로 옮겨 담는다(HA_NEWS) */""}
     ${cardMoreVisible() ? `<button class="summary-help" id="open-cards">💌 축복기도 말씀카드${newBadge("cards")}</button>` : ""}
-    <button class="summary-help" id="open-board">💬 응원·기도·공감</button>
+    <button class="summary-help" id="open-board">💬 문의·응원·기도</button>
     ${/* 2026-09-25 순서 바꿈(친구 요청) — 가정 축복 기도문이 쉴만한 물가보다 위. */""}
     <button class="summary-help" id="open-prayer">🙏 가정 축복 기도문${newBadge("prayer")}</button>
     ${psalmVisible() ? `<button class="summary-help" id="open-psalm">🐑 쉴만한 물가${newBadge("psalm")}</button>` : ""}
@@ -10941,9 +10931,9 @@ const MANUAL = [
     lead: "서로 격려하는 자리예요.",
     art: '<div class="mn-row"><span class="mn-chip">👍</span><span class="mn-chip">🙏</span><span class="mn-chip">❤️</span></div>',
     steps: [
-      HOME_LAYOUT === "a" && boardTopOn()   // 2026-11-06~12 한 주간은 이번 주 말씀 바로 아래(haGroupsFor)
-        ? "첫 화면 <b>「이번 주 말씀」</b> 바로 아래 <b>「새 소식」</b>에서 <b>💬 응원·기도·공감</b>을 누르세요."
-        : "첫 화면 <b>「함께」</b>에서 <b>💬 응원·기도·공감</b>을 누르세요.",
+      HOME_LAYOUT === "a"   // 2026-12-05 A안은 「새 소식」(HA_NEWS) · 옛 첫 화면은 「함께」 덩이 그대로
+        ? "첫 화면 <b>「새 소식」</b>에서 <b>💬 문의·응원·기도</b>를 누르세요."
+        : "첫 화면 <b>「함께」</b>에서 <b>💬 문의·응원·기도</b>를 누르세요.",
       BOARD_LAYOUT === "a"   // 게시판 A안(2026-10-14) — 쓰기 칸 · 답글 칸이 접혀 있다
         ? "맨 위 <b>글 쓰기</b>를 누르면 글을 남길 수 있고, 글 아래 <b>답글 달기</b>로 답글을 달 수 있어요. <b>사진</b>도 4장까지 올릴 수 있어요."
         : "글을 남기거나 남의 글에 답글을 달 수 있어요. <b>사진</b>도 4장까지 올릴 수 있어요.",
