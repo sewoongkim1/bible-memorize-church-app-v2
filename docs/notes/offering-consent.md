@@ -3,12 +3,12 @@
 설계 `docs/superpowers/specs/2026-12-11-offering-consent-design.md` · 계획 `docs/superpowers/plans/2026-12-11-offering-consent.md`(둘 다 이 기능과 같은 푸시로 main 에 들어갔다).
 종이 동의서와 함께 앱으로도 받는다 — 앱으로 내시면 종이는 따로 안 내도 된다. 앱은 동의를 받는 데까지, 헌금 내역 조회는 교회 사무실.
 운영 반영 2026-12-11(v3.773 · api · 교회 어드민) · 명단이 빈 채로 올렸다(선관위 담당자가 명단·받는 기간을 넣으면 그 명단의 분들께만 보인다).
-같은 날 친구 폰 확인 중 고침 — v3.774·v3.775: 한 화면에(위 제목줄 뺌 · 줄 간격 1.55 · 여백 · 큰 글씨에서도 조금만 커짐) · 「목적」 「범위」 「교구/목장」으로 짧게 · 귀중은 동의 체크 아래 두 줄 · 동의 일시 두 줄(날짜 / 시각) · 전화번호 치는 동안 「-」 저절로 · 동의서 판 `2026-12-v2` · 교회 어드민 「동의 취소」.
+같은 날 친구 폰 확인 중 고침 — v3.774·v3.775: 한 화면에(위 제목줄 뺌 · 줄 간격 1.55 · 여백 · 큰 글씨에서도 조금만 커짐) · 「목적」 「범위」 「교구/목장」으로 짧게 · 귀중은 동의 체크 아래 두 줄 · 동의 일시 두 줄(날짜 / 시각) · 전화번호 치는 동안 「-」 저절로 · 동의서 판 `2026-12-v2` · 교회 어드민 「동의 취소」 · 「목적」「범위」 진한 글씨(v3.776) · 단추를 「새 소식」 맨 위로(v3.777 — 새 소식 차례를 글자로 보는 시험이 셋: home-groups · ministry-view-front · offering-consent-front).
 
 ## 어디에 무엇이
 - 표·함수: `supabase/offering_consent.sql`(명단 `offering_consent_roster` · 기록 `offering_consent_records` · `oc_key` · `oc_roster_find` · `oc_roster_find_many` · `oc_roster_list`) — 모두 서비스 키만(공개 키는 42501).
 - api: `supabase/functions/api/offering-consent.ts` — 성도님 액션 셋 `ocVisible` · `ocStatus` · `ocSubmit`.
-- 화면: 첫 화면 「교회 생활」 `open-offering-consent` · 지연 파일 `js/offering-consent.js` — 내기 전엔 동의서, 낸 뒤·다시 들어올 때는 「동의 확인」(동의 일시 = 서버 `record.at` 의 KST · 「동의한 곳 : 앱/종이」 · 종이는 「선거관리위원회 확인 : 날짜」만).
+- 화면: 첫 화면 **「새 소식」 맨 위**(`HA_NEWS` 첫 줄 · v3.777 — 처음엔 「교회 생활」 끝) `open-offering-consent` · 지연 파일 `js/offering-consent.js` — 내기 전엔 동의서, 낸 뒤·다시 들어올 때는 「동의 확인」(동의 일시 = 서버 `record.at` 의 KST · 「동의한 곳 : 앱/종이」 · 종이는 「선거관리위원회 확인 : 날짜」만).
 - 받는 기간: `app_config` `offeringConsent` = `{open, close}`(KST · 양 끝 포함) — 교회 어드민에서만 바꾼다.
 - 담당자 화면: 교회 어드민 「선거 → 📝 헌금내역조회동의서」(역할 `election` · 상태 칸 「동의한 곳」 앱·종이·아직 · 종이 일괄 등록 · 엑셀로 받기 · 「기록 모두 지우기」 `ocWipe` 는 총괄만) — 그 저장소 `docs/notes/consent.md`.
 - 개인정보 안내 네 곳: 공개 방침 1·3·4·5항 · `renderPrivacyInfo`(수집 항목 · 이용 목적) · `renderHelp` 🔒 · 교회 어드민 `privacy.html` 6절·12절 — 시험 `tests/offering-consent-privacy.test.cjs`(preflight) · 교회 어드민 `tests/consent-privacy.test.mjs`.
