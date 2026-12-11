@@ -188,6 +188,8 @@ PURE_TESTS += ["tests/oc-api.test.cjs"]
 PURE_TESTS += ["tests/relay-front.test.cjs"]
 # 📝 헌금내역조회동의서(2026-12-11) — 문(캐시 "1" 만 참 · 못 물으면 그대로) · 첫 화면 배선 · 순수 함수 · 「동의 확인」 화면 · OC_FORM_VER 가 서버 상수와 글자까지 같은가(docs/superpowers/specs/2026-12-11-offering-consent-design.md)
 PURE_TESTS += ["tests/offering-consent-front.test.cjs"]
+# 📝 헌금내역조회동의서 개인정보 안내(2026-12-11) — 공개 방침 · renderPrivacyInfo · renderHelp 세 자리가 같은 말(선관위 담당자만 · 교적 번호 맞대기 · 앱 계정 있음/없음 · 선거가 끝나면 지움 · 지우는 길은 담당자 「빼기」 — 「제출 취소」 없음) · 방침 마지막 수정
+PURE_TESTS += ["tests/offering-consent-privacy.test.cjs"]
 
 # 🤝 사역신청 알림(2026-12-04) — 알림 글 순수 함수 · 받는 분 명단 키가 옛 ministryAdmins 가 아닌가 · 아이폰 앱 길(eduPushDevices) · 응답 뒤에 보내는가
 PURE_TESTS += ["tests/ministry-apply-notify.test.cjs"]

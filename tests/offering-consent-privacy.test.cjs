@@ -1,0 +1,66 @@
+// 📝 헌금내역조회동의서 — 개인정보 안내 세 자리(공개 방침 · 앱 안 안내 · 도움말)가 같은 말을 하는지(2026-12-11 · 설계 docs/superpowers/specs/2026-12-11-offering-consent-design.md §7)
+//
+//   node --test tests/offering-consent-privacy.test.cjs
+//
+// ⚠️ 꾸러미를 쓰지 않는다(node:test·node:assert·node:fs·node:path 뿐) — tools/preflight.py PURE_TESTS 에 걸어 배포 앞에서 돈다.
+// ⚠️ 「제출 취소」는 없다(친구 2026-12-11) — 지우는 길은 선거관리위원회·교회 사무실에 말씀 → 담당자가 명단에서 「빼기」(기록도 함께 지워진다).
+// 교회 어드민 쪽(privacy.html 12절)은 그 저장소 tests/consent-privacy.test.mjs 가 본다.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+// 최상위 함수 하나를 잘라 온다 — 다음 최상위 `function ` 까지
+function fnSlice(src, head) {
+  const s = src.indexOf(head);
+  assert.ok(s >= 0, head + ' 를 못 찾았다 — 이 검사가 낡았다');
+  const e = src.indexOf('\nfunction ', s + head.length);
+  return src.slice(s, e > s ? e : undefined);
+}
+
+const privacy = read('privacy/index.html');
+const app = read('app.js');
+const PI = fnSlice(app, 'function renderPrivacyInfo(');
+const places = [
+  ['privacy/index.html', privacy],
+  ['app.js renderPrivacyInfo', PI],
+  ['app.js renderHelp', fnSlice(app, 'function renderHelp(')],
+];
+
+test('① 세 자리가 같은 말 — 헌금내역조회동의서 · 선거관리위원회만 · 교적 번호 맞대기 · 앱 계정 있음/없음 · 선거가 끝나면 지움 · 지우는 길(명단에서 빼면) · 「제출 취소」 없음', () => {
+  for (const [where, s] of places) {
+    assert.ok(s.includes('헌금내역조회동의서'), where + ' 에 헌금내역조회동의서 안내가 없다');
+    assert.ok(s.includes('선거관리위원회'), where + ' 에 누가 보는지(선거관리위원회)가 없다');
+    assert.match(s, /교적(의)? 번호와 같은지/, where + ' 에 입력 번호를 교적 번호와 맞대 본다는 말이 없다');
+    assert.ok(s.includes('앱 계정'), where + ' 에 담당자 화면에 앱 계정 있음·없음이 보인다는 말이 없다');
+    assert.ok(s.includes('선거가 끝나면'), where + ' 에 보관 기간(항존직 선거가 끝나면 지움)이 없다');
+    assert.ok(s.includes('명단에서 빼면'), where + ' 에 지우는 길(담당자가 명단에서 빼면 기록도 지워짐)이 없다');
+    assert.ok(!s.includes('제출 취소'), where + ' — 「제출 취소」는 없다(친구 2026-12-11)');
+  }
+});
+
+test('② 공개 방침 — 1항 표 줄 · 4항(누가 보나) · 5항(지우는 것) · 마지막 수정이 2026-12-11 뒤', () => {
+  const s1 = privacy.indexOf('<h2>1. 무엇을 모으나</h2>');
+  const s2 = privacy.indexOf('<h2>2. 어디에 보관하나</h2>');
+  const s4 = privacy.indexOf('<h2>4. 누가 볼 수 있나</h2>');
+  const s5 = privacy.indexOf('<h2 id="delete">5. ');
+  const s6 = privacy.indexOf('<h2 id="children">6. ');
+  assert.ok(s1 > 0 && s2 > s1 && s4 > s2 && s5 > s4 && s6 > s5, '1·2·4·5·6항 머리를 못 찾았다 — 이 검사가 낡았다');
+  const p1 = privacy.slice(s1, s2), p4 = privacy.slice(s4, s5), p5 = privacy.slice(s5, s6);
+  assert.ok(p1.includes('「헌금내역조회동의서」를 낼 때만'), '1항 표에 헌금내역조회동의서 줄이 없다');
+  assert.ok(p4.includes('헌금내역조회동의서') && p4.includes('교적') && p4.includes('앱 계정'), '4항에 헌금내역조회동의서 · 교적 번호 대조 · 앱 계정 있음·없음이 없다');
+  assert.ok(p5.includes('헌금내역조회동의서 동의 기록'), '5항 지우는 것 목록에 헌금내역조회동의서 동의 기록이 없다');
+  // 고친 날은 박지 않는다 — 운영에 올리는 날로 다시 올린다(Task 11 Step 5) · store-review 는 2026-11-06 뒤인지만 본다
+  const m = privacy.match(/마지막 수정: (\d{4})년 (\d{1,2})월 (\d{1,2})일/);
+  assert.ok(m && Number(m[1]) * 10000 + Number(m[2]) * 100 + Number(m[3]) >= 20261211,
+    '헌금내역조회동의서를 넣은 방침의 마지막 수정이 2026년 12월 11일 앞이다: ' + (m && m[0]));
+});
+
+test('③ 앱 안 안내 — 「이용 목적」에 선거관리위원회의 헌금내역 조회 동의 확인', () => {
+  const s = PI.indexOf('<h3>이용 목적</h3>');
+  assert.ok(s > 0, '이용 목적 머리를 못 찾았다 — 이 검사가 낡았다');
+  const ul = PI.slice(s, PI.indexOf('</ul>', s));
+  assert.ok(ul.includes('헌금내역 조회 동의 확인'), '이용 목적에 항존직 선거관리위원회의 헌금내역 조회 동의 확인이 없다');
+});
