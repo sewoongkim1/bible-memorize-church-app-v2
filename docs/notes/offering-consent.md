@@ -1,0 +1,39 @@
+# 헌금내역조회동의서 (2026-12 · 항존직 선거)
+
+설계 `docs/superpowers/specs/2026-12-11-offering-consent-design.md` · 계획 `docs/superpowers/plans/2026-12-11-offering-consent.md`(둘 다 이 기능과 같은 푸시로 main 에 들어갔다).
+종이 동의서와 함께 앱으로도 받는다 — 앱으로 내시면 종이는 따로 안 내도 된다. 앱은 동의를 받는 데까지, 헌금 내역 조회는 교회 사무실.
+운영 반영 2026-12-11(v3.773 · api · 교회 어드민) · 명단이 빈 채로 올렸다(선관위 담당자가 명단·받는 기간을 넣으면 그 명단의 분들께만 보인다).
+같은 날 친구 폰 확인 중 고침 — v3.774·v3.775: 한 화면에(위 제목줄 뺌 · 줄 간격 1.55 · 여백 · 큰 글씨에서도 조금만 커짐) · 「목적」 「범위」 「교구/목장」으로 짧게 · 귀중은 동의 체크 아래 두 줄 · 동의 일시 두 줄(날짜 / 시각) · 전화번호 치는 동안 「-」 저절로 · 동의서 판 `2026-12-v2` · 교회 어드민 「동의 취소」.
+
+## 어디에 무엇이
+- 표·함수: `supabase/offering_consent.sql`(명단 `offering_consent_roster` · 기록 `offering_consent_records` · `oc_key` · `oc_roster_find` · `oc_roster_find_many` · `oc_roster_list`) — 모두 서비스 키만(공개 키는 42501).
+- api: `supabase/functions/api/offering-consent.ts` — 성도님 액션 셋 `ocVisible` · `ocStatus` · `ocSubmit`.
+- 화면: 첫 화면 「교회 생활」 `open-offering-consent` · 지연 파일 `js/offering-consent.js` — 내기 전엔 동의서, 낸 뒤·다시 들어올 때는 「동의 확인」(동의 일시 = 서버 `record.at` 의 KST · 「동의한 곳 : 앱/종이」 · 종이는 「선거관리위원회 확인 : 날짜」만).
+- 받는 기간: `app_config` `offeringConsent` = `{open, close}`(KST · 양 끝 포함) — 교회 어드민에서만 바꾼다.
+- 담당자 화면: 교회 어드민 「선거 → 📝 헌금내역조회동의서」(역할 `election` · 상태 칸 「동의한 곳」 앱·종이·아직 · 종이 일괄 등록 · 엑셀로 받기 · 「기록 모두 지우기」 `ocWipe` 는 총괄만) — 그 저장소 `docs/notes/consent.md`.
+- 개인정보 안내 네 곳: 공개 방침 1·3·4·5항 · `renderPrivacyInfo`(수집 항목 · 이용 목적) · `renderHelp` 🔒 · 교회 어드민 `privacy.html` 6절·12절 — 시험 `tests/offering-consent-privacy.test.cjs`(preflight) · 교회 어드민 `tests/consent-privacy.test.mjs`.
+- 시험: `tests/oc-sql.test.cjs` · `tests/oc-api.test.cjs` · `tests/offering-consent-front.test.cjs`(모두 preflight) · 스모크 `tests/oc-smoke.sh`(개발 기본 · 44개 · 4분쯤 · `OC_ENV=prod` 는 없는 계정으로 읽기만 5개).
+
+## ⚠️ 손대기 전에
+- **명단이 곧 문이다.** 따로 스위치가 없다 — 명단이 비면 아무에게도 안 보인다. 시험은 명단에 한 줄 넣어서 한다.
+- **맞대기(이름·교구·목장 줄이기)는 SQL `oc_key` 한 곳.** api·교회 어드민에서 따로 줄이지 말 것(두 저장소에 두 벌이면 갈라진다). 줄이는 법: NFC · 띄어쓰기 · 「교구」「목장」 끝 · 숫자 목장 앞 0 · **「남성」「남성1」「남성2」… → 「남성」**(앱 계정 목장은 숫자나 「남성」만 받는데 교적은 「소망-남성1」「소망-남성2」 — 2026-12-11 운영 전 리뷰).
+- **철자만 다른 계정**(「홍 길동」·목장 「099」)이 새로 생겨도 같은 명단 줄에 닿는다(앱 identity_key 는 가운데 띄어쓰기·앞 0 을 남긴다). 그래서 ① 낸 계정(`by_key` = 지금 계정 `identity_key`, 또는 `user_identity_aliases` 로 이어진 계정)이 아니면 **전화번호를 주지 않는다**(`mine:false` · 뒷자리도 안 보임 — 뒷자리 4자리는 그분의 교회 생활 확인 번호) ② 교회 어드민 현황에 같은 열쇠의 앱 계정 수(`oc_roster_list` 맨 끝 칸 `app_accounts`)를 「있음 · 계정 N」으로 보인다. 철자만 바꾼 계정이 **먼저 내는 것**은 못 막는다 — 선관위가 「계정 N」·「교적 번호 다름」을 보고 전화로 확인한다.
+- **기록에 `user_id` 가 없다**(일부러 — 누가 냈는지는 `by_key`: 앱은 낸 계정의 `identity_key` · 종이는 표시한 담당자 이름) — 그래서 `member_merge.sql` 에 이 표를 넣지 않는다. 계정을 지워도 기록은 남는다 → 삭제 요청(방침 5항 · 7일 안)을 받으면 교회 어드민에서 그 줄을 「빼기」(기록도 함께 지워진다).
+- **성도님 앱에 「제출 취소」를 만들지 말 것**(친구 2026-12-11). 이미 앱으로 낸 분의 `ocSubmit` 은 덮어쓰지 않고 그 기록을 돌려준다(두 번 눌림 · 재시도). 동의를 거두거나 번호를 고치는 길은 선관위 담당자의 교회 어드민 **「동의 취소」**(`ocRevoke` — 앱 기록만 지우고 명단은 그대로 → 그분 앱에 다시 빈 동의서) 또는 「빼기」(명단 줄째).
+- **`OC_FORM_VER` 는 두 곳**(`js/offering-consent.js` · `supabase/functions/api/offering-consent.ts` — 지금 `2026-12-v2`) — 동의서 글을 고치면 판을 올리고 두 곳을 같이(시험이 맞대 본다) · 화면 푸시 **바로 뒤** api 도 올린다(그 사이 옛 화면은 `old-form`). 귀중 줄바꿈·줄 간격처럼 글자가 그대로인 고침은 판을 올리지 않는다.
+- **한 화면에**(친구 2026-12-11): 393×753 · 아주 큰 글씨에서도 「첫 화면으로」 위에 다 들어오게 맞췄다 — 동의서에 줄을 더하면 다시 잰다(헤드리스 크롬으로 `.oc-paper` 마지막 줄 bottom 과 `.home-fab` top 을 견준다 · 입력칸 글자 16px 아래 금지).
+- 확인 번호(`lifeError`)는 `ocStatus`·`ocSubmit` 에만 — `ocVisible` 은 첫 화면 단추용이라 안 본다(돌려주는 것은 `show` 하나).
+- `oc_roster_list` 의 반환 꼴을 바꾸면 `create or replace` 가 안 된다 — SQL 파일처럼 `drop function if exists` 를 앞에 두고, 칸은 **맨 끝에만** 더한다(교회 어드민 옛 판이 앞 칸을 읽는다).
+- 교적 대조 `phone_check`: `''`(입력 번호 없음 · 종이) · `none`(교적에서 못 찾았거나 찾은 교적에 번호가 없음 — 화면 「교적에서 확인 못 함」) · `same` · `diff`.
+- 화면 글을 고치면 스킬 `copy-truth` — 개인정보 안내 네 곳을 같은 커밋 묶음에.
+- 본인 확인의 세기: 전화번호 입력은 본인 확인이 아니다. 확인 번호 + 교적 번호 같음/다름 · 계정 수 표시까지. 문자 인증은 `docs/superpowers/specs/2026-10-18-household-sms-verify-design.md`.
+
+## 운영에 올릴 때(2026-12-11 에 한 차례)
+배포 가드는 운영 함수를 origin/main 과 같을 때만 올리므로 차례가 정해져 있다: 성경암송 SQL(`~/.gocheok-backup/supa-prod` · `sql-applied.py record --prod`) → 교회 어드민 역할 SQL(`~/.church-admin/supa-prod`) → 성경암송 화면(bump · main 푸시) → 성경암송 api(`deploy-fn.py api --prod`) → 교회 어드민 main 푸시 → **곧바로** `deploy-fn.py church-admin --prod`(Pages 보다 먼저 서게). 화면이 먼저 나가도 문이 닫혀 있다(서버에 액션이 없으면 「모름」 → 숨김 · 기간 설정이 없으면 show:false).
+- 그날 운영 스모크: oc 5/0 · edu 13/0 · event 39/0(건너뜀 5) · **duty 10/7 — 실패 7은 모두 `pin-needed`**(확인 번호를 10-27 모두에게 켠 뒤로 「없는 계정」 시험 요청이 확인 번호 단계에서 먼저 막힌다 · 스모크 기대값이 낡은 것 · 이 기능과 무관).
+- 교회 어드민 Pages 가 「Fetching artifact metadata failed」로 한 번 실패 → 5분 뒤 `gh workflow run deploy.yml --ref main` 한 번(메모리 `github-pages-artifact-race`).
+
+## 선거가 끝나면
+1. 총괄(친구)이 교회 어드민 「기록 모두 지우기」(「지움」 입력) — 명단·기록·받는 기간이 함께 지워진다. 그 뒤 다음 선거까지 코드는 그대로 둬도 아무에게도 안 보인다.
+2. 선관위 담당자께 내려받은 엑셀 파일(이름 · 입력 번호)을 지워 달라고 전한다(교회 어드민 방침 12절).
+3. 암호화 백업(`tools/backup-db.py`)에는 지우기 전 판이 남는다 — 「지웁니다」는 운영 DB 기준이다. 백업은 `docs/notes/backup.md` 의 지금 규칙대로.
