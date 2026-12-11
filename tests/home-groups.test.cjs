@@ -59,7 +59,7 @@ test('A안 묶음 차례 — 「암송 과정」은 「함께」 바로 아래(�
 });
 
 test('💬 문의·응원·기도(친구 2026-12-05) — 「새 소식」 2027년 사역신청 현황 바로 아래 · 「함께」에는 없다 · 설명서 자리 말', () => {
-  assert.deepEqual(newsIds, ['open-ministry', 'open-ministry-view', 'open-board', 'open-cards'], '「새 소식」 차례 — 🤝 사역신청 · 현황 · 💬 게시판 · 💌 카드');
+  assert.deepEqual(newsIds, ['open-offering-consent', 'open-ministry', 'open-ministry-view', 'open-board', 'open-cards'], '「새 소식」 차례 — 📝 헌금내역조회동의서(2026-12-11 · 명단에 든 분만) · 🤝 사역신청 · 현황 · 💬 게시판 · 💌 카드');
   assert.ok(RS.includes('<button class="summary-help" id="open-board">💬 문의·응원·기도</button>'), '첫 화면 단추 이름이 「💬 문의·응원·기도」가 아니다');
   assert.ok(!/BOARD_TOP_UNTIL|boardTopOn/.test(APP), '걷은 한 주간 장치(BOARD_TOP_UNTIL · boardTopOn)가 남았다');
   // 이름은 한 가지로(2026-12-05 친구 「네」) — 게시판 제목 · 규칙 첫 줄 · 설명서 장(과 묶음 이름) · 개인정보 방침 두 곳. 옛 이름은 주석에만 남는다.
@@ -115,7 +115,7 @@ test('💌 축복기도 말씀카드(친구 2026-11-07 「늘 쓰는 축하, 위
   assert.match(APP, /const CARD_MORE_OPEN = true;/, '2026-11-08 모두에게(닫으려면 false 한 줄 + bump)');
   assert.match(APP, /function cardMoreVisible\(\) \{ return CARD_MORE_OPEN \|\| \(typeof ministryTesterCached === "function" && ministryTesterCached\(\)\); \}/);
   assert.match(RS, /<div class="grp-title">함께<\/div>\n\s*\$\{\/\*[^\n]*\n[^\n]*\*\/""\}\n\s*\$\{cardMoreVisible\(\) \? `<button class="summary-help" id="open-cards">💌 축복기도 말씀카드\$\{newBadge\("cards"\)\}<\/button>` : ""\}\n\s*<button class="summary-help" id="open-board">/, '옛 첫 화면 — 「함께」 맨 위(🎓 가 있던 자리 · 게시판 위) · 문 안에만 그린다');
-  assert.deepEqual(newsIds, ['open-ministry', 'open-ministry-view', 'open-board', 'open-cards'], 'A안 — 「새 소식」 맨 위는 🤝 사역신청(2026-11-29) · 현황 · 💬 문의·응원·기도(2026-12-05) · 그 아래 💌 카드');
+  assert.deepEqual(newsIds, ['open-offering-consent', 'open-ministry', 'open-ministry-view', 'open-board', 'open-cards'], 'A안 — 「새 소식」 맨 위는 📝 헌금내역조회동의서(2026-12-11 · 명단에 든 분께만 보인다) · 그 아래 🤝 사역신청(2026-11-29) · 현황 · 💬 문의·응원·기도(2026-12-05) · 그 아래 💌 카드');
   assert.ok(!groups.some((g) => g.ids.includes('open-cards')), 'A안 — 「함께」 같은 다른 묶음에 두 번 들어 있다');
   assert.equal(RS.split('id="open-cards"').length - 1, 1, '옛 첫 화면에 💌 단추가 두 번 있다');
   assert.match(APP, /"open-cards": "mail"/); assert.match(APP, /\n  mail: "M[^"]+",/, '편지 아이콘');

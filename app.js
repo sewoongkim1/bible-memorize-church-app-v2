@@ -1092,7 +1092,7 @@ const HA_ICON = {
 const HA_GROUPS = [
   { title: "말씀 묵상", ids: ["open-sermon-chat", "open-meditation"] },
   { title: "내 기록", ids: ["open-event-list", "open-album", "open-ranking"] },
-  { title: "교회 생활", ids: ["open-ministry-history", "open-edu", "open-duty", "open-offering-consent"] },   // 📝 헌금내역조회동의서는 끝에(2026-12-11 · 문 ocVisibleCached — 명단에 든 분만 · 아니면 줄째 없다) · 🤝 사역신청은 2026-11-29 「새 소식」 맨 위로(HA_NEWS · 친구)
+  { title: "교회 생활", ids: ["open-ministry-history", "open-edu", "open-duty"] },   // 📝 헌금내역조회동의서는 2026-12-11 「새 소식」 맨 위로(HA_NEWS · 친구)
   { title: "함께", ids: ["open-prayer", "open-pilsa", "open-relay"] },   // 💬 게시판은 2026-12-05 「새 소식」 사역신청 현황 아래로(HA_NEWS · 친구) · 💌 축복기도 말씀카드는 2026-11-10 「새 소식」 맨 위로 옮겼다(HA_NEWS · 친구) · ✍️ 릴레이 성경쓰기는 끝에(2026-12-02 · 문 relayVisible — 닫혀 있으면 줄째 없다)
   // 📚 암송 과정 — 「함께」 바로 아래(친구 2026-10-29 · 10-13 에는 「함께」 위였다) · 외우는 것 넷을 이 차례로(쉴만한 물가·내 안에 거하는 말씀·퀴즈는 「함께」에서 옮김).
   //   단추마다 문이 따로라(psalmVisible · passagesVisible · naviVisible) 닫힌 단추는 줄째 빠진다 · 설명서의 자리 말(MANUAL)도 이 묶음을 가리킨다.
@@ -1104,7 +1104,8 @@ const HA_GROUPS = [
 //   (2026-11-06~12 한 주간 💬 게시판을 맨 위에 두던 날짜 장치는 2026-12-05 걷었다 — 게시판이 늘 「새 소식」에 있다)
 // 🤝 2027년 사역신청(2026-11-29 친구 「교회 생활 → 새 소식 맨 위로」) — 단추는 하나(문 ministryVisible 그대로 · 기간 밖엔 줄째 없다 · NEW 배지도 따라간다)
 // 💬 문의·응원·기도(2026-12-05 친구 「응원·기도·공감 → 문의·응원·기도로 바꿔 2027년 사역신청 현황 아래로」 · 정정 공지 #72 답글을 받는 곳) — 단추는 하나(「새글 N」 배지도 따라간다)
-const HA_NEWS = ["open-ministry", "open-ministry-view", "open-board", "open-cards"];
+// 📝 헌금내역조회동의서(2026-12-11 친구 「첫화면 헌금내역조회동의서를 새소식 제일 위로」) — 단추는 하나(문 ocVisibleCached — 명단에 든 분 · 받는 기간에만 · 아니면 줄째 없다)
+const HA_NEWS = ["open-offering-consent", "open-ministry", "open-ministry-view", "open-board", "open-cards"];
 function haGroupsFor() {
   return [{ title: "새 소식", ids: HA_NEWS }].concat(HA_GROUPS);
 }

@@ -101,7 +101,10 @@ test('③ app.js 배선 — 묶음 · 줄 아이콘 · 옛 첫 화면 단추 · 
   const life = /\{ title: "교회 생활", ids: \[([^\]]*)\]/.exec(ha);
   assert.ok(life, '「교회 생활」 묶음을 못 찾았다');
   const ids = [...life[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
-  assert.deepEqual(ids, ['open-ministry-history', 'open-edu', 'open-duty', 'open-offering-consent'], '「교회 생활」 끝에');
+  assert.deepEqual(ids, ['open-ministry-history', 'open-edu', 'open-duty'], '「교회 생활」에는 없다(2026-12-11 친구 「새 소식 제일 위로」)');
+  const news = /const HA_NEWS = \[([^\]]*)\];/.exec(APP);
+  assert.ok(news, 'HA_NEWS 를 못 찾았다');
+  assert.equal([...news[1].matchAll(/"([^"]+)"/g)].map((x) => x[1])[0], 'open-offering-consent', '「새 소식」 맨 위(친구 2026-12-11)');
   const icon = APP.slice(APP.indexOf('const HA_ROW_ICON = {'), APP.indexOf('};', APP.indexOf('const HA_ROW_ICON = {')));
   assert.ok(icon.includes('"open-offering-consent": "pen"'), '줄 아이콘(기존 그림 pen)');
   assert.ok(APP.includes('${ocVisibleCached() ? \'<button class="summary-help" id="open-offering-consent">📝 헌금내역조회동의서</button>\' : ""}'), '옛 첫 화면 단추');
