@@ -179,6 +179,8 @@ PURE_TESTS += ["tests/ministry-view.test.cjs", "tests/ministry-view-front.test.c
 PURE_TESTS += ["tests/relay.test.cjs"]
 # ✍️ 릴레이 성경쓰기 SQL — 표마다 RLS·revoke · TO authenticated 없음 · 함수 아홉 revoke · relay_claim skip locked · relay_write 가 run 을 먼저 잠금 · 상한 숫자가 relay.ts 와 같음
 PURE_TESTS += ["tests/relay-sql.test.cjs"]
+# 📝 헌금내역조회동의서 SQL(2026-12-11) — 표 둘 RLS·revoke · user_id 칸 없음 · 함수 넷 revoke · oc_key 규칙 · 열쇠 트리거 · 현황 목록
+PURE_TESTS += ["tests/oc-sql.test.cjs"]
 
 # ✍️ 릴레이 성경쓰기(2026-12-02 · 문 relayOpen 닫힌 채) — 화면 쪽: app.js 배선(문 · 단추 · 「함께」 · 초대 링크 ?relay=) · js/api.js 메서드 열 · js/relay.js 순수 함수(따라 치기 표시 · 서버 relayNorm 과 같은 결과)
 PURE_TESTS += ["tests/relay-front.test.cjs"]

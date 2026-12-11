@@ -1,0 +1,119 @@
+// 📝 헌금내역조회동의서 SQL 꼴(2026-12-11) — supabase/offering_consent.sql 을 글자로 본다(DB 없이 · 꾸러미 없이)
+//
+//   node --test tests/oc-sql.test.cjs
+//
+// 무엇을 지키나
+//   ① 표 둘 — 만들 때 RLS 를 켜고 public · anon · authenticated 를 revoke · 정책 없음 · TO authenticated / TO anon 없음 · 서비스 키에만 grant
+//   ② 동의 기록 표에 user_id 칸이 없다(계정 합치기 표 member_merge.sql 에 넣을 일이 없게) · roster 지우면 기록이 따라 지워진다(cascade)
+//   ③ 함수 넷 — 모두 있고 · search_path = public · execute revoke(public · anon · authenticated) · service_role 에만 grant
+//   ④ oc_key 는 immutable · NFC · 모든 공백 · 「교구」 「목장」 떼기 · 앞 0 떼기 · 「0」 하나는 남김
+//   ⑤ 열쇠는 트리거가 채운다(key 칸이 unique · 넣는 쪽은 name · gu · mok 만)
+//   ⑥ oc_roster_list 가 plpgsql 이고 #variable_conflict use_column · 사용자 번호를 내보내지 않는다 · 교적 대조는 same / diff / none
+//   ⑦ 맨 끝 확인 질의가 있다(all_ok · n)
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const RAW = fs.readFileSync(path.join(root, 'supabase', 'offering_consent.sql'), 'utf8').replace(/\r\n/g, '\n');
+const SQL = RAW.split('\n').map((l) => l.replace(/--.*$/, '')).join('\n');   // 주석을 뗀다(주석 속 낱말을 세지 않게)
+
+const TABLES = ['offering_consent_roster', 'offering_consent_records'];
+const FNS = {
+  oc_key: 'text, text, text',
+  oc_roster_set_key: '',
+  oc_roster_find: 'text, text, text',
+  oc_roster_list: '',
+};
+const fnText = (f) => {
+  const a = SQL.indexOf('create or replace function public.' + f + '(');
+  assert.ok(a >= 0, f + ' 를 못 찾았다');
+  const b = SQL.indexOf('$$;', SQL.indexOf('$$', a) + 2);
+  assert.ok(b > a, f + ' 의 끝($$;)을 못 찾았다');
+  return SQL.slice(a, b);
+};
+const tableText = (t) => {
+  const a = SQL.indexOf('create table if not exists public.' + t + ' (');
+  assert.ok(a >= 0, t + ' 를 만들지 않는다');
+  return SQL.slice(a, SQL.indexOf(');', a));
+};
+
+test('① 표 둘 — RLS · revoke · 정책 없음 · 공개 역할에 열지 않음', () => {
+  for (const t of TABLES) {
+    tableText(t);
+    assert.match(SQL, new RegExp('alter table public\\.' + t + ' enable row level security;'), t + ' RLS');
+    assert.match(SQL, new RegExp('revoke all on public\\.' + t + ' from public, anon, authenticated;'), t + ' revoke');
+    assert.match(SQL, new RegExp('grant all on public\\.' + t + ' to service_role;'), t + ' service_role grant');
+  }
+  assert.match(SQL, /revoke all on sequence public\.offering_consent_roster_id_seq from public, anon, authenticated;/, 'id 시퀀스 revoke');
+  assert.doesNotMatch(SQL, /create policy/i, '정책을 만들지 않는다 — 두 서버(api · church-admin)가 서비스 키로 읽고 쓴다');
+  assert.doesNotMatch(SQL, /\bto\s+(authenticated|anon|public)\b/i, '공개 역할에 아무것도 열지 않는다');
+});
+
+test('② 동의 기록 — user_id 칸 없음 · cascade · via 두 값', () => {
+  const roster = tableText('offering_consent_roster'), rec = tableText('offering_consent_records');
+  assert.doesNotMatch(roster + rec, /user_id/, '두 표 어디에도 user_id 칸을 두지 않는다');
+  assert.match(rec, /roster_id\s+bigint primary key references public\.offering_consent_roster\(id\) on delete cascade/);
+  assert.match(rec, /via\s+text not null check \(via in \('app', 'paper'\)\)/);
+  assert.match(rec, /phone\s+text not null default ''/);
+  assert.match(rec, /form_ver\s+text not null default ''/);
+  assert.match(rec, /by_key\s+text not null default ''/);
+  assert.match(rec, /submitted_at\s+timestamptz not null default now\(\)/);
+  assert.match(roster, /key\s+text not null unique/);
+  assert.match(roster, /id\s+bigserial primary key/);
+});
+
+test('③ 함수 넷 — search_path · revoke · service_role 에만', () => {
+  for (const [f, args] of Object.entries(FNS)) {
+    const t = fnText(f);
+    assert.match(t, /set search_path = public/, f + ' search_path');
+    const sig = 'public.' + f + '(' + args + ')';
+    assert.ok(SQL.includes('revoke all on function ' + sig + ' from public, anon, authenticated;'), f + ' revoke');
+    assert.ok(SQL.includes('grant execute on function ' + sig + ' to service_role;'), f + ' service_role grant');
+  }
+  for (const f of ['oc_roster_find', 'oc_roster_list']) assert.match(fnText(f), /security definer/, f + ' 는 security definer');
+  assert.doesNotMatch(fnText('oc_key'), /security definer/, 'oc_key 는 invoker');
+});
+
+test('④ oc_key — immutable · NFC · 공백 · 교구 · 목장 · 앞 0', () => {
+  const t = fnText('oc_key');
+  assert.match(t, /\bimmutable\b/);
+  assert.match(t, /normalize\(coalesce\(p_name, ''\), NFC\)/, 'NFC 로 모은다');
+  assert.match(t, /regexp_replace\([^;]*'\[\\s\\u00a0\\u3000\]'[^;]*'g'\)/, '모든 공백(NBSP · 전각 포함)을 없앤다');
+  assert.match(t, /'교구\$'/, '교구 끝 「교구」 뗌');
+  assert.match(t, /'목장\$'/, '목장 끝 「목장」 뗌');
+  assert.match(t, /'\^\[0-9\]\+\$'/, '숫자뿐인 목장만 앞 0 을 뗀다');
+  assert.match(t, /ltrim\(m, '0'\)/);
+  assert.match(t, /m := '0'/, '0 하나는 남긴다');
+  assert.match(t, /n \|\| '\|' \|\| g \|\| '\|' \|\| m/, '이름|교구|목장 꼴');
+});
+
+test('⑤ 열쇠는 트리거가 채운다', () => {
+  assert.match(fnText('oc_roster_set_key'), /new\.key := public\.oc_key\(new\.name, new\.gu, new\.mok\);/);
+  assert.match(SQL, /drop trigger if exists oc_roster_set_key on public\.offering_consent_roster;/);
+  assert.match(SQL, /create trigger oc_roster_set_key before insert or update of name, gu, mok on public\.offering_consent_roster\s+for each row execute function public\.oc_roster_set_key\(\);/);
+});
+
+test('⑥ oc_roster_list — 변수 충돌 · 사용자 번호 없음 · 교적 대조 세 값', () => {
+  const t = fnText('oc_roster_list'), body = t.slice(t.indexOf('$$') + 2);
+  assert.match(t, /language plpgsql/);
+  assert.match(body, /#variable_conflict use_column/, '돌려주는 칸 이름(id · name · phone …)이 변수로 겹쳐 모호해지지 않게');
+  assert.doesNotMatch(t, /returns table\([^)]*user_id/, '돌려주는 칸에 user_id 가 없다');
+  assert.match(t, /returns table\(id bigint, name text, gu text, mok text, via text, phone text, submitted_at timestamptz, has_app boolean, phone_check text\)/);
+  for (const v of ["'same'", "'diff'", "'none'"]) assert.ok(body.includes(v), v + ' 값');
+  assert.match(body, /split_part\(p\.mok3, '-', 1\)/);
+  assert.match(body, /split_part\(p\.mok3, '-', 2\)/);
+  assert.match(body, /p\.phone_digits as digits/);
+  assert.match(body, /string_to_array\(cp\.digits, ' '\)/);
+  assert.match(body, /u\.type = '교구'/, '앱 계정은 교구 계정만 센다');
+});
+
+test('⑦ 맨 끝 확인 질의 — all_ok 와 n', () => {
+  const tail = SQL.slice(SQL.lastIndexOf('select bool_and(ok) as all_ok'));
+  assert.match(tail, /count\(\*\) as n/);
+  assert.match(tail, /oc_key\('홍 길동', '믿음교구', '099목장'\) = '홍길동\|믿음\|99'/, '설계서 사례(꾸민 값)');
+  assert.match(tail, /normalize\('홍길동', NFD\)/, 'NFD 이름');
+  assert.match(tail, /'0목장'/, '「0목장」');
+  assert.match(tail, /relrowsecurity/, 'RLS 켜짐 확인');
+  assert.match(tail, /has_table_privilege\('anon'/, '공개 키 권한 없음 확인');
+});
