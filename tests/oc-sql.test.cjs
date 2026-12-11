@@ -10,6 +10,7 @@
 //   ⑤ 열쇠는 트리거가 채운다(key 칸이 unique · 넣는 쪽은 name · gu · mok 만)
 //   ⑥ oc_roster_list 가 plpgsql 이고 #variable_conflict use_column · 사용자 번호를 내보내지 않는다 · 교적 대조는 same / diff / none
 //   ⑦ 맨 끝 확인 질의가 있다(all_ok · n)
+//   ⑧ 교적 번호 없음 → none · oc_roster_find_many 권한
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
@@ -116,4 +117,13 @@ test('⑦ 맨 끝 확인 질의 — all_ok 와 n', () => {
   assert.match(tail, /'0목장'/, '「0목장」');
   assert.match(tail, /relrowsecurity/, 'RLS 켜짐 확인');
   assert.match(tail, /has_table_privilege\('anon'/, '공개 키 권한 없음 확인');
+});
+
+test('⑧ 교적 번호 없음은 none · 종이 일괄 등록용 oc_roster_find_many(서비스 키만) — 2026-12-11', () => {
+  assert.match(SQL, /when not exists \(select 1 from cp where cp\.k = r\.key and coalesce\(cp\.digits, ''\) <> ''\) then 'none'/);
+  assert.match(SQL, /create or replace function public\.oc_roster_find_many\(p_rows jsonb\)/);
+  assert.match(SQL, /returns table\(i int, id bigint\)/);
+  assert.match(SQL, /revoke all on function public\.oc_roster_find_many\(jsonb\) from public, anon, authenticated;/);
+  assert.match(SQL, /grant execute on function public\.oc_roster_find_many\(jsonb\) to service_role;/);
+  assert.ok(RAW.slice(0, RAW.indexOf('create or replace function public.oc_key')).includes('oc_roster_find_many(jsonb)'), '되돌리는 법(머리 주석)에도 이 함수');
 });

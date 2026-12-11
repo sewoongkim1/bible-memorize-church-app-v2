@@ -21,7 +21,7 @@
 --   · 선거가 끝나면 교회 어드민 「기록 모두 지우기」(ocWipe)가 명단을 지운다 — 기록은 cascade 로 함께 지워진다.
 --
 -- ■ 되돌리는 법(개발 · 아무도 안 쓸 때만): 표 먼저 — drop table offering_consent_records, offering_consent_roster(트리거도 함께 지워진다) →
---   drop function oc_roster_list(), oc_roster_find(text,text,text), oc_roster_set_key(), oc_key(text,text,text) → delete from app_config where key = 'offeringConsent'
+--   drop function oc_roster_list(), oc_roster_find(text,text,text), oc_roster_find_many(jsonb), oc_roster_set_key(), oc_key(text,text,text) → delete from app_config where key = 'offeringConsent'
 --   (함수를 먼저 지우면 트리거가 oc_roster_set_key 에 기대고 있어 2BP01 로 멈춘다)
 begin;
 set local lock_timeout = '5s';
@@ -100,9 +100,24 @@ as $$
   select r.id from public.offering_consent_roster r where r.key = public.oc_key(p_name, p_gu, p_mok) limit 1;
 $$;
 
+-- ── 명단 줄 여럿 찾기 — 교회 어드민 「종이 일괄 등록」(친구 2026-12-11)이 붙여 넣은 줄들로 부른다 ────────────
+--   p_rows = [{"name":…,"gu":…,"mok":…}, …] → (i = 넣은 차례 0 부터, id = 명단 줄 id · 없으면 null). 배열이 아니면 빈 결과.
+--   맞대기는 oc_key 한 곳(교회 어드민에서 따로 줄이지 않는다).
+create or replace function public.oc_roster_find_many(p_rows jsonb)
+returns table(i int, id bigint)
+language sql stable security definer
+set search_path = public
+as $$
+  select (e.ord - 1)::int,
+         (select r.id from public.offering_consent_roster r
+           where r.key = public.oc_key(e.v->>'name', e.v->>'gu', e.v->>'mok') limit 1)
+  from jsonb_array_elements(case when jsonb_typeof(p_rows) = 'array' then p_rows else '[]'::jsonb end) with ordinality as e(v, ord)
+  order by e.ord;
+$$;
+
 -- ── 현황 목록 — 교회 어드민용. 사용자 번호는 내보내지 않는다 ───────────────────────────
 --   has_app    : users.type='교구' 이고 oc_key(users.name, gu, mok) 가 명단 열쇠와 같은 계정이 있나
---   phone_check: 입력 번호가 없으면 '' · 교적(church_people)을 못 찾으면 'none' · 교적 번호들(phone_digits — 띄어쓰기로 이은 숫자들)에 같은 번호가 있으면 'same' · 아니면 'diff'
+--   phone_check: 입력 번호가 없으면 '' · 교적(church_people)을 못 찾거나 찾은 교적에 번호가 없으면 'none'(화면 글 「교적에서 확인 못 함」 · 2026-12-11) · 교적 번호들(phone_digits — 띄어쓰기로 이은 숫자들)에 같은 번호가 있으면 'same' · 아니면 'diff'
 --   ⚠️ 사람 수만큼 oc_key 를 다시 부르지 않게 열쇠 모음(ukeys · cp)을 먼저 만들어 합친다.
 create or replace function public.oc_roster_list()
 returns table(id bigint, name text, gu text, mok text, via text, phone text, submitted_at timestamptz, has_app boolean, phone_check text)
@@ -123,7 +138,7 @@ begin
     exists (select 1 from ukeys where ukeys.k = r.key),
     case
       when coalesce(c.phone, '') = '' then ''
-      when not exists (select 1 from cp where cp.k = r.key) then 'none'
+      when not exists (select 1 from cp where cp.k = r.key and coalesce(cp.digits, '') <> '') then 'none'
       when exists (
         select 1 from cp
         where cp.k = r.key
@@ -146,10 +161,12 @@ revoke all on function public.oc_roster_find(text, text, text) from public, anon
 grant execute on function public.oc_roster_find(text, text, text) to service_role;
 revoke all on function public.oc_roster_list() from public, anon, authenticated;
 grant execute on function public.oc_roster_list() to service_role;
+revoke all on function public.oc_roster_find_many(jsonb) from public, anon, authenticated;
+grant execute on function public.oc_roster_find_many(jsonb) to service_role;
 
 commit;
 
--- ── 확인 질의(맨 끝 select 하나만 보인다) — 기대: all_ok = true · n = 14 ─────────────────
+-- ── 확인 질의(맨 끝 select 하나만 보인다) — 기대: all_ok = true · n = 16 ─────────────────
 select bool_and(ok) as all_ok, count(*) as n from (
   select public.oc_key('홍 길동', '믿음교구', '099목장') = '홍길동|믿음|99' as ok          -- 설계서 사례(꾸민 값)
   union all select public.oc_key('홍길동', '믿음', '99') = '홍길동|믿음|99'
@@ -165,4 +182,6 @@ select bool_and(ok) as all_ok, count(*) as n from (
   union all select not has_table_privilege('authenticated', 'public.offering_consent_records', 'select')
   union all select not has_function_privilege('anon', 'public.oc_roster_list()', 'execute')
   union all select not has_function_privilege('authenticated', 'public.oc_key(text,text,text)', 'execute')
+  union all select to_regprocedure('public.oc_roster_find_many(jsonb)') is not null
+  union all select not has_function_privilege('anon', 'public.oc_roster_find_many(jsonb)', 'execute')
 ) t;
