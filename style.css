@@ -8912,10 +8912,11 @@ html[data-fs="xl"] .rl-code { font-size: 2.2rem; }
 /* 📝 헌금내역조회동의서(2026-12-11 · js/offering-consent.js) — 틀(.edu-wrap · .edu-title · .edu-empty · .home-fab)은 교육 화면 것을 빌린다. 새 글자색은 .dark 짝을, 큰 글씨는 html[data-fs] 줄을 아래에 */
 /*   한 화면에(친구 2026-12-11 「한화면에 나오게」 — 393×753 · 아주 큰 글씨에서 고정 단추 「첫 화면으로」 위에 다 들어오게): 줄 간격·여백을 줄이고 큰 글씨에서도 이 화면은 조금만 커진다 · 입력칸 글자는 16px 아래로 내리지 않는다(아이폰이 확대한다) */
 .oc-wrap { padding: 4px 12px calc(96px + env(safe-area-inset-bottom, 0px)); }
-.oc-paper { background: var(--white); border: 1px solid var(--border); border-radius: 12px; padding: 10px 11px 8px; line-height: 1.45; color: #2b2b2b; font-size: 14px; }
+.oc-paper { background: var(--white); border: 1px solid var(--border); border-radius: 12px; padding: 10px 11px 8px; line-height: 1.55; color: #2b2b2b; font-size: 14px; }
 .oc-paper p { margin: 0 0 6px; }
 .oc-doc-title { text-align: center; font-size: 16.5px; font-weight: 800; color: var(--navy); margin-bottom: 4px; letter-spacing: -0.3px; }
-.oc-to { font-weight: 700; text-align: center; font-size: 13.5px; }
+.oc-to { font-weight: 700; text-align: center; font-size: 13.5px; line-height: 1.45; }
+.oc-to span { display: block; }
 .oc-paper .oc-to { margin: 6px 0 4px; }
 .oc-center { text-align: center; margin: 2px 0 2px; font-weight: 700; }
 .oc-paper .oc-date { text-align: right; margin: 0 0 6px; }
@@ -8923,6 +8924,8 @@ html[data-fs="xl"] .rl-code { font-size: 2.2rem; }
 .oc-row { margin: 1px 0; overflow-wrap: anywhere; }
 .oc-k { color: var(--gray); font-weight: 700; }
 .oc-v { color: var(--navy); font-weight: 800; }
+.oc-vv { display: inline-block; vertical-align: top; }
+.oc-vv b { display: block; }
 .oc-phone-row { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
 .oc-lab { flex: none; font-size: 13.5px; font-weight: 700; color: var(--gray); }
 .oc-phone { flex: 1; min-width: 0; box-sizing: border-box; padding: 9px 10px; font-size: 16px; font-family: inherit; border: 1px solid var(--border); border-radius: 10px; background: var(--white); color: #222; }
@@ -8933,7 +8936,7 @@ html[data-fs="xl"] .rl-code { font-size: 2.2rem; }
 .oc-err { font-size: 13.5px; color: var(--error); margin: 4px 0 4px; }
 .oc-btn { display: block; width: 100%; padding: 10px; margin: 6px 0 6px; border-radius: 11px; border: 1px solid var(--navy); background: var(--navy); color: #fff; font-size: 16px; font-weight: 800; font-family: inherit; cursor: pointer; }
 .oc-btn:disabled { opacity: .4; cursor: default; }
-.oc-notes { margin: 2px 0 0; padding-left: 15px; font-size: 12px; line-height: 1.4; color: var(--gray); letter-spacing: -0.2px; }
+.oc-notes { margin: 2px 0 0; padding-left: 15px; font-size: 12px; line-height: 1.45; color: var(--gray); letter-spacing: -0.2px; }
 .oc-notes li { margin-bottom: 2px; }
 .oc-paper .oc-done-main { text-align: center; font-size: 17px; font-weight: 800; color: var(--navy); margin: 0 0 6px; }
 .dark .oc-paper { background: #151d2b; border-color: #33507d; color: #e4e9f2; }

@@ -51,6 +51,15 @@ function ocPhoneFmt(s) {
   if (!/^01\d{8,9}$/.test(d)) return String(s == null ? '' : s);
   return d.length === 11 ? d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7) : d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6);
 }
+// 치는 동안 「-」를 저절로(친구 2026-12-11) — 숫자만 11자리까지 · 11자리(010 등)는 3-4-4 · 010 이 아닌 10자리는 3-3-4(011-123-4567)
+//   다 치기 전에도 3-4-… 꼴로 보여 준다. 마지막 꼴 맞춤은 칸을 떠날 때 ocPhoneFmt 가 한 번 더 한다.
+function ocPhoneLive(s) {
+  var d = String(s == null ? '' : s).replace(/\D/g, '').slice(0, 11);
+  if (d.length < 4) return d;
+  if (d.length < 8) return d.slice(0, 3) + '-' + d.slice(3);
+  if (d.length === 10 && d.slice(0, 3) !== '010') return d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6);
+  return d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7);
+}
 // 한국 시각(KST = UTC+9)으로 읽는다 — 폰의 시간대와 상관없이(해외에서 열어도 같은 날짜)
 function ocKst(ms) { return new Date(ms + 9 * 3600 * 1000); }
 var OC_WEEK = '일월화수목금토';
@@ -66,18 +75,28 @@ function ocDayText(iso) {
   return isFinite(t) ? ocDateText(new Date(t)) : '';
 }
 // 서버 시각 글(ISO · record.at) → 「2026년 12월 11일(금) 오후 3시 25분」 — 오전 0시는 오전 12시 · 정오는 오후 12시
-function ocAtText(iso) {
+//   두 조각 { day: 「2026년 12월 11일(금)」, time: 「오후 3시 25분」 } — 「동의 확인」은 두 줄로 그린다(친구 2026-12-11)
+function ocAtParts(iso) {
   var t = Date.parse(iso);
-  if (!isFinite(t)) return '';
+  if (!isFinite(t)) return { day: '', time: '' };
   var k = ocKst(t), h = k.getUTCHours();
-  return ocDateText(new Date(t)) + '(' + OC_WEEK.charAt(k.getUTCDay()) + ') ' + (h < 12 ? '오전' : '오후') + ' ' + (h % 12 === 0 ? 12 : h % 12) + '시 ' + k.getUTCMinutes() + '분';
+  return { day: ocDateText(new Date(t)) + '(' + OC_WEEK.charAt(k.getUTCDay()) + ')', time: (h < 12 ? '오전' : '오후') + ' ' + (h % 12 === 0 ? 12 : h % 12) + '시 ' + k.getUTCMinutes() + '분' };
+}
+function ocAtText(iso) {
+  var p = ocAtParts(iso);
+  return p.day ? p.day + ' ' + p.time : '';
 }
 // 「이름 : 값」 한 줄 — 설계서 §3-3 그림 그대로
 function ocRow(k, v) { return '<div class="oc-row"><span class="oc-k">' + ocEsc(k) + '</span> : <b class="oc-v">' + ocEsc(v) + '</b></div>'; }
+// 「동의 일시 : 날짜 / 시각」 — 값을 두 줄로(둘째 줄은 첫 줄 값과 같은 자리에서) · 사이 띄어쓰기는 글로 읽을 때 한 줄이 되게
+function ocRowAt(k, iso) {
+  var p = ocAtParts(iso);
+  return '<div class="oc-row"><span class="oc-k">' + ocEsc(k) + '</span> : <span class="oc-vv"><b class="oc-v">' + ocEsc(p.day) + '</b> <b class="oc-v">' + ocEsc(p.time) + '</b></span></div>';
+}
 // 동의서 머리(제목) · 맺음(귀중) · 「아래」 두 줄 — 동의서 · 「동의 확인」 두 화면이 같이 쓴다
 //   귀중은 「동의합니다」 체크 바로 아래(종이의 맨 위가 아니라 맺는 자리 — 친구 2026-12-11) · 「동의 확인」에서도 기록 줄 바로 아래
 var OC_HEAD = '<div class="oc-doc-title">개인정보(헌금내역)조회 동의서</div>';
-var OC_TO = '<p class="oc-to">대한예수교 장로회 고척교회 선거관리위원회 귀중</p>';
+var OC_TO = '<p class="oc-to"><span>대한예수교 장로회 고척교회</span> <span>선거관리위원회 귀중</span></p>';   // 두 줄(친구 2026-12-11) — 사이 띄어쓰기는 글로 읽을 때 한 문장이 되게
 var OC_ITEMS = '<p class="oc-items">1. 목적 : 항존직 선거관리위원회가 조회<br>2. 범위 : 2024~2026년 헌금내역</p>';
 // 동의서 본문 + 입력칸 — 종이 양식 그대로(맨 끝 안내만 OC_NOTES 세 줄). who = { name, so } (서버가 계정에서 준 값)
 function ocFormHtml(who, dateText) {
@@ -111,7 +130,7 @@ function ocDoneHtml(record, who) {
   else {
     // 다른 앱 계정으로 낸 동의(mine === false)는 서버가 번호를 비워 보낸다 — 전화번호 줄을 빼고 까닭 한 줄(번호 뒷자리는 그 분의 확인 번호라 보이지 않는다)
     var other = r.via === 'app' && r.mine === false;
-    rows += (other ? '' : ocRow('전화번호', r.phone)) + ocRow('동의 일시', ocAtText(r.at)) + ocRow('동의한 곳', '앱');
+    rows += (other ? '' : ocRow('전화번호', r.phone)) + ocRowAt('동의 일시', r.at) + ocRow('동의한 곳', '앱');
     if (other) notes = '<li>' + ocEsc(OC_OTHER) + '</li>';
   }
   return '<div class="oc-paper oc-done">' +
@@ -153,6 +172,16 @@ function ocDraw(r) {
   var agree = document.getElementById('oc-agree'), btn = document.getElementById('oc-submit'), hint = document.getElementById('oc-hint');
   var phone = document.getElementById('oc-phone');
   agree.addEventListener('change', function () { btn.disabled = !agree.checked; hint.hidden = agree.checked; });
+  phone.addEventListener('input', function () {   // 치는 동안 「-」(친구 2026-12-11) — 커서는 같은 숫자 뒤로 되돌린다
+    var pos = typeof phone.selectionStart === 'number' ? phone.selectionStart : phone.value.length;
+    var before = phone.value.slice(0, pos).replace(/\D/g, '').length;
+    var v = ocPhoneLive(phone.value);
+    if (v === phone.value) return;
+    phone.value = v;
+    var i = 0, n = 0;
+    while (i < v.length && n < before) { if (v.charAt(i) !== '-') n++; i++; }
+    try { phone.setSelectionRange(i, i); } catch (e) {}
+  });
   phone.addEventListener('blur', function () { phone.value = ocPhoneFmt(phone.value); });
   btn.addEventListener('click', function () { ocSubmitClick(uid, btn, phone, agree); });
 }

@@ -216,13 +216,14 @@ test('④ ocErrMsg — 오류 말(성도님 탓으로 들리지 않게) · 코�
 test('④ 동의서 글 — 종이 양식 그대로 · 안내 세 줄 글자 그대로 · 제출 장소 문장은 뺌 · 성명·소속은 입력칸이 아님 · 「본인 확인」이란 말 없음', () => {
   const c = ocCtx();
   const html = c.ocFormHtml({ name: '홍<b>길동', so: '믿음교구 99목장' }, '2026년 12월 11일');
-  for (const s of ['개인정보(헌금내역)조회 동의서', '대한예수교 장로회 고척교회 선거관리위원회 귀중',
+  assert.ok(txt(html).includes('대한예수교 장로회 고척교회 선거관리위원회 귀중'), '귀중 — 두 줄로 그려도 글은 한 문장');
+  for (const s of ['개인정보(헌금내역)조회 동의서',
     '본인은 교회에 있는 아래의 사용목적에 맞게 헌금내역(24~26년)을 조회하는데 대하여 동의합니다.',
     '— 아 래 —', '1. 목적 : 항존직 선거관리위원회가 조회', '2. 범위 : 2024~2026년 헌금내역',
     '2026년 12월 11일', '전화번호', '위 내용을 읽고 동의합니다'])
     assert.ok(html.includes(s), '빠진 글: ' + s);
   assert.ok(txt(html).includes('동의자 성명 : 홍&lt;b&gt;길동'), '성명 줄 · 이름은 이스케이프해서 그린다');
-  assert.ok(txt(html).includes('교구/목장 : 믿음교구 99목장')); assert.ok(!txt(html).includes('소속교구'), '줄 이름은 「교구/목장」(친구 2026-12-11) — 「소속교구/목장」이 아니다');
+  assert.ok(txt(html).includes('교구/목장 : 믿음교구 99목장')); assert.ok(!txt(html).includes('소속교구'), '줄 이름은 「교구/목장」(친구 2026-12-11) — 「소속교구/목장」이 아니다'); assert.ok(html.includes('<span>대한예수교 장로회 고척교회</span> <span>선거관리위원회 귀중</span>'), '귀중은 두 줄 — 「…고척교회」 / 「선거관리위원회 귀중」(친구 2026-12-11)');
   assert.ok(!html.includes('홍<b>'));
   // 안내 세 줄 — 글자 그대로(친구 결정 2026-12-11). 파일에도 · 그려진 글에도
   const NOTES = ['동의하지 않으실 수 있습니다. 다만 동의서를 제출하지 않으시면 후보에 오르지 못할 수 있습니다.',
@@ -319,4 +320,27 @@ test('④ 배선 — 서버 액션은 api 메서드 둘로만 · 취소 길 없�
   for (const s of ['html[data-fs="lg"] .oc-paper', 'html[data-fs="xl"] .oc-paper', 'html[data-fs="lg"] .oc-phone', 'html[data-fs="xl"] .oc-phone',
     '.dark .oc-paper', '.dark .oc-v', '.dark .oc-err', '.dark .oc-btn'])
     assert.ok(CSS.includes(s), 'style.css 에 없다: ' + s);
+});
+
+test('④ 전화번호 칸 — 치는 동안 「-」를 저절로(친구 2026-12-11) · 11자리 3-4-4 · 010 아닌 10자리 3-3-4 · 숫자만 · 11자리까지', async () => {
+  const c = ocCtx();
+  const cases = [['', ''], ['010', '010'], ['0101', '010-1'], ['0101234', '010-1234'], ['01012345', '010-1234-5'],
+    ['01012345678', '010-1234-5678'], ['010-1234-5678', '010-1234-5678'], ['010123456789', '010-1234-5678'],
+    ['0111234567', '011-123-4567'], ['0101234567', '010-1234-567'], ['abc010 12', '010-12']];
+  for (const [i, o] of cases) assert.equal(c.ocPhoneLive(i), o, i);
+  // 배선 — 칸에 치면(input) 그 자리에서 바뀐다
+  const d = ocRun(() => Promise.resolve({ ok: true, open: true, who: { name: '홍길동', so: '믿음교구 99목장' }, record: null, formVer: '2026-12-v2' }));
+  d.ctx.openOfferingConsent(); await tick();
+  d.els['oc-phone'].value = '01012345678'; d.els['oc-phone'].oninput();
+  assert.equal(d.els['oc-phone'].value, '010-1234-5678');
+});
+
+test('④ 「동의 확인」 동의 일시는 두 줄 — 첫 줄 날짜(요일) · 둘째 줄 시각(친구 2026-12-11) · 글로 읽으면 한 줄', () => {
+  const c = ocCtx();
+  assert.deepEqual(JSON.parse(JSON.stringify(c.ocAtParts('2026-12-11T06:25:00.000Z'))), { day: '2026년 12월 11일(금)', time: '오후 3시 25분' });
+  assert.deepEqual(JSON.parse(JSON.stringify(c.ocAtParts('nope'))), { day: '', time: '' });
+  const html = c.ocDoneHtml({ via: 'app', at: '2026-12-11T06:25:00.000Z', phone: '010-1234-5678' }, { name: '홍길동', so: '믿음교구 99목장' });
+  assert.ok(html.includes('<span class="oc-vv"><b class="oc-v">2026년 12월 11일(금)</b> <b class="oc-v">오후 3시 25분</b></span>'), '두 줄 꼴');
+  assert.ok(txt(html).includes('동의 일시 : 2026년 12월 11일(금) 오후 3시 25분'));
+  assert.ok(CSS.includes('.oc-vv'), 'style.css 에 두 줄 꼴');
 });
