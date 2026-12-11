@@ -37,7 +37,7 @@ test('① js/api.js — 헌금내역조회동의서 메서드 셋(액션 이름 
   const api = vm.runInNewContext('(' + API.slice(s + 'const api = '.length, e + 2) + ')', { supaCall: (a, p) => [a, p] });
   assert.deepEqual(J(api.ocVisible('u1')), ['ocVisible', { user_id: 'u1' }]);
   assert.deepEqual(J(api.ocStatus('u1')), ['ocStatus', { user_id: 'u1' }]);
-  assert.deepEqual(J(api.ocSubmit('u1', '010-1234-5678', '2026-12-v1')), ['ocSubmit', { user_id: 'u1', phone: '010-1234-5678', agree: true, formVer: '2026-12-v1' }]);
+  assert.deepEqual(J(api.ocSubmit('u1', '010-1234-5678', '2026-12-v2')), ['ocSubmit', { user_id: 'u1', phone: '010-1234-5678', agree: true, formVer: '2026-12-v2' }]);
   assert.equal(api.ocCancel, undefined, '「제출 취소」는 없다(친구 2026-12-11 — 거두기는 선거관리위원회 「빼기」)');
   assert.ok(!API.includes('ocCancel'), 'js/api.js 에 ocCancel 글자가 없다');
 });
@@ -218,11 +218,11 @@ test('④ 동의서 글 — 종이 양식 그대로 · 안내 세 줄 글자 그
   const html = c.ocFormHtml({ name: '홍<b>길동', so: '믿음교구 99목장' }, '2026년 12월 11일');
   for (const s of ['개인정보(헌금내역)조회 동의서', '대한예수교 장로회 고척교회 선거관리위원회 귀중',
     '본인은 교회에 있는 아래의 사용목적에 맞게 헌금내역(24~26년)을 조회하는데 대하여 동의합니다.',
-    '— 아 래 —', '1. 사용목적 : 항존직 선거관리위원회가 조회', '2. 자료조회의 범위 : 2024~2026년 헌금내역',
+    '— 아 래 —', '1. 목적 : 항존직 선거관리위원회가 조회', '2. 범위 : 2024~2026년 헌금내역',
     '2026년 12월 11일', '전화번호', '위 내용을 읽고 동의합니다'])
     assert.ok(html.includes(s), '빠진 글: ' + s);
   assert.ok(txt(html).includes('동의자 성명 : 홍&lt;b&gt;길동'), '성명 줄 · 이름은 이스케이프해서 그린다');
-  assert.ok(txt(html).includes('소속교구/목장 : 믿음교구 99목장'));
+  assert.ok(txt(html).includes('교구/목장 : 믿음교구 99목장')); assert.ok(!txt(html).includes('소속교구'), '줄 이름은 「교구/목장」(친구 2026-12-11) — 「소속교구/목장」이 아니다');
   assert.ok(!html.includes('홍<b>'));
   // 안내 세 줄 — 글자 그대로(친구 결정 2026-12-11). 파일에도 · 그려진 글에도
   const NOTES = ['동의하지 않으실 수 있습니다. 다만 동의서를 제출하지 않으시면 후보에 오르지 못할 수 있습니다.',
@@ -243,15 +243,15 @@ test('④ 「동의 확인」 화면 — 동의서 머리 · 성명 · 소속 ·
   const app = c.ocDoneHtml({ via: 'app', at: '2026-12-11T06:25:00.000Z', phone: '010-1234-5678' }, WHO);
   const a = txt(app);
   for (const s of ['✅ 동의하셨어요', '개인정보(헌금내역)조회 동의서', '대한예수교 장로회 고척교회 선거관리위원회 귀중',
-    '1. 사용목적 : 항존직 선거관리위원회가 조회', '2. 자료조회의 범위 : 2024~2026년 헌금내역',
-    '동의자 성명 : 홍길동', '소속교구/목장 : 믿음교구 99목장', '전화번호 : 010-1234-5678',
+    '1. 목적 : 항존직 선거관리위원회가 조회', '2. 범위 : 2024~2026년 헌금내역',
+    '동의자 성명 : 홍길동', '교구/목장 : 믿음교구 99목장', '전화번호 : 010-1234-5678',
     '동의 일시 : 2026년 12월 11일(금) 오후 3시 25분', '동의한 곳 : 앱', ASK])
     assert.ok(a.includes(s), '앱 — 빠진 글: ' + s);
   assert.ok(!a.includes('동의한 곳 : 종이') && !a.includes('선거관리위원회 확인 :'));
   const paper = c.ocDoneHtml({ via: 'paper', at: '2026-12-09T03:00:00.000Z', phone: '' }, WHO);
   const p = txt(paper);
   for (const s of ['✅ 동의하셨어요', '개인정보(헌금내역)조회 동의서', '대한예수교 장로회 고척교회 선거관리위원회 귀중',
-    '동의자 성명 : 홍길동', '소속교구/목장 : 믿음교구 99목장', '동의한 곳 : 종이', '선거관리위원회 확인 : 2026년 12월 9일', ASK])
+    '동의자 성명 : 홍길동', '교구/목장 : 믿음교구 99목장', '동의한 곳 : 종이', '선거관리위원회 확인 : 2026년 12월 9일', ASK])
     assert.ok(p.includes(s), '종이 — 빠진 글: ' + s);
   assert.ok(!p.includes('동의 일시') && !p.includes('전화번호 :') && !/\d+시 \d+분/.test(p) && !p.includes('동의한 곳 : 앱'), '종이는 날짜만 — 서명하신 시각이 아니다 · 전화번호 줄 없음');
   for (const h of [app, paper]) {
@@ -280,14 +280,14 @@ test('④ 들어오는 길 — 낸 분은 바로 「동의 확인」 · 아직�
   const WHO = { name: '홍길동', so: '믿음교구 99목장' };
   const REC = { via: 'app', at: '2026-12-11T06:25:00.000Z', phone: '010-1234-5678' };
   // 이미 앱으로 낸 분 — 다시 열면 동의서가 아니라 「동의 확인」으로 바로
-  let d = ocRun(() => Promise.resolve({ ok: true, open: true, who: WHO, record: REC, formVer: '2026-12-v1' }));
+  let d = ocRun(() => Promise.resolve({ ok: true, open: true, who: WHO, record: REC, formVer: '2026-12-v2' }));
   d.ctx.openOfferingConsent(); await tick();
   assert.deepEqual(d.calls, [['ocStatus', 'u1']]);
   assert.ok(d.wrap.innerHTML.includes('✅ 동의하셨어요'), '「동의 확인」 화면');
   assert.ok(txt(d.wrap.innerHTML).includes('동의 일시 : 2026년 12월 11일(금) 오후 3시 25분'), '서버 at 의 시각');
   assert.ok(!d.wrap.innerHTML.includes('id="oc-submit"') && !d.wrap.innerHTML.includes('id="oc-phone"'), '제출 칸이 없다');
   // 아직 — 동의서 → 체크 · 번호 → 제출(화면의 OC_FORM_VER 로) → 서버가 준 기록으로 「동의 확인」
-  d = ocRun(() => Promise.resolve({ ok: true, open: true, who: WHO, record: null, formVer: '2026-12-v1' }), () => Promise.resolve({ ok: true, record: REC }));
+  d = ocRun(() => Promise.resolve({ ok: true, open: true, who: WHO, record: null, formVer: '2026-12-v2' }), () => Promise.resolve({ ok: true, record: REC }));
   d.ctx.openOfferingConsent(); await tick();
   assert.ok(d.wrap.innerHTML.includes('id="oc-submit"'), '동의서');
   d.els['oc-agree'].checked = true; d.els['oc-agree'].onchange();
@@ -296,7 +296,7 @@ test('④ 들어오는 길 — 낸 분은 바로 「동의 확인」 · 아직�
   assert.equal(d.calls.length, 1, '번호가 맞지 않으면 서버에 보내지 않는다');
   assert.equal(d.els['oc-err'].textContent, '휴대폰 번호를 다시 확인해 주세요.');
   d.els['oc-phone'].value = '010 1234 5678'; d.els['oc-submit'].onclick(); await tick();
-  assert.deepEqual(d.calls[1], ['ocSubmit', 'u1', '010 1234 5678', '2026-12-v1'], '제출은 화면의 OC_FORM_VER 로');
+  assert.deepEqual(d.calls[1], ['ocSubmit', 'u1', '010 1234 5678', '2026-12-v2'], '제출은 화면의 OC_FORM_VER 로');
   const t = txt(d.wrap.innerHTML);
   assert.ok(t.includes('✅ 동의하셨어요') && t.includes('동의자 성명 : 홍길동') && t.includes('동의한 곳 : 앱') && t.includes(ASK), '낸 뒤 「동의 확인」(성명은 ocStatus 의 who)');
   // 명단에서 빠짐 · 기간 끝 — 문 캐시를 "0" 으로(첫 화면으로 돌아가면 단추가 사라지게) · 말

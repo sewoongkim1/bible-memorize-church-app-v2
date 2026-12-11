@@ -15,7 +15,7 @@
 //   tests/oc-api.test.cjs 가 이 구간만 잘라(export 를 떼고) node:vm 에서 돌린다 — 타입 표기 · import 를 넣지 말 것.
 //   ⚠️ OC_FORM_VER 는 화면 js/offering-consent.js 의 같은 이름 상수와 글자까지 같아야 한다 — 동의서 문구를 고치면 둘을 함께 올린다
 //      (옛 화면이 옛 문구로 내지 못하게 서버가 old-form 으로 막는다).
-export const OC_FORM_VER = "2026-12-v1";
+export const OC_FORM_VER = "2026-12-v2";   // v2(2026-12-11 친구): 동의서 두 줄 이름을 짧게(목적 · 범위) · 귀중 자리 — 앱 js/offering-consent.js 와 글자까지 같아야 한다
 export const OC_CONFIG_KEY = "offeringConsent";
 
 // 전화번호 맞춤 — 숫자만 세어 10~11자리이고 01 로 시작하면 010-1234-5678 / 011-123-4567 꼴, 아니면 null

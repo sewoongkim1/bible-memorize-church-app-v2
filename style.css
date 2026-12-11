@@ -8910,28 +8910,32 @@ html[data-fs="xl"] .rl-code { font-size: 2.2rem; }
 .dark .rl-done-t { color: #cfe0f7; }
 
 /* 📝 헌금내역조회동의서(2026-12-11 · js/offering-consent.js) — 틀(.edu-wrap · .edu-title · .edu-empty · .home-fab)은 교육 화면 것을 빌린다. 새 글자색은 .dark 짝을, 큰 글씨는 html[data-fs] 줄을 아래에 */
-.oc-paper { background: var(--white); border: 1px solid var(--border); border-radius: 12px; padding: 16px 16px 14px; line-height: 1.75; color: #2b2b2b; font-size: 15px; }
-.oc-paper p { margin: 0 0 10px; }
-.oc-doc-title { text-align: center; font-size: 18px; font-weight: 800; color: var(--navy); margin-bottom: 10px; }
-.oc-to { font-weight: 700; }
-.oc-center { text-align: center; margin: 4px 0 8px; font-weight: 700; }
-.oc-paper .oc-date { text-align: right; margin-top: 14px; }
-.oc-rows { margin: 0 0 12px; padding: 10px 12px; background: var(--light); border-radius: 10px; }
-.oc-row { margin: 2px 0; overflow-wrap: anywhere; }
+/*   한 화면에(친구 2026-12-11 「한화면에 나오게」 — 393×753 · 아주 큰 글씨에서 고정 단추 「첫 화면으로」 위에 다 들어오게): 줄 간격·여백을 줄이고 큰 글씨에서도 이 화면은 조금만 커진다 · 입력칸 글자는 16px 아래로 내리지 않는다(아이폰이 확대한다) */
+.oc-wrap { padding: 4px 12px calc(96px + env(safe-area-inset-bottom, 0px)); }
+.oc-paper { background: var(--white); border: 1px solid var(--border); border-radius: 12px; padding: 10px 11px 8px; line-height: 1.45; color: #2b2b2b; font-size: 14px; }
+.oc-paper p { margin: 0 0 6px; }
+.oc-doc-title { text-align: center; font-size: 16.5px; font-weight: 800; color: var(--navy); margin-bottom: 4px; letter-spacing: -0.3px; }
+.oc-to { font-weight: 700; text-align: center; font-size: 13.5px; }
+.oc-paper .oc-to { margin: 6px 0 4px; }
+.oc-center { text-align: center; margin: 2px 0 2px; font-weight: 700; }
+.oc-paper .oc-date { text-align: right; margin: 0 0 6px; }
+.oc-rows { margin: 0 0 8px; padding: 5px 10px; background: var(--light); border-radius: 10px; }
+.oc-row { margin: 1px 0; overflow-wrap: anywhere; }
 .oc-k { color: var(--gray); font-weight: 700; }
 .oc-v { color: var(--navy); font-weight: 800; }
-.oc-lab { display: block; font-size: 14px; font-weight: 700; color: var(--gray); margin: 4px 0 4px; }
-.oc-phone { width: 100%; box-sizing: border-box; padding: 12px; font-size: 17px; font-family: inherit; border: 1px solid var(--border); border-radius: 10px; background: var(--white); color: #222; }
+.oc-phone-row { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
+.oc-lab { flex: none; font-size: 13.5px; font-weight: 700; color: var(--gray); }
+.oc-phone { flex: 1; min-width: 0; box-sizing: border-box; padding: 9px 10px; font-size: 16px; font-family: inherit; border: 1px solid var(--border); border-radius: 10px; background: var(--white); color: #222; }
 .oc-phone:focus { outline: none; border-color: var(--navy); }
-.oc-agree { display: flex; align-items: flex-start; gap: 10px; margin: 14px 0 4px; font-weight: 700; cursor: pointer; }
-.oc-agree input { width: 22px; height: 22px; flex: none; margin-top: 3px; }
-.oc-hint { font-size: 13.5px; color: var(--gray); margin: 0 0 8px 32px; }
-.oc-err { font-size: 14px; color: var(--error); margin: 6px 0 8px; }
-.oc-btn { display: block; width: 100%; padding: 13px; margin: 8px 0 12px; border-radius: 11px; border: 1px solid var(--navy); background: var(--navy); color: #fff; font-size: 16px; font-weight: 800; font-family: inherit; cursor: pointer; }
+.oc-agree { display: flex; align-items: flex-start; gap: 10px; margin: 8px 0 2px; font-weight: 700; cursor: pointer; }
+.oc-agree input { width: 20px; height: 20px; flex: none; margin-top: 2px; }
+.oc-hint { font-size: 12.5px; color: var(--gray); margin: 0 0 2px 30px; }
+.oc-err { font-size: 13.5px; color: var(--error); margin: 4px 0 4px; }
+.oc-btn { display: block; width: 100%; padding: 10px; margin: 6px 0 6px; border-radius: 11px; border: 1px solid var(--navy); background: var(--navy); color: #fff; font-size: 16px; font-weight: 800; font-family: inherit; cursor: pointer; }
 .oc-btn:disabled { opacity: .4; cursor: default; }
-.oc-notes { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.6; color: var(--gray); }
-.oc-notes li { margin-bottom: 4px; }
-.oc-paper .oc-done-main { text-align: center; font-size: 19px; font-weight: 800; color: var(--navy); margin: 2px 0 12px; }
+.oc-notes { margin: 2px 0 0; padding-left: 15px; font-size: 12px; line-height: 1.4; color: var(--gray); letter-spacing: -0.2px; }
+.oc-notes li { margin-bottom: 2px; }
+.oc-paper .oc-done-main { text-align: center; font-size: 17px; font-weight: 800; color: var(--navy); margin: 0 0 6px; }
 .dark .oc-paper { background: #151d2b; border-color: #33507d; color: #e4e9f2; }
 .dark .oc-doc-title, .dark .oc-v, .dark .oc-paper .oc-done-main { color: #8fb3e6; }
 .dark .oc-rows { background: #1b2740; }
@@ -8940,11 +8944,13 @@ html[data-fs="xl"] .rl-code { font-size: 2.2rem; }
 .dark .oc-phone:focus { border-color: #8fb3e6; }
 .dark .oc-err { color: #ff9b8f; }
 .dark .oc-btn { background: #2f5aa8; border-color: #2f5aa8; color: #fff; }
-html[data-fs="lg"] .oc-paper { font-size: 17px; }
-html[data-fs="xl"] .oc-paper { font-size: 19px; }
-html[data-fs="lg"] .oc-doc-title, html[data-fs="lg"] .oc-paper .oc-done-main { font-size: 21px; }
-html[data-fs="xl"] .oc-doc-title, html[data-fs="xl"] .oc-paper .oc-done-main { font-size: 23px; }
-html[data-fs="lg"] .oc-phone, html[data-fs="lg"] .oc-btn { font-size: 18px; }
-html[data-fs="xl"] .oc-phone, html[data-fs="xl"] .oc-btn { font-size: 20px; }
-html[data-fs="lg"] .oc-lab, html[data-fs="lg"] .oc-hint, html[data-fs="lg"] .oc-err, html[data-fs="lg"] .oc-notes { font-size: 15.5px; }
-html[data-fs="xl"] .oc-lab, html[data-fs="xl"] .oc-hint, html[data-fs="xl"] .oc-err, html[data-fs="xl"] .oc-notes { font-size: 17px; }
+html[data-fs="lg"] .oc-paper { font-size: 14.5px; }
+html[data-fs="xl"] .oc-paper { font-size: 15px; }
+html[data-fs="lg"] .oc-doc-title, html[data-fs="lg"] .oc-paper .oc-done-main { font-size: 17px; }
+html[data-fs="xl"] .oc-doc-title, html[data-fs="xl"] .oc-paper .oc-done-main { font-size: 17.5px; }
+html[data-fs="lg"] .oc-phone, html[data-fs="lg"] .oc-btn { font-size: 16.5px; }
+html[data-fs="xl"] .oc-phone, html[data-fs="xl"] .oc-btn { font-size: 17px; }
+html[data-fs="lg"] .oc-lab, html[data-fs="lg"] .oc-hint, html[data-fs="lg"] .oc-err, html[data-fs="lg"] .oc-to { font-size: 13px; }
+html[data-fs="lg"] .oc-notes { font-size: 12.5px; }
+html[data-fs="xl"] .oc-lab, html[data-fs="xl"] .oc-hint, html[data-fs="xl"] .oc-err, html[data-fs="xl"] .oc-to { font-size: 13.5px; }
+html[data-fs="xl"] .oc-notes { font-size: 12.5px; }

@@ -14,7 +14,7 @@
 //   ⚠️ 암송 화면 위 구절 띠의 클래스를 쓰지 않는다(아이폰 앱이 그 띠를 읽는다).
 
 // ── 순수 함수 · 글 (여기부터) ──
-var OC_FORM_VER = "2026-12-v1";
+var OC_FORM_VER = "2026-12-v2";   // v2(2026-12-11 친구): 「사용목적」→「목적」 · 「자료조회의 범위」→「범위」 · 「소속교구/목장」→「교구/목장」 · 귀중은 동의 체크 아래
 // 종이 양식 아래 안내 세 줄 — 친구 결정(2026-12-11 · 설계서 §3-3)대로 글자 그대로. 종이 양식 맨 끝의 제출 장소 안내 문장은 앱에서 뺀다(앱은 제출 단추가 그 일을 한다).
 var OC_NOTES = [
   "동의하지 않으실 수 있습니다. 다만 동의서를 제출하지 않으시면 후보에 오르지 못할 수 있습니다.",
@@ -74,9 +74,11 @@ function ocAtText(iso) {
 }
 // 「이름 : 값」 한 줄 — 설계서 §3-3 그림 그대로
 function ocRow(k, v) { return '<div class="oc-row"><span class="oc-k">' + ocEsc(k) + '</span> : <b class="oc-v">' + ocEsc(v) + '</b></div>'; }
-// 동의서 머리(제목 · 귀중)와 「아래」 두 줄 — 동의서 · 「동의 확인」 두 화면이 같이 쓴다
-var OC_HEAD = '<div class="oc-doc-title">개인정보(헌금내역)조회 동의서</div><p class="oc-to">대한예수교 장로회 고척교회 선거관리위원회 귀중</p>';
-var OC_ITEMS = '<p>1. 사용목적 : 항존직 선거관리위원회가 조회<br>2. 자료조회의 범위 : 2024~2026년 헌금내역</p>';
+// 동의서 머리(제목) · 맺음(귀중) · 「아래」 두 줄 — 동의서 · 「동의 확인」 두 화면이 같이 쓴다
+//   귀중은 「동의합니다」 체크 바로 아래(종이의 맨 위가 아니라 맺는 자리 — 친구 2026-12-11) · 「동의 확인」에서도 기록 줄 바로 아래
+var OC_HEAD = '<div class="oc-doc-title">개인정보(헌금내역)조회 동의서</div>';
+var OC_TO = '<p class="oc-to">대한예수교 장로회 고척교회 선거관리위원회 귀중</p>';
+var OC_ITEMS = '<p class="oc-items">1. 목적 : 항존직 선거관리위원회가 조회<br>2. 범위 : 2024~2026년 헌금내역</p>';
 // 동의서 본문 + 입력칸 — 종이 양식 그대로(맨 끝 안내만 OC_NOTES 세 줄). who = { name, so } (서버가 계정에서 준 값)
 function ocFormHtml(who, dateText) {
   var w = who || {};
@@ -86,11 +88,12 @@ function ocFormHtml(who, dateText) {
     '<p>본인은 교회에 있는 아래의 사용목적에 맞게 헌금내역(24~26년)을 조회하는데 대하여 동의합니다.</p>' +
     '<div class="oc-center">— 아 래 —</div>' + OC_ITEMS +
     '<p class="oc-date">' + ocEsc(dateText) + '</p>' +
-    '<div class="oc-rows">' + ocRow('동의자 성명', w.name) + ocRow('소속교구/목장', w.so) + '</div>' +
-    '<label class="oc-lab" for="oc-phone">전화번호</label>' +
-    '<input class="oc-phone" id="oc-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="13" placeholder="010-0000-0000" />' +
+    '<div class="oc-rows">' + ocRow('동의자 성명', w.name) + ocRow('교구/목장', w.so) + '</div>' +
+    '<div class="oc-phone-row"><label class="oc-lab" for="oc-phone">전화번호</label>' +
+    '<input class="oc-phone" id="oc-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="13" placeholder="010-0000-0000" /></div>' +
     '<label class="oc-agree"><input type="checkbox" id="oc-agree" /><span>위 내용을 읽고 동의합니다</span></label>' +
     '<div class="oc-hint" id="oc-hint">동의에 체크해 주세요.</div>' +
+    OC_TO +
     '<div class="oc-err" id="oc-err" role="alert" hidden></div>' +
     '<button type="button" class="oc-btn" id="oc-submit" disabled>제출</button>' +
     '<ul class="oc-notes">' + notes + '</ul>' +
@@ -103,7 +106,7 @@ function ocFormHtml(who, dateText) {
 function ocDoneHtml(record, who) {
   var r = record || {}, w = who || {};
   var notes = '';
-  var rows = ocRow('동의자 성명', w.name) + ocRow('소속교구/목장', w.so);
+  var rows = ocRow('동의자 성명', w.name) + ocRow('교구/목장', w.so);
   if (r.via === 'paper') rows += ocRow('동의한 곳', '종이') + ocRow('선거관리위원회 확인', ocDayText(r.at));
   else {
     // 다른 앱 계정으로 낸 동의(mine === false)는 서버가 번호를 비워 보낸다 — 전화번호 줄을 빼고 까닭 한 줄(번호 뒷자리는 그 분의 확인 번호라 보이지 않는다)
@@ -113,7 +116,7 @@ function ocDoneHtml(record, who) {
   }
   return '<div class="oc-paper oc-done">' +
     '<p class="oc-done-main">✅ 동의하셨어요</p>' + OC_HEAD + OC_ITEMS +
-    '<div class="oc-rows">' + rows + '</div>' +
+    '<div class="oc-rows">' + rows + '</div>' + OC_TO +
     '<ul class="oc-notes">' + notes + '<li>' + ocEsc(OC_ASK) + '</li></ul>' +   // 동의서의 안내 줄과 같은 꼴(설계서 §3-3 의 「·」 한 줄)
     '</div>';
 }
@@ -144,7 +147,7 @@ function ocDraw(r) {
   var w = ocWrap(); if (!w) return;
   var u = loadUser(); var uid = (u && u.user_id) || '';
   ocLast = r;
-  var head = '<h2 class="edu-title">📝 헌금내역조회동의서</h2>';
+  var head = '';   // 위 제목줄(📝 헌금내역조회동의서)은 두지 않는다 — 바로 아래 동의서 제목과 같은 말이고, 한 화면에 들어가게(친구 2026-12-11) · 오류 안내(ocFail)는 그대로 제목을 둔다
   if (r.record) { w.innerHTML = head + ocDoneHtml(r.record, r.who); return; }   // 낸 분 — 들어올 때마다 여기로(단추 없음)
   w.innerHTML = head + ocFormHtml(r.who, ocDateText(new Date()));
   var agree = document.getElementById('oc-agree'), btn = document.getElementById('oc-submit'), hint = document.getElementById('oc-hint');
