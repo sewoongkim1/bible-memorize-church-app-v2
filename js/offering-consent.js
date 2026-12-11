@@ -1,0 +1,190 @@
+// 📝 헌금내역조회동의서 — 항존직 선거관리위원회가 종이로 받던 「개인정보(헌금내역)조회 동의서」를 앱으로도 받는다(2026-12-11 · 설계 docs/superpowers/specs/2026-12-11-offering-consent-design.md §3)
+//   지연 파일(LAZY_JS.offeringConsent) — 첫 화면 「교회 생활」 끝의 단추를 누르면(확인 번호 문 lifeEnter 를 지난 뒤) 받는다.
+//   문(ocVisibleCached · refreshOcVisible)은 app.js 에 있다 — 첫 화면이 동기로 부르는 것은 이 파일에 두지 않는다.
+//   ⚠️ 문은 단추를 숨길 뿐 — 막는 것은 서버다(oc* 액션이 기간 · 교구 계정 · 명단을 보고 closed · not-listed).
+//   ⚠️ 성명·소속은 서버가 계정에서 꺼내 준 값이다(who) — 입력칸이 아니다. 화면이 보낸 이름은 서버가 쓰지 않는다.
+//   ⚠️ 서버 글자(성명 · 소속 · 번호)는 모두 ocEsc 를 거쳐 그린다.
+//   ⚠️ 낸 분은 들어올 때마다 「동의 확인」 화면(ocDoneHtml — 설계서 §3-3). 동의 일시는 서버가 남긴 시각(record.at)을 KST 로 — 이 폰의 시계가 아니다.
+//      취소 단추는 두지 않는다(친구 2026-12-11) — 동의를 거두거나 번호를 고치는 길은 선거관리위원회(교회 어드민 「빼기」 → 다시 더해 새로 내시게).
+//   ⚠️ 글(OC_NOTES · ocFormHtml)을 고치면 OC_FORM_VER 도 올린다 — 서버 supabase/functions/api/offering-consent.ts 의 같은 이름 상수와 글자까지 같아야 한다(tests/offering-consent-front.test.cjs ④).
+//      서버는 다른 판이면 old-form 으로 돌려보낸다(옛 화면이 옛 문구로 동의를 받지 못하게).
+//   ⚠️ 전화번호를 넣는 것은 그분이 맞는지 가리는 일이 아니다(설계서 §2) — 그렇게 읽힐 말을 화면 글에 쓰지 않는다(시험 ④ 가 파일 전체를 본다).
+//   ⚠️ 맨 위 이름은 모두 oc · OC_ 로 시작한다 — 전역 스크립트라 app.js · 다른 js 와 이름이 겹치면(특히 const) 이 파일이 통째로 죽는다(tests/lazy-load.test.cjs 이름 겹침).
+//      app.js 에 있는 이름: OC_SHOW_KEY · ocVisibleCached · refreshOcVisible — 여기서 다시 선언하지 않는다.
+//   ⚠️ 암송 화면 위 구절 띠의 클래스를 쓰지 않는다(아이폰 앱이 그 띠를 읽는다).
+
+// ── 순수 함수 · 글 (여기부터) ──
+var OC_FORM_VER = "2026-12-v1";
+// 종이 양식 아래 안내 세 줄 — 친구 결정(2026-12-11 · 설계서 §3-3)대로 글자 그대로. 종이 양식 맨 끝의 제출 장소 안내 문장은 앱에서 뺀다(앱은 제출 단추가 그 일을 한다).
+var OC_NOTES = [
+  "동의하지 않으실 수 있습니다. 다만 동의서를 제출하지 않으시면 후보에 오르지 못할 수 있습니다.",
+  "앱으로 내신 동의 기록은 항존직 선거가 끝나면 지웁니다.",
+  "앱으로 내시면 종이 동의서는 따로 내지 않으셔도 됩니다.",
+];
+// 「동의 확인」 화면 맨 아래 한 줄 — 취소 단추 대신(친구 2026-12-11)
+var OC_ASK = "동의를 거두시거나 전화번호를 고치시려면 선거관리위원회에 말씀해 주세요.";
+var OC_ERR = {
+  'closed': '받는 기간이 끝났어요. 선거관리위원회에 문의해 주세요.',
+  'not-listed': '이 동의서를 낼 수 있는 분이 아니에요.',
+  'no-user': '로그인한 뒤에 낼 수 있어요.',
+  'pin-needed': '교회 생활 확인 번호를 먼저 넣어 주세요. 첫 화면에서 이 단추를 다시 눌러 주세요.',
+  'pin-locked': '오늘은 여기까지예요. 내일 다시 하시거나, 담당자에게 풀어 달라고 해 주세요.',
+  'bad-phone': '휴대폰 번호를 다시 확인해 주세요.',
+  'need-agree': '동의에 체크해 주세요.',
+  'old-form': '동의서 글이 바뀌었어요. 앱을 새로 고쳐 주세요.',
+  'paper-done': '종이 동의서로 이미 받았어요.'
+};
+var OC_ERR_NET = '지금 보낼 수 없어요. 잠시 뒤 다시 해 주세요.';
+// supaCall 은 응답의 error 를 Error(코드)로 던진다 — Error · 코드 글자 모두 받는다. 모르는 코드 · 통신 실패는 한 말.
+function ocErrMsg(e) {
+  var code = (e && typeof e === 'object') ? e.message : e;
+  return Object.prototype.hasOwnProperty.call(OC_ERR, code) ? OC_ERR[code] : OC_ERR_NET;
+}
+var OC_ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+function ocEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) { return OC_ESC[ch]; }); }
+// 전화번호 — 서버 ocPhoneNorm 과 같은 판정: 숫자만 세어 10~11자리 · 01 로 시작
+function ocPhoneOk(s) { return /^01\d{8,9}$/.test(String(s == null ? '' : s).replace(/\D/g, '')); }
+// 010-1234-5678 / 011-123-4567 꼴(저장은 서버가 같은 꼴로 맞춘다 · 여기는 보이는 글). 맞지 않으면 그대로.
+function ocPhoneFmt(s) {
+  var d = String(s == null ? '' : s).replace(/\D/g, '');
+  if (!/^01\d{8,9}$/.test(d)) return String(s == null ? '' : s);
+  return d.length === 11 ? d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7) : d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6);
+}
+// 한국 시각(KST = UTC+9)으로 읽는다 — 폰의 시간대와 상관없이(해외에서 열어도 같은 날짜)
+function ocKst(ms) { return new Date(ms + 9 * 3600 * 1000); }
+var OC_WEEK = '일월화수목금토';
+// 「2026년 12월 11일」 — d 는 Date. 다른 창에서 온 Date 도 받도록 instanceof 대신 getTime 을 본다
+function ocDateText(d) {
+  if (!d || typeof d.getTime !== 'function' || isNaN(d.getTime())) return '';
+  var k = ocKst(d.getTime());
+  return k.getUTCFullYear() + '년 ' + (k.getUTCMonth() + 1) + '월 ' + k.getUTCDate() + '일';
+}
+// 서버 시각 글(ISO) → 「2026년 12월 9일」(종이로 받음 — 날짜만)
+function ocDayText(iso) {
+  var t = Date.parse(iso);
+  return isFinite(t) ? ocDateText(new Date(t)) : '';
+}
+// 서버 시각 글(ISO · record.at) → 「2026년 12월 11일(금) 오후 3시 25분」 — 오전 0시는 오전 12시 · 정오는 오후 12시
+function ocAtText(iso) {
+  var t = Date.parse(iso);
+  if (!isFinite(t)) return '';
+  var k = ocKst(t), h = k.getUTCHours();
+  return ocDateText(new Date(t)) + '(' + OC_WEEK.charAt(k.getUTCDay()) + ') ' + (h < 12 ? '오전' : '오후') + ' ' + (h % 12 === 0 ? 12 : h % 12) + '시 ' + k.getUTCMinutes() + '분';
+}
+// 「이름 : 값」 한 줄 — 설계서 §3-3 그림 그대로
+function ocRow(k, v) { return '<div class="oc-row"><span class="oc-k">' + ocEsc(k) + '</span> : <b class="oc-v">' + ocEsc(v) + '</b></div>'; }
+// 동의서 머리(제목 · 귀중)와 「아래」 두 줄 — 동의서 · 「동의 확인」 두 화면이 같이 쓴다
+var OC_HEAD = '<div class="oc-doc-title">개인정보(헌금내역)조회 동의서</div><p class="oc-to">대한예수교 장로회 고척교회 선거관리위원회 귀중</p>';
+var OC_ITEMS = '<p>1. 사용목적 : 항존직 선거관리위원회가 조회<br>2. 자료조회의 범위 : 2024~2026년 헌금내역</p>';
+// 동의서 본문 + 입력칸 — 종이 양식 그대로(맨 끝 안내만 OC_NOTES 세 줄). who = { name, so } (서버가 계정에서 준 값)
+function ocFormHtml(who, dateText) {
+  var w = who || {};
+  var notes = '';
+  for (var i = 0; i < OC_NOTES.length; i++) notes += '<li>' + ocEsc(OC_NOTES[i]) + '</li>';
+  return '<div class="oc-paper">' + OC_HEAD +
+    '<p>본인은 교회에 있는 아래의 사용목적에 맞게 헌금내역(24~26년)을 조회하는데 대하여 동의합니다.</p>' +
+    '<div class="oc-center">— 아 래 —</div>' + OC_ITEMS +
+    '<p class="oc-date">' + ocEsc(dateText) + '</p>' +
+    '<div class="oc-rows">' + ocRow('동의자 성명', w.name) + ocRow('소속교구/목장', w.so) + '</div>' +
+    '<label class="oc-lab" for="oc-phone">전화번호</label>' +
+    '<input class="oc-phone" id="oc-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="13" placeholder="010-0000-0000" />' +
+    '<label class="oc-agree"><input type="checkbox" id="oc-agree" /><span>위 내용을 읽고 동의합니다</span></label>' +
+    '<div class="oc-hint" id="oc-hint">동의에 체크해 주세요.</div>' +
+    '<div class="oc-err" id="oc-err" role="alert" hidden></div>' +
+    '<button type="button" class="oc-btn" id="oc-submit" disabled>제출</button>' +
+    '<ul class="oc-notes">' + notes + '</ul>' +
+    '</div>';
+}
+// 「동의 확인」 — 낸 분이 들어올 때마다(설계서 §3-3). record = { via, at, phone } (서버) · who = { name, so } (지금 계정)
+//   앱: 전화번호 · 동의 일시(서버 at · KST · 해·요일·시·분) · 동의한 곳 : 앱
+//   종이: 전화번호 · 시각 없이 동의한 곳 : 종이 · 선거관리위원회 확인 : 날짜(담당자가 표시한 날 — 서명하신 시각이 아니므로 「동의 일시」라 쓰지 않는다)
+//   입력칸 · 단추 없음 — 맨 아래 OC_ASK 한 줄
+function ocDoneHtml(record, who) {
+  var r = record || {}, w = who || {};
+  var rows = ocRow('동의자 성명', w.name) + ocRow('소속교구/목장', w.so);
+  if (r.via === 'paper') rows += ocRow('동의한 곳', '종이') + ocRow('선거관리위원회 확인', ocDayText(r.at));
+  else rows += ocRow('전화번호', r.phone) + ocRow('동의 일시', ocAtText(r.at)) + ocRow('동의한 곳', '앱');
+  return '<div class="oc-paper oc-done">' +
+    '<p class="oc-done-main">✅ 동의하셨어요</p>' + OC_HEAD + OC_ITEMS +
+    '<div class="oc-rows">' + rows + '</div>' +
+    '<ul class="oc-notes"><li>' + ocEsc(OC_ASK) + '</li></ul>' +   // 동의서의 안내 줄과 같은 꼴(설계서 §3-3 의 「·」 한 줄)
+    '</div>';
+}
+// ── 순수 함수 · 글 (여기까지) ──
+
+var ocScreen = 0;   // 늦게 온 응답이 다른 화면을 덮지 않게(edu 의 eduState.screen 과 같다)
+var ocLast = null;  // 마지막 ocStatus 응답 — 낸 뒤 「동의 확인」을 그릴 때 who 를 쓴다
+
+function ocWrap() { return document.querySelector('.oc-wrap'); }
+function ocShowErr(msg) {
+  var el = document.getElementById('oc-err');
+  if (!el) return;
+  el.textContent = msg; el.hidden = false;
+}
+// 문 캐시를 닫는다 — 명단에서 빠졌거나 기간이 끝났으면 첫 화면으로 돌아갔을 때 단추가 사라진다
+function ocCloseDoor(uid) {
+  try { if (typeof OC_SHOW_KEY !== 'undefined') localStorage.setItem(OC_SHOW_KEY + uid, '0'); } catch (e) {}
+}
+function ocFail(e, uid) {
+  var code = (e && typeof e === 'object') ? e.message : e;
+  if (code === 'not-listed' || code === 'closed') ocCloseDoor(uid);
+  var w = ocWrap();
+  if (w) w.innerHTML = '<h2 class="edu-title">📝 헌금내역조회동의서</h2><p class="edu-empty">' + ocEsc(ocErrMsg(e)) + '</p>';
+}
+
+// 화면 그리기 — record 가 있으면 「동의 확인」 · 없으면 동의서
+function ocDraw(r) {
+  var w = ocWrap(); if (!w) return;
+  var u = loadUser(); var uid = (u && u.user_id) || '';
+  ocLast = r;
+  var head = '<h2 class="edu-title">📝 헌금내역조회동의서</h2>';
+  if (r.record) { w.innerHTML = head + ocDoneHtml(r.record, r.who); return; }   // 낸 분 — 들어올 때마다 여기로(단추 없음)
+  w.innerHTML = head + ocFormHtml(r.who, ocDateText(new Date()));
+  var agree = document.getElementById('oc-agree'), btn = document.getElementById('oc-submit'), hint = document.getElementById('oc-hint');
+  var phone = document.getElementById('oc-phone');
+  agree.addEventListener('change', function () { btn.disabled = !agree.checked; hint.hidden = agree.checked; });
+  phone.addEventListener('blur', function () { phone.value = ocPhoneFmt(phone.value); });
+  btn.addEventListener('click', function () { ocSubmitClick(uid, btn, phone, agree); });
+}
+
+function ocSubmitClick(uid, btn, phone, agree) {
+  var err = document.getElementById('oc-err'); if (err) err.hidden = true;
+  if (!agree.checked) { ocShowErr(ocErrMsg('need-agree')); return; }
+  if (!ocPhoneOk(phone.value)) { ocShowErr(ocErrMsg('bad-phone')); phone.focus(); return; }
+  btn.disabled = true;
+  var my = ocScreen;
+  api.ocSubmit(uid, phone.value, OC_FORM_VER).then(function (x) {
+    if (my !== ocScreen) return;
+    if (!x || x.ok === false || !x.record) { btn.disabled = false; ocShowErr(ocErrMsg(x && x.error)); return; }
+    // 서버가 남긴 기록(이미 앱으로 냈으면 그때 기록 그대로)으로 「동의 확인」
+    ocDraw({ ok: true, open: true, who: ocLast && ocLast.who, record: x.record, formVer: ocLast && ocLast.formVer });
+    window.scrollTo(0, 0);
+  }).catch(function (e) {
+    if (my !== ocScreen) return;
+    btn.disabled = false;
+    var code = e && e.message;
+    if (code === 'not-listed' || code === 'closed') { ocFail(e, uid); return; }
+    if (code === 'paper-done') { openOfferingConsent(); return; }   // 그사이 종이로 받음 표시가 됐다 — 지금 상태로 다시
+    ocShowErr(ocErrMsg(e));
+  });
+}
+
+// 들어오는 길 — 첫 화면 단추(확인 번호 문을 지난 뒤)
+function openOfferingConsent() {
+  var u = loadUser();
+  if (!u) { renderEntryScreen(); return; }
+  var el = document.getElementById('app');
+  el.innerHTML = '<div class="edu-wrap oc-wrap"><div class="ev-loading">불러오는 중…</div></div>' +
+    '<button class="home-fab" id="oc-home" aria-label="첫 화면으로">' + homeFabLabel(u, true) + '</button>';
+  window.scrollTo(0, 0);
+  document.getElementById('oc-home').addEventListener('click', function () { renderSummary(); });
+  var my = ++ocScreen;
+  api.ocStatus(u.user_id || '').then(function (r) {
+    if (my !== ocScreen) return;
+    if (!r || r.ok === false) { ocFail(r && r.error, u.user_id || ''); return; }
+    ocDraw(r);
+  }).catch(function (e) {
+    if (my !== ocScreen) return;
+    ocFail(e, u.user_id || '');
+  });
+}
