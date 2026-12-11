@@ -22,6 +22,7 @@ var OC_NOTES = [
   "앱으로 내시면 종이 동의서는 따로 내지 않으셔도 됩니다.",
 ];
 // 「동의 확인」 화면 맨 아래 한 줄 — 취소 단추 대신(친구 2026-12-11)
+var OC_OTHER = "다른 앱 계정으로 내신 동의예요. 전화번호는 그 계정에서만 보여요.";
 var OC_ASK = "동의를 거두시거나 전화번호를 고치시려면 선거관리위원회에 말씀해 주세요.";
 var OC_ERR = {
   'closed': '받는 기간이 끝났어요. 선거관리위원회에 문의해 주세요.',
@@ -95,19 +96,25 @@ function ocFormHtml(who, dateText) {
     '<ul class="oc-notes">' + notes + '</ul>' +
     '</div>';
 }
-// 「동의 확인」 — 낸 분이 들어올 때마다(설계서 §3-3). record = { via, at, phone } (서버) · who = { name, so } (지금 계정)
+// 「동의 확인」 — 낸 분이 들어올 때마다(설계서 §3-3). record = { via, at, phone, mine } (서버 · mine === false 면 다른 계정이 낸 것 — 번호가 비어 온다) · who = { name, so } (지금 계정)
 //   앱: 전화번호 · 동의 일시(서버 at · KST · 해·요일·시·분) · 동의한 곳 : 앱
 //   종이: 전화번호 · 시각 없이 동의한 곳 : 종이 · 선거관리위원회 확인 : 날짜(담당자가 표시한 날 — 서명하신 시각이 아니므로 「동의 일시」라 쓰지 않는다)
 //   입력칸 · 단추 없음 — 맨 아래 OC_ASK 한 줄
 function ocDoneHtml(record, who) {
   var r = record || {}, w = who || {};
+  var notes = '';
   var rows = ocRow('동의자 성명', w.name) + ocRow('소속교구/목장', w.so);
   if (r.via === 'paper') rows += ocRow('동의한 곳', '종이') + ocRow('선거관리위원회 확인', ocDayText(r.at));
-  else rows += ocRow('전화번호', r.phone) + ocRow('동의 일시', ocAtText(r.at)) + ocRow('동의한 곳', '앱');
+  else {
+    // 다른 앱 계정으로 낸 동의(mine === false)는 서버가 번호를 비워 보낸다 — 전화번호 줄을 빼고 까닭 한 줄(번호 뒷자리는 그 분의 확인 번호라 보이지 않는다)
+    var other = r.via === 'app' && r.mine === false;
+    rows += (other ? '' : ocRow('전화번호', r.phone)) + ocRow('동의 일시', ocAtText(r.at)) + ocRow('동의한 곳', '앱');
+    if (other) notes = '<li>' + ocEsc(OC_OTHER) + '</li>';
+  }
   return '<div class="oc-paper oc-done">' +
     '<p class="oc-done-main">✅ 동의하셨어요</p>' + OC_HEAD + OC_ITEMS +
     '<div class="oc-rows">' + rows + '</div>' +
-    '<ul class="oc-notes"><li>' + ocEsc(OC_ASK) + '</li></ul>' +   // 동의서의 안내 줄과 같은 꼴(설계서 §3-3 의 「·」 한 줄)
+    '<ul class="oc-notes">' + notes + '<li>' + ocEsc(OC_ASK) + '</li></ul>' +   // 동의서의 안내 줄과 같은 꼴(설계서 §3-3 의 「·」 한 줄)
     '</div>';
 }
 // ── 순수 함수 · 글 (여기까지) ──

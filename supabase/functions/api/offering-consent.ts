@@ -86,11 +86,25 @@ async function ocContext(b, deps) {
   return { user: u.data, open, rid };
 }
 
-async function ocRecord(deps, rid) {
-  const r = await deps.db.from("offering_consent_records").select("via,phone,submitted_at").eq("roster_id", rid).maybeSingle();
+// 한 줄 기록 → 응답 꼴. 앱으로 낸 줄은 「낸 계정(mine)」일 때만 전화번호를 준다 — 다른 계정이면 번호를 통째로 가린다
+//   (뒷자리 넷은 그 분의 교회 생활 확인 번호다). 낸 계정 = by_key 가 이 계정 identity_key 이거나, 계정 고치기 · 합치기로 키가 바뀐 같은 분
+//   (user_identity_aliases 에서 by_key 의 user_id 가 이 계정). 종이 기록은 번호가 원래 없어 따지지 않는다. by_key 는 응답에 싣지 않는다.
+async function ocRecord(deps, rid, user) {
+  const r = await deps.db.from("offering_consent_records").select("via,phone,submitted_at,by_key").eq("roster_id", rid).maybeSingle();
   if (r.error) throw r.error;
   if (!r.data) return null;
-  return { via: r.data.via, at: new Date(r.data.submitted_at).toISOString(), phone: r.data.phone || "" };
+  const via = r.data.via;
+  let mine = true;
+  if (via === "app") {
+    const by = String(r.data.by_key || "");
+    mine = by !== "" && by === String((user && user.identity_key) || "");
+    if (!mine && by !== "" && user && user.id) {
+      const a = await deps.db.from("user_identity_aliases").select("user_id").eq("identity_key", by).maybeSingle();
+      if (a.error) throw a.error;
+      mine = !!(a.data && a.data.user_id === user.id);
+    }
+  }
+  return { via, at: new Date(r.data.submitted_at).toISOString(), phone: via === "app" && !mine ? "" : (r.data.phone || ""), mine };
 }
 
 // 확인 번호 → 계정 · 기간 · 명단 차례로 거른다. 통과하면 { ctx } · 아니면 { error }
@@ -117,7 +131,7 @@ async function ocStatus(b, deps) {
   return {
     ok: true, open: true,
     who: { name: String(user.name || ""), so: ocSoText(user.gu, user.mok) },
-    record: await ocRecord(deps, rid),
+    record: await ocRecord(deps, rid, user),
     formVer: OC_FORM_VER,
   };
 }
@@ -137,7 +151,7 @@ async function ocSubmit(b, deps) {
     { roster_id: rid, via: "app", phone, form_ver: OC_FORM_VER, by_key: String(user.identity_key || "") },
     { onConflict: "roster_id", ignoreDuplicates: true });   // submitted_at 은 DB 가 넣는다(default now()) — 동의 일시는 서버 시각
   if (ins.error) throw ins.error;
-  const rec = await ocRecord(deps, rid);
+  const rec = await ocRecord(deps, rid, user);
   if (!rec) return { ok: false, error: "not-listed" };     // 그사이 명단에서 빠졌다(기록도 cascade)
   if (rec.via === "paper") return { ok: false, error: "paper-done" };
   return { ok: true, record: rec };

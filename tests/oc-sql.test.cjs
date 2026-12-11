@@ -89,6 +89,12 @@ test('④ oc_key — immutable · NFC · 공백 · 교구 · 목장 · 앞 0', (
   assert.match(t, /n \|\| '\|' \|\| g \|\| '\|' \|\| m/, '이름|교구|목장 꼴');
 });
 
+test('④b 남성 목장 — 남성 · 남성1 · 남성2 는 모두 「남성」', () => {
+  assert.match(fnText('oc_key'), /if m ~ '\^남성\[0-9\]\*\$' then m := '남성'; end if;/);
+  assert.match(RAW, /oc_key\('가', '소망', '남성1'\) = '가\|소망\|남성'/);
+  assert.match(RAW, /oc_key\('가', '소망교구', '남성2목장'\) = '가\|소망\|남성'/);
+});
+
 test('⑤ 열쇠는 트리거가 채운다', () => {
   assert.match(fnText('oc_roster_set_key'), /new\.key := public\.oc_key\(new\.name, new\.gu, new\.mok\);/);
   assert.match(SQL, /drop trigger if exists oc_roster_set_key on public\.offering_consent_roster;/);
@@ -100,7 +106,10 @@ test('⑥ oc_roster_list — 변수 충돌 · 사용자 번호 없음 · 교적 
   assert.match(t, /language plpgsql/);
   assert.match(body, /#variable_conflict use_column/, '돌려주는 칸 이름(id · name · phone …)이 변수로 겹쳐 모호해지지 않게');
   assert.doesNotMatch(t, /returns table\([^)]*user_id/, '돌려주는 칸에 user_id 가 없다');
-  assert.match(t, /returns table\(id bigint, name text, gu text, mok text, via text, phone text, submitted_at timestamptz, has_app boolean, phone_check text\)/);
+  assert.match(t, /returns table\(id bigint, name text, gu text, mok text, via text, phone text, submitted_at timestamptz, has_app boolean, phone_check text, app_accounts int\)/);
+  assert.match(body, /count\(\*\)::int as n from public\.users u where u\.type = '교구' group by 1/, '같은 열쇠의 앱 계정 수');
+  assert.match(body, /coalesce\(\(select ukeys\.n from ukeys where ukeys\.k = r\.key\), 0\) > 0/, 'has_app');
+  assert.match(RAW, /drop function if exists public\.oc_roster_list\(\);\s*create or replace function public\.oc_roster_list/, '반환 꼴이 바뀌어 먼저 지운다');
   for (const v of ["'same'", "'diff'", "'none'"]) assert.ok(body.includes(v), v + ' 값');
   assert.match(body, /split_part\(p\.mok3, '-', 1\)/);
   assert.match(body, /split_part\(p\.mok3, '-', 2\)/);

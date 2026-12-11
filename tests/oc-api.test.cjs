@@ -97,6 +97,7 @@ function mkDeps(st) {
       const u = st.users[f.eq.id];
       return { data: u ? J(u) : null, error: null };
     }
+    if (f.table === 'user_identity_aliases') { const a = (st.aliases || {})[f.eq.identity_key]; return { data: a ? { user_id: a } : null, error: null }; }
     if (f.table === 'app_config') return { data: st.cfg === undefined ? null : { value: st.cfg }, error: null };
     if (f.table === 'offering_consent_records') {
       if (f.op === 'select') { const r = st.records[f.eq.roster_id]; return { data: r ? J(r) : null, error: null }; }
@@ -175,9 +176,9 @@ test('⑥-3 ocStatus', async () => {
   const r = await call(st, 'ocStatus');
   assert.deepEqual(r, { ok: true, open: true, who: { name: '김시험', so: '믿음교구 99목장' }, record: null, formVer: '2026-12-v1' });
   st.records[7] = APP_REC('010-1234-5678', '2026-12-19T03:04:05.000Z');
-  assert.deepEqual((await call(st, 'ocStatus')).record, { via: 'app', at: '2026-12-19T03:04:05.000Z', phone: '010-1234-5678' });
+  assert.deepEqual((await call(st, 'ocStatus')).record, { via: 'app', at: '2026-12-19T03:04:05.000Z', phone: '010-1234-5678', mine: true });
   st.records[7] = PAPER_REC();
-  assert.deepEqual((await call(st, 'ocStatus')).record, { via: 'paper', at: '2026-12-18T00:00:00.000Z', phone: '' });
+  assert.deepEqual((await call(st, 'ocStatus')).record, { via: 'paper', at: '2026-12-18T00:00:00.000Z', phone: '', mine: true });
   assert.equal((await call(mkState({ pin: 'pin-needed' }), 'ocStatus')).error, 'pin-needed');
   assert.equal((await call(mkState({ pin: 'pin-locked' }), 'ocStatus')).error, 'pin-locked');
   assert.equal((await call(mkState({ cfg: { open: '2026-12-01', close: '2026-12-02' } }), 'ocStatus')).error, 'closed');
@@ -190,7 +191,7 @@ test('⑥-3 ocStatus', async () => {
 test('⑥-4 ocSubmit — 오류 차례 · 넣는 값 · 다시 내도 덮어쓰지 않음', async () => {
   let st = mkState();
   const r = await call(st, 'ocSubmit', Object.assign({}, GOOD, { phone: '01012345678' }));
-  assert.deepEqual(r, { ok: true, record: { via: 'app', at: '2026-12-20T06:25:00.000Z', phone: '010-1234-5678' } }, '돌려주는 기록은 DB 에서 다시 읽은 것(시각은 DB 가 넣은 값)');
+  assert.deepEqual(r, { ok: true, record: { via: 'app', at: '2026-12-20T06:25:00.000Z', phone: '010-1234-5678', mine: true } }, '돌려주는 기록은 DB 에서 다시 읽은 것(시각은 DB 가 넣은 값)');
   assert.equal(st.upserts.length, 1);
   assert.deepEqual(st.upserts[0].opts, { onConflict: 'roster_id', ignoreDuplicates: true }, 'insert … on conflict (roster_id) do nothing');
   assert.deepEqual(Object.keys(st.upserts[0].row).sort(), ['by_key', 'form_ver', 'phone', 'roster_id', 'via'], 'submitted_at 은 DB 가 넣는다');
@@ -221,7 +222,7 @@ test('⑥-4 ocSubmit — 오류 차례 · 넣는 값 · 다시 내도 덮어쓰�
 test('⑥-5 ocSubmit 경쟁 — 넣기 바로 앞에 다른 줄이 먼저 들어와도 먼저 든 줄이 남는다', async () => {
   // 같은 분의 다른 요청(두 번 눌림 · 두 기기)이 먼저 넣었다 → 그 기록 그대로 · ok
   let st = mkState({ race: (s) => { s.records[7] = APP_REC('010-1111-2222', '2026-12-20T06:24:59.000Z'); } });
-  assert.deepEqual(await call(st, 'ocSubmit', GOOD), { ok: true, record: { via: 'app', at: '2026-12-20T06:24:59.000Z', phone: '010-1111-2222' } });
+  assert.deepEqual(await call(st, 'ocSubmit', GOOD), { ok: true, record: { via: 'app', at: '2026-12-20T06:24:59.000Z', phone: '010-1111-2222', mine: true } });
   assert.equal(st.records[7].phone, '010-1111-2222', '먼저 든 줄을 덮지 않는다');
   // 담당자가 그사이 「종이로 받음」을 눌렀다 → paper-done · 종이 줄 그대로
   st = mkState({ race: (s) => { s.records[7] = PAPER_REC(); } });
@@ -230,6 +231,28 @@ test('⑥-5 ocSubmit 경쟁 — 넣기 바로 앞에 다른 줄이 먼저 들어
   // 넣은 뒤 다시 읽을 때 줄이 없다(그사이 명단에서 빠져 기록도 cascade) → not-listed
   st = mkState({ after: (s) => { delete s.records[7]; } });
   assert.equal((await call(st, 'ocSubmit', GOOD)).error, 'not-listed');
+});
+
+test('⑥-6 다른 계정이 낸 동의 — 전화번호를 가린다(뒷자리도) · 같은 키나 별칭이면 보인다 · by_key 는 응답에 없다', async () => {
+  const other = () => { const s = mkState(); s.records[7] = Object.assign(APP_REC('010-1234-5678', '2026-12-19T03:04:05.000Z'), { by_key: 'k|믿음|099|김 시험' }); return s; };
+  const hidden = { via: 'app', at: '2026-12-19T03:04:05.000Z', phone: '', mine: false };
+  let st = other();
+  assert.deepEqual((await call(st, 'ocStatus')).record, hidden, '다른 키(별칭 없음) → 번호 없음 · mine false');
+  assert.deepEqual(await call(other(), 'ocSubmit', GOOD), { ok: true, record: hidden }, 'ocSubmit 도 같다(덮어쓰지 않고 가린 기록)');
+  st = other(); await call(st, 'ocSubmit', GOOD);
+  assert.equal(st.records[7].phone, '010-1234-5678', '덮어쓰지 않았다');
+  // 같은 키 → 보인다
+  st = mkState(); st.records[7] = APP_REC('010-1234-5678', '2026-12-19T03:04:05.000Z');
+  assert.equal((await call(st, 'ocStatus')).record.mine, true);
+  assert.equal((await call(st, 'ocStatus')).record.phone, '010-1234-5678');
+  // 별칭이 이 계정이면 보인다(계정 고치기 · 합치기로 키가 바뀐 같은 분)
+  st = other(); st.aliases = { 'k|믿음|099|김 시험': UID };
+  assert.deepEqual((await call(st, 'ocStatus')).record, { via: 'app', at: '2026-12-19T03:04:05.000Z', phone: '010-1234-5678', mine: true });
+  // 별칭이 다른 계정이면 가린다
+  st = other(); st.aliases = { 'k|믿음|099|김 시험': '22222222-2222-4222-8222-222222222222' };
+  assert.equal((await call(st, 'ocStatus')).record.phone, '');
+  // 응답에 by_key 글자 없음
+  for (const o of [await call(other(), 'ocStatus'), await call(other(), 'ocSubmit', GOOD)]) assert.ok(!JSON.stringify(o).includes('099|김'), 'by_key 가 응답에 있다');
 });
 
 test('⑦ 어떤 응답에도 user_id · 계정 번호 · identity_key 가 없다 · 모르는 액션', async () => {

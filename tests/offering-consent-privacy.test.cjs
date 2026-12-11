@@ -64,3 +64,15 @@ test('③ 앱 안 안내 — 「이용 목적」에 선거관리위원회의 헌
   const ul = PI.slice(s, PI.indexOf('</ul>', s));
   assert.ok(ul.includes('헌금내역 조회 동의 확인'), '이용 목적에 항존직 선거관리위원회의 헌금내역 조회 동의 확인이 없다');
 });
+
+test('④ 앱 두 곳 — 번호가 교적과 다르면 선거관리위원회가 연락드릴 수 있다는 말(공개 방침은 「연락드리기 위해」가 이미 있다)', () => {
+  const help = places[2][1];
+  const s = PI.indexOf('헌금내역조회동의서를 내실 때'), t = PI.indexOf('<h3>이용 목적</h3>');
+  assert.ok(s > 0 && t > s, '수집 항목 줄 · 이용 목적 머리를 못 찾았다 — 이 검사가 낡았다');
+  assert.ok(PI.slice(s, PI.indexOf('</li>', s)).includes('연락'), '개인정보 안내 수집 항목 줄에 「연락」이 없다');
+  assert.ok(PI.slice(t, PI.indexOf('</ul>', t)).split('</li>').find((x) => x.includes('헌금내역조회동의서')).includes('연락'), '개인정보 안내 이용 목적 줄에 「연락」이 없다');
+  const h = help.indexOf('「헌금내역조회동의서」를 내실 때');
+  assert.ok(h > 0, '도움말 동의서 문장을 못 찾았다');
+  assert.ok(help.slice(h, help.indexOf('</li>', h)).includes('연락'), '도움말 동의서 문장에 「연락」이 없다');
+  assert.ok(privacy.includes('연락드리기 위해'), '공개 방침에는 이미 연락 문구가 있다');
+});

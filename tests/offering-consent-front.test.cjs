@@ -261,6 +261,21 @@ test('④ 「동의 확인」 화면 — 동의서 머리 · 성명 · 소속 ·
   assert.ok(esc.includes('&lt;i&gt;') && esc.includes('홍&lt;b&gt;길동') && !esc.includes('<i>') && !esc.includes('홍<b>'), '번호·이름도 이스케이프');
 });
 
+test('④ 「동의 확인」 — 다른 앱 계정이 낸 동의(mine false)는 전화번호 줄 없이 안내 한 줄 · mine true · mine 없음은 그대로', () => {
+  const c = ocCtx();
+  const WHO = { name: '홍길동', so: '믿음교구 99목장' }, NOTE = '다른 앱 계정으로 내신 동의예요. 전화번호는 그 계정에서만 보여요.';
+  const at = '2026-12-11T06:25:00.000Z';
+  const other = txt(c.ocDoneHtml({ via: 'app', at, phone: '', mine: false }, WHO));
+  assert.ok(other.includes(NOTE) && other.includes(ASK) && other.includes('동의 일시 :') && other.includes('동의한 곳 : 앱'));
+  assert.ok(!other.includes('전화번호 :'), '번호 줄이 없다');
+  assert.ok(other.indexOf(NOTE) < other.indexOf(ASK), '안내 목록 맨 앞');
+  for (const rec of [{ via: 'app', at, phone: '010-1234-5678', mine: true }, { via: 'app', at, phone: '010-1234-5678' }]) {
+    const t = txt(c.ocDoneHtml(rec, WHO));
+    assert.ok(t.includes('전화번호 : 010-1234-5678') && !t.includes(NOTE));
+  }
+  assert.ok(!txt(c.ocDoneHtml({ via: 'paper', at, phone: '', mine: true }, WHO)).includes(NOTE));
+});
+
 test('④ 들어오는 길 — 낸 분은 바로 「동의 확인」 · 아직이면 동의서 → 제출 → 「동의 확인」 · 명단에서 빠지거나 기간이 끝나면 문을 닫는다', async () => {
   const WHO = { name: '홍길동', so: '믿음교구 99목장' };
   const REC = { via: 'app', at: '2026-12-11T06:25:00.000Z', phone: '010-1234-5678' };

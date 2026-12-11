@@ -27,7 +27,7 @@ begin;
 set local lock_timeout = '5s';
 
 -- ── 열쇠 함수 — 명단과 계정을 같은 법으로 줄인다 ───────────────────────────────
---   NFC → 모든 공백(NBSP · 전각 포함) 없앰 → 교구 끝 「교구」 뗌 → 목장 끝 「목장」 뗌 → 목장이 숫자뿐이면 앞 0 뗌(「0」 하나는 남김)
+--   NFC → 모든 공백(NBSP · 전각 포함) 없앰 → 교구 끝 「교구」 뗌 → 목장 끝 「목장」 뗌 → 목장이 숫자뿐이면 앞 0 뗌(「0」 하나는 남김) → 목장이 남성 · 남성1 · 남성2 … 면 남성
 --   예) oc_key('홍 길동', '믿음교구', '099목장') = '홍길동|믿음|99'
 create or replace function public.oc_key(p_name text, p_gu text, p_mok text) returns text
 language plpgsql immutable
@@ -41,6 +41,7 @@ begin
   m := regexp_replace(normalize(coalesce(p_mok, ''), NFC), '[\s\u00a0\u3000]', '', 'g');
   g := regexp_replace(g, '교구$', '');
   m := regexp_replace(m, '목장$', '');
+  if m ~ '^남성[0-9]*$' then m := '남성'; end if;   -- 소망교구 교적 「남성1」「남성2」 ↔ 앱 계정 「남성」(교회 어드민 people-match 와 같은 규칙 · 2026-12-11 리뷰 F1)
   if m ~ '^[0-9]+$' then
     m := ltrim(m, '0');
     if m = '' then m := '0'; end if;
@@ -117,10 +118,12 @@ $$;
 
 -- ── 현황 목록 — 교회 어드민용. 사용자 번호는 내보내지 않는다 ───────────────────────────
 --   has_app    : users.type='교구' 이고 oc_key(users.name, gu, mok) 가 명단 열쇠와 같은 계정이 있나
+--   app_accounts: 그런 계정이 몇 개인가(맨 끝 칸 · 철자만 다른 「홍 길동」/「홍길동」 · 「099」/「99」 가 한 줄에 닿는 것을 알아채게)
 --   phone_check: 입력 번호가 없으면 '' · 교적(church_people)을 못 찾거나 찾은 교적에 번호가 없으면 'none'(화면 글 「교적에서 확인 못 함」 · 2026-12-11) · 교적 번호들(phone_digits — 띄어쓰기로 이은 숫자들)에 같은 번호가 있으면 'same' · 아니면 'diff'
 --   ⚠️ 사람 수만큼 oc_key 를 다시 부르지 않게 열쇠 모음(ukeys · cp)을 먼저 만들어 합친다.
+drop function if exists public.oc_roster_list();
 create or replace function public.oc_roster_list()
-returns table(id bigint, name text, gu text, mok text, via text, phone text, submitted_at timestamptz, has_app boolean, phone_check text)
+returns table(id bigint, name text, gu text, mok text, via text, phone text, submitted_at timestamptz, has_app boolean, phone_check text, app_accounts int)
 language plpgsql security definer
 set search_path = public
 as $$
@@ -128,14 +131,14 @@ as $$
 begin
   return query
   with ukeys as (
-    select distinct public.oc_key(u.name, u.gu, u.mok) as k from public.users u where u.type = '교구'
+    select public.oc_key(u.name, u.gu, u.mok) as k, count(*)::int as n from public.users u where u.type = '교구' group by 1
   ),
   cp as (
     select public.oc_key(p.name, split_part(p.mok3, '-', 1), split_part(p.mok3, '-', 2)) as k, p.phone_digits as digits
     from public.church_people p
   )
   select r.id, r.name, r.gu, r.mok, c.via, coalesce(c.phone, ''), c.submitted_at,
-    exists (select 1 from ukeys where ukeys.k = r.key),
+    coalesce((select ukeys.n from ukeys where ukeys.k = r.key), 0) > 0,
     case
       when coalesce(c.phone, '') = '' then ''
       when not exists (select 1 from cp where cp.k = r.key and coalesce(cp.digits, '') <> '') then 'none'
@@ -145,7 +148,8 @@ begin
           and regexp_replace(c.phone, '[^0-9]', '', 'g') = any (string_to_array(cp.digits, ' '))
       ) then 'same'
       else 'diff'
-    end
+    end,
+    coalesce((select ukeys.n from ukeys where ukeys.k = r.key), 0)
   from public.offering_consent_roster r
   left join public.offering_consent_records c on c.roster_id = r.id
   order by r.id;
@@ -166,7 +170,7 @@ grant execute on function public.oc_roster_find_many(jsonb) to service_role;
 
 commit;
 
--- ── 확인 질의(맨 끝 select 하나만 보인다) — 기대: all_ok = true · n = 16 ─────────────────
+-- ── 확인 질의(맨 끝 select 하나만 보인다) — 기대: all_ok = true · n = 18 ─────────────────
 select bool_and(ok) as all_ok, count(*) as n from (
   select public.oc_key('홍 길동', '믿음교구', '099목장') = '홍길동|믿음|99' as ok          -- 설계서 사례(꾸민 값)
   union all select public.oc_key('홍길동', '믿음', '99') = '홍길동|믿음|99'
@@ -176,6 +180,8 @@ select bool_and(ok) as all_ok, count(*) as n from (
   union all select public.oc_key('가', '믿음', '000') = '가|믿음|0'
   union all select public.oc_key('가', '믿음', '새가족목장') = '가|믿음|새가족'               -- 숫자가 아닌 목장은 0 을 안 뗀다
   union all select public.oc_key('가', E'믿음\u00a0교구', '9 9목장') = '가|믿음|99'           -- NBSP · 가운데 공백
+  union all select public.oc_key('가', '소망', '남성1') = '가|소망|남성'                       -- 남성 목장
+  union all select public.oc_key('가', '소망교구', '남성2목장') = '가|소망|남성'
   union all select relrowsecurity from pg_class where oid = 'public.offering_consent_roster'::regclass
   union all select relrowsecurity from pg_class where oid = 'public.offering_consent_records'::regclass
   union all select not has_table_privilege('anon', 'public.offering_consent_roster', 'select')
