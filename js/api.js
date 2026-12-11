@@ -213,6 +213,12 @@ const api = {
   eduApply: (id, user_id) => supaCall("eduApply", { id, user_id }),
   eduCancel: (enrollment_id, user_id) => supaCall("eduCancel", { enrollment_id, user_id }),
   eduMine: (user_id) => supaCall("eduMine", { user_id }),
+  // 📝 헌금내역조회동의서(2026-12-11 · 화면 js/offering-consent.js) — 문은 서버가 판정한다(받는 기간 + 교구 계정 + 명단). supaCall 은 응답에 error 가 있으면 Error(코드)로 던진다(코드 = e.message → ocErrMsg).
+  //   ocVisible 만 확인 번호를 안 본다(첫 화면 단추용) · ocStatus · ocSubmit 은 교회 생활 확인 번호(device — supaCall 이 싣는다)를 서버가 본다. 서버는 user_id 를 응답에 싣지 않는다.
+  //   취소 액션은 없다(친구 2026-12-11) — 이미 앱으로 낸 분의 ocSubmit 은 서버가 덮어쓰지 않고 그 기록을 돌려준다. 거두기·번호 고치기는 선거관리위원회(교회 어드민 「빼기」).
+  ocVisible: (user_id) => supaCall("ocVisible", { user_id }),
+  ocStatus: (user_id) => supaCall("ocStatus", { user_id }),
+  ocSubmit: (user_id, phone, formVer) => supaCall("ocSubmit", { user_id, phone, agree: true, formVer }),
   ministryView2027: (user_id) => supaCall("ministryView2027", { user_id }),   // 📋 2027년 사역신청 현황(2026-11-30 · 읽기 전용 · 문 ministryView2027)
   // ✍️ 릴레이 성경쓰기(2026-12-02 · 문 relayOpen · 화면 js/relay.js) — supaCall 은 응답에 error 가 있으면 Error(코드)로 throw 한다(코드 = e.message → rlErrMsg)
   relayHome: (user_id) => supaCall("relayHome", { user_id }),

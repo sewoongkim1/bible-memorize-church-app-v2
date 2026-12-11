@@ -198,6 +198,7 @@ var LAZY_JS = {
   prayShare: { src: "js/pray-share.js", fn: "openPrayShare" },   // 📤 기도문 보내기(2026-11-04 · 기도문 화면의 단추를 누를 때 — js/prayer.js 안에서 부른다)
   scAgent: { src: "js/sc-agent.js", fn: "scAgentAsk" },     // 💬 내게 주시는 말씀 에이전트(2026-11-20 · 문 scAgentVisible 은 이 파일에 · 질문을 누를 때 받는다 — 미리 받지 않는다)
   ministryView: { src: "js/ministry-view.js", fn: "renderMinistryView" },   // 📋 2027년 사역신청 현황(2026-11-30 · 문 ministryViewVisible 은 app.js · 단추를 누를 때 받는다 — 문이 닫혔으면 받지 않는다)
+  offeringConsent: { src: "js/offering-consent.js", fn: "openOfferingConsent" },   // 📝 헌금내역조회동의서(2026-12-11 · 문 ocVisibleCached 는 app.js · 명단에 든 소수만 보는 단추라 미리 받지 않고 확인 번호 문을 묻는 동안 받는다)
   relay: { src: "js/relay.js", fn: "renderRelayHome" },   // ✍️ 릴레이 성경쓰기(2026-12-02 · 문 relayVisible 은 app.js · 첫 화면 단추가 보이면 한가할 때 · 누를 때 · 초대 링크로 들어왔을 때 받는다)
 };
 var _lazyJsP = {};
@@ -753,6 +754,29 @@ function relayVisible() {
   const v = relayCached();
   return v === "on" || (v === "test" && ministryTesterCached());
 }
+// 📝 헌금내역조회동의서(2026-12-11 · 설계 docs/superpowers/specs/2026-12-11-offering-consent-design.md §3-1) — 문은 **서버**가 판정한다
+//   (받는 기간 app_config offeringConsent + 교구 계정 + 명단의 한 줄과 이름·교구·목장이 같음). 첫 화면은 동기 렌더라 사람마다 캐시(oc-show-<user_id> = "1"/"0")를 본다.
+//   ⚠️ "1" 만 참이다(스킬 gated-feature ②). 모르면(캐시 없음 · 서버에 못 물음) 숨긴다 — 못 물었을 때 캐시를 바꾸지 않는다(통신이 끊긴 것을 「명단에서 빠짐」으로 읽지 않게).
+//   막는 것은 서버다(oc* 액션이 같은 판정을 하고 not-listed · closed). 여기는 단추를 숨길 뿐. 화면 코드는 js/offering-consent.js(지연 · LAZY_JS.offeringConsent).
+//   ⚠️ 맨 위 이름은 oc · OC_ 로 시작한다 — js/offering-consent.js 와 겹치면 그 파일을 받는 순간 SyntaxError(tests/lazy-load.test.cjs 이름 겹침).
+const OC_SHOW_KEY = "oc-show-";
+function ocVisibleCached() {
+  const u = loadUser();
+  if (!u || !u.user_id) return false;
+  try { return localStorage.getItem(OC_SHOW_KEY + u.user_id) === "1"; } catch (e) { return false; }
+}
+function refreshOcVisible() {
+  const u = loadUser();
+  if (!u || !u.user_id || !window.api || !api.ocVisible) return;
+  const before = ocVisibleCached();
+  api.ocVisible(u.user_id).then((d) => {
+    if (!d || d.ok !== true) return;   // 모름 — 캐시를 그대로 둔다
+    const now = d.show === true;
+    try { localStorage.setItem(OC_SHOW_KEY + u.user_id, now ? "1" : "0"); } catch (e) {}
+    // 값이 바뀌었고 첫 화면에 있으면 그 자리에서 다시 그린다(refreshMinistryTester 와 같은 까닭 — 명단에 든 날 앱을 두 번 켜야 보이면 안 된다)
+    if (before !== now && document.querySelector(".todo-go")) renderSummary();
+  }).catch(() => {});   // 못 받으면 캐시를 그대로 둔다
+}
 // 초대 링크(gocheok.onlybible.kr/?relay=코드) — routeAfterLoad 맨 앞(readPushMark 바로 뒤)에서 코드를 다듬어 sessionStorage 에 담고 주소에서 그 칸만 지운다.
 //   ⚠️ 아래로 내리지 말 것 — routeAfterLoad 의 갈래(?passages= · ?psalm= · ?song= · ?v= · ?w= · ?preview= · ?firstLogin=)는 주소의 ? 뒤를 통째로 지운다.
 //   카톡 안 브라우저 넘김(promptOpenExternal)은 loadVerses 보다 먼저 돌고 질의를 그대로 넘긴다(hostPath · openExternal ?url=) — 넘어간 쪽에서 다시 읽는다.
@@ -1068,7 +1092,7 @@ const HA_ICON = {
 const HA_GROUPS = [
   { title: "말씀 묵상", ids: ["open-sermon-chat", "open-meditation"] },
   { title: "내 기록", ids: ["open-event-list", "open-album", "open-ranking"] },
-  { title: "교회 생활", ids: ["open-ministry-history", "open-edu", "open-duty"] },   // 🤝 사역신청은 2026-11-29 「새 소식」 맨 위로(HA_NEWS · 친구)
+  { title: "교회 생활", ids: ["open-ministry-history", "open-edu", "open-duty", "open-offering-consent"] },   // 📝 헌금내역조회동의서는 끝에(2026-12-11 · 문 ocVisibleCached — 명단에 든 분만 · 아니면 줄째 없다) · 🤝 사역신청은 2026-11-29 「새 소식」 맨 위로(HA_NEWS · 친구)
   { title: "함께", ids: ["open-prayer", "open-pilsa", "open-relay"] },   // 💬 게시판은 2026-12-05 「새 소식」 사역신청 현황 아래로(HA_NEWS · 친구) · 💌 축복기도 말씀카드는 2026-11-10 「새 소식」 맨 위로 옮겼다(HA_NEWS · 친구) · ✍️ 릴레이 성경쓰기는 끝에(2026-12-02 · 문 relayVisible — 닫혀 있으면 줄째 없다)
   // 📚 암송 과정 — 「함께」 바로 아래(친구 2026-10-29 · 10-13 에는 「함께」 위였다) · 외우는 것 넷을 이 차례로(쉴만한 물가·내 안에 거하는 말씀·퀴즈는 「함께」에서 옮김).
   //   단추마다 문이 따로라(psalmVisible · passagesVisible · naviVisible) 닫힌 단추는 줄째 빠진다 · 설명서의 자리 말(MANUAL)도 이 묶음을 가리킨다.
@@ -1089,6 +1113,7 @@ const HA_ROW_ICON = {
   "open-ministry": "users", "open-ministry-view": "list", "open-ministry-history": "folder", "open-edu": "cap", "open-duty": "calendar",
   "open-board": "heart", "open-prayer": "house", "open-cards": "mail", "open-psalm": "drop", "open-passages": "scroll", "open-pilsa": "pen", "open-quiz": "target",
   "open-relay": "keyboard",   // ✍️ 릴레이 성경쓰기(2026-12-02) — 자판(따라 치기) · HA_ICON.keyboard 는 도구 칸 「카드 입력」과 같은 그림
+  "open-offering-consent": "pen",   // 📝 헌금내역조회동의서(2026-12-11) — 쓰는 펜(필사 단추와 같은 그림 · 새 경로 없음)
   "open-praise": "music", "open-sermon-archive": "tv", "open-youtube": "play",
 };
 const HA_TOOL_ICON = { "toggle-ref-first": "bookmark", "toggle-card-input": "keyboard", "open-help-summary": "help", "open-alarm": "bell", "open-settings": "gear" };
@@ -1891,6 +1916,7 @@ async function enterAfterLogin(opts) {
   renderSummary(); // 로컬 진행 기록으로 곧바로 표시
   const uidBeforeSync = (loadUser() || {}).user_id || "";  // 아래 refreshMinistryTester 재호출 게이트에 쓴다
   refreshMinistryTester(); // 사역신청 시험 참여자(명단에 들면 첫 화면에 🤝 · 2026-09-30)
+  refreshOcVisible();      // 📝 헌금내역조회동의서 문(명단에 들면 「교회 생활」에 단추 · 2026-12-11) — 서버가 판정, 값이 바뀌면 첫 화면을 다시 그린다
   loadHeartMessages(); // 축하 메시지(관리자 설정) 백그라운드 로드
   loadDailyMilestoneMessages(); // 10·20·30회 달성 응원 문구 백그라운드 로드
   maybeShowOldPlayAppNotice(); // 옛 테스트 앱(…memorize)으로 오신 분께 새 앱으로 옮기시라고(2026-10-09 · 그 실행에 한 번)
@@ -1909,7 +1935,7 @@ async function enterAfterLogin(opts) {
   //   user_id 를 새로 채웠거나 바꿨을 때만 한 번 더 불러 시험 참여자가 앱을 두 번 켜지
   //   않게 한다(재검토 2026-10-03) — 이미 로그인돼 있던 보통 재방문은 user_id 가 그대로라
   //   다시 안 불러 조회를 아낀다.
-  if (uidBeforeSync !== ((loadUser() || {}).user_id || "")) refreshMinistryTester();
+  if (uidBeforeSync !== ((loadUser() || {}).user_id || "")) { refreshMinistryTester(); refreshOcVisible(); }
   // 이 기기의 웹 푸시 구독을 지금 계정으로 맞춘다(「로그인 정보변경」 뒤 — js/push.js syncPushOwner · 구독이 없으면 아무것도 안 한다 · 기다리지 않는다)
   if (typeof syncPushOwner === "function") syncPushOwner();
   if (document.getElementById("go-list")) renderSummary();
@@ -2151,13 +2177,14 @@ function clearPersonalData() {
   //   앞사람 user_id 가 남는다(공용 기기) ② 남겨 두면 시험 참여자가 로그아웃 → 다시 실행 → 로그인했을 때
   //   refreshMinistryTester 가 「전에도 참」이라 값이 안 바뀐 것으로 보고 refreshEventOpen 을 안 불러,
   //   다음 실행까지 시험 회차 단추가 없다. 지우면 그 자리가 false → true 로 바뀌어 다시 부른다.
+  //   📝 헌금내역조회동의서 문 캐시(oc-show-<user_id> · OC_SHOW_KEY)도 같은 까닭으로 지운다(2026-12-11 — 키에 앞사람 user_id 가 남는다).
   // ⚠️ 다른 사람별 키(memorize-passage:: · memorize-daily-milestone:: · memorize-dailymsg::)는 여기서 안 건드린다 —
   //   다른 기능의 기록이라 그 기능을 맡은 쪽이 정할 일이다(2026-10-03 검토 「나중」).
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
       if (k && (k.indexOf("event-stamp::") === 0 || k.indexOf("guardian-") === 0 || k.indexOf("board-rules::") === 0 ||
-                k.indexOf(MIN_TESTER_KEY) === 0)) {
+                k.indexOf(MIN_TESTER_KEY) === 0 || k.indexOf(OC_SHOW_KEY) === 0)) {
         localStorage.removeItem(k);
       }
     }
@@ -3956,7 +3983,7 @@ function renderSummary() {
     ${/* 2026-10-05 친구 요청 — 묶음 이름 「사역현황」 → 「교회」, 🎓 교육 신청을 사역 이력 확인 아래로(「함께」에서 옮김).
           문은 단추마다 따로다(사역 둘 = ministryVisible · 교육 = eduVisible) — 제목은 하나라도 보이면 뜬다.
           2026-10-07 친구 요청 — 「교회」 → 「교회 생활」 · 「봉사 당번」 → 「봉사 당번 신청」(당번 화면 제목도 같은 이름). */""}
-    ${ministryVisible() || eduVisible() || dutyVisible() ? `<div class="grp-title">교회 생활</div>` : ""}
+    ${ministryVisible() || eduVisible() || dutyVisible() || ocVisibleCached() ? `<div class="grp-title">교회 생활</div>` : ""}
     ${ministryVisible() ? `<button class="summary-help" id="open-ministry">🤝 ${ministryYear()}년 사역신청${newBadge("ministry")}</button>
     <button class="summary-help" id="open-ministry-history">🗂️ 25~26년 사역확인</button>` : ""}
     ${ministryViewVisible() ? `<button class="summary-help" id="open-ministry-view">🤝 2027년 사역신청 현황</button>` : ""}
@@ -3965,6 +3992,8 @@ function renderSummary() {
     ${eduVisible() ? `<button class="summary-help" id="open-edu">🎓 교육·강좌 신청${newBadge("edu")}</button>` : ""}
     ${/* 🙋 봉사 당번(2026-10-06) — 문은 dutyVisible(dutyOpen 또는 시험 참여자). FEAT_SINCE.duty 는 개시일에 적는다(없으면 NEW 가 안 뜬다) */""}
     ${dutyVisible() ? `<button class="summary-help" id="open-duty">🙋 봉사 당번 신청${newBadge("duty")}</button>` : ""}
+    ${/* 📝 헌금내역조회동의서(2026-12-11) — 문은 ocVisibleCached(서버가 명단·기간으로 판정 · 캐시 "1" 만 참). 지금 첫 화면(A안)은 HA_GROUPS 「교회 생활」 끝이 옮겨 담는다 */""}
+    ${ocVisibleCached() ? '<button class="summary-help" id="open-offering-consent">📝 헌금내역조회동의서</button>' : ""}
     ${/* 📚 암송 과정(2026-10-13 · docs/notes/navigators.md) — 「함께」 바로 위(친구 2026-10-13). 이 옛 첫 화면(롤백용 · HOME_LAYOUT="old")에는
           네비게이토 한 줄만 둔다 — 쉴만한 물가·내 안에 거하는 말씀·퀴즈는 옛 자리 그대로(옛 화면을 바꾸지 않는다).
           지금 첫 화면(A안)은 HA_GROUPS 의 「암송 과정」이 넷을 옮겨 담는다(제목은 그쪽 것이 보인다 · 설명서 쉴만한 물가 줄도 HOME_LAYOUT 으로 갈라 쓴다).
@@ -4118,6 +4147,13 @@ function renderSummary() {
       }));
     });
     if (b) lazyJsSoon("duty"); }   // 단추가 보이면 미리 받아 둔다(한가할 때)
+  { const b = document.getElementById("open-offering-consent"); if (b) b.addEventListener("click", () => {   // 📝 헌금내역조회동의서(2026-12-11) — 교회 생활 확인 번호 문 · 미리 받지 않는다(명단에 든 소수만 보는 단추)
+      loadLazyJs("offeringConsent").catch(() => {});   // 아직 못 받았으면 확인 번호 문을 묻는 동안 함께 받는다
+      lifeEnter(() => withLazyJs("offeringConsent", () => {   // 확인 번호 문 → 화면 코드(지연)
+        if (typeof openOfferingConsent === "function") openOfferingConsent();
+        else appAlert("헌금내역조회동의서 화면을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.");
+      }));
+    }); }
   { const b = document.getElementById("open-psalm"); if (b) b.addEventListener("click", () => { markFeatSeen("psalm"); renderPsalmHome(); }); }
   // 📚 네비게이토 — 연 자리에서 한 번 센다(묶음 목록으로 되돌아올 때마다 세지 않게 · album 과 같다). 서버 FEATURES 에 navi 를 더하는 날부터 쌓인다.
   //   미리 받지 않는다(열면 모두에게 보이는 단추 — 미리 받으면 첫 화면 바이트가 안 준다 · 기도문·사역과 같다).

@@ -186,6 +186,8 @@ PURE_TESTS += ["tests/oc-api.test.cjs"]
 
 # ✍️ 릴레이 성경쓰기(2026-12-02 · 문 relayOpen 닫힌 채) — 화면 쪽: app.js 배선(문 · 단추 · 「함께」 · 초대 링크 ?relay=) · js/api.js 메서드 열 · js/relay.js 순수 함수(따라 치기 표시 · 서버 relayNorm 과 같은 결과)
 PURE_TESTS += ["tests/relay-front.test.cjs"]
+# 📝 헌금내역조회동의서(2026-12-11) — 문(캐시 "1" 만 참 · 못 물으면 그대로) · 첫 화면 배선 · 순수 함수 · 「동의 확인」 화면 · OC_FORM_VER 가 서버 상수와 글자까지 같은가(docs/superpowers/specs/2026-12-11-offering-consent-design.md)
+PURE_TESTS += ["tests/offering-consent-front.test.cjs"]
 
 # 🤝 사역신청 알림(2026-12-04) — 알림 글 순수 함수 · 받는 분 명단 키가 옛 ministryAdmins 가 아닌가 · 아이폰 앱 길(eduPushDevices) · 응답 뒤에 보내는가
 PURE_TESTS += ["tests/ministry-apply-notify.test.cjs"]
