@@ -15,6 +15,7 @@ import { clientError } from "./client-errors.ts";   // 화면 오류 모으기(2
 import { sermonAgentStream } from "./sermon-agent.ts";   // 💬 내게 주시는 말씀 에이전트(2026-11-20 · 문 scAgent · NDJSON 흐름 · docs/superpowers/specs/2026-11-20-sermon-agent-design.md)
 import { VIEW_STATUSES, VIEW_YEAR, viewGate, viewRows, viewTeams } from "./ministry-view.ts";   // 📋 2027년 사역신청 현황(2026-11-30 · 문 ministryView2027 · docs/superpowers/plans/2026-11-30-ministry-2027-view.md)
 import { relayAction } from "./relay.ts";   // ✍️ 릴레이 성경쓰기(2026-12-02 · 문 relayOpen · 액션 열은 relay.ts RELAY_ACTION_NAMES · docs/superpowers/specs/2026-12-02-relay-bible-writing-design.md)
+import { ocAction } from "./offering-consent.ts";   // 📝 헌금내역조회동의서(2026-12-11 · 명단이 곧 문 · 기간 app_config offeringConsent · docs/superpowers/specs/2026-12-11-offering-consent-design.md)
 import { widgetVerseBadge, queueVerseEmojiFill } from "./verse-emoji.ts";   // 이번주 말씀 위젯 머리말 「🐑 3일째」(2026-10-13)
 
 const VAPID_PUBLIC = Deno.env.get("VAPID_PUBLIC");
@@ -685,6 +686,12 @@ Deno.serve(async (req) => {
       case "relayNext":
       case "relayManage":
         return json(await relayAction(body.action, body, RELAY_DEPS));
+      // ---- 📝 헌금내역조회동의서(2026-12-11 · 처리는 offering-consent.ts ocAction 한 곳 · 명단이 곧 문) ----
+      //   ⚠️ 한 줄에 case 하나 — tools/deploy-fn.py 는 줄 머리의 case 만 센다. 이 열은 OC_ACTION_NAMES 와 같게(tests/oc-api.test.cjs ④⑤).
+      case "ocVisible":
+      case "ocStatus":
+      case "ocSubmit":
+        return json(await ocAction(body.action, body, OC_DEPS));
 
       // ---- 사역신청 ----
       case "ministryCatalog":  return json(await ministryCatalog(body));
@@ -4636,6 +4643,8 @@ const AGENT_DEPS = {
 //   db 는 _shared.ts import · storeUid · needsGuardian · ministryIsTester 는 function 선언(끌어올려진다)이라 이 자리에서 담아도 된다.
 //   ⚠️ 여기에 const 로 만든 도우미를 더하려면 그 선언이 이 줄보다 위에 있어야 한다(아니면 모듈을 읽는 순간 ReferenceError).
 const RELAY_DEPS = { db, storeUid, needsGuardian, ministryIsTester };
+// 📝 헌금내역조회동의서(offering-consent.ts)에 넘기는 도우미 — lifeError · storeUid 는 function 선언(끌어올려진다) · db · kstDay 는 _shared.ts import.
+const OC_DEPS = { db, storeUid, lifeError, kstToday: () => kstDay(new Date().toISOString()) };
 
 // 하루 지난 주인 없는 사진 치우기 — 올릴 때마다 조금씩(열 장). 표가 없으면(SQL 전) 아무것도 안 한다.
 // ⚠️ **지우기 전에 글을 다시 찾아본다.** 어느 글이든 그 이름을 갖고 있으면 지우지 않고 kept 로 적는다 —

@@ -181,6 +181,8 @@ PURE_TESTS += ["tests/relay.test.cjs"]
 PURE_TESTS += ["tests/relay-sql.test.cjs"]
 # 📝 헌금내역조회동의서 SQL(2026-12-11) — 표 둘 RLS·revoke · user_id 칸 없음 · 함수 넷 revoke · oc_key 규칙 · 열쇠 트리거 · 현황 목록
 PURE_TESTS += ["tests/oc-sql.test.cjs"]
+# 📝 헌금내역조회동의서(2026-12-11) — 서버 순수 규칙(전화번호 맞춤 · 받는 기간 · 소속 글) · 처리 함수(가짜 db: 세 조건 · 오류 차례 · 다시 내도 덮어쓰지 않음 · 경쟁 · 종이) · index.ts 이음 · 응답에 user_id 없음
+PURE_TESTS += ["tests/oc-api.test.cjs"]
 
 # ✍️ 릴레이 성경쓰기(2026-12-02 · 문 relayOpen 닫힌 채) — 화면 쪽: app.js 배선(문 · 단추 · 「함께」 · 초대 링크 ?relay=) · js/api.js 메서드 열 · js/relay.js 순수 함수(따라 치기 표시 · 서버 relayNorm 과 같은 결과)
 PURE_TESTS += ["tests/relay-front.test.cjs"]
