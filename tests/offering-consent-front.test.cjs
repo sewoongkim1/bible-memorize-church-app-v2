@@ -217,9 +217,12 @@ test('④ 동의서 글 — 종이 양식 그대로 · 안내 세 줄 글자 그
   const c = ocCtx();
   const html = c.ocFormHtml({ name: '홍<b>길동', so: '믿음교구 99목장' }, '2026년 12월 11일');
   assert.ok(txt(html).includes('대한예수교 장로회 고척교회 선거관리위원회 귀중'), '귀중 — 두 줄로 그려도 글은 한 문장');
+  for (const s of ['1. 목적 : 항존직 선거관리위원회가 조회', '2. 범위 : 2024~2026년 헌금내역']) assert.ok(txt(html).includes(s), '빠진 글: ' + s);
+  assert.ok(html.includes('1. <b>목적</b> : ') && html.includes('2. <b>범위</b> : '), '「목적」「범위」는 진한 글씨(친구 2026-12-11)');
+  assert.ok(CSS.includes('.oc-items b') && CSS.includes('.dark .oc-items b'), '진한 색 · 어두운 모드 짝');
   for (const s of ['개인정보(헌금내역)조회 동의서',
     '본인은 교회에 있는 아래의 사용목적에 맞게 헌금내역(24~26년)을 조회하는데 대하여 동의합니다.',
-    '— 아 래 —', '1. 목적 : 항존직 선거관리위원회가 조회', '2. 범위 : 2024~2026년 헌금내역',
+    '— 아 래 —',
     '2026년 12월 11일', '전화번호', '위 내용을 읽고 동의합니다'])
     assert.ok(html.includes(s), '빠진 글: ' + s);
   assert.ok(txt(html).includes('동의자 성명 : 홍&lt;b&gt;길동'), '성명 줄 · 이름은 이스케이프해서 그린다');

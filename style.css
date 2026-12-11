@@ -8924,6 +8924,7 @@ html[data-fs="xl"] .rl-code { font-size: 2.2rem; }
 .oc-row { margin: 1px 0; overflow-wrap: anywhere; }
 .oc-k { color: var(--gray); font-weight: 700; }
 .oc-v { color: var(--navy); font-weight: 800; }
+.oc-items b { color: var(--navy); font-weight: 800; }
 .oc-vv { display: inline-block; vertical-align: top; }
 .oc-vv b { display: block; }
 .oc-phone-row { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
@@ -8942,6 +8943,7 @@ html[data-fs="xl"] .rl-code { font-size: 2.2rem; }
 .dark .oc-paper { background: #151d2b; border-color: #33507d; color: #e4e9f2; }
 .dark .oc-doc-title, .dark .oc-v, .dark .oc-paper .oc-done-main { color: #8fb3e6; }
 .dark .oc-rows { background: #1b2740; }
+.dark .oc-items b { color: #8fb3e6; }
 .dark .oc-k, .dark .oc-lab, .dark .oc-hint, .dark .oc-notes { color: #b9c2d0; }
 .dark .oc-phone { background: #0f1623; border-color: #33507d; color: #e4e9f2; }
 .dark .oc-phone:focus { border-color: #8fb3e6; }

@@ -97,7 +97,7 @@ function ocRowAt(k, iso) {
 //   귀중은 「동의합니다」 체크 바로 아래(종이의 맨 위가 아니라 맺는 자리 — 친구 2026-12-11) · 「동의 확인」에서도 기록 줄 바로 아래
 var OC_HEAD = '<div class="oc-doc-title">개인정보(헌금내역)조회 동의서</div>';
 var OC_TO = '<p class="oc-to"><span>대한예수교 장로회 고척교회</span> <span>선거관리위원회 귀중</span></p>';   // 두 줄(친구 2026-12-11) — 사이 띄어쓰기는 글로 읽을 때 한 문장이 되게
-var OC_ITEMS = '<p class="oc-items">1. 목적 : 항존직 선거관리위원회가 조회<br>2. 범위 : 2024~2026년 헌금내역</p>';
+var OC_ITEMS = '<p class="oc-items">1. <b>목적</b> : 항존직 선거관리위원회가 조회<br>2. <b>범위</b> : 2024~2026년 헌금내역</p>';   // 「목적」「범위」는 진한 글씨(친구 2026-12-11) — 글자는 그대로라 판은 안 올린다
 // 동의서 본문 + 입력칸 — 종이 양식 그대로(맨 끝 안내만 OC_NOTES 세 줄). who = { name, so } (서버가 계정에서 준 값)
 function ocFormHtml(who, dateText) {
   var w = who || {};
