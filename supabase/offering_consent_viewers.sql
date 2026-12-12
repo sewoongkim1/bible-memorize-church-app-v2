@@ -72,7 +72,7 @@ $$;
 --   줄마다 name · gu · mok · via('app' | 'paper' | null = 아직) · day(KST 'YYYY-MM-DD' · 기록 없으면 null).
 --   전화번호 · by_key · 명단 id 는 싣지 않는다. 아직 안 낸 분도 줄로 준다(앱이 동의 여부로 거른다).
 --   pos(직분 · 2026-12-12 친구 「교인명부에서 저절로」): 교인명부(church_people)에서 열쇠가 같은 줄의 직분 — 열쇠는 oc_roster_list 의 교적 대조와 같은 법(mok3 「교구-목장」).
---     성도 · 집사 · 권사 · 안수집사 넷 중 하나일 때만 · 같은 열쇠의 교적 줄들이 직분이 갈리거나(동명이인) 못 찾으면 ''(화면은 빈칸).
+--     교인명부 글자 그대로(장로 · 목사 … 도 — 친구 「2」 · 앱의 고르기 칩만 성도 · 집사 · 권사 · 안수집사 넷) · 같은 열쇠의 교적 줄들이 직분이 갈리거나(동명이인) 못 찾으면 ''(화면은 빈칸).
 create or replace function public.oc_view_list() returns jsonb
 language sql stable security definer
 set search_path = public
@@ -87,7 +87,7 @@ as $$
            'name', r.name, 'gu', r.gu, 'mok', r.mok, 'via', c.via,
            'day', case when c.submitted_at is null then null
                        else to_char(c.submitted_at at time zone 'Asia/Seoul', 'YYYY-MM-DD') end,
-           'pos', case when pk.lo = pk.hi and pk.lo in ('성도', '집사', '권사', '안수집사') then pk.lo else '' end)
+           'pos', case when pk.lo = pk.hi then coalesce(pk.lo, '') else '' end)
            order by r.id), '[]'::jsonb)
   from public.offering_consent_roster r
   left join public.offering_consent_records c on c.roster_id = r.id

@@ -6,7 +6,7 @@
 # 하는 일(개발): offeringConsent 기간을 오늘 둘레로 · lifePin 을 "off" 로 넣고(둘 다 끝나면 원래 값을 다시 넣는다 — 없던 줄은 지운다) 시험 계정 · 명단 줄을 만들어
 #   ocVisible → ocStatus → 제출 거절(old-form · need-agree · bad-phone) → ocSubmit → 다시 내도 덮어쓰지 않음(at · phone 그대로 · 한 줄) →
 #   종이 줄(paper-done · 종이 줄 그대로) → 확인 번호(lifePin on: 확인 안 된 기기는 pin-needed · 번호를 정한 기기는 통과 — 개발에 LIFE_PIN_SECRET 이 없으면 건너뜀) →
-#   기간 밖(ocVisible false · closed) → 📋 현황 보기(볼 분 아님 not-viewer → 볼 분 줄 → view · ocViewList(앱 · 오늘 · 번호 없음 · 직분은 교인명부 시험 줄로 — 없음/넷 중 하나/갈림/넷 밖) · 기간 밖에도 · 확인 번호 · 빼면 다시 not-viewer) →
+#   기간 밖(ocVisible false · closed) → 📋 현황 보기(볼 분 아님 not-viewer → 볼 분 줄 → view · ocViewList(앱 · 오늘 · 번호 없음 · 직분은 교인명부 시험 줄로 — 없음/안수집사/갈림/장로) · 기간 밖에도 · 확인 번호 · 빼면 다시 not-viewer) →
 #   명단에서 빼면(not-listed · 기록 cascade) → 응답 어디에도 user_id · 계정 번호 없음 → 시험 줄 정리.
 # 「제출 취소」(ocCancel)는 없다(친구 2026-12-11) — 시험할 것도 없다.
 # ⚠️ 본문에 한글을 쓰지 않는다(curl 이 깨뜨린다) · 키·비밀번호는 찍지 않는다.
@@ -189,7 +189,7 @@ chk "교인명부 직분(mok3 · 앞 0 달라도)" "$(rcall "$VL" | py "next((x[
 sx "insert into church_people(person_id,name,position,mok3) values($PID2,'$NAME',U&'\C9D1\C0AC','OCG-18')"
 chk "같은 열쇠에 직분이 갈리면 빈칸" "$(rcall "$VL" | py "repr(next((x['pos'] for x in d['rows'] if x['name']=='$NAME'),None))")" "''"
 sx "update church_people set position=U&'\C7A5\B85C' where person_id in ($PID1,$PID2) and name='$NAME'"
-chk "넷 밖의 직분은 빈칸" "$(rcall "$VL" | py "repr(next((x['pos'] for x in d['rows'] if x['name']=='$NAME'),None))")" "''"
+chk "장로도 그대로" "$(rcall "$VL" | py "next((x['pos'] for x in d['rows'] if x['name']=='$NAME'),'')")" "장로"
 sx "delete from church_people where person_id in ($PID1,$PID2) and name='$NAME'"
 chk "번호 없음" "$(echo "$r" | grep -c '010-1234')" "0"
 setperiod "$(today -10)" "$(today -5)"

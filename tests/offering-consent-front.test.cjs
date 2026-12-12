@@ -501,7 +501,7 @@ test('⑤-7 들어오는 길 — 목록을 받아 그린다 · 볼 분이 아니
   assert.ok(txt(r.wrap.innerHTML).includes('지금 불러올 수 없어요'), '목록은 「보낼」 수 없다가 아니라 「불러올」 수 없다');
 });
 
-test('⑤-9 직분(2026-12-12 친구 「성도, 집사, 권사, 안수집사」 · 교인명부에서 저절로) — 조회조건 칩 줄 · 이름 아래 작게 · 넷 밖은 빈칸', async () => {
+test('⑤-9 직분(2026-12-12 친구 「성도, 집사, 권사, 안수집사」 · 교인명부에서 저절로 · 「2」 목록에는 그대로) — 조회조건 칩 줄은 넷 · 이름 아래 작게 교인명부 직분 그대로', async () => {
   const c = ocCtx();
   const PR = [
     { name: '홍길동', gu: '화평', mok: '20', state: 'app', day: '2026-12-11', pos: '안수집사' },
@@ -509,6 +509,7 @@ test('⑤-9 직분(2026-12-12 친구 「성도, 집사, 권사, 안수집사」 
     { name: '나다라', gu: '믿음', mok: '7', state: 'none', day: '', pos: '집사' },
     { name: '다라마', gu: '소망', mok: '1', state: 'none', day: '', pos: '' },
     { name: '라마바', gu: '소망', mok: '2', state: 'app', day: '2026-12-11' },
+    { name: '마바사', gu: '은혜', mok: '7', state: 'app', day: '2026-12-11', pos: '장로' },
   ];
   assert.deepEqual(J(c.OC_VIEW_POS), ['성도', '집사', '권사', '안수집사']);
   assert.deepEqual(J(c.ocViewPosCounts(PR)), { '성도': 0, '집사': 2, '권사': 0, '안수집사': 1 });
@@ -516,7 +517,8 @@ test('⑤-9 직분(2026-12-12 친구 「성도, 집사, 권사, 안수집사」 
   assert.deepEqual(names({ pos: '집사' }), ['가나다', '나다라']);
   assert.deepEqual(names({ pos: '안수집사' }), ['홍길동'], '집사와 안수집사는 다르다');
   assert.deepEqual(names({ pos: '권사' }), []);
-  assert.equal(names({ pos: 'all' }).length, 5); assert.equal(names({}).length, 5, '기본 = 직분 전체');
+  assert.equal(names({ pos: 'all' }).length, 6); assert.equal(names({}).length, 6, '기본 = 직분 전체');
+  assert.deepEqual(names({ pos: '장로' }), names({}), '넷 밖의 값으로는 거르지 않는다(칩은 넷뿐)');
   assert.deepEqual(names({ pos: '집사', agree: 'none' }), ['나다라'], '동의 여부와 함께 건다');
   const h = c.ocViewHtml(PR, { agree: 'all', q: '', sort: 'name', pos: '집사' });
   const t = txt(h);
@@ -526,9 +528,14 @@ test('⑤-9 직분(2026-12-12 친구 「성도, 집사, 권사, 안수집사」 
   assert.ok(/class="oc-v-chip on"[^>]*data-pos="all"/.test(c.ocViewHtml(PR, {})), '기본 = 전체');
   const L = c.ocViewListHtml(J(c.ocViewPick(PR, {})));
   assert.ok(L.includes('<span class="oc-v-name">홍길동<small class="oc-v-pos">안수집사</small></span>'), '이름 아래 작게');
+  assert.ok(L.includes('<span class="oc-v-name">마바사<small class="oc-v-pos">장로</small></span>'), '장로도 그대로(친구 「2」)');
   assert.ok(L.includes('<span class="oc-v-name">다라마</span>') && L.includes('<span class="oc-v-name">라마바</span>'), '직분이 없으면 붙이지 않는다');
-  assert.ok(!c.ocViewListHtml([{ name: 'x', gu: 'g', mok: '1', state: 'app', day: '', pos: '<i>' }]).includes('oc-v-pos'), '넷 밖의 글자는 싣지 않는다');
-  assert.ok(txt(c.ocViewNote()).includes('직분은 교인명부에서 가져와요'), '어디서 온 직분인지 알린다');
+  const xe = c.ocViewListHtml([{ name: 'x', gu: 'g', mok: '1', state: 'app', day: '', pos: '<i>' }]);
+  assert.ok(xe.includes('&lt;i&gt;') && !xe.includes('<i>'), '직분 글자도 ocEsc');
+  assert.ok(!c.ocViewListHtml([{ name: 'x', gu: 'g', mok: '1', state: 'app', day: '', pos: 3 }]).includes('oc-v-pos'), '글자가 아니면 붙이지 않는다');
+  const nt = txt(c.ocViewNote());
+  assert.ok(nt.includes('직분은 교인명부에서 이름·교구·목장이 같은 분의 직분을 가져와요') && nt.includes('비워 둬요'), '어디서 온 직분인지 알린다');
+  assert.ok(!nt.includes('성도·집사·권사·안수집사가 아니면'), '넷 밖도 보이니 그 말은 뺀다');
   // 화면에서 직분 칩을 누르면 걸러진다(틀째 다시 · 고른 값 유지)
   const wrap = { innerHTML: '', on: {}, addEventListener(tp, f) { this.on[tp] = f; } }, els = {};
   const ctx = {

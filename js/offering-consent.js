@@ -234,9 +234,9 @@ function openOfferingConsent() {
 // ── 📋 현황 보기(2026-12-12) — 순수 함수 · 글 (여기부터) ──
 //   서버 줄 = { name, gu, mok, state: app|paper|none, day: 'YYYY-MM-DD' | '', pos: 직분 | '' } (supabase/functions/api/offering-consent.ts ocViewRow)
 var OC_VIEW_GU = ['믿음', '소망', '사랑', '섬김', '은혜', '화평', '기쁨'];   // 교구순 정렬 차례(앱 GU_LIST 와 같은 차례 · 새가족은 없다 — 친구 2026-12-12) · 그 밖의 이름은 맨 뒤
-var OC_VIEW_POS = ['성도', '집사', '권사', '안수집사'];   // 직분 고르기 차례(친구 2026-12-12) — 서버 OC_POS 와 같은 넷 · 교인명부에서 온다
+var OC_VIEW_POS = ['성도', '집사', '권사', '안수집사'];   // 직분 고르기 칩(친구 2026-12-12) — 목록에는 교인명부 직분을 그대로(장로 · 목사 …도 · 친구 「2」)
 var OC_VIEW_NOTE = '동의일 — 앱은 내신 날, 종이는 선거관리위원회가 받은 것으로 표시한 날이에요.';
-var OC_VIEW_POS_NOTE = '직분은 교인명부에서 가져와요 — 이름·교구·목장이 같은 분을 못 찾거나 성도·집사·권사·안수집사가 아니면 비워 둬요.';
+var OC_VIEW_POS_NOTE = '직분은 교인명부에서 이름·교구·목장이 같은 분의 직분을 가져와요 — 못 찾거나, 직분이 비어 있거나, 같은 이름·소속이 둘이라 직분이 갈리면 비워 둬요.';
 var OC_VIEW_ERR = { 'not-viewer': '현황을 볼 수 있는 분이 아니에요.' };
 var OC_VIEW_NET = '지금 불러올 수 없어요. 잠시 뒤 다시 해 주세요.';
 // 끝 글자(「교구」 · 「목장」)를 한 번 뗀다 — 「믿음교구」 → 「믿음」
@@ -251,8 +251,10 @@ function ocViewDay(ymd) {
   var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd == null ? '' : ymd));
   return m ? Number(m[2]) + '/' + Number(m[3]) : '';
 }
-// 넷 중 하나면 그 직분 · 아니면 빈 글
+// 고르기 칩 넷 중 하나면 그 직분 · 아니면 빈 글(거르기 · 셈에만 — 목록 글자는 ocViewPosText)
 function ocViewPos(pos) { return OC_VIEW_POS.indexOf(pos) >= 0 ? pos : ''; }
+// 목록에 붙일 직분 — 서버가 준 글자 그대로(앞뒤 빈칸 뗌) · 글자가 아니면 빈 글
+function ocViewPosText(pos) { return typeof pos === 'string' ? pos.trim() : ''; }
 function ocViewPosCounts(rows) {
   var c = {};
   OC_VIEW_POS.forEach(function (p) { c[p] = 0; });
@@ -303,8 +305,8 @@ function ocViewListHtml(rows) {
   var h = '<p class="oc-v-n">' + rows.length + '명</p>';
   rows.forEach(function (r) {
     var st = r.state === 'app' || r.state === 'paper' ? r.state : 'none';
-    var pos = ocViewPos(r.pos);
-    h += '<div class="oc-v-line"><span class="oc-v-name">' + ocEsc(r.name) + (pos ? '<small class="oc-v-pos">' + pos + '</small>' : '') + '</span><span class="oc-v-so">' + ocEsc(ocViewSo(r.gu, r.mok)) + '</span>' +
+    var pos = ocViewPosText(r.pos);
+    h += '<div class="oc-v-line"><span class="oc-v-name">' + ocEsc(r.name) + (pos ? '<small class="oc-v-pos">' + ocEsc(pos) + '</small>' : '') + '</span><span class="oc-v-so">' + ocEsc(ocViewSo(r.gu, r.mok)) + '</span>' +
       '<span class="oc-v-day">' + ocEsc(ocViewDay(r.day)) + '</span><span class="oc-v-p oc-v-' + st + '">' + ocViewPlace(st) + '</span></div>';
   });
   return h;

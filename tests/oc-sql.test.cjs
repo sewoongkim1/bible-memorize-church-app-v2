@@ -194,7 +194,7 @@ test('⑨-3 oc_view_list — 한 덩이 jsonb · 이름 · 교구 · 목장 · v
   assert.match(t, /left join public\.offering_consent_records c on c\.roster_id = r\.id/, '아직 안 낸 분도 줄로(동의 여부로 거른다)');
 });
 
-test('⑨-5 oc_view_list 직분(2026-12-12 친구 「교인명부에서 저절로」) — church_people · 열쇠는 oc_roster_list 와 같은 법(mok3) · 넷만 · 한 열쇠에 갈리면 빈칸', () => {
+test('⑨-5 oc_view_list 직분(2026-12-12 친구 「교인명부에서 저절로」 → 「목록에는 교인명부 직분 그대로」) — church_people · 열쇠는 oc_roster_list 와 같은 법(mok3) · 한 열쇠에 갈리면 빈칸', () => {
   const t = vFn('oc_view_list');
   assert.ok(t.includes("'pos'"), 'pos 칸');
   assert.match(t, /from public\.church_people p/);
@@ -203,7 +203,8 @@ test('⑨-5 oc_view_list 직분(2026-12-12 친구 「교인명부에서 저절�
   assert.match(ROSTER, /public\.oc_key\(p\.name, split_part\(p\.mok3, '-', 1\), split_part\(p\.mok3, '-', 2\)\)/, '두 곳이 같은 법이어야 한다');
   assert.match(t, /min\(btrim\(p\.position\)\) as lo/);
   assert.match(t, /max\(btrim\(p\.position\)\) as hi/);
-  assert.match(t, /when pk\.lo = pk\.hi and pk\.lo in \('성도', '집사', '권사', '안수집사'\) then pk\.lo else '' end/, '한 가지이고 넷 중 하나일 때만');
+  assert.match(t, /when pk\.lo = pk\.hi then coalesce\(pk\.lo, ''\) else '' end/, '한 가지일 때만 그대로(장로 · 목사 …도) · 갈리면 빈칸');
+  assert.ok(!t.includes("'안수집사'"), '넷으로 거르지 않는다(친구 2026-12-12 「2」 — 고르기만 넷)');
   assert.match(t, /left join pk on pk\.k = r\.key/, '교적을 못 찾아도 줄은 남는다');
   for (const bad of ['phone_digits', 'person_id', 'birth', 'address']) assert.ok(!t.includes(bad), bad + ' 를 읽지 않는다');
 });
