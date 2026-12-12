@@ -8959,3 +8959,49 @@ html[data-fs="lg"] .oc-lab, html[data-fs="lg"] .oc-hint, html[data-fs="lg"] .oc-
 html[data-fs="lg"] .oc-notes { font-size: 12.5px; }
 html[data-fs="xl"] .oc-lab, html[data-fs="xl"] .oc-hint, html[data-fs="xl"] .oc-err, html[data-fs="xl"] .oc-to { font-size: 13.5px; }
 html[data-fs="xl"] .oc-notes { font-size: 12.5px; }
+/* 📋 헌금내역조회동의서 현황(2026-12-12 · js/offering-consent.js openOcView) — 동의 여부 단추 셋 · 이름 찾기 · 정렬 · 네 칸 목록(이름 · 교구-목장 · 동의일 · 동의한 곳) */
+.oc-v-tools { margin: 0 0 8px; }
+.oc-v-seg { display: flex; gap: 6px; }
+.oc-v-chip { flex: 1; padding: 8px 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--white); color: var(--navy); font-size: 14px; font-weight: 700; font-family: inherit; cursor: pointer; white-space: nowrap; }
+.oc-v-chip.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.oc-v-sub { margin: 6px 2px 8px; font-size: 12.5px; color: var(--gray); }
+.oc-v-row2 { display: flex; gap: 8px; align-items: center; }
+.oc-v-q { flex: 1; min-width: 0; box-sizing: border-box; padding: 9px 10px; font-size: 16px; font-family: inherit; border: 1px solid var(--border); border-radius: 10px; background: var(--white); color: #222; }
+.oc-v-q:focus { outline: none; border-color: var(--navy); }
+.oc-v-sort { flex: none; }
+.oc-v-sort .oc-v-chip { flex: none; padding: 8px 10px; }
+.oc-v-head, .oc-v-line { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 3.3em 3.6em; gap: 6px; align-items: center; padding: 7px 10px; }
+.oc-v-head { font-size: 12.5px; font-weight: 700; color: var(--gray); }
+.oc-v-head span:nth-child(n+3) { text-align: center; }
+.oc-v-list { background: var(--white); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.oc-v-n { margin: 0; padding: 6px 10px; font-size: 12.5px; color: var(--gray); border-bottom: 1px solid var(--border); }
+.oc-v-line { font-size: 14.5px; border-bottom: 1px solid var(--border); }
+.oc-v-line:last-child { border-bottom: 0; }
+.oc-v-name { font-weight: 800; color: #222; overflow-wrap: anywhere; }
+.oc-v-so { color: #444; overflow-wrap: anywhere; }
+.oc-v-day { color: #444; text-align: center; font-variant-numeric: tabular-nums; }
+.oc-v-p { text-align: center; font-weight: 800; font-size: 13px; border-radius: 8px; padding: 2px 0; }
+.oc-v-app { background: #e6f0ff; color: var(--navy); }
+.oc-v-paper { background: #eaf6ee; color: #1f6b3a; }
+.oc-v-none { background: #f1f2f4; color: var(--gray); }
+.oc-v-empty { margin: 0; padding: 16px 10px; text-align: center; color: var(--gray); }
+.oc-v-note { margin: 8px 2px 0; font-size: 12px; line-height: 1.45; color: var(--gray); }
+.dark .oc-v-chip { background: #151d2b; border-color: #33507d; color: #8fb3e6; }
+.dark .oc-v-chip.on { background: #2f5aa8; border-color: #2f5aa8; color: #fff; }
+.dark .oc-v-q { background: #0f1623; border-color: #33507d; color: #e4e9f2; }
+.dark .oc-v-q:focus { border-color: #8fb3e6; }
+.dark .oc-v-list { background: #151d2b; border-color: #33507d; }
+.dark .oc-v-line, .dark .oc-v-n { border-color: #2a3b57; }
+.dark .oc-v-name { color: #e4e9f2; }
+.dark .oc-v-so, .dark .oc-v-day { color: #c9d1de; }
+.dark .oc-v-sub, .dark .oc-v-head, .dark .oc-v-n, .dark .oc-v-note, .dark .oc-v-empty { color: #b9c2d0; }
+.dark .oc-v-app { background: #1b2a4a; color: #8fb3e6; }
+.dark .oc-v-paper { background: #17331f; color: #8fd6a4; }
+.dark .oc-v-none { background: #222a36; color: #b9c2d0; }
+html[data-fs="lg"] .oc-v-line { font-size: 15px; }
+html[data-fs="xl"] .oc-v-line { font-size: 15.5px; }
+html[data-fs="lg"] .oc-v-chip { font-size: 14.5px; }
+html[data-fs="xl"] .oc-v-chip { font-size: 15px; padding-left: 4px; padding-right: 4px; }
+html[data-fs="xl"] .oc-v-head, html[data-fs="xl"] .oc-v-line { gap: 4px; padding-left: 8px; padding-right: 8px; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 3.2em 3.4em; }
+html[data-fs="lg"] .oc-v-head, html[data-fs="lg"] .oc-v-sub, html[data-fs="lg"] .oc-v-n { font-size: 13px; }
+html[data-fs="xl"] .oc-v-head, html[data-fs="xl"] .oc-v-sub, html[data-fs="xl"] .oc-v-n, html[data-fs="xl"] .oc-v-note { font-size: 13.5px; }

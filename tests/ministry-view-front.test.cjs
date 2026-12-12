@@ -125,7 +125,7 @@ test('앱 배선 — 지연 파일 · 문 · 단추 · 새 소식 줄 · 갱신 
   assert.match(APP, /function ministryViewVisible\(\)/);
   assert.match(APP, /refreshMinistryView\(\);/, '갱신 호출이 없다');
   assert.match(APP, /id="open-ministry-view"/, '첫 화면 단추가 없다');
-  assert.match(APP, /const HA_NEWS = \["open-offering-consent", "open-ministry", "open-ministry-view", "open-board", "open-cards"\];/, '새 소식 줄 차례가 다르다(2026-12-11 📝 헌금내역조회동의서가 맨 위 · 2026-12-05 💬 문의·응원·기도가 현황 아래)');
+  assert.match(APP, /const HA_NEWS = \["open-offering-consent", "open-oc-view", "open-ministry", "open-ministry-view", "open-board", "open-cards"\];/, '새 소식 줄 차례가 다르다(2026-12-11 📝 헌금내역조회동의서가 맨 위 · 2026-12-12 📋 그 현황이 바로 아래 · 2026-12-05 💬 문의·응원·기도가 현황 아래)');
   assert.match(APP, /"open-ministry-view": "list"/, '아이콘표에 없다');
   // 문은 세 값 — "on"/"test" 만 담는다(문자열 "true" 를 참으로 읽지 않는다)
   const m = /function refreshMinistryView\(\) \{[\s\S]*?\n\}/.exec(APP);

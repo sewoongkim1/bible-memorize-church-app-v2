@@ -6,7 +6,8 @@
 # 하는 일(개발): offeringConsent 기간을 오늘 둘레로 · lifePin 을 "off" 로 넣고(둘 다 끝나면 원래 값을 다시 넣는다 — 없던 줄은 지운다) 시험 계정 · 명단 줄을 만들어
 #   ocVisible → ocStatus → 제출 거절(old-form · need-agree · bad-phone) → ocSubmit → 다시 내도 덮어쓰지 않음(at · phone 그대로 · 한 줄) →
 #   종이 줄(paper-done · 종이 줄 그대로) → 확인 번호(lifePin on: 확인 안 된 기기는 pin-needed · 번호를 정한 기기는 통과 — 개발에 LIFE_PIN_SECRET 이 없으면 건너뜀) →
-#   기간 밖(ocVisible false · closed) → 명단에서 빼면(not-listed · 기록 cascade) → 응답 어디에도 user_id · 계정 번호 없음 → 시험 줄 정리.
+#   기간 밖(ocVisible false · closed) → 📋 현황 보기(볼 분 아님 not-viewer → 볼 분 줄 → view · ocViewList(앱 · 오늘 · 번호 없음) · 기간 밖에도 · 확인 번호 · 빼면 다시 not-viewer) →
+#   명단에서 빼면(not-listed · 기록 cascade) → 응답 어디에도 user_id · 계정 번호 없음 → 시험 줄 정리.
 # 「제출 취소」(ocCancel)는 없다(친구 2026-12-11) — 시험할 것도 없다.
 # ⚠️ 본문에 한글을 쓰지 않는다(curl 이 깨뜨린다) · 키·비밀번호는 찍지 않는다.
 set -u
@@ -27,7 +28,7 @@ rcall() { local r; r=$(call "$1"); printf '%s\n' "$r" >> "$OUT"; printf '%s' "$r
 py() { PYTHONIOENCODING=utf-8 python -c "import sys,json; d=json.loads(sys.stdin.read() or '{}'); print($1)"; }
 pass=0; fail=0
 chk() { if [ "$2" = "$3" ]; then echo "  o $1 = $2"; pass=$((pass+1)); else echo "  X $1 = $2  (기대 $3)"; fail=$((fail+1)); fi; }
-FV="2026-12-v1"
+FV="2026-12-v2"   # 서버 OC_FORM_VER 와 같아야 한다(2026-12-11 v2)
 
 if [ "$TARGET" = "prod" ]; then
   NOUSER="00000000-0000-4000-8000-000000000000"
@@ -78,6 +79,7 @@ if [ -z "$OLD_CFG_HAS" ] || [ -z "$OLD_PIN_HAS" ]; then echo "원래 값을 못 
 RID=""; UID_=""
 cleanup() {
   sx "delete from offering_consent_roster where key=public.oc_key('$NAME','OCG','018')"     # 기록은 cascade
+  sx "delete from offering_consent_viewers where key=public.oc_key('$NAME','OCG','018')"
   if [ -n "$UID_" ]; then   # 확인 번호 표는 users 와 FK 가 없어 따라 지워지지 않는다
     sx "delete from life_devices where user_id='$UID_'"; sx "delete from life_pins where user_id='$UID_'"
   fi
@@ -166,6 +168,32 @@ chk "status" "$(rcall "$S" | py "d.get('error')")" "closed"
 chk "submit" "$(rcall "$(sub 01012345678 true $FV)" | py "d.get('error')")" "closed"
 setperiod "$(today -1)" "$(today 1)"
 chk "다시 열면 true" "$(rcall "$V" | py "d.get('show')")" "True"
+
+echo "[7b] 📋 현황 보기 — 볼 분만 · 기간과 상관없음 · 번호 없이"
+VL="{\"action\":\"ocViewList\",\"user_id\":\"$UID_\",\"device\":\"x\"}"
+chk "볼 분 아님 view" "$(rcall "$V" | py "d.get('view')")" "False"
+chk "볼 분 아님 list" "$(rcall "$VL" | py "d.get('error')")" "not-viewer"
+sx "insert into offering_consent_viewers(name,gu,mok) values('$NAME','OCG','18')"
+chk "볼 분 view" "$(rcall "$V" | py "d.get('view')")" "True"
+rcall "$(sub 01012345678 true $FV)" >/dev/null
+r=$(rcall "$VL")
+chk "list ok" "$(echo "$r" | py "d.get('ok')")" "True"
+chk "내 줄 동의한 곳" "$(echo "$r" | py "next((x['state'] for x in d['rows'] if x['name']=='$NAME'),'')")" "app"
+chk "내 줄 동의일 = 오늘(KST)" "$(echo "$r" | py "next((x['day'] for x in d['rows'] if x['name']=='$NAME'),'')")" "$(today 0)"
+chk "줄 칸은 다섯" "$(echo "$r" | py "sorted(next((x for x in d['rows'] if x['name']=='$NAME'),{}).keys())==['day','gu','mok','name','state']")" "True"
+chk "번호 없음" "$(echo "$r" | grep -c '010-1234')" "0"
+setperiod "$(today -10)" "$(today -5)"
+chk "기간 밖에도 view" "$(rcall "$V" | py "d.get('view')")" "True"
+chk "기간 밖에도 list" "$(rcall "$VL" | py "d.get('ok')")" "True"
+setperiod "$(today -1)" "$(today 1)"
+setpin on
+e=$(rcall "$VL" | py "d.get('error')")
+if [ "$e" = "pin-needed" ]; then chk "확인 번호" "$e" "pin-needed"; else echo "  - 건너뜀: 개발에 LIFE_PIN_SECRET 이 없다(대답 error=$e)"; fi
+setpin off
+sx "delete from offering_consent_viewers where key=public.oc_key('$NAME','OCG','018')"
+chk "빼면 view" "$(rcall "$V" | py "d.get('view')")" "False"
+chk "빼면 list" "$(rcall "$VL" | py "d.get('error')")" "not-viewer"
+sx "delete from offering_consent_records where roster_id=$RID"
 
 echo "[8] 명단에서 빼면 — not-listed · 기록도 함께(cascade)"
 rcall "$(sub 01012345678 true $FV)" >/dev/null

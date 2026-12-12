@@ -10,6 +10,7 @@
 //   ② 문 — 캐시가 없으면 숨김 · "1" 일 때만 보임 · 못 물으면 캐시 그대로 · 값이 바뀌면 첫 화면을 다시 그림
 //   ③ 배선 — HA_GROUPS 「교회 생활」 끝 · 줄 아이콘 · 옛 첫 화면 단추 · 제목 조건 · 누름(확인 번호 문 + 지연 파일) · LAZY_JS · 부르는 자리 · 로그아웃 때 지움
 //   ④ (Task 8) js/offering-consent.js 순수 함수 · 글 · 「동의 확인」 화면 · 들어오는 길 · OC_FORM_VER 가 서버 상수와 같은가
+//   ⑤ 📋 현황 보기(2026-12-12) — api 메서드 · 문(view · 모르면 그대로) · 「새 소식」 동의서 바로 아래 · 순수 함수(교구-목장 · 동의일 · 셈 · 동의 여부 · 이름 찾기 · 정렬) · 화면
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -57,7 +58,7 @@ function mkDoor(opts) {
   ctx.window.api.ocVisible = (uid) => { log.asked.push(uid); return opts.reply ? opts.reply() : Promise.resolve({ ok: true, show: true }); };
   ctx.api = ctx.window.api;
   vm.createContext(ctx);
-  vm.runInContext([constLine('OC_SHOW_KEY'), fnSrc('ocVisibleCached'), fnSrc('refreshOcVisible')].join('\n'), ctx);
+  vm.runInContext([constLine('OC_SHOW_KEY'), constLine('OC_VIEW_KEY'), fnSrc('ocVisibleCached'), fnSrc('ocViewCached'), fnSrc('refreshOcVisible')].join('\n'), ctx);
   return { ctx, store, log };
 }
 
@@ -108,7 +109,7 @@ test('③ app.js 배선 — 묶음 · 줄 아이콘 · 옛 첫 화면 단추 · 
   const icon = APP.slice(APP.indexOf('const HA_ROW_ICON = {'), APP.indexOf('};', APP.indexOf('const HA_ROW_ICON = {')));
   assert.ok(icon.includes('"open-offering-consent": "pen"'), '줄 아이콘(기존 그림 pen)');
   assert.ok(APP.includes('${ocVisibleCached() ? \'<button class="summary-help" id="open-offering-consent">📝 헌금내역조회동의서</button>\' : ""}'), '옛 첫 화면 단추');
-  assert.ok(APP.includes('${ministryVisible() || eduVisible() || dutyVisible() || ocVisibleCached() ? `<div class="grp-title">교회 생활</div>` : ""}'), '제목 조건');
+  assert.ok(APP.includes('${ministryVisible() || eduVisible() || dutyVisible() || ocVisibleCached() || ocViewCached() ? `<div class="grp-title">교회 생활</div>` : ""}'), '제목 조건');
   assert.ok(APP.includes('lifeEnter(() => withLazyJs("offeringConsent", () => {'), '확인 번호 문 → 지연 파일');
   assert.ok(APP.includes('if (typeof openOfferingConsent === "function") openOfferingConsent();'), '부르는 자리는 typeof 로 지킨다');
   assert.ok(APP.includes('loadLazyJs("offeringConsent").catch(() => {});'), '확인 번호 문을 묻는 동안 함께 받는다');
@@ -119,7 +120,7 @@ test('③ app.js 배선 — 묶음 · 줄 아이콘 · 옛 첫 화면 단추 · 
   assert.ok(/refreshMinistryTester\(\); \/\/ 사역신청 시험 참여자[^\n]*\n  refreshOcVisible\(\);/.test(APP), 'enterAfterLogin 에서');
   assert.ok(APP.includes('{ refreshMinistryTester(); refreshOcVisible(); }'), 'user_id 가 바뀐 자리에서도');
   // 지움
-  assert.ok(APP.includes('k.indexOf(MIN_TESTER_KEY) === 0 || k.indexOf(OC_SHOW_KEY) === 0)) {'), 'clearPersonalData 가 oc-show- 를 지운다');
+  assert.ok(APP.includes('k.indexOf(MIN_TESTER_KEY) === 0 || k.indexOf(OC_SHOW_KEY) === 0 || k.indexOf(OC_VIEW_KEY) === 0)) {'), 'clearPersonalData 가 oc-show- · oc-view- 를 지운다');
 });
 
 // ───────── ④ js/offering-consent.js (Task 8) ─────────
@@ -349,4 +350,159 @@ test('④ 「동의 확인」 동의 일시는 두 줄 — 첫 줄 날짜(요일
   assert.ok(html.includes('<span class="oc-vv"><b class="oc-v">2026년 12월 11일(금)</b> <b class="oc-v">오후 3시 25분</b></span>'), '두 줄 꼴');
   assert.ok(txt(html).includes('동의 일시 : 2026년 12월 11일(금) 오후 3시 25분'));
   assert.ok(CSS.includes('.oc-vv'), 'style.css 에 두 줄 꼴');
+});
+
+
+// ───────── ⑤ 📋 현황 보기(2026-12-12 친구 「조회화면을 앱에 · 조회할 수 있는 대상자는 어드민에 · 목록 이름, 교구-목장, 동의일, 종이-앱 · 조회는 이름 · 정렬은 이름, 교구」 · 「동의여부를 조회조건으로」) ─────────
+const VROWS = [
+  { name: '홍길동', gu: '화평', mok: '20', state: 'app', day: '2026-12-11' },
+  { name: '가나다', gu: '믿음교구', mok: '99목장', state: 'paper', day: '2026-12-12' },
+  { name: '김 시험', gu: '소망', mok: '3', state: 'none', day: '' },
+  { name: '나다라', gu: '믿음', mok: '7', state: 'none', day: '' },
+  { name: '다라마', gu: '모르는', mok: '1', state: 'app', day: '2027-01-05' },
+];
+
+test('⑤-1 js/api.js — ocViewList(user_id) 하나', () => {
+  const s = API.indexOf('const api = {'), e = API.indexOf('\n};', s);
+  const api = vm.runInNewContext('(' + API.slice(s + 'const api = '.length, e + 2) + ')', { supaCall: (a, p) => [a, p] });
+  assert.deepEqual(J(api.ocViewList('u1')), ['ocViewList', { user_id: 'u1' }]);
+});
+
+test('⑤-2 문 — 볼 분 캐시(oc-view-<user_id>)는 "1" 만 참 · view 가 불리언일 때만 담는다(없으면 모름 — 그대로) · 바뀌면 첫 화면을 다시 그린다', async () => {
+  assert.equal(mkDoor().ctx.ocViewCached(), false, '캐시 없음 = 숨김');
+  assert.equal(mkDoor({ store: { 'oc-view-u1': '1' } }).ctx.ocViewCached(), true);
+  assert.equal(mkDoor({ store: { 'oc-view-u2': '1' } }).ctx.ocViewCached(), false, '다른 분의 캐시는 안 본다');
+  assert.equal(mkDoor({ store: { 'oc-view-u1': 'true' } }).ctx.ocViewCached(), false);
+  let d = mkDoor({ reply: () => Promise.resolve({ ok: true, show: false, view: true }), onHome: true });
+  d.ctx.refreshOcVisible(); await tick();
+  assert.equal(d.store['oc-view-u1'], '1'); assert.equal(d.store['oc-show-u1'], '0'); assert.equal(d.log.render, 1, '볼 분이 됐다 — 다시 그린다');
+  d = mkDoor({ store: { 'oc-view-u1': '1', 'oc-show-u1': '0' }, reply: () => Promise.resolve({ ok: true, show: false, view: true }), onHome: true });
+  d.ctx.refreshOcVisible(); await tick();
+  assert.equal(d.log.render, 0, '그대로면 다시 그리지 않는다');
+  d = mkDoor({ store: { 'oc-view-u1': '1', 'oc-show-u1': '0' }, reply: () => Promise.resolve({ ok: true, show: false, view: false }), onHome: true });
+  d.ctx.refreshOcVisible(); await tick();
+  assert.equal(d.store['oc-view-u1'], '0'); assert.equal(d.log.render, 1, '볼 분에서 빠졌다 — 단추가 사라지게');
+  d = mkDoor({ store: { 'oc-view-u1': '1', 'oc-show-u1': '0' }, reply: () => Promise.resolve({ ok: true, show: false }), onHome: true });
+  d.ctx.refreshOcVisible(); await tick();
+  assert.equal(d.store['oc-view-u1'], '1', 'view 칸이 없으면(옛 서버 · 볼 분 함수 실패) 모름 — 캐시를 그대로'); assert.equal(d.log.render, 0);
+  d = mkDoor({ reply: () => Promise.resolve({ ok: true, show: false, view: 'true' }) });
+  d.ctx.refreshOcVisible(); await tick();
+  assert.equal(d.store['oc-view-u1'], undefined, '불리언이 아니면 모름');
+});
+
+test('⑤-3 배선 — 「새 소식」 동의서 바로 아래 · 줄 아이콘 list · 옛 첫 화면 단추 · 누름(확인 번호 문 + 같은 지연 파일) · 로그아웃 때 지움', () => {
+  const news = /const HA_NEWS = \[([^\]]*)\];/.exec(APP);
+  assert.deepEqual([...news[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]).slice(0, 2), ['open-offering-consent', 'open-oc-view']);
+  const icon = APP.slice(APP.indexOf('const HA_ROW_ICON = {'), APP.indexOf('};', APP.indexOf('const HA_ROW_ICON = {')));
+  assert.ok(icon.includes('"open-oc-view": "list"'), '줄 아이콘(기존 그림 list)');
+  assert.ok(APP.includes('${ocViewCached() ? \'<button class="summary-help" id="open-oc-view">📋 헌금내역조회동의서 현황</button>\' : ""}'), '옛 첫 화면 단추(A안이 옮겨 담는다)');
+  const at = APP.indexOf('const b = document.getElementById("open-oc-view")');
+  assert.ok(at > 0, '누름을 못 찾았다');
+  const bl = APP.slice(at, at + 900);
+  assert.ok(bl.includes('loadLazyJs("offeringConsent").catch(() => {});'), '확인 번호 문을 묻는 동안 함께 받는다');
+  assert.ok(bl.includes('lifeEnter(() => withLazyJs("offeringConsent", () => {'), '확인 번호 문 → 같은 지연 파일');
+  assert.ok(bl.includes('if (typeof openOcView === "function") openOcView();'), '부르는 자리는 typeof 로 지킨다');
+  assert.ok(!bl.slice(0, bl.indexOf('}); }') + 5).includes('lazyJsSoon'), '미리 받지 않는다(볼 분은 몇 분뿐)');
+  assert.ok(/const OC_VIEW_KEY = "oc-view-";/.test(APP));
+});
+
+test('⑤-4 순수 함수 — 교구-목장 · 동의일 · 동의한 곳 · 셈', () => {
+  const c = ocCtx();
+  assert.equal(c.ocViewSo('화평', '20'), '화평-20');
+  assert.equal(c.ocViewSo('믿음교구', '99목장'), '믿음-99', '끝 글자 「교구」 「목장」은 뗀다');
+  assert.equal(c.ocViewSo('소망', '남성1목장'), '소망-남성1');
+  assert.equal(c.ocViewSo('믿음', ''), '믿음');
+  assert.equal(c.ocViewSo(null, null), '');
+  assert.equal(c.ocViewDay('2026-12-11'), '12/11'); assert.equal(c.ocViewDay('2027-01-05'), '1/5');
+  assert.equal(c.ocViewDay(''), ''); assert.equal(c.ocViewDay('nope'), '');
+  assert.equal(c.ocViewPlace('app'), '앱'); assert.equal(c.ocViewPlace('paper'), '종이'); assert.equal(c.ocViewPlace('none'), '아직'); assert.equal(c.ocViewPlace('x'), '아직');
+  assert.deepEqual(J(c.ocViewCounts(VROWS)), { all: 5, yes: 3, app: 2, paper: 1, none: 2 });
+  assert.deepEqual(J(c.ocViewCounts([])), { all: 0, yes: 0, app: 0, paper: 0, none: 0 });
+});
+
+test('⑤-5 동의 여부(전체 · 동의 · 아직) · 이름 찾기(빈칸 무시 · 한 글자도) · 정렬(이름순 · 교구순 = 교구 차례 → 목장 번호 → 이름)', () => {
+  const c = ocCtx();
+  const names = (st) => J(c.ocViewPick(VROWS, st)).map((r) => r.name);
+  assert.deepEqual(names({ agree: 'all', q: '', sort: 'name' }), ['가나다', '김 시험', '나다라', '다라마', '홍길동'], '이름순(가나다)');
+  assert.deepEqual(names({ agree: 'all', q: '', sort: 'gu' }), ['나다라', '가나다', '김 시험', '홍길동', '다라마'], '교구순 — 믿음(7 · 99) → 소망 → 화평 → 모르는 교구는 뒤');
+  assert.deepEqual(names({ agree: 'yes', q: '', sort: 'name' }), ['가나다', '다라마', '홍길동'], '동의 = 앱 + 종이');
+  assert.deepEqual(names({ agree: 'none', q: '', sort: 'name' }), ['김 시험', '나다라'], '아직');
+  assert.deepEqual(names({ agree: 'all', q: '김시', sort: 'name' }), ['김 시험'], '이름 가운데 빈칸 무시');
+  assert.deepEqual(names({ agree: 'all', q: ' 다 ', sort: 'name' }), ['가나다', '나다라', '다라마'], '한 글자로도 찾는다 · 앞뒤 빈칸 무시');
+  assert.deepEqual(names({ agree: 'none', q: '다', sort: 'gu' }), ['나다라'], '조건은 함께 건다');
+  assert.deepEqual(names({}), ['가나다', '김 시험', '나다라', '다라마', '홍길동'], '기본 = 전체 · 이름순');
+  assert.deepEqual(J(c.OC_VIEW_GU), ['믿음', '소망', '사랑', '섬김', '은혜', '화평', '기쁨'], '교구 차례 — 새가족은 없다(친구 2026-12-12)');
+  assert.equal(J(c.ocViewPick(VROWS, { agree: 'all' })).length, 5, '원본은 그대로(새 배열)');
+  assert.deepEqual(VROWS.map((r) => r.name), ['홍길동', '가나다', '김 시험', '나다라', '다라마']);
+});
+
+test('⑤-6 화면 글 — 머리 셈(동의 여부 단추 셋) · 목록 네 칸 · 번호 없음 · 동의일 안내 · 서버 글자는 거른다 · 빈 목록', () => {
+  const c = ocCtx();
+  const h = c.ocViewHtml(VROWS, { agree: 'all', q: '', sort: 'name' });
+  const t = txt(h);
+  for (const w of ['📋 헌금내역조회동의서 현황', '전체 5', '동의 3', '아직 2', '앱 2 · 종이 1', '이름순', '교구순', '이름', '교구-목장', '동의일', '동의한 곳']) assert.ok(t.includes(w), w + ' 가 없다');
+  assert.ok(h.includes('data-agree="all"') && h.includes('data-agree="yes"') && h.includes('data-agree="none"'), '동의 여부 단추 셋');
+  assert.ok(/class="oc-v-chip on"[^>]*data-agree="all"/.test(h), '고른 단추 표시');
+  assert.ok(h.includes('data-sort="name"') && h.includes('data-sort="gu"'));
+  assert.ok(h.includes('id="oc-v-q"') && h.includes('placeholder="이름 찾기"'));
+  const L = c.ocViewListHtml(J(c.ocViewPick(VROWS, { agree: 'all', q: '', sort: 'name' })));
+  const lt = txt(L);
+  assert.ok(lt.includes('홍길동') && lt.includes('화평-20') && lt.includes('12/11') && lt.includes('앱'));
+  assert.ok(lt.includes('가나다') && lt.includes('믿음-99') && lt.includes('12/12') && lt.includes('종이'));
+  assert.ok(lt.includes('아직'));
+  assert.ok(!/010|전화/.test(t + lt), '번호 · 전화라는 말이 없다');
+  assert.ok(txt(c.ocViewNote()).includes('종이는 선거관리위원회가 받은 것으로 표시한 날'), '종이의 동의일이 무엇인지 알린다(서명하신 날이 아니다)');
+  const x = c.ocViewListHtml([{ name: '<b>x</b>', gu: '믿음', mok: '1', state: 'app', day: '2026-12-11' }]);
+  assert.ok(x.includes('&lt;b&gt;x&lt;/b&gt;') && !x.includes('<b>x</b>'), '서버 글자는 ocEsc');
+  assert.ok(txt(c.ocViewListHtml([])).includes('맞는 분이 없어요'), '거른 뒤 빈 목록');
+  assert.ok(txt(c.ocViewHtml([], { agree: 'all', q: '', sort: 'name' })).includes('명단이 비어 있어요'), '명단 자체가 빈 경우');
+  // 고른 값이 남는다 — 찾는 글은 칸에 그대로(다시 그려도)
+  assert.ok(c.ocViewHtml(VROWS, { agree: 'none', q: '"김', sort: 'gu' }).includes('value="&quot;김"'));
+  assert.ok(/class="oc-v-chip on"[^>]*data-sort="gu"/.test(c.ocViewHtml(VROWS, { agree: 'none', q: '', sort: 'gu' })));
+});
+
+test('⑤-7 들어오는 길 — 목록을 받아 그린다 · 볼 분이 아니면 문을 닫는다 · 확인 번호 · 통신 실패', async () => {
+  const run = (reply) => {
+    const wrap = { innerHTML: '', on: {}, addEventListener(t, f) { this.on[t] = f; } }, calls = [], store = {};
+    const els = {};
+    const ctx = {
+      document: { querySelector: (s) => (s === '.oc-wrap' ? wrap : null), getElementById: (id) => els[id] || (els[id] = { id, innerHTML: '', value: '', addEventListener() {} }) },
+      window: { scrollTo() {} },
+      localStorage: { setItem: (k, v) => { store[k] = String(v); }, getItem: (k) => (k in store ? store[k] : null) },
+      loadUser: () => ({ user_id: 'u1' }), homeFabLabel: () => '첫 화면으로', renderSummary() {}, renderEntryScreen() {},
+      api: { ocViewList: (uid) => { calls.push(uid); return reply(); } },
+    };
+    vm.createContext(ctx);
+    vm.runInContext('const OC_SHOW_KEY = "oc-show-"; const OC_VIEW_KEY = "oc-view-";', ctx);
+    vm.runInContext(OCJS, ctx);
+    return { ctx, wrap, els, calls, store };
+  };
+  let r = run(() => Promise.resolve({ ok: true, rows: VROWS }));
+  r.ctx.openOcView(); await tick();
+  assert.deepEqual(r.calls, ['u1']);
+  assert.ok(txt(r.wrap.innerHTML).includes('전체 5'), '머리를 그렸다');
+  assert.ok(txt(r.els['oc-v-list'].innerHTML).includes('홍길동'), '목록을 그렸다');
+  // 동의 여부 단추 → 목록만 다시
+  r.wrap.on.click({ target: { closest: (sel) => (sel === 'button[data-agree]' ? { getAttribute: () => 'none', dataset: { agree: 'none' } } : null) } });
+  assert.ok(!txt(r.els['oc-v-list'].innerHTML).includes('홍길동') && txt(r.els['oc-v-list'].innerHTML).includes('나다라'), '아직만');
+  // 이름 찾기 → 목록만 다시
+  r.wrap.on.input({ target: { id: 'oc-v-q', value: '나다' } });
+  assert.ok(txt(r.els['oc-v-list'].innerHTML).includes('나다라') && !txt(r.els['oc-v-list'].innerHTML).includes('김 시험'));
+  // 볼 분이 아님 → 문을 닫고 안내
+  r = run(() => Promise.resolve({ ok: false, error: 'not-viewer' }));
+  r.ctx.openOcView(); await tick();
+  assert.equal(r.store['oc-view-u1'], '0', '단추가 사라지게');
+  assert.ok(txt(r.wrap.innerHTML).includes('현황을 볼 수 있는 분이 아니에요'));
+  r = run(() => Promise.reject(new Error('pin-needed')));
+  r.ctx.openOcView(); await tick();
+  assert.ok(txt(r.wrap.innerHTML).includes('교회 생활 확인 번호를 먼저 넣어 주세요')); assert.equal(r.store['oc-view-u1'], undefined);
+  r = run(() => Promise.reject(new Error('net')));
+  r.ctx.openOcView(); await tick();
+  assert.ok(txt(r.wrap.innerHTML).includes('지금 불러올 수 없어요'), '목록은 「보낼」 수 없다가 아니라 「불러올」 수 없다');
+});
+
+test('⑤-8 CSS — 목록 네 칸 · 어두운 모드 짝 · 큰 글씨', () => {
+  for (const sel of ['.oc-v-chip', '.oc-v-line', '.oc-v-head', '.oc-v-q']) assert.ok(CSS.includes(sel + ' {') || CSS.includes(sel + ','), sel + ' 꼴이 없다');
+  assert.ok(/\.dark \.oc-v-/.test(CSS), '어두운 모드 짝');
+  assert.ok(/html\[data-fs="xl"\] \.oc-v-/.test(CSS), '아주 큰 글씨');
 });

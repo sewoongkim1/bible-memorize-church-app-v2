@@ -76,3 +76,15 @@ test('④ 앱 두 곳 — 번호가 교적과 다르면 선거관리위원회가
   assert.ok(help.slice(h, help.indexOf('</li>', h)).includes('연락'), '도움말 동의서 문장에 「연락」이 없다');
   assert.ok(privacy.includes('연락드리기 위해'), '공개 방침에는 이미 연락 문구가 있다');
 });
+
+test('⑤ 세 자리 — 📋 현황 보기(2026-12-12): 선거관리위원회가 정한 분이 앱에서 이름·소속 · 동의 여부 · 동의한 날 · 동의한 곳만 · 번호는 안 보인다 · 「기록 전체(번호 포함)는 담당자만」으로 바로잡음', () => {
+  for (const [where, s] of places) {
+    assert.ok(s.includes('「헌금내역조회동의서 현황」'), where + ' 에 앱 안 현황 화면 이름이 없다');
+    assert.ok(s.includes('선거관리위원회가 정한 분'), where + ' 에 누가 보는지(선거관리위원회가 정한 분)가 없다');
+    assert.ok(s.includes('동의한 날') && s.includes('동의한 곳(앱·종이)'), where + ' 에 무엇이 보이는지(동의한 날 · 동의한 곳)가 없다');
+    assert.match(s, /번호는 (안 보여요|보이지 않습니다)/, where + ' 에 번호는 안 보인다는 말이 없다');
+    assert.ok(s.includes('기록 전체'), where + ' — 담당자만 보는 것은 「기록 전체(번호 포함)」로 좁혀 적는다(동의 여부는 정한 분도 본다)');
+  }
+  const m = privacy.match(/마지막 수정: (\d{4})년 (\d{1,2})월 (\d{1,2})일/);
+  assert.ok(m && Number(m[1]) * 10000 + Number(m[2]) * 100 + Number(m[3]) >= 20261212, '공개 방침 마지막 수정이 2026-12-12 뒤가 아니다');
+});

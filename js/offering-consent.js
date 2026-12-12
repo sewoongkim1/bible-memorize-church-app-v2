@@ -12,6 +12,9 @@
 //   ⚠️ 맨 위 이름은 모두 oc · OC_ 로 시작한다 — 전역 스크립트라 app.js · 다른 js 와 이름이 겹치면(특히 const) 이 파일이 통째로 죽는다(tests/lazy-load.test.cjs 이름 겹침).
 //      app.js 에 있는 이름: OC_SHOW_KEY · ocVisibleCached · refreshOcVisible — 여기서 다시 선언하지 않는다.
 //   ⚠️ 암송 화면 위 구절 띠의 클래스를 쓰지 않는다(아이폰 앱이 그 띠를 읽는다).
+//   📋 현황 보기(2026-12-12 · 설계서 §11) — 같은 파일 끝 openOcView. 선거관리위원회가 교회 어드민에서 정한 「볼 분」만(서버 ocViewList 가 not-viewer).
+//      목록 = 이름 · 교구-목장 · 동의일 · 동의한 곳(앱/종이/아직). 조건 = 동의 여부(전체 · 동의 · 아직) · 이름 찾기 · 정렬(이름순 · 교구순). 전화번호는 받지도 그리지도 않는다.
+//      app.js 에 있는 이름: OC_VIEW_KEY · ocViewCached — 여기서 다시 선언하지 않는다.
 
 // ── 순수 함수 · 글 (여기부터) ──
 var OC_FORM_VER = "2026-12-v2";   // v2(2026-12-11 친구): 「사용목적」→「목적」 · 「자료조회의 범위」→「범위」 · 「소속교구/목장」→「교구/목장」 · 귀중은 동의 체크 아래
@@ -225,5 +228,154 @@ function openOfferingConsent() {
   }).catch(function (e) {
     if (my !== ocScreen) return;
     ocFail(e, u.user_id || '');
+  });
+}
+
+// ── 📋 현황 보기(2026-12-12) — 순수 함수 · 글 (여기부터) ──
+//   서버 줄 = { name, gu, mok, state: app|paper|none, day: 'YYYY-MM-DD' | '' } (supabase/functions/api/offering-consent.ts ocViewRow)
+var OC_VIEW_GU = ['믿음', '소망', '사랑', '섬김', '은혜', '화평', '기쁨'];   // 교구순 정렬 차례(앱 GU_LIST 와 같은 차례 · 새가족은 없다 — 친구 2026-12-12) · 그 밖의 이름은 맨 뒤
+var OC_VIEW_NOTE = '동의일 — 앱은 내신 날, 종이는 선거관리위원회가 받은 것으로 표시한 날이에요.';
+var OC_VIEW_ERR = { 'not-viewer': '현황을 볼 수 있는 분이 아니에요.' };
+var OC_VIEW_NET = '지금 불러올 수 없어요. 잠시 뒤 다시 해 주세요.';
+// 끝 글자(「교구」 · 「목장」)를 한 번 뗀다 — 「믿음교구」 → 「믿음」
+function ocViewCut(s, tail) {
+  var v = String(s == null ? '' : s).trim();
+  return v.length > tail.length && v.slice(-tail.length) === tail ? v.slice(0, -tail.length).trim() : v;
+}
+// 「화평-20」 — 교구 · 목장 끝 글자는 뗀다(명단에 「믿음교구 99목장」으로 올라와도 같은 꼴)
+function ocViewSo(gu, mok) { return [ocViewCut(gu, '교구'), ocViewCut(mok, '목장')].filter(Boolean).join('-'); }
+// 「2026-12-11」 → 「12/11」(받는 기간이 한 철이라 해는 뺀다) · 꼴이 아니면 빈 글
+function ocViewDay(ymd) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd == null ? '' : ymd));
+  return m ? Number(m[2]) + '/' + Number(m[3]) : '';
+}
+function ocViewPlace(state) { return state === 'app' ? '앱' : state === 'paper' ? '종이' : '아직'; }
+function ocViewCounts(rows) {
+  var c = { all: 0, yes: 0, app: 0, paper: 0, none: 0 };
+  (rows || []).forEach(function (r) {
+    c.all++;
+    if (r.state === 'app') { c.app++; c.yes++; } else if (r.state === 'paper') { c.paper++; c.yes++; } else c.none++;
+  });
+  return c;
+}
+// 빈칸을 모두 뺀 글(이름 가운데 빈칸 무시 · NFC)
+function ocViewSq(s) {
+  var v = String(s == null ? '' : s);
+  if (v.normalize) v = v.normalize('NFC');
+  return v.replace(/\s+/g, '');
+}
+function ocViewCmp(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
+function ocViewGuRank(gu) { var i = OC_VIEW_GU.indexOf(ocViewCut(gu, '교구')); return i < 0 ? OC_VIEW_GU.length : i; }
+function ocViewMokNo(mok) { var m = /(\d+)/.exec(String(mok == null ? '' : mok)); return m ? Number(m[1]) : 9999; }   // 「남성」처럼 숫자가 없으면 뒤로
+function ocViewByName(a, b) { return ocViewCmp(ocViewSq(a.name), ocViewSq(b.name)) || ocViewGuRank(a.gu) - ocViewGuRank(b.gu) || ocViewMokNo(a.mok) - ocViewMokNo(b.mok); }
+function ocViewByGu(a, b) {
+  return ocViewGuRank(a.gu) - ocViewGuRank(b.gu) || ocViewCmp(ocViewCut(a.gu, '교구'), ocViewCut(b.gu, '교구')) ||
+    ocViewMokNo(a.mok) - ocViewMokNo(b.mok) || ocViewCmp(ocViewCut(a.mok, '목장'), ocViewCut(b.mok, '목장')) || ocViewCmp(ocViewSq(a.name), ocViewSq(b.name));
+}
+// 조건대로 거르고 정렬한 새 배열 — st = { agree: all|yes|none, q: 이름 찾기, sort: name|gu } (없으면 전체 · 이름순)
+function ocViewPick(rows, st) {
+  var o = st || {}, agree = o.agree || 'all', q = ocViewSq(o.q);
+  var out = (rows || []).filter(function (r) {
+    if (agree === 'yes' && r.state !== 'app' && r.state !== 'paper') return false;
+    if (agree === 'none' && (r.state === 'app' || r.state === 'paper')) return false;
+    return !q || ocViewSq(r.name).indexOf(q) >= 0;
+  });
+  out.sort(o.sort === 'gu' ? ocViewByGu : ocViewByName);
+  return out;
+}
+function ocViewChip(attr, val, on, label) {
+  return '<button type="button" class="oc-v-chip' + (on ? ' on' : '') + '" data-' + attr + '="' + val + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + label + '</button>';
+}
+// 목록 칸 안 — 맞는 분 수 · 한 분 한 줄(이름 · 교구-목장 · 동의일 · 동의한 곳)
+function ocViewListHtml(rows) {
+  if (!rows || !rows.length) return '<p class="oc-v-empty">맞는 분이 없어요.</p>';
+  var h = '<p class="oc-v-n">' + rows.length + '명</p>';
+  rows.forEach(function (r) {
+    var st = r.state === 'app' || r.state === 'paper' ? r.state : 'none';
+    h += '<div class="oc-v-line"><span class="oc-v-name">' + ocEsc(r.name) + '</span><span class="oc-v-so">' + ocEsc(ocViewSo(r.gu, r.mok)) + '</span>' +
+      '<span class="oc-v-day">' + ocEsc(ocViewDay(r.day)) + '</span><span class="oc-v-p oc-v-' + st + '">' + ocViewPlace(st) + '</span></div>';
+  });
+  return h;
+}
+function ocViewNote() { return '<p class="oc-v-note">' + ocEsc(OC_VIEW_NOTE) + '</p>'; }
+// 화면 틀 — 제목 · 동의 여부 단추 셋(셈) · 이름 찾기 · 정렬 · 칸 머리 · 목록 칸(비움 — ocViewDrawList 가 채운다) · 안내
+function ocViewHtml(rows, st) {
+  var o = st || {}, title = '<h2 class="edu-title">📋 헌금내역조회동의서 현황</h2>';
+  if (!rows || !rows.length) return title + '<p class="edu-empty">명단이 비어 있어요.</p>';
+  var c = ocViewCounts(rows), agree = o.agree || 'all', sort = o.sort === 'gu' ? 'gu' : 'name';
+  return title +
+    '<div class="oc-v-tools">' +
+      '<div class="oc-v-seg" role="group" aria-label="동의 여부">' +
+        ocViewChip('agree', 'all', agree === 'all', '전체 <b>' + c.all + '</b>') +
+        ocViewChip('agree', 'yes', agree === 'yes', '동의 <b>' + c.yes + '</b>') +
+        ocViewChip('agree', 'none', agree === 'none', '아직 <b>' + c.none + '</b>') +
+      '</div>' +
+      '<p class="oc-v-sub">동의 ' + c.yes + ' = 앱 ' + c.app + ' · 종이 ' + c.paper + '</p>' +
+      '<div class="oc-v-row2">' +
+        '<input class="oc-v-q" id="oc-v-q" type="search" placeholder="이름 찾기" aria-label="이름 찾기" autocomplete="off" value="' + ocEsc(o.q || '') + '" />' +
+        '<div class="oc-v-seg oc-v-sort" role="group" aria-label="정렬">' +
+          ocViewChip('sort', 'name', sort === 'name', '이름순') + ocViewChip('sort', 'gu', sort === 'gu', '교구순') +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="oc-v-head"><span>이름</span><span>교구-목장</span><span>동의일</span><span>동의한 곳</span></div>' +
+    '<div class="oc-v-list" id="oc-v-list"></div>' + ocViewNote();
+}
+// ── 📋 현황 보기 — 순수 함수 · 글 (여기까지) ──
+
+var ocView = null;   // { rows, st } — 지금 그린 현황
+
+function ocViewDrawList() {
+  var box = document.getElementById('oc-v-list');
+  if (box && ocView) box.innerHTML = ocViewListHtml(ocViewPick(ocView.rows, ocView.st));
+}
+function ocViewFail(e, uid) {
+  var code = (e && typeof e === 'object') ? e.message : e;
+  if (code === 'not-viewer') { try { if (typeof OC_VIEW_KEY !== 'undefined') localStorage.setItem(OC_VIEW_KEY + uid, '0'); } catch (x) {} }   // 볼 분에서 빠졌다 — 첫 화면 단추가 사라지게
+  var msg = Object.prototype.hasOwnProperty.call(OC_VIEW_ERR, code) ? OC_VIEW_ERR[code]
+    : (code === 'pin-needed' || code === 'pin-locked' || code === 'no-user') ? OC_ERR[code] : OC_VIEW_NET;
+  var w = ocWrap();
+  if (w) w.innerHTML = '<h2 class="edu-title">📋 헌금내역조회동의서 현황</h2><p class="edu-empty">' + ocEsc(msg) + '</p>';
+}
+// 받은 목록으로 그린다 — 단추(동의 여부 · 정렬)는 틀째 다시 · 이름 찾기는 목록 칸만 다시(치는 칸의 커서를 지킨다)
+function ocViewDraw(rows) {
+  var w = ocWrap(); if (!w) return;
+  ocView = { rows: rows || [], st: { agree: 'all', q: '', sort: 'name' } };
+  w.innerHTML = ocViewHtml(ocView.rows, ocView.st);
+  ocViewDrawList();
+  w.addEventListener('click', function (e) {
+    var t = e.target; if (!t || !t.closest || !ocView) return;
+    var a = t.closest('button[data-agree]'), s = a ? null : t.closest('button[data-sort]');
+    if (!a && !s) return;
+    if (a) ocView.st.agree = a.getAttribute('data-agree');
+    else ocView.st.sort = s.getAttribute('data-sort');
+    w.innerHTML = ocViewHtml(ocView.rows, ocView.st);
+    ocViewDrawList();
+  });
+  w.addEventListener('input', function (e) {
+    if (!e.target || e.target.id !== 'oc-v-q' || !ocView) return;
+    ocView.st.q = e.target.value;
+    ocViewDrawList();
+  });
+}
+// 들어오는 길 — 첫 화면 「📋 헌금내역조회동의서 현황」(확인 번호 문을 지난 뒤)
+function openOcView() {
+  var u = loadUser();
+  if (!u) { renderEntryScreen(); return; }
+  var uid = u.user_id || '';
+  var el = document.getElementById('app');
+  el.innerHTML = '<div class="edu-wrap oc-wrap oc-view"><div class="ev-loading">불러오는 중…</div></div>' +
+    '<button class="home-fab" id="oc-home" aria-label="첫 화면으로">' + homeFabLabel(u, true) + '</button>';
+  window.scrollTo(0, 0);
+  document.getElementById('oc-home').addEventListener('click', function () { renderSummary(); });
+  ocView = null;
+  var my = ++ocScreen;
+  api.ocViewList(uid).then(function (r) {
+    if (my !== ocScreen) return;
+    if (!r || r.ok === false) { ocViewFail(r && r.error, uid); return; }
+    ocViewDraw(Array.isArray(r.rows) ? r.rows : []);
+  }).catch(function (e) {
+    if (my !== ocScreen) return;
+    ocViewFail(e, uid);
   });
 }

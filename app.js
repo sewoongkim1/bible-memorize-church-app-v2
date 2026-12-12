@@ -765,16 +765,30 @@ function ocVisibleCached() {
   if (!u || !u.user_id) return false;
   try { return localStorage.getItem(OC_SHOW_KEY + u.user_id) === "1"; } catch (e) { return false; }
 }
+// 📋 현황 보기(2026-12-12) — 선거관리위원회가 교회 어드민에서 정한 「볼 분」에게만 「새 소식」에 「📋 헌금내역조회동의서 현황」(동의서 단추 바로 아래).
+//   같은 ocVisible 응답의 view(서버 · 받는 기간과 상관없음)를 oc-view-<user_id> 에 담는다. "1" 만 참 · view 칸이 없으면(옛 서버 · 볼 분 함수 실패) 모름 — 캐시를 그대로.
+//   화면 코드는 같은 지연 파일 js/offering-consent.js 의 openOcView. 막는 것은 서버다(ocViewList 가 not-viewer).
+const OC_VIEW_KEY = "oc-view-";
+function ocViewCached() {
+  const u = loadUser();
+  if (!u || !u.user_id) return false;
+  try { return localStorage.getItem(OC_VIEW_KEY + u.user_id) === "1"; } catch (e) { return false; }
+}
 function refreshOcVisible() {
   const u = loadUser();
   if (!u || !u.user_id || !window.api || !api.ocVisible) return;
-  const before = ocVisibleCached();
+  const before = ocVisibleCached(), viewBefore = ocViewCached();
   api.ocVisible(u.user_id).then((d) => {
     if (!d || d.ok !== true) return;   // 모름 — 캐시를 그대로 둔다
     const now = d.show === true;
     try { localStorage.setItem(OC_SHOW_KEY + u.user_id, now ? "1" : "0"); } catch (e) {}
+    let viewNow = viewBefore;
+    if (typeof d.view === "boolean") {   // 볼 분(📋 현황) — 불리언일 때만 담는다
+      viewNow = d.view;
+      try { localStorage.setItem(OC_VIEW_KEY + u.user_id, viewNow ? "1" : "0"); } catch (e) {}
+    }
     // 값이 바뀌었고 첫 화면에 있으면 그 자리에서 다시 그린다(refreshMinistryTester 와 같은 까닭 — 명단에 든 날 앱을 두 번 켜야 보이면 안 된다)
-    if (before !== now && document.querySelector(".todo-go")) renderSummary();
+    if ((before !== now || viewBefore !== viewNow) && document.querySelector(".todo-go")) renderSummary();
   }).catch(() => {});   // 못 받으면 캐시를 그대로 둔다
 }
 // 초대 링크(gocheok.onlybible.kr/?relay=코드) — routeAfterLoad 맨 앞(readPushMark 바로 뒤)에서 코드를 다듬어 sessionStorage 에 담고 주소에서 그 칸만 지운다.
@@ -1105,7 +1119,8 @@ const HA_GROUPS = [
 // 🤝 2027년 사역신청(2026-11-29 친구 「교회 생활 → 새 소식 맨 위로」) — 단추는 하나(문 ministryVisible 그대로 · 기간 밖엔 줄째 없다 · NEW 배지도 따라간다)
 // 💬 문의·응원·기도(2026-12-05 친구 「응원·기도·공감 → 문의·응원·기도로 바꿔 2027년 사역신청 현황 아래로」 · 정정 공지 #72 답글을 받는 곳) — 단추는 하나(「새글 N」 배지도 따라간다)
 // 📝 헌금내역조회동의서(2026-12-11 친구 「첫화면 헌금내역조회동의서를 새소식 제일 위로」) — 단추는 하나(문 ocVisibleCached — 명단에 든 분 · 받는 기간에만 · 아니면 줄째 없다)
-const HA_NEWS = ["open-offering-consent", "open-ministry", "open-ministry-view", "open-board", "open-cards"];
+// 📋 헌금내역조회동의서 현황(2026-12-12) — 동의서 바로 아래(문 ocViewCached — 선거관리위원회가 정한 볼 분만 · 아니면 줄째 없다)
+const HA_NEWS = ["open-offering-consent", "open-oc-view", "open-ministry", "open-ministry-view", "open-board", "open-cards"];
 function haGroupsFor() {
   return [{ title: "새 소식", ids: HA_NEWS }].concat(HA_GROUPS);
 }
@@ -1115,6 +1130,7 @@ const HA_ROW_ICON = {
   "open-board": "heart", "open-prayer": "house", "open-cards": "mail", "open-psalm": "drop", "open-passages": "scroll", "open-pilsa": "pen", "open-quiz": "target",
   "open-relay": "keyboard",   // ✍️ 릴레이 성경쓰기(2026-12-02) — 자판(따라 치기) · HA_ICON.keyboard 는 도구 칸 「카드 입력」과 같은 그림
   "open-offering-consent": "pen",   // 📝 헌금내역조회동의서(2026-12-11) — 쓰는 펜(필사 단추와 같은 그림 · 새 경로 없음)
+  "open-oc-view": "list",   // 📋 헌금내역조회동의서 현황(2026-12-12) — 목록(사역신청 현황과 같은 그림)
   "open-praise": "music", "open-sermon-archive": "tv", "open-youtube": "play",
 };
 const HA_TOOL_ICON = { "toggle-ref-first": "bookmark", "toggle-card-input": "keyboard", "open-help-summary": "help", "open-alarm": "bell", "open-settings": "gear" };
@@ -2178,14 +2194,14 @@ function clearPersonalData() {
   //   앞사람 user_id 가 남는다(공용 기기) ② 남겨 두면 시험 참여자가 로그아웃 → 다시 실행 → 로그인했을 때
   //   refreshMinistryTester 가 「전에도 참」이라 값이 안 바뀐 것으로 보고 refreshEventOpen 을 안 불러,
   //   다음 실행까지 시험 회차 단추가 없다. 지우면 그 자리가 false → true 로 바뀌어 다시 부른다.
-  //   📝 헌금내역조회동의서 문 캐시(oc-show-<user_id> · OC_SHOW_KEY)도 같은 까닭으로 지운다(2026-12-11 — 키에 앞사람 user_id 가 남는다).
+  //   📝 헌금내역조회동의서 문 캐시(oc-show-<user_id> · OC_SHOW_KEY)도 같은 까닭으로 지운다(2026-12-11 — 키에 앞사람 user_id 가 남는다) · 📋 현황 볼 분 캐시(oc-view- · OC_VIEW_KEY · 2026-12-12)도.
   // ⚠️ 다른 사람별 키(memorize-passage:: · memorize-daily-milestone:: · memorize-dailymsg::)는 여기서 안 건드린다 —
   //   다른 기능의 기록이라 그 기능을 맡은 쪽이 정할 일이다(2026-10-03 검토 「나중」).
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
       if (k && (k.indexOf("event-stamp::") === 0 || k.indexOf("guardian-") === 0 || k.indexOf("board-rules::") === 0 ||
-                k.indexOf(MIN_TESTER_KEY) === 0 || k.indexOf(OC_SHOW_KEY) === 0)) {
+                k.indexOf(MIN_TESTER_KEY) === 0 || k.indexOf(OC_SHOW_KEY) === 0 || k.indexOf(OC_VIEW_KEY) === 0)) {
         localStorage.removeItem(k);
       }
     }
@@ -3984,7 +4000,7 @@ function renderSummary() {
     ${/* 2026-10-05 친구 요청 — 묶음 이름 「사역현황」 → 「교회」, 🎓 교육 신청을 사역 이력 확인 아래로(「함께」에서 옮김).
           문은 단추마다 따로다(사역 둘 = ministryVisible · 교육 = eduVisible) — 제목은 하나라도 보이면 뜬다.
           2026-10-07 친구 요청 — 「교회」 → 「교회 생활」 · 「봉사 당번」 → 「봉사 당번 신청」(당번 화면 제목도 같은 이름). */""}
-    ${ministryVisible() || eduVisible() || dutyVisible() || ocVisibleCached() ? `<div class="grp-title">교회 생활</div>` : ""}
+    ${ministryVisible() || eduVisible() || dutyVisible() || ocVisibleCached() || ocViewCached() ? `<div class="grp-title">교회 생활</div>` : ""}
     ${ministryVisible() ? `<button class="summary-help" id="open-ministry">🤝 ${ministryYear()}년 사역신청${newBadge("ministry")}</button>
     <button class="summary-help" id="open-ministry-history">🗂️ 25~26년 사역확인</button>` : ""}
     ${ministryViewVisible() ? `<button class="summary-help" id="open-ministry-view">🤝 2027년 사역신청 현황</button>` : ""}
@@ -3995,6 +4011,8 @@ function renderSummary() {
     ${dutyVisible() ? `<button class="summary-help" id="open-duty">🙋 봉사 당번 신청${newBadge("duty")}</button>` : ""}
     ${/* 📝 헌금내역조회동의서(2026-12-11) — 문은 ocVisibleCached(서버가 명단·기간으로 판정 · 캐시 "1" 만 참). 지금 첫 화면(A안)은 HA_GROUPS 「교회 생활」 끝이 옮겨 담는다 */""}
     ${ocVisibleCached() ? '<button class="summary-help" id="open-offering-consent">📝 헌금내역조회동의서</button>' : ""}
+    ${/* 📋 헌금내역조회동의서 현황(2026-12-12) — 문은 ocViewCached(선거관리위원회가 정한 볼 분 · 캐시 "1" 만 참). A안은 「새 소식」 동의서 바로 아래로 옮겨 담는다(HA_NEWS) */""}
+    ${ocViewCached() ? '<button class="summary-help" id="open-oc-view">📋 헌금내역조회동의서 현황</button>' : ""}
     ${/* 📚 암송 과정(2026-10-13 · docs/notes/navigators.md) — 「함께」 바로 위(친구 2026-10-13). 이 옛 첫 화면(롤백용 · HOME_LAYOUT="old")에는
           네비게이토 한 줄만 둔다 — 쉴만한 물가·내 안에 거하는 말씀·퀴즈는 옛 자리 그대로(옛 화면을 바꾸지 않는다).
           지금 첫 화면(A안)은 HA_GROUPS 의 「암송 과정」이 넷을 옮겨 담는다(제목은 그쪽 것이 보인다 · 설명서 쉴만한 물가 줄도 HOME_LAYOUT 으로 갈라 쓴다).
@@ -4153,6 +4171,13 @@ function renderSummary() {
       lifeEnter(() => withLazyJs("offeringConsent", () => {   // 확인 번호 문 → 화면 코드(지연)
         if (typeof openOfferingConsent === "function") openOfferingConsent();
         else appAlert("헌금내역조회동의서 화면을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.");
+      }));
+    }); }
+  { const b = document.getElementById("open-oc-view"); if (b) b.addEventListener("click", () => {   // 📋 헌금내역조회동의서 현황(2026-12-12) — 교회 생활 확인 번호 문 · 동의서와 같은 지연 파일 · 미리 받지 않는다(볼 분은 몇 분뿐)
+      loadLazyJs("offeringConsent").catch(() => {});
+      lifeEnter(() => withLazyJs("offeringConsent", () => {
+        if (typeof openOcView === "function") openOcView();
+        else appAlert("헌금내역조회동의서 현황 화면을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.");
       }));
     }); }
   { const b = document.getElementById("open-psalm"); if (b) b.addEventListener("click", () => { markFeatSeen("psalm"); renderPsalmHome(); }); }
@@ -10691,7 +10716,7 @@ function renderPrivacyInfo(back) {
             <li>사역 신청 시 <b>휴대폰 번호</b> (임명·취소 뒤 지울 수 있음 · 늦어도 180일)<b>와 직분</b><br>
               <small>접수되면 그 사역 안내에 이름·직분·교구-목장이 다른 성도님께도 보여요</small></li>
             <li>헌금내역조회동의서를 내실 때 <b>휴대폰 번호</b>와 동의하신 시각 (항존직 선거가 끝나면 삭제)<br>
-              <small>항존직 선거관리위원회 명단에 이름·소속이 있는 분께만 보여요 · 선거관리위원회 담당자와 총괄 관리자만 보고, 입력하신 번호가 교적 번호와 같은지와 명단에 있는 분의 앱 계정이 있는지(있음·없음)도 봐요 · 번호가 교적과 다르면 선거관리위원회가 연락드릴 수 있어요 · 그 전에 지워 달라고 하시면 선거관리위원회나 교회 사무실에 말씀해 주세요(담당자가 명단에서 빼면 기록도 함께 지워져요)</small></li>
+              <small>항존직 선거관리위원회 명단에 이름·소속이 있는 분께만 보여요 · 기록 전체(번호 포함)는 선거관리위원회 담당자와 총괄 관리자만 보고, 입력하신 번호가 교적 번호와 같은지와 명단에 있는 분의 앱 계정이 있는지(있음·없음)도 봐요 · 선거관리위원회가 정한 분은 앱의 「헌금내역조회동의서 현황」에서 명단에 있는 분의 이름·소속과 동의 여부·동의한 날·동의한 곳(앱·종이)만 봐요(번호는 안 보여요) · 번호가 교적과 다르면 선거관리위원회가 연락드릴 수 있어요 · 그 전에 지워 달라고 하시면 선거관리위원회나 교회 사무실에 말씀해 주세요(담당자가 명단에서 빼면 기록도 함께 지워져요)</small></li>
             <li><b>2027년 사역신청 현황</b>에서는 신청하신 사역(부서·팀)과 함께 <b>이름과 소속(교구·목장, 교회학교는 부서·학년)</b>이 다른 성도님께도 보입니다. 신청·접수·임명 상태가 모두 보입니다. 연락처는 보이지 않습니다.</li>
             <li>「사역 이력 확인」에서 정정을 신청하실 때 <b>고르신 것과 설명 글</b>(빠진 사역이면 연도와 부서·팀 글)<br>
               <small>로그인 교구·목장(교회학교는 부서)·이름으로 교인명부에서 찾은 사역 기록을 보여 드려요</small></li>
@@ -11400,7 +11425,7 @@ function renderHelp(onClose) {
         <section class="help-section">
           <h3>🔒 개인정보 안내</h3>
           <ul>
-            <li><b>수집 항목</b>: 구분(교구/교회학교)·소속·목장/학년·이름과 암송·도전·복습 기록이에요. <b>게시판에 남기신 글·답글·사진</b>은 모든 분께 보입니다. <b>알림을 켜실 때만</b> 그 기기로 알림을 보내기 위한 등록 정보(기기 식별용 임의 값)를 받습니다. <b>성경필사 노트를 신청할 때만 휴대폰 번호</b>를 받습니다(노트가 준비되면 연락드리기 위해 — 배부가 끝나면 지웁니다). <b>사역 신청을 할 때는 휴대폰 번호와 직분</b>을 받습니다(본인 확인·교적 대조·임명 뒤 연락 — 번호는 임명·취소가 정해진 뒤 담당자가 지울 수 있고, 늦어도 180일이 지나면 저절로 지웁니다). <b>「헌금내역조회동의서」를 내실 때는 휴대폰 번호</b>를 받고 동의하신 시각을 남깁니다(항존직 선거관리위원회 명단에 이름·소속이 있는 분께만 메뉴가 보여요 · 선거관리위원회 담당자와 총괄 관리자만 보고, 입력하신 번호가 교적 번호와 같은지와 명단에 있는 분의 앱 계정이 있는지도 봐요 · 번호가 교적과 다르면 선거관리위원회가 연락드릴 수 있어요 · 항존직 선거가 끝나면 지워요). 그 전에 지워 달라고 하시면 선거관리위원회나 교회 사무실에 말씀해 주세요 — 담당자가 명단에서 빼면 기록도 함께 지워져요. <b>「사역 이력 확인」</b>은 로그인하신 교구·목장(교회학교는 부서)·이름으로 교인명부에서 같은 분을 찾아 지난 사역 임명 기록(연도·부서·팀·직책)을 보여 드리고, <b>정정을 신청하실 때만</b> 고르신 것과 설명 글(빠진 사역이면 연도와 부서·팀 글)을 받습니다(담당자가 확인한 뒤 바로잡습니다). 담당자가 신청을 <b>접수하면</b> 그 사역 안내 화면에 <b>이름·직분·교구-목장</b>이 로그인하신 다른 성도님께도 보입니다(함께 섬길 분을 알고 신청하실 수 있도록). 주민등록번호·주소·결제정보는 <b>받지 않습니다</b>.</li>
+            <li><b>수집 항목</b>: 구분(교구/교회학교)·소속·목장/학년·이름과 암송·도전·복습 기록이에요. <b>게시판에 남기신 글·답글·사진</b>은 모든 분께 보입니다. <b>알림을 켜실 때만</b> 그 기기로 알림을 보내기 위한 등록 정보(기기 식별용 임의 값)를 받습니다. <b>성경필사 노트를 신청할 때만 휴대폰 번호</b>를 받습니다(노트가 준비되면 연락드리기 위해 — 배부가 끝나면 지웁니다). <b>사역 신청을 할 때는 휴대폰 번호와 직분</b>을 받습니다(본인 확인·교적 대조·임명 뒤 연락 — 번호는 임명·취소가 정해진 뒤 담당자가 지울 수 있고, 늦어도 180일이 지나면 저절로 지웁니다). <b>「헌금내역조회동의서」를 내실 때는 휴대폰 번호</b>를 받고 동의하신 시각을 남깁니다(항존직 선거관리위원회 명단에 이름·소속이 있는 분께만 메뉴가 보여요 · 기록 전체(번호 포함)는 선거관리위원회 담당자와 총괄 관리자만 보고, 입력하신 번호가 교적 번호와 같은지와 명단에 있는 분의 앱 계정이 있는지도 봐요 · 선거관리위원회가 정한 분은 앱의 「헌금내역조회동의서 현황」에서 명단에 있는 분의 이름·소속과 동의 여부·동의한 날·동의한 곳(앱·종이)만 봐요(번호는 안 보여요) · 번호가 교적과 다르면 선거관리위원회가 연락드릴 수 있어요 · 항존직 선거가 끝나면 지워요). 그 전에 지워 달라고 하시면 선거관리위원회나 교회 사무실에 말씀해 주세요 — 담당자가 명단에서 빼면 기록도 함께 지워져요. <b>「사역 이력 확인」</b>은 로그인하신 교구·목장(교회학교는 부서)·이름으로 교인명부에서 같은 분을 찾아 지난 사역 임명 기록(연도·부서·팀·직책)을 보여 드리고, <b>정정을 신청하실 때만</b> 고르신 것과 설명 글(빠진 사역이면 연도와 부서·팀 글)을 받습니다(담당자가 확인한 뒤 바로잡습니다). 담당자가 신청을 <b>접수하면</b> 그 사역 안내 화면에 <b>이름·직분·교구-목장</b>이 로그인하신 다른 성도님께도 보입니다(함께 섬길 분을 알고 신청하실 수 있도록). 주민등록번호·주소·결제정보는 <b>받지 않습니다</b>.</li>
             <li><b>그 밖에 남는 것</b>: <b>공감</b>·<b>순위 응원</b>을 누른 기록(누른 분의 소속·이름), <b>이벤트 신청</b>(이름·소속, 이벤트에 따라 직분·휴대폰 번호), <b>교육·강좌 신청</b>과 담당자가 체크한 <b>출석·수료 기록</b>(그 강좌 담당자와 총괄 관리자만 봐요), 게시판 <b>이용 규칙</b>에 동의한 날과 <b>🙈 가리기</b>로 가린 분 목록(본인만 봐요), 어느 기능(게시판 포함)을 언제 여셨는지의 <b>열람 기록</b>, 기도문·묵상·이번 주 말씀 같은 것을 보내시려고 보내기 판을 여시거나 카카오톡을 여시거나 공유 창으로 넘기시거나 내려받기·복사하신 날·종류·횟수의 <b>보내기 기록</b>(기능이 쓰이는지 살펴 앱을 고치려고 남겨요 · 받는 분·실제로 보내셨는지·공유 창에서 고르신 앱은 남지 않아요 · 어린이 부서의 어린이는 게시판을 여신 기록과 보내기 기록을 남기지 않아요 — 교사처럼 직분을 적으신 어른은 남아요), 앱을 여실 때 남는 <b>마지막 접속 시각</b>(운영진만 봐요), 「내게 주시는 말씀」 답을 🚩 알리실 때의 <b>AI 답 알림</b>(질문·답·까닭 — 운영진만 봐요, 처리 뒤 <b>90일</b>이면 지워요)이에요. 어린이 부서는 「<b>보호자(부모님)가 함께 확인했어요</b>」에 체크한 날을 남겨요(만 14세 미만은 보호자 동의가 필요해요). 🎤 소리 내어 암송하실 때 소리는 휴대폰·브라우저의 <b>음성 인식</b>(구글·애플)이 글자로 바꾸고, 저희 서버엔 소리가 오지 않아요.</li>
             <li><b>저장·용도</b>: 기록은 교회가 쓰는 클라우드 데이터베이스에 암호화 전송으로 저장되어 <b>본인 진도 관리·복습 예약·도전 순위</b>에 쓰이고, 교구·부서별 합계는 운영 보고 자료로 씁니다. 광고에 쓰거나 팔지 않습니다. 「내게 주시는 말씀」에 물어보신 <b>질문 글은 답을 만드는 AI로 전달</b>됩니다. <b>「오늘의 찬양」에서 ▶ 찬양 듣기를 누르시면</b> 그 순간에만 <b>구글(유튜브)</b>에 접속 기록(IP·기기 정보·본 영상 기록)이 남습니다 — 이름·소속·진도는 구글로 가지 않습니다. <b>「이번 주 말씀」을 카카오톡으로 보내기</b>를 누르시면 보내는 말씀 그림이 <b>카카오 서버</b>에 올라가 최대 100일 보관됩니다(그림에는 설교하신 목사님 성함이 들어가고 보내시는 분의 이름·소속 같은 개인정보는 없습니다 · 그 보내기 판을 열 때 카카오에 접속 기록이 남을 수 있습니다). 「오늘의 찬양」은 <b>YouTube API 서비스</b>를 쓰므로, 쓰시면 <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube 서비스 약관</a>에 동의하시는 것이 되고, 재생하는 동안 유튜브(구글)가 <b>광고를 보여 줄 수 있고</b> 쿠키 같은 방법으로 기기에 정보를 저장하거나 읽을 수 있습니다(<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">구글 개인정보처리방침</a>).</li>
             <li><b>공개 범위</b>: 도전 순위와 게시판에는 <b>이름과 소속</b>만 표시됩니다(연락처 없음). 순위에는 참여한 분만 표시돼요. <b>열람 기록</b>과 <b>보내기 기록</b>은 운영진(총괄 관리자·성경암송 담당자)만 이름·소속과 함께 보고, 게시판을 누가 여셨는지는 글쓴 분과 다른 성도님께 보이지 않아요.</li>
