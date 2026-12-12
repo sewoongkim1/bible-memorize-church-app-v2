@@ -1,14 +1,17 @@
 // ============================================================
 // 📝 헌금내역조회동의서(2026-12-11) — api 의 한 영역
 //   설계 docs/superpowers/specs/2026-12-11-offering-consent-design.md · SQL supabase/offering_consent.sql
-//   액션 셋(ocVisible · ocStatus · ocSubmit)은 index.ts 의 switch 가 ocAction 으로 넘긴다. 「제출 취소」(ocCancel)는 없다(친구 2026-12-11).
+//   액션 넷(ocVisible · ocStatus · ocSubmit · ocViewList)은 index.ts 의 switch 가 ocAction 으로 넘긴다. 「제출 취소」(ocCancel)는 없다(친구 2026-12-11).
+//   📋 현황 보기(2026-12-12 · 설계서 §11 · SQL supabase/offering_consent_viewers.sql) — 선관위가 교회 어드민에서 정한 「볼 분」(oc_viewer_find)만
+//      ocViewList 로 명단 전체의 이름 · 교구 · 목장 · 동의한 곳 · 동의일(KST 날짜)을 받는다. 전화번호 · 교적 대조는 주지 않는다. 기간과 상관없다.
+//      첫 화면 단추 문은 ocVisible 의 view(볼 분 함수를 못 부르면 칸째 뺀다 — 앱은 「모름」으로 캐시를 그대로 둔다).
 //   명단(성명·교구·목장)에 든 교구 계정에게만 메뉴가 뜬다 — 명단이 곧 문이다. 받는 기간은 app_config 키 offeringConsent.
 //   맞대기(oc_key)는 SQL 한 곳에서만 줄인다 — 여기서는 users 줄의 name · gu · mok 를 oc_roster_find 에 그대로 넘긴다.
 //   ⚠️ 파일 전체를 타입 표기 없는 JS 문법으로 쓴다 — tests/oc-api.test.cjs 가 파일을 통째로 node:vm 에 올린다(Deno 는 .ts 로 읽어도 그대로 돈다).
 //   ⚠️ index.ts 를 들여오지 않는다(들머리와 고리 — tests/api-split.test.cjs). import 도 없다 — 도우미는 OC_DEPS 로 받는다.
 //   ⚠️ 역슬래시 문자를 한 글자도 쓰지 않는다 — 정규식 대신 글자 코드로 거른다(껍데기를 거쳐 풀린 적이 있다 — ministry-view.ts 머리).
 //   ⚠️ 화면이 보낸 이름 · 소속은 쓰지 않는다 — user_id 로 users 줄을 꺼내 맞댄다. 응답에 user_id 를 싣지 않는다(동의 기록에도 없다 — by_key 는 identity_key).
-//   ⚠️ 확인 번호(lifeError)는 ocStatus · ocSubmit 만 본다. ocVisible 은 첫 화면 단추용이라 안 본다(돌려주는 것이 show 하나뿐).
+//   ⚠️ 확인 번호(lifeError)는 ocStatus · ocSubmit · ocViewList 가 본다. ocVisible 은 첫 화면 단추용이라 안 본다(돌려주는 것이 show · view 둘뿐).
 // ============================================================
 
 // ── 헌금내역조회동의서 — 순수 함수 (여기부터) ──
@@ -62,28 +65,50 @@ export function ocSoText(gu, mok) {
   if (m && !m.endsWith("목장")) m += "목장";
   return [g, m].filter(Boolean).join(" ");
 }
+
+// 현황 한 줄(SQL oc_view_list 의 jsonb 한 칸) → 앱에 가는 꼴 { name, gu, mok, state: app|paper|none, day } — 다른 칸(번호 · by_key · id)은 옮기지 않는다
+export function ocViewRow(x) {
+  const o = x && typeof x === "object" ? x : {};
+  const state = o.via === "app" ? "app" : o.via === "paper" ? "paper" : "none";
+  const str = (v) => String(v == null ? "" : v);
+  return { name: str(o.name), gu: str(o.gu), mok: str(o.mok), state, day: state === "none" ? "" : str(o.day) };
+}
 // ── 헌금내역조회동의서 — 순수 함수 (여기까지) ──
 
 // ── 헌금내역조회동의서 — 처리 함수 ──
-export const OC_ACTION_NAMES = ["ocVisible", "ocStatus", "ocSubmit"];
+export const OC_ACTION_NAMES = ["ocVisible", "ocStatus", "ocSubmit", "ocViewList"];
+
+// user_id → users 줄(없으면 null). 화면이 보낸 이름 · 소속은 쓰지 않는다
+async function ocUser(b, deps) {
+  const uid = deps.storeUid(b.user_id);
+  if (!uid) return null;
+  const u = await deps.db.from("users").select("id,type,gu,mok,name,identity_key").eq("id", uid).maybeSingle();
+  if (u.error) throw u.error;
+  return u.data || null;
+}
+
+// 현황을 볼 분인가 — 교구 계정의 이름 · 교구 · 목장이 볼 분 표(offering_consent_viewers)의 한 줄과 같은 열쇠(oc_key). 기간 · 명단과 상관없다.
+async function ocIsViewer(user, deps) {
+  if (!user || user.type !== "교구") return false;
+  const f = await deps.db.rpc("oc_viewer_find", { p_name: user.name || "", p_gu: user.gu || "", p_mok: user.mok || "" });
+  if (f.error) throw f.error;
+  return f.data != null;
+}
 
 // user_id → users 줄 · 기간 · 명단 줄 id. (확인 번호는 여기서 안 본다 — 부르는 쪽이 먼저 본다)
 async function ocContext(b, deps) {
-  const uid = deps.storeUid(b.user_id);
-  if (!uid) return { error: "no-user" };
-  const u = await deps.db.from("users").select("id,type,gu,mok,name,identity_key").eq("id", uid).maybeSingle();
-  if (u.error) throw u.error;
-  if (!u.data) return { error: "no-user" };
+  const user = await ocUser(b, deps);
+  if (!user) return { error: "no-user" };
   const c = await deps.db.from("app_config").select("value").eq("key", OC_CONFIG_KEY).maybeSingle();
   if (c.error) throw c.error;
   const open = ocOpenNow(c.data ? c.data.value : null, deps.kstToday());
   let rid = null;
-  if (open && u.data.type === "교구") {
-    const f = await deps.db.rpc("oc_roster_find", { p_name: u.data.name || "", p_gu: u.data.gu || "", p_mok: u.data.mok || "" });
+  if (open && user.type === "교구") {
+    const f = await deps.db.rpc("oc_roster_find", { p_name: user.name || "", p_gu: user.gu || "", p_mok: user.mok || "" });
     if (f.error) throw f.error;
     rid = f.data == null ? null : f.data;
   }
-  return { user: u.data, open, rid };
+  return { user, open, rid };
 }
 
 // 한 줄 기록 → 응답 꼴. 앱으로 낸 줄은 「낸 계정(mine)」일 때만 전화번호를 준다 — 다른 계정이면 번호를 통째로 가린다
@@ -121,7 +146,22 @@ async function ocGuard(b, deps) {
 async function ocVisible(b, deps) {
   const ctx = await ocContext(b, deps);
   if (ctx.error) return { ok: false, error: ctx.error };
-  return { ok: true, show: ctx.open && ctx.rid != null };
+  const out = { ok: true, show: ctx.open && ctx.rid != null };
+  // 볼 분 함수가 없거나(SQL 을 아직 안 넣음) 실패하면 view 칸째 뺀다 — 동의서 단추(show)까지 죽이지 않고, 앱은 「모름」으로 캐시를 그대로 둔다
+  try { out.view = await ocIsViewer(ctx.user, deps); } catch (_) { /* 모름 */ }
+  return out;
+}
+
+// 📋 현황 — 볼 분만. 확인 번호 → 계정 → 볼 분 차례(거절이면 목록 함수를 부르지 않는다). 받는 기간은 안 본다.
+async function ocViewList(b, deps) {
+  const le = await deps.lifeError(b);
+  if (le) return { ok: false, error: le };
+  const user = await ocUser(b, deps);
+  if (!user) return { ok: false, error: "no-user" };
+  if (!(await ocIsViewer(user, deps))) return { ok: false, error: "not-viewer" };
+  const r = await deps.db.rpc("oc_view_list");
+  if (r.error) throw r.error;
+  return { ok: true, rows: (Array.isArray(r.data) ? r.data : []).map(ocViewRow) };
 }
 
 async function ocStatus(b, deps) {
@@ -158,7 +198,7 @@ async function ocSubmit(b, deps) {
 }
 
 // 이름 → 처리 함수. ⚠️ OC_ACTION_NAMES 와 같은 열이어야 한다 — tests/oc-api.test.cjs ④⑤ 가 맞댄다.
-const OC_HANDLERS = { ocVisible, ocStatus, ocSubmit };
+const OC_HANDLERS = { ocVisible, ocStatus, ocSubmit, ocViewList };
 
 export async function ocAction(name, b, deps) {
   const fn = Object.prototype.hasOwnProperty.call(OC_HANDLERS, name) ? OC_HANDLERS[name] : null;

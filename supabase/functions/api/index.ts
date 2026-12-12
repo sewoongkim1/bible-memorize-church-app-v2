@@ -686,11 +686,12 @@ Deno.serve(async (req) => {
       case "relayNext":
       case "relayManage":
         return json(await relayAction(body.action, body, RELAY_DEPS));
-      // ---- 📝 헌금내역조회동의서(2026-12-11 · 처리는 offering-consent.ts ocAction 한 곳 · 명단이 곧 문) ----
+      // ---- 📝 헌금내역조회동의서(2026-12-11 · 처리는 offering-consent.ts ocAction 한 곳 · 명단이 곧 문 · 📋 현황 ocViewList 2026-12-12 — 볼 분만) ----
       //   ⚠️ 한 줄에 case 하나 — tools/deploy-fn.py 는 줄 머리의 case 만 센다. 이 열은 OC_ACTION_NAMES 와 같게(tests/oc-api.test.cjs ④⑤).
       case "ocVisible":
       case "ocStatus":
       case "ocSubmit":
+      case "ocViewList":
         return json(await ocAction(body.action, body, OC_DEPS));
 
       // ---- 사역신청 ----

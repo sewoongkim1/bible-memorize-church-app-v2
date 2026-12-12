@@ -136,3 +136,71 @@ test('⑧ 교적 번호 없음은 none · 종이 일괄 등록용 oc_roster_find
   assert.match(SQL, /grant execute on function public\.oc_roster_find_many\(jsonb\) to service_role;/);
   assert.ok(RAW.slice(0, RAW.indexOf('create or replace function public.oc_key')).includes('oc_roster_find_many(jsonb)'), '되돌리는 법(머리 주석)에도 이 함수');
 });
+
+// ───────── ⑨ 현황 보기(2026-12-12 친구 「조회화면을 앱에 · 조회할 수 있는 대상자는 어드민에」) — supabase/offering_consent_viewers.sql ─────────
+//   볼 분 표 하나 · 함수 셋(oc_viewer_find · oc_viewer_list · oc_view_list). 열쇠는 명단과 같은 트리거 함수(oc_roster_set_key).
+//   앱에 가는 현황(oc_view_list)은 이름 · 교구 · 목장 · 동의한 곳 · 동의일(KST 날짜)만 — 번호 · by_key · id 없음 · 한 덩이 jsonb(max_rows 에 안 잘림)
+const VRAW = fs.readFileSync(path.join(root, 'supabase', 'offering_consent_viewers.sql'), 'utf8').replace(/\r\n/g, '\n');
+const VSQL = VRAW.split('\n').map((l) => l.replace(/--.*$/, '')).join('\n');
+const vFn = (f) => {
+  const a = VSQL.indexOf('create or replace function public.' + f + '(');
+  assert.ok(a >= 0, f + ' 를 못 찾았다');
+  const b = VSQL.indexOf('$$;', VSQL.indexOf('$$', a) + 2);
+  assert.ok(b > a, f + ' 의 끝($$;)을 못 찾았다');
+  return VSQL.slice(a, b);
+};
+
+test('⑨-1 볼 분 표 — RLS · revoke · 서비스 키에만 · 열쇠 unique · user_id 없음 · TO anon/authenticated 없음', () => {
+  const a = VSQL.indexOf('create table if not exists public.offering_consent_viewers (');
+  assert.ok(a >= 0, '볼 분 표를 만들지 않는다');
+  const t = VSQL.slice(a, VSQL.indexOf(');', a));
+  assert.match(t, /key\s+text not null unique/);
+  assert.doesNotMatch(t, /user_id/);
+  assert.match(VSQL, /alter table public\.offering_consent_viewers enable row level security;/);
+  assert.match(VSQL, /revoke all on public\.offering_consent_viewers from public, anon, authenticated;/);
+  assert.match(VSQL, /grant all on public\.offering_consent_viewers to service_role;/);
+  assert.match(VSQL, /revoke all on sequence public\.offering_consent_viewers_id_seq from public, anon, authenticated;/);
+  assert.doesNotMatch(VSQL, /\bto (anon|authenticated)\b/i, 'TO anon / TO authenticated 금지');
+  assert.doesNotMatch(VSQL, /create policy/i, '정책 없음(서비스 키로만)');
+  assert.match(VSQL, /drop trigger if exists oc_viewer_set_key on public\.offering_consent_viewers;/);
+  assert.match(VSQL, /create trigger oc_viewer_set_key before insert or update of name, gu, mok on public\.offering_consent_viewers\s+for each row execute function public\.oc_roster_set_key\(\);/, '열쇠는 명단과 같은 트리거 함수');
+  assert.match(VRAW, /^begin;$/m); assert.match(VRAW, /^commit;$/m);
+});
+
+test('⑨-2 함수 셋 — search_path · security definer · 실행은 서비스 키에만', () => {
+  const sigs = { oc_viewer_find: 'text, text, text', oc_viewer_list: '', oc_view_list: '' };
+  for (const [f, sig] of Object.entries(sigs)) {
+    const t = vFn(f);
+    assert.match(t, /set search_path = public/, f + ' search_path');
+    assert.match(t, /security definer/, f + ' security definer(RLS 표를 서비스 키 대신 읽는다)');
+    assert.ok(VSQL.includes('revoke all on function public.' + f + '(' + sig + ') from public, anon, authenticated;'), f + ' revoke');
+    assert.ok(VSQL.includes('grant execute on function public.' + f + '(' + sig + ') to service_role;'), f + ' grant');
+  }
+  assert.match(vFn('oc_viewer_find'), /v\.key = public\.oc_key\(p_name, p_gu, p_mok\)/, '맞대기는 oc_key 한 곳');
+  const vl = vFn('oc_viewer_list');
+  assert.match(vl, /returns table\(id bigint, name text, gu text, mok text, app_accounts int\)/);
+  assert.match(vl, /#variable_conflict use_column/);
+  assert.match(vl, /u\.type = '교구'/, '앱 계정은 교구 계정만 센다');
+});
+
+test('⑨-3 oc_view_list — 한 덩이 jsonb · 이름 · 교구 · 목장 · via · day(KST 날짜)만 · 번호 · by_key · id 없음', () => {
+  const t = vFn('oc_view_list');
+  assert.match(t, /returns jsonb/);
+  assert.match(t, /coalesce\(jsonb_agg\(/, '줄이 없으면 빈 배열');
+  assert.match(t, /'\[\]'::jsonb/);
+  for (const k of ["'name'", "'gu'", "'mok'", "'via'", "'day'"]) assert.ok(t.includes(k), k + ' 칸');
+  assert.match(t, /at time zone 'Asia\/Seoul', 'YYYY-MM-DD'/, '동의일은 KST 날짜(시각은 안 보낸다)');
+  for (const bad of ['phone', 'by_key', "'id'", 'form_ver']) assert.ok(!t.includes(bad), bad + ' 를 앱에 보내지 않는다');
+  assert.match(t, /left join public\.offering_consent_records c on c\.roster_id = r\.id/, '아직 안 낸 분도 줄로(동의 여부로 거른다)');
+});
+
+test('⑨-4 맨 끝 확인 질의 · 되돌리는 법', () => {
+  const tail = VSQL.slice(VSQL.lastIndexOf('select bool_and(ok) as all_ok'));
+  assert.match(tail, /count\(\*\) as n/);
+  assert.match(tail, /relrowsecurity/);
+  assert.match(tail, /has_table_privilege\('anon', 'public\.offering_consent_viewers'/);
+  assert.match(tail, /has_function_privilege\('anon', 'public\.oc_view_list\(\)'/);
+  assert.match(tail, /jsonb_typeof\(public\.oc_view_list\(\)\) = 'array'/);
+  const head = VRAW.slice(0, VRAW.indexOf('begin;'));
+  for (const w of ['drop table offering_consent_viewers', 'oc_viewer_find(text,text,text)', 'oc_viewer_list()', 'oc_view_list()', 'ocWipe']) assert.ok(head.includes(w), '머리 주석에 ' + w);
+});

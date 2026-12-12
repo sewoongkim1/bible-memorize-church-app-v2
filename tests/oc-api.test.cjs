@@ -12,6 +12,7 @@
 //   ⑤ index.ts 이음 — 들여오기 · case 셋(한 줄에 하나) · OC_DEPS · case "ocCancel" 없음
 //   ⑥ 처리 함수 — 가짜 db 로: ocVisible 세 조건 · 확인 번호는 ocVisible 만 안 본다 · ocStatus · ocSubmit 오류 차례 · 다시 내도 덮어쓰지 않음 · 경쟁(먼저 든 줄이 남는다) · 종이
 //   ⑦ 어떤 응답에도 user_id 도 계정 번호도 없다
+//   ⑧ 현황 보기(2026-12-12) — ocVisible 의 view(볼 분 · 기간과 상관없음 · 모르면 칸째 없음) · ocViewList(확인 번호 → 계정 → 볼 분 · 번호 없이 이름 · 교구 · 목장 · 동의한 곳 · 동의일) · ocViewRow
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -23,7 +24,7 @@ const S = SRC.indexOf('// ── 헌금내역조회동의서 — 순수 함수 (
 const E = SRC.indexOf('// ── 헌금내역조회동의서 — 순수 함수 (여기까지) ──');
 assert.ok(S >= 0 && E > S, 'offering-consent.ts 에서 순수 구간 표식을 못 찾았다');
 const J = (x) => JSON.parse(JSON.stringify(x));   // vm 쪽 객체 → 이쪽 객체
-const P = vm.runInContext(SRC.slice(S, E).replace(/^export /gm, '') + '\n;({ OC_FORM_VER, OC_CONFIG_KEY, ocPhoneNorm, ocOpenNow, ocSoText })', vm.createContext({}));
+const P = vm.runInContext(SRC.slice(S, E).replace(/^export /gm, '') + '\n;({ OC_FORM_VER, OC_CONFIG_KEY, ocPhoneNorm, ocOpenNow, ocSoText, ocViewRow })', vm.createContext({}));
 // 처리 함수까지 쓰는 시험은 파일 통째로(줄 머리 export 만 뗀다)
 const F = vm.runInContext(SRC.replace(/^export /gm, '') + '\n;({ ocAction, OC_ACTION_NAMES })', vm.createContext({}));
 
@@ -71,10 +72,10 @@ test('④ 파일 꼴 — 역슬래시 없음 · import 없음 · 타입 없는 J
   assert.doesNotThrow(() => new vm.Script(SRC.replace(/^export /gm, '')), '파일 전체가 타입 표기 없는 JS 로 읽혀야 한다');
   assert.equal(P.OC_FORM_VER, '2026-12-v2');
   assert.equal(P.OC_CONFIG_KEY, 'offeringConsent');
-  assert.deepEqual(J(F.OC_ACTION_NAMES), ['ocVisible', 'ocStatus', 'ocSubmit']);
+  assert.deepEqual(J(F.OC_ACTION_NAMES), ['ocVisible', 'ocStatus', 'ocSubmit', 'ocViewList']);
 });
 
-test('⑤ index.ts 이음 — import · case 셋 · OC_DEPS', () => {
+test('⑤ index.ts 이음 — import · case 넷 · OC_DEPS', () => {
   assert.match(INDEX, /^import \{ ocAction \} from "\.\/offering-consent\.ts";/m);
   const names = J(F.OC_ACTION_NAMES);
   const i0 = INDEX.indexOf('case "' + names[0] + '":');
@@ -124,6 +125,12 @@ function mkDeps(st) {
     return api;
   };
   const rpc = (name, args) => {
+    if (name === 'oc_viewer_find') {
+      st.vfinds.push(J(args));
+      if (st.viewerErr) return Promise.resolve({ data: null, error: { message: 'no fn' } });
+      return Promise.resolve({ data: st.viewer(args), error: null });
+    }
+    if (name === 'oc_view_list') { st.lists++; return Promise.resolve({ data: J(st.viewRows), error: null }); }
     if (name !== 'oc_roster_find') throw new Error('모르는 rpc ' + name);
     st.finds.push(J(args));
     return Promise.resolve({ data: st.find(args), error: null });
@@ -144,6 +151,8 @@ function mkState(over) {
     cfg: { open: '2026-12-14', close: '2026-12-31' },
     users: { [UID]: { id: UID, type: '교구', gu: '믿음', mok: '99', name: '김시험', identity_key: 'k|믿음|99|김시험' } },
     find: () => 7,                       // 명단 줄 id
+    viewer: () => null,                  // 볼 분 줄 id(없으면 null)
+    viewRows: [], lists: 0, vfinds: [], viewerErr: false,
     records: {}, upserts: [], finds: [], pin: null, race: null, after: null,
   }, over || {});
 }
@@ -154,15 +163,15 @@ const call = async (st, name, extra) => {
 const GOOD = { phone: '010-1234-5678', agree: true, formVer: '2026-12-v2' };
 
 test('⑥-1 ocVisible — 기간 · 교구 계정 · 명단 셋이 모두 맞을 때만', async () => {
-  assert.deepEqual(await call(mkState(), 'ocVisible'), { ok: true, show: true });
-  assert.deepEqual(await call(mkState({ cfg: { open: '2027-01-01', close: '2027-01-02' } }), 'ocVisible'), { ok: true, show: false }, '기간 밖');
-  assert.deepEqual(await call(mkState({ cfg: undefined }), 'ocVisible'), { ok: true, show: false }, '기간 설정 없음');
-  assert.deepEqual(await call(mkState({ find: () => null }), 'ocVisible'), { ok: true, show: false }, '명단에 없음');
+  assert.deepEqual(await call(mkState(), 'ocVisible'), { ok: true, show: true, view: false });
+  assert.deepEqual(await call(mkState({ cfg: { open: '2027-01-01', close: '2027-01-02' } }), 'ocVisible'), { ok: true, show: false, view: false }, '기간 밖');
+  assert.deepEqual(await call(mkState({ cfg: undefined }), 'ocVisible'), { ok: true, show: false, view: false }, '기간 설정 없음');
+  assert.deepEqual(await call(mkState({ find: () => null }), 'ocVisible'), { ok: true, show: false, view: false }, '명단에 없음');
   const kid = mkState(); kid.users[UID].type = '교회학교';
-  assert.deepEqual(await call(kid, 'ocVisible'), { ok: true, show: false }, '교회학교 계정');
+  assert.deepEqual(await call(kid, 'ocVisible'), { ok: true, show: false, view: false }, '교회학교 계정');
   assert.equal((await call(mkState(), 'ocVisible', { user_id: '' })).error, 'no-user');
   assert.equal((await call(mkState(), 'ocVisible', { user_id: '22222222-2222-4222-8222-222222222222' })).error, 'no-user');
-  assert.deepEqual(await call(mkState({ pin: 'pin-needed' }), 'ocVisible'), { ok: true, show: true }, 'ocVisible 은 확인 번호를 안 본다(첫 화면 단추용)');
+  assert.deepEqual(await call(mkState({ pin: 'pin-needed' }), 'ocVisible'), { ok: true, show: true, view: false }, 'ocVisible 은 확인 번호를 안 본다(첫 화면 단추용)');
 });
 
 test('⑥-2 화면이 보낸 이름 · 소속은 안 쓴다 — 명단은 users 줄의 값으로 찾는다', async () => {
@@ -266,4 +275,57 @@ test('⑦ 어떤 응답에도 user_id · 계정 번호 · identity_key 가 없�
   }
   assert.deepEqual(await call(st, 'ocNope'), { ok: false, error: 'bad-op' });
   assert.deepEqual(await call(st, 'ocCancel'), { ok: false, error: 'bad-op' }, 'ocCancel 은 없다 — 「제출 취소」 걷음(친구 2026-12-11)');
+});
+
+// ───────── ⑧ 현황 보기(2026-12-12 친구 「조회화면을 앱에 · 조회할 수 있는 대상자는 어드민에」) ─────────
+const VROWS = [
+  { name: '홍길동', gu: '믿음', mok: '99', via: 'app', day: '2026-12-11' },
+  { name: '김시험', gu: '소망교구', mok: '98목장', via: 'paper', day: '2026-12-12' },
+  { name: '이아직', gu: '믿음', mok: '97', via: null, day: null },
+];
+
+test('⑧-1 ocViewRow — 동의한 곳은 app · paper · none 셋 · 아직이면 날짜 없음 · 칸은 다섯만', () => {
+  assert.deepEqual(J(P.ocViewRow(VROWS[0])), { name: '홍길동', gu: '믿음', mok: '99', state: 'app', day: '2026-12-11' });
+  assert.deepEqual(J(P.ocViewRow(VROWS[1])), { name: '김시험', gu: '소망교구', mok: '98목장', state: 'paper', day: '2026-12-12' });
+  assert.deepEqual(J(P.ocViewRow(VROWS[2])), { name: '이아직', gu: '믿음', mok: '97', state: 'none', day: '' });
+  assert.deepEqual(J(P.ocViewRow({ name: 'x', gu: 'g', mok: 'm', via: 'weird', day: '2026-12-11' })).state, 'none', '모르는 값은 아직');
+  assert.equal(P.ocViewRow({ name: 'x', via: null, day: '2026-12-11' }).day, '', '아직이면 날짜를 비운다');
+  assert.deepEqual(J(P.ocViewRow(null)), { name: '', gu: '', mok: '', state: 'none', day: '' });
+  assert.deepEqual(Object.keys(J(P.ocViewRow(Object.assign({ phone: '010', by_key: 'k', id: 3 }, VROWS[0])))).sort(), ['day', 'gu', 'mok', 'name', 'state'], '번호 · by_key · id 는 옮기지 않는다');
+});
+
+test('⑧-2 ocVisible 의 view — 볼 분이면 기간 · 명단과 상관없이 참 · 교구 계정만 · 볼 분 함수가 없으면 칸째 뺀다(모름)', async () => {
+  const yes = { viewer: () => 3 };
+  assert.deepEqual(await call(mkState(yes), 'ocVisible'), { ok: true, show: true, view: true });
+  assert.deepEqual(await call(mkState(Object.assign({ cfg: undefined, find: () => null }, yes)), 'ocVisible'), { ok: true, show: false, view: true }, '기간 밖 · 명단 밖이어도 본다(선거가 끝나 지우기 전까지)');
+  const kid = mkState(yes); kid.users[UID].type = '교회학교';
+  assert.deepEqual(await call(kid, 'ocVisible'), { ok: true, show: false, view: false }, '교회학교 계정은 묻지도 않는다');
+  assert.deepEqual(kid.vfinds, []);
+  const st = mkState(yes);
+  await call(st, 'ocVisible', { name: '남', gu: '다른', mok: '12' });
+  assert.deepEqual(st.vfinds, [{ p_name: '김시험', p_gu: '믿음', p_mok: '99' }], '화면이 보낸 이름이 아니라 users 줄의 값으로');
+  assert.deepEqual(await call(mkState({ viewerErr: true }), 'ocVisible'), { ok: true, show: true }, '볼 분 함수가 없거나 실패하면 view 칸째 뺀다 — 동의서 단추는 그대로');
+});
+
+test('⑧-3 ocViewList — 확인 번호 → 계정 → 볼 분 차례 · 기간과 상관없음 · 줄은 ocViewRow 꼴', async () => {
+  const st = mkState({ viewer: () => 3, viewRows: VROWS, cfg: undefined, find: () => null });
+  const r = await call(st, 'ocViewList');
+  assert.deepEqual(r, { ok: true, rows: VROWS.map((x) => J(P.ocViewRow(x))) });
+  assert.equal(st.lists, 1);
+  assert.deepEqual(await call(mkState({ viewer: () => 3, viewRows: [] }), 'ocViewList'), { ok: true, rows: [] });
+  assert.deepEqual(await call(mkState({ viewer: () => 3, viewRows: null }), 'ocViewList'), { ok: true, rows: [] }, '배열이 아니면 빈 목록');
+  // 거절 — 목록 함수는 부르지 않는다
+  let s = mkState({ viewRows: VROWS });
+  assert.deepEqual(await call(s, 'ocViewList'), { ok: false, error: 'not-viewer' }); assert.equal(s.lists, 0);
+  s = mkState({ viewer: () => 3, viewRows: VROWS, pin: 'pin-needed' });
+  assert.equal((await call(s, 'ocViewList')).error, 'pin-needed', '확인 번호가 먼저'); assert.equal(s.lists, 0); assert.deepEqual(s.vfinds, []);
+  assert.equal((await call(mkState({ viewer: () => 3, pin: 'pin-locked' }), 'ocViewList')).error, 'pin-locked');
+  assert.equal((await call(mkState({ viewer: () => 3 }), 'ocViewList', { user_id: '' })).error, 'no-user');
+  assert.equal((await call(mkState({ viewer: () => 3 }), 'ocViewList', { user_id: '22222222-2222-4222-8222-222222222222' })).error, 'no-user');
+  const kid = mkState({ viewer: () => 3, viewRows: VROWS }); kid.users[UID].type = '교회학교';
+  assert.equal((await call(kid, 'ocViewList')).error, 'not-viewer', '교구 계정만');
+  // 응답에 번호 · 계정 표지 없음
+  const s2 = mkState({ viewer: () => 3, viewRows: VROWS.map((x) => Object.assign({ phone: '010-1234-5678', by_key: 'k|믿음|99|김시험' }, x)) });
+  const out = JSON.stringify(await call(s2, 'ocViewList'));
+  for (const bad of ['010-1234', 'k|믿음', UID, 'user_id', 'identity_key']) assert.ok(!out.includes(bad), bad + ' 가 응답에 있다');
 });
