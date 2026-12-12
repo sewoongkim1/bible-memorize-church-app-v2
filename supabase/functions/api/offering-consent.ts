@@ -66,12 +66,15 @@ export function ocSoText(gu, mok) {
   return [g, m].filter(Boolean).join(" ");
 }
 
-// 현황 한 줄(SQL oc_view_list 의 jsonb 한 칸) → 앱에 가는 꼴 { name, gu, mok, state: app|paper|none, day } — 다른 칸(번호 · by_key · id)은 옮기지 않는다
+// 현황 목록에 싣는 직분 — 이 넷만(친구 2026-12-12 「성도, 집사, 권사, 안수집사」)
+export const OC_POS = ["성도", "집사", "권사", "안수집사"];
+// 현황 한 줄(SQL oc_view_list 의 jsonb 한 칸) → 앱에 가는 꼴 { name, gu, mok, state: app|paper|none, day, pos } — 다른 칸(번호 · by_key · id)은 옮기지 않는다
 export function ocViewRow(x) {
   const o = x && typeof x === "object" ? x : {};
   const state = o.via === "app" ? "app" : o.via === "paper" ? "paper" : "none";
   const str = (v) => String(v == null ? "" : v);
-  return { name: str(o.name), gu: str(o.gu), mok: str(o.mok), state, day: state === "none" ? "" : str(o.day) };
+  const pos = OC_POS.includes(o.pos) ? o.pos : "";   // 직분(교인명부 · 2026-12-12) — 넷 밖이면 비운다(SQL 도 거른다)
+  return { name: str(o.name), gu: str(o.gu), mok: str(o.mok), state, day: state === "none" ? "" : str(o.day), pos };
 }
 // ── 헌금내역조회동의서 — 순수 함수 (여기까지) ──
 

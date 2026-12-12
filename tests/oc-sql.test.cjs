@@ -194,6 +194,20 @@ test('⑨-3 oc_view_list — 한 덩이 jsonb · 이름 · 교구 · 목장 · v
   assert.match(t, /left join public\.offering_consent_records c on c\.roster_id = r\.id/, '아직 안 낸 분도 줄로(동의 여부로 거른다)');
 });
 
+test('⑨-5 oc_view_list 직분(2026-12-12 친구 「교인명부에서 저절로」) — church_people · 열쇠는 oc_roster_list 와 같은 법(mok3) · 넷만 · 한 열쇠에 갈리면 빈칸', () => {
+  const t = vFn('oc_view_list');
+  assert.ok(t.includes("'pos'"), 'pos 칸');
+  assert.match(t, /from public\.church_people p/);
+  assert.match(t, /public\.oc_key\(p\.name, split_part\(p\.mok3, '-', 1\), split_part\(p\.mok3, '-', 2\)\)/, '교적 열쇠는 oc_roster_list 와 같은 법');
+  const ROSTER = SQL.slice(SQL.indexOf('create or replace function public.oc_roster_list('));
+  assert.match(ROSTER, /public\.oc_key\(p\.name, split_part\(p\.mok3, '-', 1\), split_part\(p\.mok3, '-', 2\)\)/, '두 곳이 같은 법이어야 한다');
+  assert.match(t, /min\(btrim\(p\.position\)\) as lo/);
+  assert.match(t, /max\(btrim\(p\.position\)\) as hi/);
+  assert.match(t, /when pk\.lo = pk\.hi and pk\.lo in \('성도', '집사', '권사', '안수집사'\) then pk\.lo else '' end/, '한 가지이고 넷 중 하나일 때만');
+  assert.match(t, /left join pk on pk\.k = r\.key/, '교적을 못 찾아도 줄은 남는다');
+  for (const bad of ['phone_digits', 'person_id', 'birth', 'address']) assert.ok(!t.includes(bad), bad + ' 를 읽지 않는다');
+});
+
 test('⑨-4 맨 끝 확인 질의 · 되돌리는 법', () => {
   const tail = VSQL.slice(VSQL.lastIndexOf('select bool_and(ok) as all_ok'));
   assert.match(tail, /count\(\*\) as n/);

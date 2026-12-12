@@ -279,19 +279,21 @@ test('⑦ 어떤 응답에도 user_id · 계정 번호 · identity_key 가 없�
 
 // ───────── ⑧ 현황 보기(2026-12-12 친구 「조회화면을 앱에 · 조회할 수 있는 대상자는 어드민에」) ─────────
 const VROWS = [
-  { name: '홍길동', gu: '믿음', mok: '99', via: 'app', day: '2026-12-11' },
-  { name: '김시험', gu: '소망교구', mok: '98목장', via: 'paper', day: '2026-12-12' },
+  { name: '홍길동', gu: '믿음', mok: '99', via: 'app', day: '2026-12-11', pos: '안수집사' },
+  { name: '김시험', gu: '소망교구', mok: '98목장', via: 'paper', day: '2026-12-12', pos: '장로' },
   { name: '이아직', gu: '믿음', mok: '97', via: null, day: null },
 ];
 
-test('⑧-1 ocViewRow — 동의한 곳은 app · paper · none 셋 · 아직이면 날짜 없음 · 칸은 다섯만', () => {
-  assert.deepEqual(J(P.ocViewRow(VROWS[0])), { name: '홍길동', gu: '믿음', mok: '99', state: 'app', day: '2026-12-11' });
-  assert.deepEqual(J(P.ocViewRow(VROWS[1])), { name: '김시험', gu: '소망교구', mok: '98목장', state: 'paper', day: '2026-12-12' });
-  assert.deepEqual(J(P.ocViewRow(VROWS[2])), { name: '이아직', gu: '믿음', mok: '97', state: 'none', day: '' });
+test('⑧-1 ocViewRow — 동의한 곳은 app · paper · none 셋 · 아직이면 날짜 없음 · 직분은 넷만(교인명부 · 2026-12-12) · 칸은 여섯만', () => {
+  assert.deepEqual(J(P.ocViewRow(VROWS[0])), { name: '홍길동', gu: '믿음', mok: '99', state: 'app', day: '2026-12-11', pos: '안수집사' });
+  assert.deepEqual(J(P.ocViewRow(VROWS[1])), { name: '김시험', gu: '소망교구', mok: '98목장', state: 'paper', day: '2026-12-12', pos: '' }, '넷 밖의 직분(장로)은 비운다');
+  assert.deepEqual(J(P.ocViewRow(VROWS[2])), { name: '이아직', gu: '믿음', mok: '97', state: 'none', day: '', pos: '' });
   assert.deepEqual(J(P.ocViewRow({ name: 'x', gu: 'g', mok: 'm', via: 'weird', day: '2026-12-11' })).state, 'none', '모르는 값은 아직');
   assert.equal(P.ocViewRow({ name: 'x', via: null, day: '2026-12-11' }).day, '', '아직이면 날짜를 비운다');
-  assert.deepEqual(J(P.ocViewRow(null)), { name: '', gu: '', mok: '', state: 'none', day: '' });
-  assert.deepEqual(Object.keys(J(P.ocViewRow(Object.assign({ phone: '010', by_key: 'k', id: 3 }, VROWS[0])))).sort(), ['day', 'gu', 'mok', 'name', 'state'], '번호 · by_key · id 는 옮기지 않는다');
+  for (const v of ['성도', '집사', '권사', '안수집사']) assert.equal(P.ocViewRow({ pos: v }).pos, v);
+  for (const v of ['', ' 집사', '은퇴집사', '목사', null, 3]) assert.equal(P.ocViewRow({ pos: v }).pos, '', JSON.stringify(v) + ' 는 비운다');
+  assert.deepEqual(J(P.ocViewRow(null)), { name: '', gu: '', mok: '', state: 'none', day: '', pos: '' });
+  assert.deepEqual(Object.keys(J(P.ocViewRow(Object.assign({ phone: '010', by_key: 'k', id: 3 }, VROWS[0])))).sort(), ['day', 'gu', 'mok', 'name', 'pos', 'state'], '번호 · by_key · id 는 옮기지 않는다');
 });
 
 test('⑧-2 ocVisible 의 view — 볼 분이면 기간 · 명단과 상관없이 참 · 교구 계정만 · 볼 분 함수가 없으면 칸째 뺀다(모름)', async () => {
