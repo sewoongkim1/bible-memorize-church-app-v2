@@ -8965,6 +8965,9 @@ html[data-fs="xl"] .oc-notes { font-size: 12.5px; }
 .oc-v-chip { flex: 1; padding: 8px 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--white); color: var(--navy); font-size: 14px; font-weight: 700; font-family: inherit; cursor: pointer; white-space: nowrap; }
 .oc-v-chip.on { background: var(--navy); border-color: var(--navy); color: #fff; }
 .oc-v-sub { margin: 6px 2px 8px; font-size: 12.5px; color: var(--gray); }
+.oc-v-lab { margin: 0 2px 4px; font-size: 12.5px; font-weight: 700; color: var(--gray); }
+.oc-v-posrow { gap: 4px; margin: 0 0 8px; }
+.oc-v-posrow .oc-v-chip { flex: 1 1 auto; min-width: 0; padding: 6px 4px; font-size: 12.5px; }
 .oc-v-row2 { display: flex; gap: 8px; align-items: center; }
 .oc-v-q { flex: 1; min-width: 0; box-sizing: border-box; padding: 9px 10px; font-size: 16px; font-family: inherit; border: 1px solid var(--border); border-radius: 10px; background: var(--white); color: #222; }
 .oc-v-q:focus { outline: none; border-color: var(--navy); }
@@ -8978,6 +8981,7 @@ html[data-fs="xl"] .oc-notes { font-size: 12.5px; }
 .oc-v-line { font-size: 14.5px; border-bottom: 1px solid var(--border); }
 .oc-v-line:last-child { border-bottom: 0; }
 .oc-v-name { font-weight: 800; color: #222; overflow-wrap: anywhere; }
+.oc-v-pos { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 600; color: var(--gray); }
 .oc-v-so { color: #444; overflow-wrap: anywhere; }
 .oc-v-day { color: #444; text-align: center; font-variant-numeric: tabular-nums; }
 .oc-v-p { text-align: center; font-weight: 800; font-size: 13px; border-radius: 8px; padding: 2px 0; }
@@ -8994,7 +8998,7 @@ html[data-fs="xl"] .oc-notes { font-size: 12.5px; }
 .dark .oc-v-line, .dark .oc-v-n { border-color: #2a3b57; }
 .dark .oc-v-name { color: #e4e9f2; }
 .dark .oc-v-so, .dark .oc-v-day { color: #c9d1de; }
-.dark .oc-v-sub, .dark .oc-v-head, .dark .oc-v-n, .dark .oc-v-note, .dark .oc-v-empty { color: #b9c2d0; }
+.dark .oc-v-sub, .dark .oc-v-head, .dark .oc-v-n, .dark .oc-v-note, .dark .oc-v-empty, .dark .oc-v-lab, .dark .oc-v-pos { color: #b9c2d0; }
 .dark .oc-v-app { background: #1b2a4a; color: #8fb3e6; }
 .dark .oc-v-paper { background: #17331f; color: #8fd6a4; }
 .dark .oc-v-none { background: #222a36; color: #b9c2d0; }
@@ -9004,5 +9008,8 @@ html[data-fs="lg"] .oc-v-chip { font-size: 14.5px; }
 html[data-fs="xl"] .oc-v-chip { font-size: 15px; padding-left: 4px; padding-right: 4px; }
 html[data-fs="xl"] .oc-v-head, html[data-fs="xl"] .oc-v-line { gap: 4px; padding-left: 8px; padding-right: 8px; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 50px 62px; }
 html[data-fs="xl"] .oc-v-sort .oc-v-chip { padding-left: 8px; padding-right: 8px; }
+html[data-fs="lg"] .oc-v-posrow .oc-v-chip { font-size: 13px; }
+html[data-fs="xl"] .oc-v-posrow .oc-v-chip { font-size: 13.5px; padding-left: 3px; padding-right: 3px; }
+html[data-fs="xl"] .oc-v-pos { font-size: 12.5px; }
 html[data-fs="lg"] .oc-v-head, html[data-fs="lg"] .oc-v-sub, html[data-fs="lg"] .oc-v-n { font-size: 13px; }
 html[data-fs="xl"] .oc-v-head, html[data-fs="xl"] .oc-v-sub, html[data-fs="xl"] .oc-v-n, html[data-fs="xl"] .oc-v-note { font-size: 13.5px; }

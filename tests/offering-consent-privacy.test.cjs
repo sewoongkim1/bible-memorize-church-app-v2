@@ -88,3 +88,11 @@ test('⑤ 세 자리 — 📋 현황 보기(2026-12-12): 선거관리위원회�
   const m = privacy.match(/마지막 수정: (\d{4})년 (\d{1,2})월 (\d{1,2})일/);
   assert.ok(m && Number(m[1]) * 10000 + Number(m[2]) * 100 + Number(m[3]) >= 20261212, '공개 방침 마지막 수정이 2026-12-12 뒤가 아니다');
 });
+
+test('⑥ 세 자리 — 현황에 직분(2026-12-12 친구 「교인명부에서 저절로」): 정한 분이 보는 것에 직분(교인명부에서)', () => {
+  for (const [where, s] of places) {
+    const at = s.indexOf('「헌금내역조회동의서 현황」');
+    assert.ok(at >= 0, where);
+    assert.ok(s.slice(at, at + 200).includes('직분(교인명부에서)'), where + ' 현황 문장에 직분(교인명부에서)이 없다');
+  }
+});
