@@ -8,7 +8,7 @@
 #   종이 줄(paper-done · 종이 줄 그대로) → 확인 번호(lifePin on: 확인 안 된 기기는 pin-needed · 번호를 정한 기기는 통과 — 개발에 LIFE_PIN_SECRET 이 없으면 건너뜀) →
 #   기간 밖(ocVisible false · closed) → 📋 현황 보기(볼 분 아님 not-viewer → 볼 분 줄 → view · ocViewList(앱 · 오늘 · 번호 없음 · 직분은 교인명부 시험 줄로 — 없음/안수집사/갈림/장로) · 기간 밖에도 · 확인 번호 · 빼면 다시 not-viewer) →
 #   명단에서 빼면(not-listed · 기록 cascade) → 응답 어디에도 user_id · 계정 번호 없음 → 시험 줄 정리.
-# 「제출 취소」(ocCancel)는 없다(친구 2026-12-11) — 시험할 것도 없다.
+# 동의 취소(ocCancel · 2026-12-15) — 앱 줄만 지워지고 종이 줄은 남는다.
 # ⚠️ 본문에 한글을 쓰지 않는다(curl 이 깨뜨린다) · 키·비밀번호는 찍지 않는다.
 set -u
 TARGET="${OC_ENV:-dev}"
@@ -28,7 +28,7 @@ rcall() { local r; r=$(call "$1"); printf '%s\n' "$r" >> "$OUT"; printf '%s' "$r
 py() { PYTHONIOENCODING=utf-8 python -c "import sys,json; d=json.loads(sys.stdin.read() or '{}'); print($1)"; }
 pass=0; fail=0
 chk() { if [ "$2" = "$3" ]; then echo "  o $1 = $2"; pass=$((pass+1)); else echo "  X $1 = $2  (기대 $3)"; fail=$((fail+1)); fi; }
-FV="2026-12-v2"   # 서버 OC_FORM_VER 와 같아야 한다(2026-12-11 v2)
+FV="2026-12-v3"   # 서버 OC_FORM_VER 와 같아야 한다(2026-12-15 v3)
 
 if [ "$TARGET" = "prod" ]; then
   NOUSER="00000000-0000-4000-8000-000000000000"
@@ -138,11 +138,17 @@ chk "시각 그대로" "$(echo "$r" | py "d['record']['at']")" "$AT1"
 chk "DB 번호 그대로" "$(sq "select phone from offering_consent_records where roster_id=$RID")" "010-1234-5678"
 chk "여전히 한 줄" "$(sq "select count(*) from offering_consent_records where roster_id=$RID")" "1"
 
+echo "[4b] 동의 취소 — 앱 기록이 지워지고 다시 낼 수 있다"
+chk "cancel" "$(rcall "{\"action\":\"ocCancel\",\"user_id\":\"$UID_\",\"device\":\"x\"}" | py "d.get('ok')")" "True"
+chk "DB 줄 없음" "$(sq "select count(*) from offering_consent_records where roster_id=$RID")" "0"
+chk "다시 제출" "$(rcall "$(sub 01012345678 true $FV)" | py "d['record']['via']")" "app"
+
 echo "[5] 종이로 받음 — 앱 제출은 paper-done · 종이 줄 그대로"
 sx "delete from offering_consent_records where roster_id=$RID"
 sx "insert into offering_consent_records(roster_id,via,form_ver,by_key) values($RID,'paper','paper','oc-smoke')"
 chk "status via" "$(rcall "$S" | py "d['record']['via']")" "paper"
 chk "submit" "$(rcall "$(sub 01012345678 true $FV)" | py "d.get('error')")" "paper-done"
+chk "종이는 취소 안 됨" "$(rcall "{\"action\":\"ocCancel\",\"user_id\":\"$UID_\",\"device\":\"x\"}" | py "d.get('error')")" "paper-done"
 chk "종이 줄 그대로" "$(sq "select via || '/' || phone from offering_consent_records where roster_id=$RID")" "paper/"
 sx "delete from offering_consent_records where roster_id=$RID"
 

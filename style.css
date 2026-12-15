@@ -8937,6 +8937,8 @@ html[data-fs="xl"] .rl-code { font-size: 2.2rem; }
 .oc-err { font-size: 13.5px; color: var(--error); margin: 4px 0 4px; }
 .oc-btn { display: block; width: 100%; padding: 10px; margin: 6px 0 6px; border-radius: 11px; border: 1px solid var(--navy); background: var(--navy); color: #fff; font-size: 16px; font-weight: 800; font-family: inherit; cursor: pointer; }
 .oc-btn:disabled { opacity: .4; cursor: default; }
+.oc-btn.oc-cancel { background: var(--white); color: var(--error); border-color: var(--error); }
+.oc-paper .oc-until { text-align: center; font-weight: 800; font-size: 13px; line-height: 1.45; color: var(--navy); margin: 2px 0 4px; }
 .oc-notes { margin: 2px 0 0; padding-left: 15px; font-size: 12px; line-height: 1.45; color: var(--gray); letter-spacing: -0.2px; }
 .oc-notes li { margin-bottom: 2px; }
 .oc-paper .oc-done-main { text-align: center; font-size: 17px; font-weight: 800; color: var(--navy); margin: 0 0 6px; }
@@ -8949,6 +8951,8 @@ html[data-fs="xl"] .rl-code { font-size: 2.2rem; }
 .dark .oc-phone:focus { border-color: #8fb3e6; }
 .dark .oc-err { color: #ff9b8f; }
 .dark .oc-btn { background: #2f5aa8; border-color: #2f5aa8; color: #fff; }
+.dark .oc-btn.oc-cancel { background: transparent; border-color: #ff9b8f; color: #ff9b8f; }
+.dark .oc-paper .oc-until { color: #8fb3e6; }
 html[data-fs="lg"] .oc-paper { font-size: 14.5px; }
 html[data-fs="xl"] .oc-paper { font-size: 15px; }
 html[data-fs="lg"] .oc-doc-title, html[data-fs="lg"] .oc-paper .oc-done-main { font-size: 17px; }

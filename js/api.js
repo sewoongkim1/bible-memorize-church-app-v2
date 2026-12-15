@@ -219,6 +219,7 @@ const api = {
   ocVisible: (user_id) => supaCall("ocVisible", { user_id }),
   ocStatus: (user_id) => supaCall("ocStatus", { user_id }),
   ocSubmit: (user_id, phone, formVer) => supaCall("ocSubmit", { user_id, phone, agree: true, formVer }),
+  ocCancel: (user_id) => supaCall("ocCancel", { user_id }),
   // 📋 현황(2026-12-12) — 선거관리위원회가 교회 어드민에서 정한 「볼 분」만 받는다(서버가 확인 번호 → 계정 → 볼 분 차례로 본다 · 번호 없이 이름 · 교구 · 목장 · 동의한 곳 · 동의일)
   ocViewList: (user_id) => supaCall("ocViewList", { user_id }),
   ministryView2027: (user_id) => supaCall("ministryView2027", { user_id }),   // 📋 2027년 사역신청 현황(2026-11-30 · 읽기 전용 · 문 ministryView2027)

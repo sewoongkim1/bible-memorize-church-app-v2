@@ -32,15 +32,14 @@ function constLine(name) {
 }
 const tick = () => new Promise((ok) => setTimeout(ok, 5));
 
-test('① js/api.js — 헌금내역조회동의서 메서드 셋(액션 이름 · body 칸 = 이름 표) · 취소 메서드 없음', () => {
+test('① js/api.js — 헌금내역조회동의서 메서드(액션 이름 · body 칸 = 이름 표) · 취소 포함', () => {
   const s = API.indexOf('const api = {'), e = API.indexOf('\n};', s);
   assert.ok(s >= 0 && e > s, 'api 객체를 못 찾았다 — 이 검사가 낡았다');
   const api = vm.runInNewContext('(' + API.slice(s + 'const api = '.length, e + 2) + ')', { supaCall: (a, p) => [a, p] });
   assert.deepEqual(J(api.ocVisible('u1')), ['ocVisible', { user_id: 'u1' }]);
   assert.deepEqual(J(api.ocStatus('u1')), ['ocStatus', { user_id: 'u1' }]);
-  assert.deepEqual(J(api.ocSubmit('u1', '010-1234-5678', '2026-12-v2')), ['ocSubmit', { user_id: 'u1', phone: '010-1234-5678', agree: true, formVer: '2026-12-v2' }]);
-  assert.equal(api.ocCancel, undefined, '「제출 취소」는 없다(친구 2026-12-11 — 거두기는 선거관리위원회 「빼기」)');
-  assert.ok(!API.includes('ocCancel'), 'js/api.js 에 ocCancel 글자가 없다');
+  assert.deepEqual(J(api.ocSubmit('u1', '010-1234-5678', '2026-12-v3')), ['ocSubmit', { user_id: 'u1', phone: '010-1234-5678', agree: true, formVer: '2026-12-v3' }]);
+  assert.deepEqual(J(api.ocCancel('u1')), ['ocCancel', { user_id: 'u1' }]);
 });
 
 // 문 구간만 잘라 돌린다 — localStorage · loadUser · api · document · renderSummary 만 쓴다
@@ -127,7 +126,7 @@ test('③ app.js 배선 — 묶음 · 줄 아이콘 · 옛 첫 화면 단추 · 
 const OCJS = read('js', 'offering-consent.js');
 const CSS = read('style.css');
 const NET = '지금 보낼 수 없어요. 잠시 뒤 다시 해 주세요.';
-const ASK = '동의를 거두시거나 전화번호를 고치시려면 선거관리위원회에 말씀해 주세요.';
+const ASK = '전화번호를 고치시려면 동의를 취소한 뒤 다시 동의해 주세요.';
 const txt = (h) => String(h).replace(/<[^>]+>/g, '');   // 그려진 글(태그를 뺀 것)
 function ocCtx() {   // 맨 위가 선언뿐이라 DOM 없이 돌아간다
   const ctx = {};
@@ -213,7 +212,7 @@ test('④ ocErrMsg — 오류 말(성도님 탓으로 들리지 않게) · 코�
   assert.match(c.ocErrMsg('pin-locked'), /오늘은 여기까지예요/);
   assert.match(c.ocErrMsg('paper-done'), /종이 동의서/);
   assert.equal(c.ocErrMsg(new Error('Failed to fetch')), NET, '통신 실패 · 모르는 코드');
-  assert.equal(c.ocErrMsg('no-record'), NET, '취소 액션이 없으니 그 코드도 모르는 코드');
+  assert.equal(c.ocErrMsg('no-record'), NET, '모르는 코드');
   assert.equal(c.ocErrMsg(undefined), NET);
 });
 
@@ -260,11 +259,16 @@ test('④ 「동의 확인」 화면 — 동의서 머리 · 성명 · 소속 ·
   const p = txt(paper);
   for (const s of ['✅ 동의하셨어요', '개인정보(헌금내역)조회 동의서', '대한예수교 장로회 고척교회 선거관리위원회 귀중',
     '동의자 성명 : 홍길동', '교구/목장 : 믿음교구 99목장', '동의한 곳 : 종이', '선거관리위원회 확인 : 2026년 12월 9일', ASK])
-    assert.ok(p.includes(s), '종이 — 빠진 글: ' + s);
+    assert.ok(p.includes(s === ASK ? '종이로 내신 동의를 거두시려면 선거관리위원회에 말씀해 주세요.' : s), '종이 — 빠진 글: ' + s);
   assert.ok(!p.includes('동의 일시') && !p.includes('전화번호 :') && !/\d+시 \d+분/.test(p) && !p.includes('동의한 곳 : 앱'), '종이는 날짜만 — 서명하신 시각이 아니다 · 전화번호 줄 없음');
-  for (const h of [app, paper]) {
-    assert.ok(!h.includes('제출 취소') && !h.includes('<button') && !h.includes('<input'), '취소 단추·입력칸이 없다(친구 2026-12-11)');
-  }
+  assert.ok(app.includes('id="oc-cancel"') && !app.includes('<input'), '앱으로 낸 분에게는 「동의 취소」 단추');
+  assert.ok(!paper.includes('<button') && !paper.includes('<input'), '종이는 취소 단추가 없다');
+  assert.ok(!c.ocDoneHtml({ via: 'app', at: '2026-12-11T06:25:00.000Z', phone: '', mine: false }, WHO).includes('<button'), '다른 계정이 낸 것은 취소 단추가 없다');
+  // 받는 마지막 날 — 서버 close 를 따라간다 · 없으면 줄째 없다
+  const UNTIL = '헌금내역조회는 12월 27일까지 동의 및 취소를 할 수 있습니다.';
+  for (const h of [c.ocDoneHtml({ via: 'app', at: '2026-12-11T06:25:00.000Z', phone: '010-1234-5678' }, WHO, '2026-12-27'), c.ocFormHtml(WHO, '2026년 12월 15일', '2026-12-27')])
+    assert.ok(h.includes(UNTIL), UNTIL);
+  assert.ok(!c.ocFormHtml(WHO, '2026년 12월 15일').includes('까지 동의 및 취소'));
   const esc = c.ocDoneHtml({ via: 'app', at: '2026-12-11T06:25:00.000Z', phone: '<i>' }, { name: '홍<b>길동', so: '' });
   assert.ok(esc.includes('&lt;i&gt;') && esc.includes('홍&lt;b&gt;길동') && !esc.includes('<i>') && !esc.includes('홍<b>'), '번호·이름도 이스케이프');
 });
@@ -274,9 +278,9 @@ test('④ 「동의 확인」 — 다른 앱 계정이 낸 동의(mine false)는
   const WHO = { name: '홍길동', so: '믿음교구 99목장' }, NOTE = '다른 앱 계정으로 내신 동의예요. 전화번호는 그 계정에서만 보여요.';
   const at = '2026-12-11T06:25:00.000Z';
   const other = txt(c.ocDoneHtml({ via: 'app', at, phone: '', mine: false }, WHO));
-  assert.ok(other.includes(NOTE) && other.includes(ASK) && other.includes('동의 일시 :') && other.includes('동의한 곳 : 앱'));
+  assert.ok(other.includes(NOTE) && other.includes('동의하신 계정에서 취소') && other.includes('동의 일시 :') && other.includes('동의한 곳 : 앱'));
   assert.ok(!other.includes('전화번호 :'), '번호 줄이 없다');
-  assert.ok(other.indexOf(NOTE) < other.indexOf(ASK), '안내 목록 맨 앞');
+  assert.ok(other.indexOf(NOTE) < other.indexOf('동의하신 계정에서 취소'), '안내 목록 맨 앞');
   for (const rec of [{ via: 'app', at, phone: '010-1234-5678', mine: true }, { via: 'app', at, phone: '010-1234-5678' }]) {
     const t = txt(c.ocDoneHtml(rec, WHO));
     assert.ok(t.includes('전화번호 : 010-1234-5678') && !t.includes(NOTE));
@@ -288,14 +292,14 @@ test('④ 들어오는 길 — 낸 분은 바로 「동의 확인」 · 아직�
   const WHO = { name: '홍길동', so: '믿음교구 99목장' };
   const REC = { via: 'app', at: '2026-12-11T06:25:00.000Z', phone: '010-1234-5678' };
   // 이미 앱으로 낸 분 — 다시 열면 동의서가 아니라 「동의 확인」으로 바로
-  let d = ocRun(() => Promise.resolve({ ok: true, open: true, who: WHO, record: REC, formVer: '2026-12-v2' }));
+  let d = ocRun(() => Promise.resolve({ ok: true, open: true, who: WHO, record: REC, formVer: '2026-12-v3' }));
   d.ctx.openOfferingConsent(); await tick();
   assert.deepEqual(d.calls, [['ocStatus', 'u1']]);
   assert.ok(d.wrap.innerHTML.includes('✅ 동의하셨어요'), '「동의 확인」 화면');
   assert.ok(txt(d.wrap.innerHTML).includes('동의 일시 : 2026년 12월 11일(금) 오후 3시 25분'), '서버 at 의 시각');
   assert.ok(!d.wrap.innerHTML.includes('id="oc-submit"') && !d.wrap.innerHTML.includes('id="oc-phone"'), '제출 칸이 없다');
   // 아직 — 동의서 → 체크 · 번호 → 제출(화면의 OC_FORM_VER 로) → 서버가 준 기록으로 「동의 확인」
-  d = ocRun(() => Promise.resolve({ ok: true, open: true, who: WHO, record: null, formVer: '2026-12-v2' }), () => Promise.resolve({ ok: true, record: REC }));
+  d = ocRun(() => Promise.resolve({ ok: true, open: true, who: WHO, record: null, formVer: '2026-12-v3' }), () => Promise.resolve({ ok: true, record: REC }));
   d.ctx.openOfferingConsent(); await tick();
   assert.ok(d.wrap.innerHTML.includes('id="oc-submit"'), '동의서');
   d.els['oc-agree'].checked = true; d.els['oc-agree'].onchange();
@@ -304,7 +308,7 @@ test('④ 들어오는 길 — 낸 분은 바로 「동의 확인」 · 아직�
   assert.equal(d.calls.length, 1, '번호가 맞지 않으면 서버에 보내지 않는다');
   assert.equal(d.els['oc-err'].textContent, '휴대폰 번호를 다시 확인해 주세요.');
   d.els['oc-phone'].value = '010 1234 5678'; d.els['oc-submit'].onclick(); await tick();
-  assert.deepEqual(d.calls[1], ['ocSubmit', 'u1', '010 1234 5678', '2026-12-v2'], '제출은 화면의 OC_FORM_VER 로');
+  assert.deepEqual(d.calls[1], ['ocSubmit', 'u1', '010 1234 5678', '2026-12-v3'], '제출은 화면의 OC_FORM_VER 로');
   const t = txt(d.wrap.innerHTML);
   assert.ok(t.includes('✅ 동의하셨어요') && t.includes('동의자 성명 : 홍길동') && t.includes('동의한 곳 : 앱') && t.includes(ASK), '낸 뒤 「동의 확인」(성명은 ocStatus 의 who)');
   // 명단에서 빠짐 · 기간 끝 — 문 캐시를 "0" 으로(첫 화면으로 돌아가면 단추가 사라지게) · 말
@@ -318,14 +322,14 @@ test('④ 들어오는 길 — 낸 분은 바로 「동의 확인」 · 아직�
   assert.equal(d.store['oc-show-u1'], undefined, '통신 실패는 문을 건드리지 않는다'); assert.ok(d.wrap.innerHTML.includes(NET));
 });
 
-test('④ 배선 — 서버 액션은 api 메서드 둘로만 · 취소 길 없음(친구 2026-12-11) · 교육 화면 틀 · 아이폰 띠 안 씀 · 큰 글씨 · 어두운 모드 짝', () => {
+test('④ 배선 — 서버 액션은 api 메서드로만 · 취소는 한 번 더 묻는다 · 교육 화면 틀 · 아이폰 띠 안 씀 · 큰 글씨 · 어두운 모드 짝', () => {
   assert.ok(OCJS.includes('api.ocStatus(') && OCJS.includes('api.ocSubmit(uid, phone.value, OC_FORM_VER)'));
-  for (const s of ['ocCancel', 'oc-cancel', '제출 취소', 'appConfirm']) assert.ok(!OCJS.includes(s), '취소 길은 없다: ' + s);
-  assert.ok(OCJS.includes(ASK), '취소 단추 대신 안내 한 줄');
+  assert.ok(OCJS.indexOf('appConfirm(') > 0 && OCJS.indexOf('appConfirm(') < OCJS.indexOf('api.ocCancel(uid)'), '묻고 나서 지운다');
+  assert.ok(OCJS.includes(ASK));
   assert.ok(OCJS.includes('edu-wrap') && OCJS.includes('home-fab'), '교육 화면의 틀을 빌린다');
   assert.ok(!OCJS.includes('test-ref-sticky'), '아이폰 앱이 읽는 띠는 쓰지 않는다');
   for (const s of ['html[data-fs="lg"] .oc-paper', 'html[data-fs="xl"] .oc-paper', 'html[data-fs="lg"] .oc-phone', 'html[data-fs="xl"] .oc-phone',
-    '.dark .oc-paper', '.dark .oc-v', '.dark .oc-err', '.dark .oc-btn'])
+    '.dark .oc-paper', '.dark .oc-v', '.dark .oc-err', '.dark .oc-btn', '.dark .oc-btn.oc-cancel', '.dark .oc-paper .oc-until'])
     assert.ok(CSS.includes(s), 'style.css 에 없다: ' + s);
 });
 
@@ -336,7 +340,7 @@ test('④ 전화번호 칸 — 치는 동안 「-」를 저절로(친구 2026-12
     ['0111234567', '011-123-4567'], ['0101234567', '010-1234-567'], ['abc010 12', '010-12']];
   for (const [i, o] of cases) assert.equal(c.ocPhoneLive(i), o, i);
   // 배선 — 칸에 치면(input) 그 자리에서 바뀐다
-  const d = ocRun(() => Promise.resolve({ ok: true, open: true, who: { name: '홍길동', so: '믿음교구 99목장' }, record: null, formVer: '2026-12-v2' }));
+  const d = ocRun(() => Promise.resolve({ ok: true, open: true, who: { name: '홍길동', so: '믿음교구 99목장' }, record: null, formVer: '2026-12-v3' }));
   d.ctx.openOfferingConsent(); await tick();
   d.els['oc-phone'].value = '01012345678'; d.els['oc-phone'].oninput();
   assert.equal(d.els['oc-phone'].value, '010-1234-5678');

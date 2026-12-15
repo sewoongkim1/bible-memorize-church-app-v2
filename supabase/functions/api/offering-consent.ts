@@ -18,7 +18,7 @@
 //   tests/oc-api.test.cjs 가 이 구간만 잘라(export 를 떼고) node:vm 에서 돌린다 — 타입 표기 · import 를 넣지 말 것.
 //   ⚠️ OC_FORM_VER 는 화면 js/offering-consent.js 의 같은 이름 상수와 글자까지 같아야 한다 — 동의서 문구를 고치면 둘을 함께 올린다
 //      (옛 화면이 옛 문구로 내지 못하게 서버가 old-form 으로 막는다).
-export const OC_FORM_VER = "2026-12-v2";   // v2(2026-12-11 친구): 동의서 두 줄 이름을 짧게(목적 · 범위) · 귀중 자리 — 앱 js/offering-consent.js 와 글자까지 같아야 한다
+export const OC_FORM_VER = "2026-12-v3";   // v2(2026-12-11 친구): 동의서 두 줄 이름을 짧게(목적 · 범위) · 귀중 자리 — 앱 js/offering-consent.js 와 글자까지 같아야 한다
 export const OC_CONFIG_KEY = "offeringConsent";
 
 // 전화번호 맞춤 — 숫자만 세어 10~11자리이고 01 로 시작하면 010-1234-5678 / 011-123-4567 꼴, 아니면 null
@@ -80,7 +80,7 @@ export function ocViewRow(x) {
 // ── 헌금내역조회동의서 — 순수 함수 (여기까지) ──
 
 // ── 헌금내역조회동의서 — 처리 함수 ──
-export const OC_ACTION_NAMES = ["ocVisible", "ocStatus", "ocSubmit", "ocViewList"];
+export const OC_ACTION_NAMES = ["ocVisible", "ocStatus", "ocSubmit", "ocCancel", "ocViewList"];
 
 // user_id → users 줄(없으면 null). 화면이 보낸 이름 · 소속은 쓰지 않는다
 async function ocUser(b, deps) {
@@ -112,7 +112,9 @@ async function ocContext(b, deps) {
     if (f.error) throw f.error;
     rid = f.data == null ? null : f.data;
   }
-  return { user, open, rid };
+  let cfg = c.data ? c.data.value : null;
+  if (typeof cfg === "string") { try { cfg = JSON.parse(cfg); } catch (_) { cfg = null; } }
+  return { user, open, rid, close: open ? String(cfg.close) : "" };   // 마지막 날 — 화면이 「M월 D일까지」로 말한다
 }
 
 // 한 줄 기록 → 응답 꼴. 앱으로 낸 줄은 「낸 계정(mine)」일 때만 전화번호를 준다 — 다른 계정이면 번호를 통째로 가린다
@@ -176,13 +178,14 @@ async function ocStatus(b, deps) {
     ok: true, open: true,
     who: { name: String(user.name || ""), so: ocSoText(user.gu, user.mok) },
     record: await ocRecord(deps, rid, user),
+    close: g.ctx.close,
     formVer: OC_FORM_VER,
   };
 }
 
 // 앱으로 낸다 — 한 사람 한 줄. 이미 줄이 있으면 덮어쓰지 않는다(insert … on conflict (roster_id) do nothing → 다시 읽기).
 //   두 번 눌림 · 통신 재시도 · 같은 분의 두 기기가 겹쳐도 먼저 든 줄이 남고, 그 줄을 그대로 돌려준다(at · phone 이 처음 그대로).
-//   그 줄이 종이(담당자 「종이로 받음」)면 paper-done. 「제출 취소」는 없다 — 거두기 · 번호 고치기는 선관위 「빼기」 뒤 다시 내시게.
+//   그 줄이 종이(담당자 「종이로 받음」)면 paper-done. 거두기는 아래 ocCancel(앱으로 낸 분) · 번호를 고치려면 취소한 뒤 다시.
 async function ocSubmit(b, deps) {
   const g = await ocGuard(b, deps);
   if (g.error) return { ok: false, error: g.error };
@@ -201,8 +204,23 @@ async function ocSubmit(b, deps) {
   return { ok: true, record: rec };
 }
 
+// 동의 취소(2026-12-15 친구) — 받는 기간 안에 · 앱으로 낸 줄을 낸 계정(mine)만. 기록 줄을 지워 「아직」이 된다(명단은 그대로).
+//   종이 줄은 paper-done(선거관리위원회가 가진 종이와 어긋나지 않게) · 다른 계정이 낸 줄은 not-mine. 이미 줄이 없으면 그대로 성공(두 번 눌림).
+async function ocCancel(b, deps) {
+  const g = await ocGuard(b, deps);
+  if (g.error) return { ok: false, error: g.error };
+  const { user, rid } = g.ctx;
+  const rec = await ocRecord(deps, rid, user);
+  if (!rec) return { ok: true, record: null };
+  if (rec.via === "paper") return { ok: false, error: "paper-done" };
+  if (!rec.mine) return { ok: false, error: "not-mine" };
+  const del = await deps.db.from("offering_consent_records").delete().eq("roster_id", rid).eq("via", "app");
+  if (del.error) throw del.error;
+  return { ok: true, record: null };
+}
+
 // 이름 → 처리 함수. ⚠️ OC_ACTION_NAMES 와 같은 열이어야 한다 — tests/oc-api.test.cjs ④⑤ 가 맞댄다.
-const OC_HANDLERS = { ocVisible, ocStatus, ocSubmit, ocViewList };
+const OC_HANDLERS = { ocVisible, ocStatus, ocSubmit, ocCancel, ocViewList };
 
 export async function ocAction(name, b, deps) {
   const fn = Object.prototype.hasOwnProperty.call(OC_HANDLERS, name) ? OC_HANDLERS[name] : null;

@@ -5,7 +5,7 @@
 //   ⚠️ 성명·소속은 서버가 계정에서 꺼내 준 값이다(who) — 입력칸이 아니다. 화면이 보낸 이름은 서버가 쓰지 않는다.
 //   ⚠️ 서버 글자(성명 · 소속 · 번호)는 모두 ocEsc 를 거쳐 그린다.
 //   ⚠️ 낸 분은 들어올 때마다 「동의 확인」 화면(ocDoneHtml — 설계서 §3-3). 동의 일시는 서버가 남긴 시각(record.at)을 KST 로 — 이 폰의 시계가 아니다.
-//      취소 단추는 두지 않는다(친구 2026-12-11) — 동의를 거두거나 번호를 고치는 길은 선거관리위원회(교회 어드민 「빼기」 → 다시 더해 새로 내시게).
+//      「동의 취소」(2026-12-15 친구) — 받는 기간 안 · 앱으로 낸 계정만. 종이 동의는 선거관리위원회(교회 어드민)에서.
 //   ⚠️ 글(OC_NOTES · ocFormHtml)을 고치면 OC_FORM_VER 도 올린다 — 서버 supabase/functions/api/offering-consent.ts 의 같은 이름 상수와 글자까지 같아야 한다(tests/offering-consent-front.test.cjs ④).
 //      서버는 다른 판이면 old-form 으로 돌려보낸다(옛 화면이 옛 문구로 동의를 받지 못하게).
 //   ⚠️ 전화번호를 넣는 것은 그분이 맞는지 가리는 일이 아니다(설계서 §2) — 그렇게 읽힐 말을 화면 글에 쓰지 않는다(시험 ④ 가 파일 전체를 본다).
@@ -17,7 +17,7 @@
 //      app.js 에 있는 이름: OC_VIEW_KEY · ocViewCached — 여기서 다시 선언하지 않는다.
 
 // ── 순수 함수 · 글 (여기부터) ──
-var OC_FORM_VER = "2026-12-v2";   // v2(2026-12-11 친구): 「사용목적」→「목적」 · 「자료조회의 범위」→「범위」 · 「소속교구/목장」→「교구/목장」 · 귀중은 동의 체크 아래
+var OC_FORM_VER = "2026-12-v3";   // v3(2026-12-15 친구): 「…까지 동의 및 취소를 할 수 있습니다」 · 앱에서 「동의 취소」   // v2(2026-12-11 친구): 「사용목적」→「목적」 · 「자료조회의 범위」→「범위」 · 「소속교구/목장」→「교구/목장」 · 귀중은 동의 체크 아래
 // 종이 양식 아래 안내 세 줄 — 친구 결정(2026-12-11 · 설계서 §3-3)대로 글자 그대로. 종이 양식 맨 끝의 제출 장소 안내 문장은 앱에서 뺀다(앱은 제출 단추가 그 일을 한다).
 var OC_NOTES = [
   "동의하지 않으실 수 있습니다. 다만 동의서를 제출하지 않으시면 후보에 오르지 못할 수 있습니다.",
@@ -26,7 +26,19 @@ var OC_NOTES = [
 ];
 // 「동의 확인」 화면 맨 아래 한 줄 — 취소 단추 대신(친구 2026-12-11)
 var OC_OTHER = "다른 앱 계정으로 내신 동의예요. 전화번호는 그 계정에서만 보여요.";
-var OC_ASK = "동의를 거두시거나 전화번호를 고치시려면 선거관리위원회에 말씀해 주세요.";
+var OC_ASK = "전화번호를 고치시려면 동의를 취소한 뒤 다시 동의해 주세요.";
+var OC_ASK_PAPER = "종이로 내신 동의를 거두시려면 선거관리위원회에 말씀해 주세요.";
+var OC_ASK_OTHER = "동의를 거두시려면 동의하신 계정에서 취소하시거나 선거관리위원회에 말씀해 주세요.";
+// 「2026-12-27」 → 「12월 27일」 · 꼴이 아니면 ''
+function ocMdText(ymd) {
+  var m = /^\d{4}-(\d{2})-(\d{2})$/.exec(String(ymd == null ? '' : ymd));
+  return m ? Number(m[1]) + '월 ' + Number(m[2]) + '일' : '';
+}
+// 받는 마지막 날은 글에 박지 않는다 — 서버가 준 close(교회 어드민의 받는 기간)를 따라간다. 못 받으면 줄째 없다.
+function ocPeriodLine(close) {
+  var d = ocMdText(close);
+  return d ? '<p class="oc-until">헌금내역조회는 ' + d + '까지 동의 및 취소를 할 수 있습니다.</p>' : '';
+}
 var OC_ERR = {
   'closed': '받는 기간이 끝났어요. 선거관리위원회에 문의해 주세요.',
   'not-listed': '이 동의서를 낼 수 있는 분이 아니에요.',
@@ -36,7 +48,8 @@ var OC_ERR = {
   'bad-phone': '휴대폰 번호를 다시 확인해 주세요.',
   'need-agree': '동의에 체크해 주세요.',
   'old-form': '동의서 글이 바뀌었어요. 앱을 새로 고쳐 주세요.',
-  'paper-done': '종이 동의서로 이미 받았어요.'
+  'paper-done': '종이 동의서로 이미 받았어요.',
+  'not-mine': '다른 앱 계정으로 내신 동의예요. 그 계정에서 취소해 주세요.'
 };
 var OC_ERR_NET = '지금 보낼 수 없어요. 잠시 뒤 다시 해 주세요.';
 // supaCall 은 응답의 error 를 Error(코드)로 던진다 — Error · 코드 글자 모두 받는다. 모르는 코드 · 통신 실패는 한 말.
@@ -102,7 +115,7 @@ var OC_HEAD = '<div class="oc-doc-title">개인정보(헌금내역)조회 동의
 var OC_TO = '<p class="oc-to"><span>대한예수교 장로회 고척교회</span> <span>선거관리위원회 귀중</span></p>';   // 두 줄(친구 2026-12-11) — 사이 띄어쓰기는 글로 읽을 때 한 문장이 되게
 var OC_ITEMS = '<p class="oc-items">1. <b>목적</b> : 항존직 선거관리위원회가 조회<br>2. <b>범위</b> : 2024~2026년 헌금내역</p>';   // 「목적」「범위」는 진한 글씨(친구 2026-12-11) — 글자는 그대로라 판은 안 올린다
 // 동의서 본문 + 입력칸 — 종이 양식 그대로(맨 끝 안내만 OC_NOTES 세 줄). who = { name, so } (서버가 계정에서 준 값)
-function ocFormHtml(who, dateText) {
+function ocFormHtml(who, dateText, close) {
   var w = who || {};
   var notes = '';
   for (var i = 0; i < OC_NOTES.length; i++) notes += '<li>' + ocEsc(OC_NOTES[i]) + '</li>';
@@ -115,7 +128,7 @@ function ocFormHtml(who, dateText) {
     '<input class="oc-phone" id="oc-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="13" placeholder="010-0000-0000" /></div>' +
     '<label class="oc-agree"><input type="checkbox" id="oc-agree" /><span>위 내용을 읽고 동의합니다</span></label>' +
     '<div class="oc-hint" id="oc-hint">동의에 체크해 주세요.</div>' +
-    OC_TO +
+    OC_TO + ocPeriodLine(close) +
     '<div class="oc-err" id="oc-err" role="alert" hidden></div>' +
     '<button type="button" class="oc-btn" id="oc-submit" disabled>제출</button>' +
     '<ul class="oc-notes">' + notes + '</ul>' +
@@ -124,22 +137,24 @@ function ocFormHtml(who, dateText) {
 // 「동의 확인」 — 낸 분이 들어올 때마다(설계서 §3-3). record = { via, at, phone, mine } (서버 · mine === false 면 다른 계정이 낸 것 — 번호가 비어 온다) · who = { name, so } (지금 계정)
 //   앱: 전화번호 · 동의 일시(서버 at · KST · 해·요일·시·분) · 동의한 곳 : 앱
 //   종이: 전화번호 · 시각 없이 동의한 곳 : 종이 · 선거관리위원회 확인 : 날짜(담당자가 표시한 날 — 서명하신 시각이 아니므로 「동의 일시」라 쓰지 않는다)
-//   입력칸 · 단추 없음 — 맨 아래 OC_ASK 한 줄
-function ocDoneHtml(record, who) {
+//   입력칸 없음 · 단추는 「동의 취소」 하나 — 앱으로 낸 계정(mine !== false)에게만(2026-12-15). 종이 · 다른 계정은 안내 줄만.
+function ocDoneHtml(record, who, close) {
   var r = record || {}, w = who || {};
-  var notes = '';
+  var notes = '', ask = OC_ASK, btn = '';
   var rows = ocRow('동의자 성명', w.name) + ocRow('교구/목장', w.so);
-  if (r.via === 'paper') rows += ocRow('동의한 곳', '종이') + ocRow('선거관리위원회 확인', ocDayText(r.at));
+  if (r.via === 'paper') { rows += ocRow('동의한 곳', '종이') + ocRow('선거관리위원회 확인', ocDayText(r.at)); ask = OC_ASK_PAPER; }
   else {
     // 다른 앱 계정으로 낸 동의(mine === false)는 서버가 번호를 비워 보낸다 — 전화번호 줄을 빼고 까닭 한 줄(번호 뒷자리는 그 분의 확인 번호라 보이지 않는다)
     var other = r.via === 'app' && r.mine === false;
     rows += (other ? '' : ocRow('전화번호', r.phone)) + ocRowAt('동의 일시', r.at) + ocRow('동의한 곳', '앱');
-    if (other) notes = '<li>' + ocEsc(OC_OTHER) + '</li>';
+    if (other) { notes = '<li>' + ocEsc(OC_OTHER) + '</li>'; ask = OC_ASK_OTHER; }
+    else btn = '<button type="button" class="oc-btn oc-cancel" id="oc-cancel">동의 취소</button>';
   }
   return '<div class="oc-paper oc-done">' +
     '<p class="oc-done-main">✅ 동의하셨어요</p>' + OC_HEAD + OC_ITEMS +
-    '<div class="oc-rows">' + rows + '</div>' + OC_TO +
-    '<ul class="oc-notes">' + notes + '<li>' + ocEsc(OC_ASK) + '</li></ul>' +   // 동의서의 안내 줄과 같은 꼴(설계서 §3-3 의 「·」 한 줄)
+    '<div class="oc-rows">' + rows + '</div>' + OC_TO + ocPeriodLine(close) +
+    '<div class="oc-err" id="oc-err" role="alert" hidden></div>' + btn +
+    '<ul class="oc-notes">' + notes + '<li>' + ocEsc(ask) + '</li></ul>' +   // 동의서의 안내 줄과 같은 꼴(설계서 §3-3 의 「·」 한 줄)
     '</div>';
 }
 // ── 순수 함수 · 글 (여기까지) ──
@@ -170,8 +185,13 @@ function ocDraw(r) {
   var u = loadUser(); var uid = (u && u.user_id) || '';
   ocLast = r;
   var head = '';   // 위 제목줄(📝 헌금내역조회동의서)은 두지 않는다 — 바로 아래 동의서 제목과 같은 말이고, 한 화면에 들어가게(친구 2026-12-11) · 오류 안내(ocFail)는 그대로 제목을 둔다
-  if (r.record) { w.innerHTML = head + ocDoneHtml(r.record, r.who); return; }   // 낸 분 — 들어올 때마다 여기로(단추 없음)
-  w.innerHTML = head + ocFormHtml(r.who, ocDateText(new Date()));
+  if (r.record) {   // 낸 분 — 들어올 때마다 여기로
+    w.innerHTML = head + ocDoneHtml(r.record, r.who, r.close);
+    var cancel = r.record.via === 'app' && r.record.mine !== false && document.getElementById('oc-cancel');
+    if (cancel) cancel.addEventListener('click', function () { ocCancelClick(uid, cancel); });
+    return;
+  }
+  w.innerHTML = head + ocFormHtml(r.who, ocDateText(new Date()), r.close);
   var agree = document.getElementById('oc-agree'), btn = document.getElementById('oc-submit'), hint = document.getElementById('oc-hint');
   var phone = document.getElementById('oc-phone');
   agree.addEventListener('change', function () { btn.disabled = !agree.checked; hint.hidden = agree.checked; });
@@ -199,7 +219,7 @@ function ocSubmitClick(uid, btn, phone, agree) {
     if (my !== ocScreen) return;
     if (!x || x.ok === false || !x.record) { btn.disabled = false; ocShowErr(ocErrMsg(x && x.error)); return; }
     // 서버가 남긴 기록(이미 앱으로 냈으면 그때 기록 그대로)으로 「동의 확인」
-    ocDraw({ ok: true, open: true, who: ocLast && ocLast.who, record: x.record, formVer: ocLast && ocLast.formVer });
+    ocDraw({ ok: true, open: true, who: ocLast && ocLast.who, record: x.record, close: ocLast && ocLast.close, formVer: ocLast && ocLast.formVer });
     window.scrollTo(0, 0);
   }).catch(function (e) {
     if (my !== ocScreen) return;
@@ -208,6 +228,32 @@ function ocSubmitClick(uid, btn, phone, agree) {
     if (code === 'not-listed' || code === 'closed') { ocFail(e, uid); return; }
     if (code === 'paper-done') { openOfferingConsent(); return; }   // 그사이 종이로 받음 표시가 됐다 — 지금 상태로 다시
     ocShowErr(ocErrMsg(e));
+  });
+}
+
+// 동의 취소 — 한 번 더 묻고 지운 뒤 빈 동의서로
+function ocCancelClick(uid, btn) {
+  var until = ocMdText(ocLast && ocLast.close);
+  var msg = '동의를 취소할까요?<br>동의 기록과 전화번호가 지워져요.' + (until ? '<br>' + until + '까지는 다시 동의할 수 있어요.' : '');
+  var my = ocScreen;
+  appConfirm(msg, { okText: '동의 취소', cancelText: '돌아가기', danger: true }).then(function (yes) {
+    if (!yes || my !== ocScreen) return;
+    var err = document.getElementById('oc-err'); if (err) err.hidden = true;
+    btn.disabled = true;
+    api.ocCancel(uid).then(function (x) {
+      if (my !== ocScreen) return;
+      if (!x || x.ok === false) { btn.disabled = false; ocShowErr(ocErrMsg(x && x.error)); return; }
+      ocDraw({ ok: true, open: true, who: ocLast && ocLast.who, record: null, close: ocLast && ocLast.close, formVer: ocLast && ocLast.formVer });
+      window.scrollTo(0, 0);
+      appAlert('동의를 취소했어요.');
+    }).catch(function (e) {
+      if (my !== ocScreen) return;
+      btn.disabled = false;
+      var code = e && e.message;
+      if (code === 'not-listed' || code === 'closed') { ocFail(e, uid); return; }
+      if (code === 'paper-done') { openOfferingConsent(); return; }
+      ocShowErr(ocErrMsg(e));
+    });
   });
 }
 

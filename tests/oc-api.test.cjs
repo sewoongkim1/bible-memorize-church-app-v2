@@ -70,9 +70,9 @@ test('④ 파일 꼴 — 역슬래시 없음 · import 없음 · 타입 없는 J
   assert.equal(SRC.indexOf(String.fromCharCode(92)), -1, 'offering-consent.ts 에 역슬래시가 있다 — 글자 코드로 바꿀 것');
   assert.doesNotMatch(SRC, /^import /m, 'import 하지 않는다 — 도우미는 OC_DEPS 로');
   assert.doesNotThrow(() => new vm.Script(SRC.replace(/^export /gm, '')), '파일 전체가 타입 표기 없는 JS 로 읽혀야 한다');
-  assert.equal(P.OC_FORM_VER, '2026-12-v2');
+  assert.equal(P.OC_FORM_VER, '2026-12-v3');
   assert.equal(P.OC_CONFIG_KEY, 'offeringConsent');
-  assert.deepEqual(J(F.OC_ACTION_NAMES), ['ocVisible', 'ocStatus', 'ocSubmit', 'ocViewList']);
+  assert.deepEqual(J(F.OC_ACTION_NAMES), ['ocVisible', 'ocStatus', 'ocSubmit', 'ocCancel', 'ocViewList']);
 });
 
 test('⑤ index.ts 이음 — import · case 넷 · OC_DEPS', () => {
@@ -83,7 +83,6 @@ test('⑤ index.ts 이음 — import · case 넷 · OC_DEPS', () => {
   for (const n of names) assert.match(INDEX, new RegExp('^\\s*case "' + n + '":\\s*$', 'm'), n + ' 는 한 줄에 case 하나(deploy-fn 가드가 줄 머리의 case 만 센다)');
   assert.match(INDEX.slice(i0), /return json\(await ocAction\(body\.action, body, OC_DEPS\)\);/);
   assert.match(INDEX, /const OC_DEPS = \{ db, storeUid, lifeError, kstToday: \(\) => kstDay\(new Date\(\)\.toISOString\(\)\) \};/);
-  assert.doesNotMatch(INDEX, /case "ocCancel":/, 'ocCancel 은 없다 — 「제출 취소」 걷음(친구 2026-12-11)');
 });
 
 // ── 가짜 db — 처리 함수가 쓰는 만큼만 ──
@@ -110,6 +109,7 @@ function mkDeps(st) {
         if (st.after) { const g = st.after; st.after = null; g(st); }
         return { data: null, error: null };
       }
+      if (f.op === 'delete') { const r = st.records[f.eq.roster_id]; if (r && r.via === f.eq.via) delete st.records[f.eq.roster_id]; return { data: null, error: null }; }
     }
     throw new Error('가짜 db 가 모르는 부름: ' + f.table + ' ' + f.op);
   };
@@ -118,6 +118,7 @@ function mkDeps(st) {
     const api = {
       select() { return api; },
       eq(c, v) { f.eq[c] = v; return api; },
+      delete() { f.op = 'delete'; return api; },
       upsert(row, opts) { f.op = 'upsert'; f.row = row; f.opts = opts || null; return api; },
       maybeSingle() { return Promise.resolve(run(f)); },
       then(res, rej) { return Promise.resolve(run(f)).then(res, rej); },
@@ -142,7 +143,7 @@ function mkDeps(st) {
     kstToday: () => st.today,
   };
 }
-const APP_REC = (phone, at) => ({ roster_id: 7, via: 'app', phone, form_ver: '2026-12-v2', by_key: 'k|믿음|99|김시험', submitted_at: at });
+const APP_REC = (phone, at) => ({ roster_id: 7, via: 'app', phone, form_ver: '2026-12-v3', by_key: 'k|믿음|99|김시험', submitted_at: at });
 const PAPER_REC = () => ({ roster_id: 7, via: 'paper', phone: '', form_ver: 'paper', by_key: 'x', submitted_at: '2026-12-18T00:00:00.000Z' });
 function mkState(over) {
   return Object.assign({
@@ -160,7 +161,7 @@ const call = async (st, name, extra) => {
   const deps = mkDeps(st);
   return J(await F.ocAction(name, Object.assign({ action: name, user_id: UID, device: 'd' }, extra || {}), deps));
 };
-const GOOD = { phone: '010-1234-5678', agree: true, formVer: '2026-12-v2' };
+const GOOD = { phone: '010-1234-5678', agree: true, formVer: '2026-12-v3' };
 
 test('⑥-1 ocVisible — 기간 · 교구 계정 · 명단 셋이 모두 맞을 때만', async () => {
   assert.deepEqual(await call(mkState(), 'ocVisible'), { ok: true, show: true, view: false });
@@ -183,7 +184,7 @@ test('⑥-2 화면이 보낸 이름 · 소속은 안 쓴다 — 명단은 users 
 test('⑥-3 ocStatus', async () => {
   const st = mkState();
   const r = await call(st, 'ocStatus');
-  assert.deepEqual(r, { ok: true, open: true, who: { name: '김시험', so: '믿음교구 99목장' }, record: null, formVer: '2026-12-v2' });
+  assert.deepEqual(r, { ok: true, open: true, who: { name: '김시험', so: '믿음교구 99목장' }, record: null, close: '2026-12-31', formVer: '2026-12-v3' });
   st.records[7] = APP_REC('010-1234-5678', '2026-12-19T03:04:05.000Z');
   assert.deepEqual((await call(st, 'ocStatus')).record, { via: 'app', at: '2026-12-19T03:04:05.000Z', phone: '010-1234-5678', mine: true });
   st.records[7] = PAPER_REC();
@@ -204,7 +205,7 @@ test('⑥-4 ocSubmit — 오류 차례 · 넣는 값 · 다시 내도 덮어쓰�
   assert.equal(st.upserts.length, 1);
   assert.deepEqual(st.upserts[0].opts, { onConflict: 'roster_id', ignoreDuplicates: true }, 'insert … on conflict (roster_id) do nothing');
   assert.deepEqual(Object.keys(st.upserts[0].row).sort(), ['by_key', 'form_ver', 'phone', 'roster_id', 'via'], 'submitted_at 은 DB 가 넣는다');
-  assert.equal(st.upserts[0].row.roster_id, 7); assert.equal(st.upserts[0].row.by_key, 'k|믿음|99|김시험'); assert.equal(st.upserts[0].row.form_ver, '2026-12-v2');
+  assert.equal(st.upserts[0].row.roster_id, 7); assert.equal(st.upserts[0].row.by_key, 'k|믿음|99|김시험'); assert.equal(st.upserts[0].row.form_ver, '2026-12-v3');
   // 다시 내면(두 번 눌림 · 통신 재시도 · 번호가 달라도) 덮어쓰지 않고 처음 기록을 돌려준다 — 「제출 취소」가 없으므로 번호 고치기는 선관위 「빼기」 뒤 다시
   st.now = '2026-12-20T07:00:00.000Z';
   const r2 = await call(st, 'ocSubmit', Object.assign({}, GOOD, { phone: '010-9999-8888' }));
@@ -274,7 +275,6 @@ test('⑦ 어떤 응답에도 user_id · 계정 번호 · identity_key 가 없�
     assert.ok(!s.includes('user_id') && !s.includes(UID) && !s.includes('identity_key') && !s.includes('k|믿음'), '응답에 계정 표지가 있다: ' + s);
   }
   assert.deepEqual(await call(st, 'ocNope'), { ok: false, error: 'bad-op' });
-  assert.deepEqual(await call(st, 'ocCancel'), { ok: false, error: 'bad-op' }, 'ocCancel 은 없다 — 「제출 취소」 걷음(친구 2026-12-11)');
 });
 
 // ───────── ⑧ 현황 보기(2026-12-12 친구 「조회화면을 앱에 · 조회할 수 있는 대상자는 어드민에」) ─────────
@@ -331,4 +331,32 @@ test('⑧-3 ocViewList — 확인 번호 → 계정 → 볼 분 차례 · 기간
   const s2 = mkState({ viewer: () => 3, viewRows: VROWS.map((x) => Object.assign({ phone: '010-1234-5678', by_key: 'k|믿음|99|김시험' }, x)) });
   const out = JSON.stringify(await call(s2, 'ocViewList'));
   for (const bad of ['010-1234', 'k|믿음', UID, 'user_id', 'identity_key']) assert.ok(!out.includes(bad), bad + ' 가 응답에 있다');
+});
+
+// ───────── ⑨ 동의 취소(2026-12-15 친구) — 받는 기간 안 · 앱으로 낸 계정만 ─────────
+test('⑨ ocCancel — 앱으로 낸 계정은 기록이 지워지고 다시 낼 수 있다 · 두 번 눌려도 성공', async () => {
+  const st = mkState({ records: { 7: APP_REC('010-1234-5678', '2026-12-20T00:00:00.000Z') } });
+  assert.deepEqual(await call(st, 'ocCancel'), { ok: true, record: null });
+  assert.equal(st.records[7], undefined);
+  assert.deepEqual(await call(st, 'ocCancel'), { ok: true, record: null }, '이미 없으면 그대로 성공');
+  assert.equal((await call(st, 'ocSubmit', GOOD)).record.via, 'app', '취소한 뒤 다시 낼 수 있다');
+});
+
+test('⑨ ocCancel — 종이 · 다른 계정 · 기간 밖 · 명단 밖 · 확인 번호는 지우지 않는다', async () => {
+  const other = Object.assign(APP_REC('010-1234-5678', '2026-12-20T00:00:00.000Z'), { by_key: 'k|다른' });
+  for (const [over, error] of [
+    [{ records: { 7: PAPER_REC() } }, 'paper-done'],
+    [{ records: { 7: other } }, 'not-mine'],
+    [{ records: { 7: APP_REC('010-1234-5678', '2026-12-20T00:00:00.000Z') }, today: '2027-01-01' }, 'closed'],
+    [{ records: { 7: APP_REC('010-1234-5678', '2026-12-20T00:00:00.000Z') }, find: () => null }, 'not-listed'],
+    [{ records: { 7: APP_REC('010-1234-5678', '2026-12-20T00:00:00.000Z') }, pin: 'pin-needed' }, 'pin-needed'],
+  ]) {
+    const st = mkState(over);
+    assert.deepEqual(await call(st, 'ocCancel'), { ok: false, error });
+    assert.ok(st.records[7], error + ' — 기록은 남는다');
+  }
+});
+
+test('⑨ ocStatus 는 받는 마지막 날(close)을 준다 — 화면이 「M월 D일까지」로 말한다', async () => {
+  assert.equal((await call(mkState(), 'ocStatus')).close, '2026-12-31');
 });

@@ -691,6 +691,7 @@ Deno.serve(async (req) => {
       case "ocVisible":
       case "ocStatus":
       case "ocSubmit":
+      case "ocCancel":
       case "ocViewList":
         return json(await ocAction(body.action, body, OC_DEPS));
 
