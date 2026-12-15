@@ -135,11 +135,13 @@ function ocCtx() {   // 맨 위가 선언뿐이라 DOM 없이 돌아간다
   return ctx;
 }
 // 들어오는 길을 가짜 화면으로 돌린다 — document 는 .oc-wrap 하나와 id 로 찾는 칸만 · 단추의 누름은 on<이름> 으로 남긴다
-function ocRun(status, submit) {
+function ocRun(status, submit, answer) {
   const wrap = { innerHTML: '' }, els = {}, calls = [], store = {};
   const el = (id) => els[id] || (els[id] = { id, value: '', checked: false, disabled: false, hidden: false, innerHTML: '', textContent: '',
     addEventListener(t, f) { this['on' + t] = f; }, focus() {} });
+  const asked = [];
   const ctx = {
+    appConfirm: (msg, o) => { asked.push([msg, o]); return Promise.resolve(answer !== false); }, appAlert() {},
     document: { querySelector: (s) => (s === '.oc-wrap' ? wrap : null), getElementById: el },
     window: { scrollTo() {} },
     localStorage: { setItem: (k, v) => { store[k] = String(v); }, getItem: (k) => (k in store ? store[k] : null) },
@@ -152,8 +154,20 @@ function ocRun(status, submit) {
   vm.createContext(ctx);
   vm.runInContext('const OC_SHOW_KEY = "oc-show-";', ctx);   // app.js 의 것(브라우저에선 전역 이름으로 보인다)
   vm.runInContext(OCJS, ctx);
-  return { ctx, wrap, els, calls, store };
+  return { ctx, wrap, els, calls, store, asked };
 }
+
+test('④ 제출 전에 한 번 더 묻는다 — 넣은 번호를 보여 주고 · 「돌아가기」면 서버에 보내지 않는다(친구 2026-12-15)', async () => {
+  const d = ocRun(() => Promise.resolve({ ok: true, open: true, who: { name: '홍길동', so: '믿음교구 99목장' }, record: null, close: '2026-12-27' }),
+    () => Promise.resolve({ ok: true }), false);
+  d.ctx.openOfferingConsent(); await tick();
+  d.els['oc-agree'].checked = true; d.els['oc-phone'].value = '01012345678'; d.els['oc-submit'].onclick(); await tick();
+  assert.equal(d.asked.length, 1);
+  assert.ok(d.asked[0][0].includes('동의서를 제출할까요?') && d.asked[0][0].includes('010-1234-5678') && d.asked[0][0].includes('12월 27일까지는 취소'));
+  assert.equal(d.asked[0][1].okText, '제출');
+  assert.equal(d.calls.length, 1, '돌아가기 — ocSubmit 을 부르지 않는다');
+  assert.equal(d.els['oc-submit'].disabled, false, '단추는 다시 눌린다');
+});
 
 test('④ OC_FORM_VER — 서버 상수(supabase/functions/api/offering-consent.ts)와 글자까지 같다', () => {
   const srv = /OC_FORM_VER\s*=\s*"([^"]+)"/.exec(read('supabase', 'functions', 'api', 'offering-consent.ts'));

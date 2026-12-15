@@ -213,7 +213,18 @@ function ocSubmitClick(uid, btn, phone, agree) {
   var err = document.getElementById('oc-err'); if (err) err.hidden = true;
   if (!agree.checked) { ocShowErr(ocErrMsg('need-agree')); return; }
   if (!ocPhoneOk(phone.value)) { ocShowErr(ocErrMsg('bad-phone')); phone.focus(); return; }
+  // 보내기 전에 한 번 더 묻는다(2026-12-15 친구 「정말 요청이 맞는지」) — 넣은 번호를 보여 주고, 「돌아가기」면 아무것도 보내지 않는다
   btn.disabled = true;
+  var asked = ocScreen, until = ocMdText(ocLast && ocLast.close);
+  var msg = '동의서를 제출할까요?<br>전화번호 : <b>' + ocEsc(ocPhoneFmt(phone.value)) + '</b>' + (until ? '<br>' + until + '까지는 취소할 수 있어요.' : '');
+  appConfirm(msg, { okText: '제출', cancelText: '돌아가기' }).then(function (yes) {
+    if (asked !== ocScreen) return;
+    if (!yes) { btn.disabled = !agree.checked; return; }
+    ocSend(uid, btn, phone);
+  });
+}
+
+function ocSend(uid, btn, phone) {
   var my = ocScreen;
   api.ocSubmit(uid, phone.value, OC_FORM_VER).then(function (x) {
     if (my !== ocScreen) return;
