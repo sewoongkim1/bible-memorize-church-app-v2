@@ -605,6 +605,8 @@ test('⑤-11 생년(2026-12-15 친구) — 이름 아래 「1975년생」 · 생
   const L = c.ocViewListHtml(R);
   assert.ok(L.includes('<small class="oc-v-pos">1975년생</small>') && L.includes('<small class="oc-v-pos">1962년생</small>'));
   assert.ok(L.includes('<span class="oc-v-name">다</span>'), '모르면 붙이지 않는다');
+  const S = c.ocViewListHtml([{ name: '마', gu: 'g', mok: '1', state: 'none', day: '', birth: 1975, sex: '남' }, { name: '바', gu: 'g', mok: '1', state: 'none', day: '', sex: '여' }]);
+  assert.ok(S.includes('<small class="oc-v-pos">1975년생 (남)</small>') && S.includes('<small class="oc-v-pos">(여)</small>'), '년생 옆에 (남)·(여)');
   const h = c.ocViewHtml(R, { sort: 'birth' });
   assert.ok(/class="oc-v-chip on"[^>]*data-sort="birth"/.test(h) && h.includes('생년순'));
 });

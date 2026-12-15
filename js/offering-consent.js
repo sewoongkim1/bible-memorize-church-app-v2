@@ -374,9 +374,10 @@ function ocViewListHtml(rows) {
   var h = '<p class="oc-v-n">' + rows.length + '명</p>';
   rows.forEach(function (r) {
     var st = r.state === 'app' || r.state === 'paper' ? r.state : 'none';
-    var pos = ocViewPosText(r.pos), born = ocViewBirth(r.birth);
+    var pos = ocViewPosText(r.pos), born = ocViewBirth(r.birth), sex = ocViewSex(r.sex);
+    var who = [born ? born + '년생' : '', sex ? '(' + sex + ')' : ''].filter(Boolean).join(' ');   // 「1975년생 (남)」(친구 2026-12-15)
     h += '<div class="oc-v-line"><span class="oc-v-name">' + ocEsc(r.name) +
-      (born ? '<small class="oc-v-pos">' + born + '년생</small>' : '') + '</span><span class="oc-v-so">' + ocEsc(ocViewSo(r.gu, r.mok)) + (pos ? '<small class="oc-v-pos">' + ocEsc(pos) + '</small>' : '') + '</span>' +
+      (who ? '<small class="oc-v-pos">' + who + '</small>' : '') + '</span><span class="oc-v-so">' + ocEsc(ocViewSo(r.gu, r.mok)) + (pos ? '<small class="oc-v-pos">' + ocEsc(pos) + '</small>' : '') + '</span>' +
       '<span class="oc-v-day">' + ocEsc(ocViewDay(r.day)) + '</span><span class="oc-v-p oc-v-' + st + '">' + ocViewPlace(st) + '</span></div>';
   });
   return h;
