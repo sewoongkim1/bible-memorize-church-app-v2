@@ -68,15 +68,16 @@ export function ocSoText(gu, mok) {
 
 // 현황 목록에 싣는 직분 — 교인명부 글자 그대로(친구 2026-12-12 「2」 — 장로 · 목사 …도 · 고르기 칩 넷은 앱이 정한다) · 이 글자 수를 넘으면 비운다
 export const OC_POS_MAX = 20;
-// 현황 한 줄(SQL oc_view_list 의 jsonb 한 칸) → 앱에 가는 꼴 { name, gu, mok, state: app|paper|none, day, pos, sex } — 다른 칸(번호 · by_key · id)은 옮기지 않는다
+// 현황 한 줄(SQL oc_view_list 의 jsonb 한 칸) → 앱에 가는 꼴 { name, gu, mok, state: app|paper|none, day, pos, sex, birth } — 다른 칸(번호 · by_key · id)은 옮기지 않는다
 export function ocViewRow(x) {
   const o = x && typeof x === "object" ? x : {};
   const state = o.via === "app" ? "app" : o.via === "paper" ? "paper" : "none";
   const str = (v) => String(v == null ? "" : v);
   const pt = typeof o.pos === "string" ? o.pos.trim() : "";   // 직분(교인명부 · 2026-12-12) — 글자가 아니거나 너무 길면 비운다
   const pos = pt.length <= OC_POS_MAX ? pt : "";
-  const sex = o.sex === "남" || o.sex === "여" ? o.sex : "";   // 성별(교인명부 · 2026-12-15) — 둘 밖의 값은 비운다
-  return { name: str(o.name), gu: str(o.gu), mok: str(o.mok), state, day: state === "none" ? "" : str(o.day), pos, sex };
+  const sex = o.sex === "남" || o.sex === "여" ? o.sex : "";   // 성별(2026-12-15) — 둘 밖의 값은 비운다
+  const birth = Number.isInteger(o.birth) && o.birth >= 1900 && o.birth <= 2100 ? o.birth : 0;   // 생년(후보 명단) — 없으면 0
+  return { name: str(o.name), gu: str(o.gu), mok: str(o.mok), state, day: state === "none" ? "" : str(o.day), pos, sex, birth };
 }
 // ── 헌금내역조회동의서 — 순수 함수 (여기까지) ──
 

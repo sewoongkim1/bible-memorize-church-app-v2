@@ -198,6 +198,7 @@ test('⑨-5 oc_view_list 직분(2026-12-12 친구 「교인명부에서 저절�
   const t = vFn('oc_view_list');
   assert.ok(t.includes("'pos'"), 'pos 칸');
   assert.ok(t.includes("'sex'") && t.includes('p.gender') && t.includes('pk.glo = pk.ghi') && t.includes('coalesce(r.sex,'), 'sex 칸 — 명단 구분이 앞서고 · 없으면 교인명부 · 갈리면 빈칸');
+  assert.ok(t.includes("'birth', r.birth_year"), 'birth 칸 — 명단 줄의 생년');
   assert.match(t, /from public\.church_people p/);
   assert.match(t, /public\.oc_key\(p\.name, split_part\(p\.mok3, '-', 1\), split_part\(p\.mok3, '-', 2\)\)/, '교적 열쇠는 oc_roster_list 와 같은 법');
   const ROSTER = SQL.slice(SQL.indexOf('create or replace function public.oc_roster_list('));
@@ -207,7 +208,7 @@ test('⑨-5 oc_view_list 직분(2026-12-12 친구 「교인명부에서 저절�
   assert.match(t, /when pk\.lo = pk\.hi then coalesce\(pk\.lo, ''\) else '' end/, '한 가지일 때만 그대로(장로 · 목사 …도) · 갈리면 빈칸');
   assert.ok(!t.includes("'안수집사'"), '넷으로 거르지 않는다(친구 2026-12-12 「2」 — 고르기만 넷)');
   assert.match(t, /left join pk on pk\.k = r\.key/, '교적을 못 찾아도 줄은 남는다');
-  for (const bad of ['phone_digits', 'person_id', 'birth', 'address']) assert.ok(!t.includes(bad), bad + ' 를 읽지 않는다');
+  for (const bad of ['phone_digits', 'person_id', 'p.birth', 'address']) assert.ok(!t.includes(bad), bad + ' 를 읽지 않는다');   // 생년은 명단 줄(r.birth_year)만 — 교인명부에서는 안 읽는다
 });
 
 test('⑨-4 맨 끝 확인 질의 · 되돌리는 법', () => {

@@ -289,7 +289,7 @@ function openOfferingConsent() {
 }
 
 // ── 📋 현황 보기(2026-12-12) — 순수 함수 · 글 (여기부터) ──
-//   서버 줄 = { name, gu, mok, state: app|paper|none, day: 'YYYY-MM-DD' | '', pos: 직분 | '', sex: '남'|'여' | '' } (supabase/functions/api/offering-consent.ts ocViewRow)
+//   서버 줄 = { name, gu, mok, state: app|paper|none, day: 'YYYY-MM-DD' | '', pos: 직분 | '', sex: '남'|'여' | '', birth: 생년 | 0 } (supabase/functions/api/offering-consent.ts ocViewRow)
 var OC_VIEW_GU = ['믿음', '소망', '사랑', '섬김', '은혜', '화평', '기쁨'];   // 교구순 정렬 차례(앱 GU_LIST 와 같은 차례 · 새가족은 없다 — 친구 2026-12-12) · 그 밖의 이름은 맨 뒤
 var OC_VIEW_POS = ['성도', '집사', '권사', '안수집사'];   // 직분 고르기 칩(친구 2026-12-12) — 목록에는 교인명부 직분을 그대로(장로 · 목사 …도 · 친구 「2」)
 var OC_VIEW_NOTE = '동의일 — 앱은 내신 날, 종이는 선거관리위원회가 받은 것으로 표시한 날이에요.';
@@ -326,6 +326,9 @@ function ocViewSexCounts(rows) {
   (rows || []).forEach(function (r) { var s = ocViewSex(r.sex); if (s) c[s]++; });
   return c;
 }
+function ocViewBirth(y) { return typeof y === 'number' && y > 0 ? y : 0; }
+// 생년순 — 이른 해(나이 많은 분)부터 · 모르는 분은 뒤 · 같은 해는 이름순
+function ocViewByBirth(a, b) { return (ocViewBirth(a.birth) || 9999) - (ocViewBirth(b.birth) || 9999) || ocViewByName(a, b); }
 function ocViewPlace(state) { return state === 'app' ? '앱' : state === 'paper' ? '종이' : '아직'; }
 function ocViewCounts(rows) {
   var c = { all: 0, yes: 0, app: 0, paper: 0, none: 0 };
@@ -349,7 +352,7 @@ function ocViewByGu(a, b) {
   return ocViewGuRank(a.gu) - ocViewGuRank(b.gu) || ocViewCmp(ocViewCut(a.gu, '교구'), ocViewCut(b.gu, '교구')) ||
     ocViewMokNo(a.mok) - ocViewMokNo(b.mok) || ocViewCmp(ocViewCut(a.mok, '목장'), ocViewCut(b.mok, '목장')) || ocViewCmp(ocViewSq(a.name), ocViewSq(b.name));
 }
-// 조건대로 거르고 정렬한 새 배열 — st = { agree: all|yes|none, pos: all|직분, sex: all|남|여, q: 이름 찾기, sort: name|gu } (없으면 전체 · 이름순)
+// 조건대로 거르고 정렬한 새 배열 — st = { agree: all|yes|none, pos: all|직분, sex: all|남|여, q: 이름 찾기, sort: name|gu|birth } (없으면 전체 · 이름순)
 function ocViewPick(rows, st) {
   var o = st || {}, agree = o.agree || 'all', pos = ocViewPos(o.pos), sex = ocViewSex(o.sex), q = ocViewSq(o.q);
   var out = (rows || []).filter(function (r) {
@@ -359,7 +362,7 @@ function ocViewPick(rows, st) {
     if (sex && ocViewSex(r.sex) !== sex) return false;
     return !q || ocViewSq(r.name).indexOf(q) >= 0;
   });
-  out.sort(o.sort === 'gu' ? ocViewByGu : ocViewByName);
+  out.sort(o.sort === 'gu' ? ocViewByGu : o.sort === 'birth' ? ocViewByBirth : ocViewByName);
   return out;
 }
 function ocViewChip(attr, val, on, label) {
@@ -371,7 +374,8 @@ function ocViewListHtml(rows) {
   var h = '<p class="oc-v-n">' + rows.length + '명</p>';
   rows.forEach(function (r) {
     var st = r.state === 'app' || r.state === 'paper' ? r.state : 'none';
-    var pos = ocViewPosText(r.pos);
+    var pos = ocViewPosText(r.pos), born = ocViewBirth(r.birth);
+    if (born) pos = (pos ? pos + ' · ' : '') + born + '년생';
     h += '<div class="oc-v-line"><span class="oc-v-name">' + ocEsc(r.name) + (pos ? '<small class="oc-v-pos">' + ocEsc(pos) + '</small>' : '') + '</span><span class="oc-v-so">' + ocEsc(ocViewSo(r.gu, r.mok)) + '</span>' +
       '<span class="oc-v-day">' + ocEsc(ocViewDay(r.day)) + '</span><span class="oc-v-p oc-v-' + st + '">' + ocViewPlace(st) + '</span></div>';
   });
@@ -382,7 +386,7 @@ function ocViewNote() { return '<p class="oc-v-note">' + ocEsc(OC_VIEW_NOTE) + '
 function ocViewHtml(rows, st) {
   var o = st || {}, title = '<h2 class="edu-title">📋 헌금내역조회동의서 현황</h2>';
   if (!rows || !rows.length) return title + '<p class="edu-empty">명단이 비어 있어요.</p>';
-  var c = ocViewCounts(rows), pc = ocViewPosCounts(rows), agree = o.agree || 'all', pos = ocViewPos(o.pos) || 'all', sort = o.sort === 'gu' ? 'gu' : 'name';
+  var c = ocViewCounts(rows), pc = ocViewPosCounts(rows), agree = o.agree || 'all', pos = ocViewPos(o.pos) || 'all', sort = o.sort === 'gu' || o.sort === 'birth' ? o.sort : 'name';
   var sc = ocViewSexCounts(rows), sex = ocViewSex(o.sex) || 'all';
   return title +
     '<div class="oc-v-tools">' +
@@ -405,7 +409,7 @@ function ocViewHtml(rows, st) {
       '<div class="oc-v-row2">' +
         '<input class="oc-v-q" id="oc-v-q" type="search" placeholder="이름 찾기" aria-label="이름 찾기" autocomplete="off" value="' + ocEsc(o.q || '') + '" />' +
         '<div class="oc-v-seg oc-v-sort" role="group" aria-label="정렬">' +
-          ocViewChip('sort', 'name', sort === 'name', '이름순') + ocViewChip('sort', 'gu', sort === 'gu', '교구순') +
+          ocViewChip('sort', 'name', sort === 'name', '이름순') + ocViewChip('sort', 'gu', sort === 'gu', '교구순') + ocViewChip('sort', 'birth', sort === 'birth', '생년순') +
         '</div>' +
       '</div>' +
     '</div>' +
