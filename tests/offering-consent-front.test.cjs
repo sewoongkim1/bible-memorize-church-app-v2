@@ -619,3 +619,9 @@ test('⑤-12 동의순(2026-12-15 친구) — 동의하신 분 먼저(동의일 
   const h = c.ocViewHtml(R, { sort: 'agree' });
   assert.ok(/class="oc-v-chip on"[^>]*data-sort="agree"/.test(h) && h.includes('동의순'));
 });
+
+test('⑤-13 현황 맨 위 「새로 불러오기」 단추(친구 2026-12-15)', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'offering-consent.js'), 'utf8');
+  assert.ok(src.includes('data-refresh="1">새로 불러오기</button>'), '단추 글');
+  assert.ok(src.includes("closest('button[data-refresh]')") && src.includes('openOcView(); return;'), '누르면 다시 받는다');
+});

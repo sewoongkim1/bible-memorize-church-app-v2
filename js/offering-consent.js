@@ -391,7 +391,7 @@ function ocViewListHtml(rows) {
 function ocViewNote() { return '<p class="oc-v-note">' + ocEsc(OC_VIEW_NOTE) + '<br />' + ocEsc(OC_VIEW_POS_NOTE) + '<br />' + ocEsc(OC_VIEW_SEX_NOTE) + '</p>'; }
 // 화면 틀 — 제목 · 동의 여부 단추 셋(셈) · 직분 단추(셈) · 성별 단추(셈) · 이름 찾기 · 정렬 · 칸 머리 · 목록 칸(비움 — ocViewDrawList 가 채운다) · 안내
 function ocViewHtml(rows, st) {
-  var o = st || {}, title = '<h2 class="edu-title">📋 헌금내역조회동의서 현황</h2>';
+  var o = st || {}, title = '<div class="oc-v-titlebar"><h2 class="edu-title">📋 헌금내역조회동의서 현황</h2><button type="button" class="oc-v-refresh" data-refresh="1">새로 불러오기</button></div>';   // 새로 불러오기(친구 2026-12-15)
   if (!rows || !rows.length) return title + '<p class="edu-empty">명단이 비어 있어요.</p>';
   var c = ocViewCounts(rows), pc = ocViewPosCounts(rows), agree = o.agree || 'all', pos = ocViewPos(o.pos) || 'all', sort = o.sort === 'gu' || o.sort === 'birth' || o.sort === 'agree' ? o.sort : 'name';
   var sc = ocViewSexCounts(rows), sex = ocViewSex(o.sex) || 'all';
@@ -447,6 +447,7 @@ function ocViewDraw(rows) {
   ocViewDrawList();
   w.addEventListener('click', function (e) {
     var t = e.target; if (!t || !t.closest || !ocView) return;
+    if (t.closest('button[data-refresh]')) { openOcView(); return; }   // 다시 받아 처음부터
     var a = t.closest('button[data-agree]'), s = a ? null : t.closest('button[data-sort]'), p = a || s ? null : t.closest('button[data-pos]'), x = a || s || p ? null : t.closest('button[data-sex]');
     if (!a && !s && !p && !x) return;
     if (a) ocView.st.agree = a.getAttribute('data-agree');
