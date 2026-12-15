@@ -578,3 +578,19 @@ test('⑤-8 CSS — 목록 네 칸 · 어두운 모드 짝 · 큰 글씨', () =>
   assert.ok(/\.dark \.oc-v-/.test(CSS), '어두운 모드 짝');
   assert.ok(/html\[data-fs="xl"\] \.oc-v-/.test(CSS), '아주 큰 글씨');
 });
+
+test('⑤-10 성별 고르기(2026-12-15 친구) — 남·여 셈 · 다른 조건과 함께 · 빈 분은 「전체」에만', () => {
+  const c = ocCtx();
+  const R = [{ name: '가', gu: '믿음', mok: '1', state: 'app', day: '', pos: '집사', sex: '남' },
+    { name: '나', gu: '믿음', mok: '1', state: 'none', day: '', pos: '집사', sex: '여' },
+    { name: '다', gu: '믿음', mok: '1', state: 'none', day: '', pos: '', sex: '' }];
+  const names = (st) => J(c.ocViewPick(R, st)).map((r) => r.name);
+  assert.deepEqual(names({ sex: '남' }), ['가']);
+  assert.deepEqual(names({ sex: '여', agree: 'none', pos: '집사' }), ['나']);
+  assert.equal(names({ sex: 'all' }).length, 3); assert.equal(names({ sex: 'x' }).length, 3);
+  const h = c.ocViewHtml(R, {});
+  assert.ok(h.includes('aria-label="성별"') && h.includes('data-sex="남"') && h.includes('data-sex="여"'));
+  assert.ok(txt(h).includes('남 1') && txt(h).includes('여 1'));
+  assert.ok(/class="oc-v-chip on"[^>]*data-sex="여"/.test(c.ocViewHtml(R, { sex: '여' })));
+  assert.ok(OCJS.includes("t.closest('button[data-sex]')"), '누르면 거른다');
+});

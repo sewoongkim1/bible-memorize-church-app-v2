@@ -188,7 +188,7 @@ r=$(rcall "$VL")
 chk "list ok" "$(echo "$r" | py "d.get('ok')")" "True"
 chk "내 줄 동의한 곳" "$(echo "$r" | py "next((x['state'] for x in d['rows'] if x['name']=='$NAME'),'')")" "app"
 chk "내 줄 동의일 = 오늘(KST)" "$(echo "$r" | py "next((x['day'] for x in d['rows'] if x['name']=='$NAME'),'')")" "$(today 0)"
-chk "줄 칸은 여섯" "$(echo "$r" | py "sorted(next((x for x in d['rows'] if x['name']=='$NAME'),{}).keys())==['day','gu','mok','name','pos','state']")" "True"
+chk "줄 칸은 일곱" "$(echo "$r" | py "sorted(next((x for x in d['rows'] if x['name']=='$NAME'),{}).keys())==['day','gu','mok','name','pos','sex','state']")" "True"
 chk "교인명부에 없으면 직분 빈칸" "$(echo "$r" | py "repr(next((x['pos'] for x in d['rows'] if x['name']=='$NAME'),None))")" "''"
 sx "insert into church_people(person_id,name,position,mok3) values($PID1,'$NAME',U&'\C548\C218\C9D1\C0AC','OCG-018')"
 chk "교인명부 직분(mok3 · 앞 0 달라도)" "$(rcall "$VL" | py "next((x['pos'] for x in d['rows'] if x['name']=='$NAME'),'')")" "안수집사"

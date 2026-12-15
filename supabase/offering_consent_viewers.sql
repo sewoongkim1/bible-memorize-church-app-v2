@@ -73,13 +73,15 @@ $$;
 --   전화번호 · by_key · 명단 id 는 싣지 않는다. 아직 안 낸 분도 줄로 준다(앱이 동의 여부로 거른다).
 --   pos(직분 · 2026-12-12 친구 「교인명부에서 저절로」): 교인명부(church_people)에서 열쇠가 같은 줄의 직분 — 열쇠는 oc_roster_list 의 교적 대조와 같은 법(mok3 「교구-목장」).
 --     교인명부 글자 그대로(장로 · 목사 … 도 — 친구 「2」 · 앱의 고르기 칩만 성도 · 집사 · 권사 · 안수집사 넷) · 같은 열쇠의 교적 줄들이 직분이 갈리거나(동명이인) 못 찾으면 ''(화면은 빈칸).
+--   sex(성별 · 2026-12-15 친구 「남여를 필터로」): pos 와 같은 법 — 교인명부에서 · 갈리거나 못 찾으면 ''.
 create or replace function public.oc_view_list() returns jsonb
 language sql stable security definer
 set search_path = public
 as $$
   with pk as (
     select public.oc_key(p.name, split_part(p.mok3, '-', 1), split_part(p.mok3, '-', 2)) as k,
-           min(btrim(p.position)) as lo, max(btrim(p.position)) as hi
+           min(btrim(p.position)) as lo, max(btrim(p.position)) as hi,
+           min(btrim(p.gender)) as glo, max(btrim(p.gender)) as ghi
     from public.church_people p
     group by 1
   )
@@ -87,7 +89,8 @@ as $$
            'name', r.name, 'gu', r.gu, 'mok', r.mok, 'via', c.via,
            'day', case when c.submitted_at is null then null
                        else to_char(c.submitted_at at time zone 'Asia/Seoul', 'YYYY-MM-DD') end,
-           'pos', case when pk.lo = pk.hi then coalesce(pk.lo, '') else '' end)
+           'pos', case when pk.lo = pk.hi then coalesce(pk.lo, '') else '' end,
+           'sex', case when pk.glo = pk.ghi then coalesce(pk.glo, '') else '' end)
            order by r.id), '[]'::jsonb)
   from public.offering_consent_roster r
   left join public.offering_consent_records c on c.roster_id = r.id

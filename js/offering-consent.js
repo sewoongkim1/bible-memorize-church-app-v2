@@ -289,11 +289,13 @@ function openOfferingConsent() {
 }
 
 // ── 📋 현황 보기(2026-12-12) — 순수 함수 · 글 (여기부터) ──
-//   서버 줄 = { name, gu, mok, state: app|paper|none, day: 'YYYY-MM-DD' | '', pos: 직분 | '' } (supabase/functions/api/offering-consent.ts ocViewRow)
+//   서버 줄 = { name, gu, mok, state: app|paper|none, day: 'YYYY-MM-DD' | '', pos: 직분 | '', sex: '남'|'여' | '' } (supabase/functions/api/offering-consent.ts ocViewRow)
 var OC_VIEW_GU = ['믿음', '소망', '사랑', '섬김', '은혜', '화평', '기쁨'];   // 교구순 정렬 차례(앱 GU_LIST 와 같은 차례 · 새가족은 없다 — 친구 2026-12-12) · 그 밖의 이름은 맨 뒤
 var OC_VIEW_POS = ['성도', '집사', '권사', '안수집사'];   // 직분 고르기 칩(친구 2026-12-12) — 목록에는 교인명부 직분을 그대로(장로 · 목사 …도 · 친구 「2」)
 var OC_VIEW_NOTE = '동의일 — 앱은 내신 날, 종이는 선거관리위원회가 받은 것으로 표시한 날이에요.';
 var OC_VIEW_POS_NOTE = '직분은 교인명부에서 이름·교구·목장이 같은 분의 직분을 가져와요 — 못 찾거나, 직분이 비어 있거나, 같은 이름·소속이 둘이라 직분이 갈리면 비워 둬요.';
+var OC_VIEW_SEX = ['남', '여'];   // 성별 고르기 칩(친구 2026-12-15) — 교인명부에서. 빈 분은 「전체」에만
+var OC_VIEW_SEX_NOTE = '성별도 교인명부에서 같은 방법으로 가져와요 — 비어 있는 분은 「남」·「여」에 걸리지 않아요.';
 var OC_VIEW_ERR = { 'not-viewer': '현황을 볼 수 있는 분이 아니에요.' };
 var OC_VIEW_NET = '지금 불러올 수 없어요. 잠시 뒤 다시 해 주세요.';
 // 끝 글자(「교구」 · 「목장」)를 한 번 뗀다 — 「믿음교구」 → 「믿음」
@@ -316,6 +318,12 @@ function ocViewPosCounts(rows) {
   var c = {};
   OC_VIEW_POS.forEach(function (p) { c[p] = 0; });
   (rows || []).forEach(function (r) { var p = ocViewPos(r.pos); if (p) c[p]++; });
+  return c;
+}
+function ocViewSex(sex) { return OC_VIEW_SEX.indexOf(sex) >= 0 ? sex : ''; }
+function ocViewSexCounts(rows) {
+  var c = { '남': 0, '여': 0 };
+  (rows || []).forEach(function (r) { var s = ocViewSex(r.sex); if (s) c[s]++; });
   return c;
 }
 function ocViewPlace(state) { return state === 'app' ? '앱' : state === 'paper' ? '종이' : '아직'; }
@@ -341,13 +349,14 @@ function ocViewByGu(a, b) {
   return ocViewGuRank(a.gu) - ocViewGuRank(b.gu) || ocViewCmp(ocViewCut(a.gu, '교구'), ocViewCut(b.gu, '교구')) ||
     ocViewMokNo(a.mok) - ocViewMokNo(b.mok) || ocViewCmp(ocViewCut(a.mok, '목장'), ocViewCut(b.mok, '목장')) || ocViewCmp(ocViewSq(a.name), ocViewSq(b.name));
 }
-// 조건대로 거르고 정렬한 새 배열 — st = { agree: all|yes|none, pos: all|직분, q: 이름 찾기, sort: name|gu } (없으면 전체 · 이름순)
+// 조건대로 거르고 정렬한 새 배열 — st = { agree: all|yes|none, pos: all|직분, sex: all|남|여, q: 이름 찾기, sort: name|gu } (없으면 전체 · 이름순)
 function ocViewPick(rows, st) {
-  var o = st || {}, agree = o.agree || 'all', pos = ocViewPos(o.pos), q = ocViewSq(o.q);
+  var o = st || {}, agree = o.agree || 'all', pos = ocViewPos(o.pos), sex = ocViewSex(o.sex), q = ocViewSq(o.q);
   var out = (rows || []).filter(function (r) {
     if (agree === 'yes' && r.state !== 'app' && r.state !== 'paper') return false;
     if (agree === 'none' && (r.state === 'app' || r.state === 'paper')) return false;
     if (pos && ocViewPos(r.pos) !== pos) return false;
+    if (sex && ocViewSex(r.sex) !== sex) return false;
     return !q || ocViewSq(r.name).indexOf(q) >= 0;
   });
   out.sort(o.sort === 'gu' ? ocViewByGu : ocViewByName);
@@ -368,12 +377,13 @@ function ocViewListHtml(rows) {
   });
   return h;
 }
-function ocViewNote() { return '<p class="oc-v-note">' + ocEsc(OC_VIEW_NOTE) + '<br />' + ocEsc(OC_VIEW_POS_NOTE) + '</p>'; }
-// 화면 틀 — 제목 · 동의 여부 단추 셋(셈) · 직분 단추(셈) · 이름 찾기 · 정렬 · 칸 머리 · 목록 칸(비움 — ocViewDrawList 가 채운다) · 안내
+function ocViewNote() { return '<p class="oc-v-note">' + ocEsc(OC_VIEW_NOTE) + '<br />' + ocEsc(OC_VIEW_POS_NOTE) + '<br />' + ocEsc(OC_VIEW_SEX_NOTE) + '</p>'; }
+// 화면 틀 — 제목 · 동의 여부 단추 셋(셈) · 직분 단추(셈) · 성별 단추(셈) · 이름 찾기 · 정렬 · 칸 머리 · 목록 칸(비움 — ocViewDrawList 가 채운다) · 안내
 function ocViewHtml(rows, st) {
   var o = st || {}, title = '<h2 class="edu-title">📋 헌금내역조회동의서 현황</h2>';
   if (!rows || !rows.length) return title + '<p class="edu-empty">명단이 비어 있어요.</p>';
   var c = ocViewCounts(rows), pc = ocViewPosCounts(rows), agree = o.agree || 'all', pos = ocViewPos(o.pos) || 'all', sort = o.sort === 'gu' ? 'gu' : 'name';
+  var sc = ocViewSexCounts(rows), sex = ocViewSex(o.sex) || 'all';
   return title +
     '<div class="oc-v-tools">' +
       '<div class="oc-v-seg" role="group" aria-label="동의 여부">' +
@@ -386,6 +396,11 @@ function ocViewHtml(rows, st) {
       '<div class="oc-v-seg oc-v-posrow" role="group" aria-label="직분">' +
         ocViewChip('pos', 'all', pos === 'all', '전체') +
         OC_VIEW_POS.map(function (p) { return ocViewChip('pos', p, pos === p, p + ' <b>' + pc[p] + '</b>'); }).join('') +
+      '</div>' +
+      '<p class="oc-v-lab">성별</p>' +
+      '<div class="oc-v-seg oc-v-posrow" role="group" aria-label="성별">' +
+        ocViewChip('sex', 'all', sex === 'all', '전체') +
+        OC_VIEW_SEX.map(function (s) { return ocViewChip('sex', s, sex === s, s + ' <b>' + sc[s] + '</b>'); }).join('') +
       '</div>' +
       '<div class="oc-v-row2">' +
         '<input class="oc-v-q" id="oc-v-q" type="search" placeholder="이름 찾기" aria-label="이름 찾기" autocomplete="off" value="' + ocEsc(o.q || '') + '" />' +
@@ -416,16 +431,17 @@ function ocViewFail(e, uid) {
 // 받은 목록으로 그린다 — 단추(동의 여부 · 직분 · 정렬)는 틀째 다시 · 이름 찾기는 목록 칸만 다시(치는 칸의 커서를 지킨다)
 function ocViewDraw(rows) {
   var w = ocWrap(); if (!w) return;
-  ocView = { rows: rows || [], st: { agree: 'all', pos: 'all', q: '', sort: 'name' } };
+  ocView = { rows: rows || [], st: { agree: 'all', pos: 'all', sex: 'all', q: '', sort: 'name' } };
   w.innerHTML = ocViewHtml(ocView.rows, ocView.st);
   ocViewDrawList();
   w.addEventListener('click', function (e) {
     var t = e.target; if (!t || !t.closest || !ocView) return;
-    var a = t.closest('button[data-agree]'), s = a ? null : t.closest('button[data-sort]'), p = a || s ? null : t.closest('button[data-pos]');
-    if (!a && !s && !p) return;
+    var a = t.closest('button[data-agree]'), s = a ? null : t.closest('button[data-sort]'), p = a || s ? null : t.closest('button[data-pos]'), x = a || s || p ? null : t.closest('button[data-sex]');
+    if (!a && !s && !p && !x) return;
     if (a) ocView.st.agree = a.getAttribute('data-agree');
     else if (s) ocView.st.sort = s.getAttribute('data-sort');
-    else ocView.st.pos = p.getAttribute('data-pos');
+    else if (p) ocView.st.pos = p.getAttribute('data-pos');
+    else ocView.st.sex = x.getAttribute('data-sex');
     w.innerHTML = ocViewHtml(ocView.rows, ocView.st);
     ocViewDrawList();
   });
