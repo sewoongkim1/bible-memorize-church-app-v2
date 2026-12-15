@@ -197,7 +197,7 @@ test('⑨-3 oc_view_list — 한 덩이 jsonb · 이름 · 교구 · 목장 · v
 test('⑨-5 oc_view_list 직분(2026-12-12 친구 「교인명부에서 저절로」 → 「목록에는 교인명부 직분 그대로」) — church_people · 열쇠는 oc_roster_list 와 같은 법(mok3) · 한 열쇠에 갈리면 빈칸', () => {
   const t = vFn('oc_view_list');
   assert.ok(t.includes("'pos'"), 'pos 칸');
-  assert.ok(t.includes("'sex'") && t.includes('p.gender') && t.includes('pk.glo = pk.ghi'), 'sex 칸 — 교인명부 · 갈리면 빈칸');
+  assert.ok(t.includes("'sex'") && t.includes('p.gender') && t.includes('pk.glo = pk.ghi') && t.includes('coalesce(r.sex,'), 'sex 칸 — 명단 구분이 앞서고 · 없으면 교인명부 · 갈리면 빈칸');
   assert.match(t, /from public\.church_people p/);
   assert.match(t, /public\.oc_key\(p\.name, split_part\(p\.mok3, '-', 1\), split_part\(p\.mok3, '-', 2\)\)/, '교적 열쇠는 oc_roster_list 와 같은 법');
   const ROSTER = SQL.slice(SQL.indexOf('create or replace function public.oc_roster_list('));

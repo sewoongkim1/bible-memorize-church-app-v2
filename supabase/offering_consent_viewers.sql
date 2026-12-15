@@ -42,6 +42,9 @@ drop trigger if exists oc_viewer_set_key on public.offering_consent_viewers;
 create trigger oc_viewer_set_key before insert or update of name, gu, mok on public.offering_consent_viewers
   for each row execute function public.oc_roster_set_key();
 
+-- ── 명단 줄의 성별(2026-12-15) — 후보 명단의 구분. 교회 어드민의 「명단에 더하기」는 넣지 않는다(빈칸 → 교인명부)
+alter table public.offering_consent_roster add column if not exists sex text check (sex in ('남', '여'));
+
 -- ── 볼 분인가 — 앱 api(ocVisible · ocViewList)가 users 줄의 이름 · 교구 · 목장으로 부른다 ─────────────
 create or replace function public.oc_viewer_find(p_name text, p_gu text, p_mok text) returns bigint
 language sql stable security definer
@@ -73,7 +76,8 @@ $$;
 --   전화번호 · by_key · 명단 id 는 싣지 않는다. 아직 안 낸 분도 줄로 준다(앱이 동의 여부로 거른다).
 --   pos(직분 · 2026-12-12 친구 「교인명부에서 저절로」): 교인명부(church_people)에서 열쇠가 같은 줄의 직분 — 열쇠는 oc_roster_list 의 교적 대조와 같은 법(mok3 「교구-목장」).
 --     교인명부 글자 그대로(장로 · 목사 … 도 — 친구 「2」 · 앱의 고르기 칩만 성도 · 집사 · 권사 · 안수집사 넷) · 같은 열쇠의 교적 줄들이 직분이 갈리거나(동명이인) 못 찾으면 ''(화면은 빈칸).
---   sex(성별 · 2026-12-15 친구 「남여를 필터로」): pos 와 같은 법 — 교인명부에서 · 갈리거나 못 찾으면 ''.
+--   sex(성별 · 2026-12-15 친구 「남여를 필터로」 → 「남 40 · 여 200」): 명단 줄의 sex(후보 명단의 구분 — 안수집사 = 남 · 권사 = 여)가 앞서고,
+--     비어 있으면 pos 와 같은 법으로 교인명부에서 · 갈리거나 못 찾으면 ''.
 create or replace function public.oc_view_list() returns jsonb
 language sql stable security definer
 set search_path = public
@@ -90,7 +94,7 @@ as $$
            'day', case when c.submitted_at is null then null
                        else to_char(c.submitted_at at time zone 'Asia/Seoul', 'YYYY-MM-DD') end,
            'pos', case when pk.lo = pk.hi then coalesce(pk.lo, '') else '' end,
-           'sex', case when pk.glo = pk.ghi then coalesce(pk.glo, '') else '' end)
+           'sex', coalesce(r.sex, case when pk.glo = pk.ghi then pk.glo end, ''))
            order by r.id), '[]'::jsonb)
   from public.offering_consent_roster r
   left join public.offering_consent_records c on c.roster_id = r.id
