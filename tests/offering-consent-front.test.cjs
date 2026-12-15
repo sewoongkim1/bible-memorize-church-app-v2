@@ -519,7 +519,7 @@ test('⑤-7 들어오는 길 — 목록을 받아 그린다 · 볼 분이 아니
   assert.ok(txt(r.wrap.innerHTML).includes('지금 불러올 수 없어요'), '목록은 「보낼」 수 없다가 아니라 「불러올」 수 없다');
 });
 
-test('⑤-9 직분(2026-12-12 친구 「성도, 집사, 권사, 안수집사」 · 교인명부에서 저절로 · 「2」 목록에는 그대로) — 조회조건 칩 줄은 넷 · 이름 아래 작게 교인명부 직분 그대로', async () => {
+test('⑤-9 직분(2026-12-12 친구 「성도, 집사, 권사, 안수집사」 · 교인명부에서 저절로 · 「2」 목록에는 그대로) — 조회조건 칩 줄은 넷 · 교구-목장 아래 작게 교인명부 직분 그대로(2026-12-15 친구)', async () => {
   const c = ocCtx();
   const PR = [
     { name: '홍길동', gu: '화평', mok: '20', state: 'app', day: '2026-12-11', pos: '안수집사' },
@@ -545,8 +545,8 @@ test('⑤-9 직분(2026-12-12 친구 「성도, 집사, 권사, 안수집사」 
   assert.ok(/class="oc-v-chip on"[^>]*data-pos="집사"/.test(h), '고른 직분 표시');
   assert.ok(/class="oc-v-chip on"[^>]*data-pos="all"/.test(c.ocViewHtml(PR, {})), '기본 = 전체');
   const L = c.ocViewListHtml(J(c.ocViewPick(PR, {})));
-  assert.ok(L.includes('<span class="oc-v-name">홍길동<small class="oc-v-pos">안수집사</small></span>'), '이름 아래 작게');
-  assert.ok(L.includes('<span class="oc-v-name">마바사<small class="oc-v-pos">장로</small></span>'), '장로도 그대로(친구 「2」)');
+  assert.ok(L.includes('<small class="oc-v-pos">안수집사</small></span><span class="oc-v-day">'), '교구-목장 아래 작게');
+  assert.ok(L.includes('<small class="oc-v-pos">장로</small></span><span class="oc-v-day">'), '장로도 그대로(친구 「2」)');
   assert.ok(L.includes('<span class="oc-v-name">다라마</span>') && L.includes('<span class="oc-v-name">라마바</span>'), '직분이 없으면 붙이지 않는다');
   const xe = c.ocViewListHtml([{ name: 'x', gu: 'g', mok: '1', state: 'app', day: '', pos: '<i>' }]);
   assert.ok(xe.includes('&lt;i&gt;') && !xe.includes('<i>'), '직분 글자도 ocEsc');
@@ -603,7 +603,7 @@ test('⑤-11 생년(2026-12-15 친구) — 이름 아래 「1975년생」 · 생
     { name: '가', gu: '믿음', mok: '1', state: 'none', day: '', pos: '', birth: 1975 }];
   assert.deepEqual(J(c.ocViewPick(R, { sort: 'birth' })).map((r) => r.name), ['라', '가', '나', '다']);
   const L = c.ocViewListHtml(R);
-  assert.ok(L.includes('<small class="oc-v-pos">집사</small><small class="oc-v-pos">1975년생</small>') && L.includes('<small class="oc-v-pos">1962년생</small>'));
+  assert.ok(L.includes('<small class="oc-v-pos">1975년생</small>') && L.includes('<small class="oc-v-pos">1962년생</small>'));
   assert.ok(L.includes('<span class="oc-v-name">다</span>'), '모르면 붙이지 않는다');
   const h = c.ocViewHtml(R, { sort: 'birth' });
   assert.ok(/class="oc-v-chip on"[^>]*data-sort="birth"/.test(h) && h.includes('생년순'));

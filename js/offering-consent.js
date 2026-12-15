@@ -375,8 +375,8 @@ function ocViewListHtml(rows) {
   rows.forEach(function (r) {
     var st = r.state === 'app' || r.state === 'paper' ? r.state : 'none';
     var pos = ocViewPosText(r.pos), born = ocViewBirth(r.birth);
-    h += '<div class="oc-v-line"><span class="oc-v-name">' + ocEsc(r.name) + (pos ? '<small class="oc-v-pos">' + ocEsc(pos) + '</small>' : '') +
-      (born ? '<small class="oc-v-pos">' + born + '년생</small>' : '') + '</span><span class="oc-v-so">' + ocEsc(ocViewSo(r.gu, r.mok)) + '</span>' +
+    h += '<div class="oc-v-line"><span class="oc-v-name">' + ocEsc(r.name) +
+      (born ? '<small class="oc-v-pos">' + born + '년생</small>' : '') + '</span><span class="oc-v-so">' + ocEsc(ocViewSo(r.gu, r.mok)) + (pos ? '<small class="oc-v-pos">' + ocEsc(pos) + '</small>' : '') + '</span>' +
       '<span class="oc-v-day">' + ocEsc(ocViewDay(r.day)) + '</span><span class="oc-v-p oc-v-' + st + '">' + ocViewPlace(st) + '</span></div>';
   });
   return h;
