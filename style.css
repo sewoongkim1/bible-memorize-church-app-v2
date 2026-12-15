@@ -8972,11 +8972,10 @@ html[data-fs="xl"] .oc-notes { font-size: 12.5px; }
 .oc-v-lab { margin: 0 2px 4px; font-size: 12.5px; font-weight: 700; color: var(--gray); }
 .oc-v-posrow { gap: 4px; margin: 0 0 8px; }
 .oc-v-posrow .oc-v-chip { flex: 1 1 auto; min-width: 0; padding: 6px 4px; font-size: 12.5px; }
-.oc-v-row2 { display: flex; gap: 8px; align-items: center; }
-.oc-v-q { flex: 1; min-width: 0; box-sizing: border-box; padding: 9px 10px; font-size: 16px; font-family: inherit; border: 1px solid var(--border); border-radius: 10px; background: var(--white); color: #222; }
+.oc-v-row2 { display: flex; flex-direction: column; gap: 6px; }
+.oc-v-q { width: 100%; min-width: 0; box-sizing: border-box; padding: 9px 10px; font-size: 16px; font-family: inherit; border: 1px solid var(--border); border-radius: 10px; background: var(--white); color: #222; }
 .oc-v-q:focus { outline: none; border-color: var(--navy); }
-.oc-v-sort { flex: none; }
-.oc-v-sort .oc-v-chip { flex: none; padding: 8px 10px; }
+.oc-v-sort .oc-v-chip { min-width: 0; padding: 8px 6px; }
 .oc-v-head, .oc-v-line { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 48px 60px; gap: 6px; align-items: center; padding: 7px 10px; }
 .oc-v-head { font-size: 12.5px; font-weight: 700; color: var(--gray); white-space: nowrap; }
 .oc-v-head span:nth-child(n+3) { text-align: center; }

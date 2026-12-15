@@ -603,7 +603,7 @@ test('⑤-11 생년(2026-12-15 친구) — 이름 아래 「1975년생」 · 생
     { name: '가', gu: '믿음', mok: '1', state: 'none', day: '', pos: '', birth: 1975 }];
   assert.deepEqual(J(c.ocViewPick(R, { sort: 'birth' })).map((r) => r.name), ['라', '가', '나', '다']);
   const L = c.ocViewListHtml(R);
-  assert.ok(L.includes('<small class="oc-v-pos">집사 · 1975년생</small>') && L.includes('<small class="oc-v-pos">1962년생</small>'));
+  assert.ok(L.includes('<small class="oc-v-pos">집사</small><small class="oc-v-pos">1975년생</small>') && L.includes('<small class="oc-v-pos">1962년생</small>'));
   assert.ok(L.includes('<span class="oc-v-name">다</span>'), '모르면 붙이지 않는다');
   const h = c.ocViewHtml(R, { sort: 'birth' });
   assert.ok(/class="oc-v-chip on"[^>]*data-sort="birth"/.test(h) && h.includes('생년순'));
