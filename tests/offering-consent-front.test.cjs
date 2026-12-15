@@ -595,7 +595,7 @@ test('⑤-10 성별 고르기(2026-12-15 친구) — 남·여 셈 · 다른 조�
   assert.ok(OCJS.includes("t.closest('button[data-sex]')"), '누르면 거른다');
 });
 
-test('⑤-11 생년(2026-12-15 친구) — 이름 아래 「1975년생」 · 생년순은 이른 해부터 · 모르는 분은 뒤', () => {
+test('⑤-11 생년(2026-12-15 친구) — 이름 아래 「1975」 · 생년순은 이른 해부터 · 모르는 분은 뒤', () => {
   const c = ocCtx();
   const R = [{ name: '나', gu: '믿음', mok: '1', state: 'none', day: '', pos: '집사', birth: 1975 },
     { name: '다', gu: '믿음', mok: '1', state: 'none', day: '', pos: '', birth: 0 },
@@ -603,10 +603,10 @@ test('⑤-11 생년(2026-12-15 친구) — 이름 아래 「1975년생」 · 생
     { name: '가', gu: '믿음', mok: '1', state: 'none', day: '', pos: '', birth: 1975 }];
   assert.deepEqual(J(c.ocViewPick(R, { sort: 'birth' })).map((r) => r.name), ['라', '가', '나', '다']);
   const L = c.ocViewListHtml(R);
-  assert.ok(L.includes('<small class="oc-v-pos">1975년생</small>') && L.includes('<small class="oc-v-pos">1962년생</small>'));
+  assert.ok(L.includes('<small class="oc-v-pos">1975</small>') && L.includes('<small class="oc-v-pos">1962</small>'));
   assert.ok(L.includes('<span class="oc-v-name">다</span>'), '모르면 붙이지 않는다');
   const S = c.ocViewListHtml([{ name: '마', gu: 'g', mok: '1', state: 'none', day: '', birth: 1975, sex: '남' }, { name: '바', gu: 'g', mok: '1', state: 'none', day: '', sex: '여' }]);
-  assert.ok(S.includes('<small class="oc-v-pos">1975년생 (남)</small>') && S.includes('<small class="oc-v-pos">(여)</small>'), '년생 옆에 (남)·(여)');
+  assert.ok(S.includes('<small class="oc-v-pos">1975 (남)</small>') && S.includes('<small class="oc-v-pos">(여)</small>'), '생년 옆에 (남)·(여)');
   const h = c.ocViewHtml(R, { sort: 'birth' });
   assert.ok(/class="oc-v-chip on"[^>]*data-sort="birth"/.test(h) && h.includes('생년순'));
 });
