@@ -9018,6 +9018,6 @@ html[data-fs="lg"] .oc-v-head, html[data-fs="lg"] .oc-v-sub, html[data-fs="lg"] 
 html[data-fs="xl"] .oc-v-head, html[data-fs="xl"] .oc-v-sub, html[data-fs="xl"] .oc-v-n, html[data-fs="xl"] .oc-v-note { font-size: 13.5px; }
 
 /* 📋 현황 — 새로 불러오기(2026-12-15) */
-.oc-v-titlebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
+.oc-v-titlebar { margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
 .oc-v-titlebar .edu-title { margin: 0; }
 .oc-v-refresh { flex: none; min-height: 40px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line, #d9d9d9); background: var(--card, #fff); color: inherit; font: inherit; font-size: 0.9em; cursor: pointer; }
