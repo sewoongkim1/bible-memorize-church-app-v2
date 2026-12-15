@@ -6848,7 +6848,7 @@ html:has(#app .test-screen.memo-c) body { background: #fff; }
 }
 .test-screen.memo-c .mm-back .mm-ic { width: 24px; height: 24px; stroke-width: 2.4; }
 .test-screen.memo-c .mm-steps { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 16px; }
-.test-screen.memo-c .mm-steprow { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.test-screen.memo-c .mm-steprow { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: nowrap; }
 .test-screen.memo-c .mm-st { font-size: 1.25rem; font-weight: 800; color: #1c3d7a; }
 .test-screen.memo-c .mm-st span { color: #5b6472; font-weight: 700; }
 .test-screen.memo-c .mm-note { font-size: 1.06rem; color: #374151; }
@@ -8685,7 +8685,7 @@ html[data-fs="xl"] .psh-tp-t b, html[data-fs="xl"] .psh-tp-back { font-size: 1.2
 .mv-ap { font-style: normal; font-size: 0.72rem; background: #e7e0f3; color: #4a3a73; border-radius: 6px; padding: 1px 6px; margin-left: 4px; }
 .mv-warn { background: #fff4d6; border: 2px solid #e0a82e; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; color: #5a3d00; }
 .mv-warn p { margin: 6px 0 10px; font-size: 0.95rem; line-height: 1.5; }
-.mv-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.mv-btns { display: flex; gap: 8px; flex-wrap: nowrap; }
 .mv-go { border: 0; background: #e0a82e; color: #3a2700; border-radius: 10px; padding: 9px 16px; font-size: 15px; font-weight: 800; cursor: pointer; }
 .mv-empty { text-align: center; opacity: 0.7; padding: 18px 0; }
 .mv-note { font-size: 0.78rem; opacity: 0.65; text-align: center; margin: 8px 0; }
@@ -8757,7 +8757,7 @@ html[data-fs="xl"] .psh-tp-t b, html[data-fs="xl"] .psh-tp-back { font-size: 1.2
 .rl-bar { height: 10px; border-radius: 999px; background: #ece7dd; overflow: hidden; margin: 6px 0 8px; }
 .rl-bar > span { display: block; height: 100%; border-radius: 999px; background: #2f6b4f; }
 .rl-baton { font-size: .88rem; font-weight: 700; color: #2f6b4f; margin: 0 0 10px; }
-.rl-card-b { display: flex; gap: 8px; flex-wrap: wrap; }
+.rl-card-b { display: flex; gap: 8px; flex-wrap: nowrap; }
 .rl-card-b .rl-btn { flex: 1 1 120px; }
 .rl-card-b .rl-go { flex: 2 1 160px; }
 .rl-more, .rl-acts, .rl-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
@@ -9018,6 +9018,6 @@ html[data-fs="lg"] .oc-v-head, html[data-fs="lg"] .oc-v-sub, html[data-fs="lg"] 
 html[data-fs="xl"] .oc-v-head, html[data-fs="xl"] .oc-v-sub, html[data-fs="xl"] .oc-v-n, html[data-fs="xl"] .oc-v-note { font-size: 13.5px; }
 
 /* 📋 현황 — 새로 불러오기(2026-12-15) */
-.oc-v-titlebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.oc-v-titlebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
 .oc-v-titlebar .edu-title { margin: 0; }
-.oc-v-refresh { min-height: 40px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line, #d9d9d9); background: var(--card, #fff); color: inherit; font: inherit; font-size: 0.9em; cursor: pointer; }
+.oc-v-refresh { flex: none; min-height: 40px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line, #d9d9d9); background: var(--card, #fff); color: inherit; font: inherit; font-size: 0.9em; cursor: pointer; }

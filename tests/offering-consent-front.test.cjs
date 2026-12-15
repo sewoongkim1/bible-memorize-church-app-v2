@@ -458,7 +458,7 @@ test('⑤-6 화면 글 — 머리 셈(동의 여부 단추 셋) · 목록 네 �
   const c = ocCtx();
   const h = c.ocViewHtml(VROWS, { agree: 'all', q: '', sort: 'name' });
   const t = txt(h);
-  for (const w of ['📋 헌금내역조회동의서 현황', '전체 5', '동의 3', '아직 2', '앱 2 · 종이 1', '이름순', '교구순', '이름', '교구-목장', '동의일', '동의한 곳']) assert.ok(t.includes(w), w + ' 가 없다');
+  for (const w of ['📋 동의내역서 조회', '전체 5', '동의 3', '아직 2', '앱 2 · 종이 1', '이름순', '교구순', '이름', '교구-목장', '동의일', '동의한 곳']) assert.ok(t.includes(w), w + ' 가 없다');
   assert.ok(h.includes('data-agree="all"') && h.includes('data-agree="yes"') && h.includes('data-agree="none"'), '동의 여부 단추 셋');
   assert.ok(/class="oc-v-chip on"[^>]*data-agree="all"/.test(h), '고른 단추 표시');
   assert.ok(h.includes('data-sort="name"') && h.includes('data-sort="gu"'));
@@ -622,6 +622,6 @@ test('⑤-12 동의순(2026-12-15 친구) — 동의하신 분 먼저(동의일 
 
 test('⑤-13 현황 맨 위 「새로 불러오기」 단추(친구 2026-12-15)', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'offering-consent.js'), 'utf8');
-  assert.ok(src.includes('data-refresh="1">새로 불러오기</button>'), '단추 글');
+  assert.ok(src.includes('data-refresh="1">불러오기</button>'), '단추 글');
   assert.ok(src.includes("closest('button[data-refresh]')") && src.includes('openOcView(); return;'), '누르면 다시 받는다');
 });
