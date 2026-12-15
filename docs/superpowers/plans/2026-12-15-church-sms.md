@@ -170,7 +170,7 @@ export function parseList(text: string): { rows: Row[]; bad: string[] } {
     const phone = cleanPhone(line);
     if (phone && /^[\d\s-]+$/.test(line)) { rows.push({ name: "", gu: "", mok: "", phone }); continue; }
     const p = line.split(/[\s,\t]+/);
-    if (p.length === 3 && /\d|남성|청년|^\S+$/.test(p[2]) && /^[가-힣A-Za-z]{2,}$/.test(p[0]) && /\d|남성/.test(p[2])) rows.push({ name: p[0], gu: p[1], mok: p[2], phone: "" });
+    if (p.length === 3 && /^[가-힣A-Za-z]{2,}$/.test(p[0]) && /\d|남성/.test(p[2])) rows.push({ name: p[0], gu: p[1], mok: p[2], phone: "" });
     else bad.push(line);
   }
   return { rows, bad };
