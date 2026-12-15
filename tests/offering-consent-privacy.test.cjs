@@ -93,6 +93,6 @@ test('⑥ 세 자리 — 현황에 직분(2026-12-12 친구 「교인명부에�
   for (const [where, s] of places) {
     const at = s.indexOf('「헌금내역조회동의서 현황」');
     assert.ok(at >= 0, where);
-    assert.ok(s.slice(at, at + 200).includes('직분(교인명부에서)·성별(후보 명단의 구분'), where + ' 현황 문장에 직분 · 성별의 출처가 없다');
+    assert.ok(s.slice(at, at + 200).includes('직분(후보 명단에서, 없으면 교인명부에서)·성별(후보 명단의 구분'), where + ' 현황 문장에 직분 · 성별의 출처가 없다');
   }
 });

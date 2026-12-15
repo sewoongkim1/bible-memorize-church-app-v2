@@ -45,6 +45,7 @@ create trigger oc_viewer_set_key before insert or update of name, gu, mok on pub
 -- ── 명단 줄의 성별(2026-12-15) — 후보 명단의 구분. 교회 어드민의 「명단에 더하기」는 넣지 않는다(빈칸 → 교인명부)
 alter table public.offering_consent_roster add column if not exists sex text check (sex in ('남', '여'));
 alter table public.offering_consent_roster add column if not exists birth_year smallint check (birth_year between 1900 and 2100);
+alter table public.offering_consent_roster add column if not exists pos text check (char_length(pos) <= 20);
 
 -- ── 볼 분인가 — 앱 api(ocVisible · ocViewList)가 users 줄의 이름 · 교구 · 목장으로 부른다 ─────────────
 create or replace function public.oc_viewer_find(p_name text, p_gu text, p_mok text) returns bigint
@@ -79,6 +80,7 @@ $$;
 --     교인명부 글자 그대로(장로 · 목사 … 도 — 친구 「2」 · 앱의 고르기 칩만 성도 · 집사 · 권사 · 안수집사 넷) · 같은 열쇠의 교적 줄들이 직분이 갈리거나(동명이인) 못 찾으면 ''(화면은 빈칸).
 --   sex(성별 · 2026-12-15 친구 「남여를 필터로」 → 「남 40 · 여 200」): 명단 줄의 sex(후보 명단의 구분 — 안수집사 = 남 · 권사 = 여)가 앞서고,
 --     비어 있으면 pos 와 같은 법으로 교인명부에서 · 갈리거나 못 찾으면 ''.
+--   ⚠️ pos 는 명단 줄의 pos 가 앞선다(2026-12-15 친구 「모두 집사로」 — 후보는 모두 집사) · 비어 있을 때만 아래의 교인명부 값.
 --   birth(생년 · 2026-12-15 친구 「엑셀에 있는 생년」): 명단 줄의 birth_year(후보 명단) 그대로 · 없으면 null. 교인명부에서 끌어오지 않는다.
 create or replace function public.oc_view_list() returns jsonb
 language sql stable security definer
@@ -95,7 +97,7 @@ as $$
            'name', r.name, 'gu', r.gu, 'mok', r.mok, 'via', c.via,
            'day', case when c.submitted_at is null then null
                        else to_char(c.submitted_at at time zone 'Asia/Seoul', 'YYYY-MM-DD') end,
-           'pos', case when pk.lo = pk.hi then coalesce(pk.lo, '') else '' end,
+           'pos', coalesce(nullif(btrim(r.pos), ''), case when pk.lo = pk.hi then coalesce(pk.lo, '') else '' end),
            'sex', coalesce(r.sex, case when pk.glo = pk.ghi then pk.glo end, ''),
            'birth', r.birth_year)
            order by r.id), '[]'::jsonb)

@@ -552,7 +552,7 @@ test('⑤-9 직분(2026-12-12 친구 「성도, 집사, 권사, 안수집사」 
   assert.ok(xe.includes('&lt;i&gt;') && !xe.includes('<i>'), '직분 글자도 ocEsc');
   assert.ok(!c.ocViewListHtml([{ name: 'x', gu: 'g', mok: '1', state: 'app', day: '', pos: 3 }]).includes('oc-v-pos'), '글자가 아니면 붙이지 않는다');
   const nt = txt(c.ocViewNote());
-  assert.ok(nt.includes('직분은 교인명부에서 이름·교구·목장이 같은 분의 직분을 가져와요') && nt.includes('비워 둬요'), '어디서 온 직분인지 알린다');
+  assert.ok(nt.includes('직분은 후보 명단에 정해 둔 것이고, 없으면 교인명부에서 이름·교구·목장이 같은 분의 직분을 가져와요') && nt.includes('비워 둬요'), '어디서 온 직분인지 알린다');
   assert.ok(!nt.includes('성도·집사·권사·안수집사가 아니면'), '넷 밖도 보이니 그 말은 뺀다');
   // 화면에서 직분 칩을 누르면 걸러진다(틀째 다시 · 고른 값 유지)
   const wrap = { innerHTML: '', on: {}, addEventListener(tp, f) { this.on[tp] = f; } }, els = {};
@@ -609,4 +609,13 @@ test('⑤-11 생년(2026-12-15 친구) — 이름 아래 「1975년생」 · 생
   assert.ok(S.includes('<small class="oc-v-pos">1975년생 (남)</small>') && S.includes('<small class="oc-v-pos">(여)</small>'), '년생 옆에 (남)·(여)');
   const h = c.ocViewHtml(R, { sort: 'birth' });
   assert.ok(/class="oc-v-chip on"[^>]*data-sort="birth"/.test(h) && h.includes('생년순'));
+});
+
+test('⑤-12 동의순(2026-12-15 친구) — 동의하신 분 먼저(동의일 빠른 순) · 아직인 분은 뒤에 이름순', () => {
+  const c = ocCtx();
+  const R = [{ name: '가', gu: 'g', mok: '1', state: 'none', day: '' }, { name: '나', gu: 'g', mok: '1', state: 'paper', day: '2026-12-16' },
+    { name: '다', gu: 'g', mok: '1', state: 'app', day: '2026-12-15' }, { name: '라', gu: 'g', mok: '1', state: 'app', day: '2026-12-16' }];
+  assert.deepEqual(J(c.ocViewPick(R, { sort: 'agree' })).map((r) => r.name), ['다', '나', '라', '가']);
+  const h = c.ocViewHtml(R, { sort: 'agree' });
+  assert.ok(/class="oc-v-chip on"[^>]*data-sort="agree"/.test(h) && h.includes('동의순'));
 });

@@ -199,6 +199,7 @@ test('⑨-5 oc_view_list 직분(2026-12-12 친구 「교인명부에서 저절�
   assert.ok(t.includes("'pos'"), 'pos 칸');
   assert.ok(t.includes("'sex'") && t.includes('p.gender') && t.includes('pk.glo = pk.ghi') && t.includes('coalesce(r.sex,'), 'sex 칸 — 명단 구분이 앞서고 · 없으면 교인명부 · 갈리면 빈칸');
   assert.ok(t.includes("'birth', r.birth_year"), 'birth 칸 — 명단 줄의 생년');
+  assert.ok(t.includes("'pos', coalesce(nullif(btrim(r.pos), '')"), '직분은 명단 줄의 값이 앞선다');
   assert.match(t, /from public\.church_people p/);
   assert.match(t, /public\.oc_key\(p\.name, split_part\(p\.mok3, '-', 1\), split_part\(p\.mok3, '-', 2\)\)/, '교적 열쇠는 oc_roster_list 와 같은 법');
   const ROSTER = SQL.slice(SQL.indexOf('create or replace function public.oc_roster_list('));
