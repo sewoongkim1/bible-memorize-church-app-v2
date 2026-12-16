@@ -256,6 +256,15 @@ if _missing:
 else:
     ok("화면 %d개의 src·href 가 모두 사이트 목록(%d개) 안" % (len(_pages), len(_site)))
 
+# ── CLAUDE.md 길이 ─────────────────────────────────────────────────
+# 매 세션이 통째로 읽는 지도라 짧게 둔다(2026-12-16). 넘으면 자세한 것을 docs/notes/ 로 옮긴다.
+print("\n[길이] CLAUDE.md 상한")
+_cm = len(read("CLAUDE.md"))
+if _cm > 18000:
+    bad("CLAUDE.md 가 %d자 — 18000자를 넘었다. 설명은 docs/notes/, 할 일은 docs/backlog.md 6장으로 옮길 것" % _cm)
+else:
+    ok("CLAUDE.md %d자 (상한 18000)" % _cm)
+
 # ── 결과 ────────────────────────────────────────────────────────────
 print()
 if fail:
