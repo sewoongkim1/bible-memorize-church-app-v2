@@ -63,3 +63,7 @@ GitHub 은 **공개 저장소에 60일 동안 커밋이 없으면 예약 워크�
 - 진단 모드(`weekly_test`·`force_alert` · `diag_send` 는 2026-10-13 뺌)에서는 돌지 않는다 — 평소 점검(예약 실행 · 입력 없는 Run workflow)에서만.
 - ⚠️ 교회 어드민이 토큰 없는 부름의 답을 바꾸면(`unauthenticated` 낱말 · 401) 이 점검이 매일 운다 — 그때는 `monitor.yml` 의 `ca_check` 를 함께 고친다.
 - 보지 않는 것: 로그인 뒤의 동작 · DB 권한(그것은 매주 보안 점검 · `docs/notes/security-check.md`).
+
+## CLAUDE.md 에서 옮김 (2026-12-16)
+
+- **감시의 감시**(2026-10-12 운영 — GitHub 60일 멈춤 대비: Supabase 크론 `monitor-watch` 12:00 KST → 멈추면 메일 · 흔적 `app_config` `monitorRun`/`monitorWatchRun` 이 서로를 본다) · 매일 점검에 교회 어드민 화면·함수

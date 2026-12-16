@@ -17,3 +17,7 @@
       ① 친구가 교인명부 볼 분에게 역할 「교인명부」 주기(🔑 담당자·역할) ② dimode 업체에 **사진 주소가 로그인 없이 열린다**고 알리기(`…/Handler/DisplayImage.ashx?id=숫자`)
       ③ `~/.church-admin/prod.env`(운영 service_role 키) 지울지 친구가 정하기 ④ 다음 명단(12월 무렵) 전에 계획서 끝 「나중」 목록.
       ⚠️ 진짜 명단은 **저장소 밖**(`C:\Projects\교인명부_작업\`)에만 — 올리는 순서·함정은 church-admin `CLAUDE.md` 「교인명부」 절.
+
+## CLAUDE.md 에서 옮김 (2026-12-16)
+
+- 👥 **교인명부 — 2026-09-29 운영.** 다음: 역할 주기 · dimode 사진 주소 알리기 · `prod.env` 정리 결정 · 12월 명단 전 「나중」 목록. ⚠️ 진짜 명단은 저장소 밖에만. 읽을 것 `docs/notes/people-directory.md`

@@ -186,3 +186,7 @@
 - 친구가 할 일: Codemagic `ios-testflight` → App Store Connect 「앱 정보」에서 이름을 바꾸고 1.1.4 에 빌드를 붙여 제출(이름은 새 판 제출 때만 바뀐다) → 승인 뒤 「출시」. 키워드(`listing-ios-ko.txt`)는 그대로 — 이름에 든 낱말과 겹치는 「고척교회」는 빼도 되고 둬도 해는 없다.
 - 승인 전까지 아이폰 스토어에는 옛 이름 「성경말씀 암송 (고척교회)」가 보인다.
 - 2026-12-04 첫 빌드가 Codemagic 기본 **Xcode 27.2** 로 돌아 Archive 실패(65 · 코드 변경 없음) → `codemagic.yaml` `xcode: 26.6` 으로 묶음 · 산출물에 `/tmp/xcodebuild_logs/*.log`(진짜 error: 줄). Xcode 27 로 올리는 일은 따로.
+
+## CLAUDE.md 에서 옮김 (2026-12-16)
+
+- 🍎 **아이폰 1.1.4 — 앱스토어 이름 「고척교회 성경말씀 암송」(2026-12-03 · 판 번호 네 곳만 올림)** — Codemagic `ios-testflight` → 「앱 정보」에서 이름 바꿔 1.1.4 와 함께 제출 → 승인 뒤 출시(모두 친구). 스토어 사진도 이때 같이(아래 줄). 읽을 것 `docs/notes/ios-app.md` 끝

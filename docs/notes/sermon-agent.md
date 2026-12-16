@@ -122,3 +122,7 @@ SQL 운영 적용(`vector` 는 `extensions` 스키마) · `api` 배포(v3.735) �
 |---|---|
 | 2026-11-20 | 문 `"test"` — 🧪 시험 참여자만(운영 app_config · v3.735) |
 | 2026-11-20 | **모두에게 열림** — 문 `"on"`(v3.736 · 운영 api 배포). 프롬프트 캐시를 더했다(개발 확인: AI 3번 · 캐시 읽기 5580 / 쓰기 3281 · 캐시 안 된 입력 6) · 받는 중 취소하면 도구 부름도 멈춤 · 화면을 떠나면 흐르는 줄을 끊음(`scAgentLeave`) · `sermon_agent_run` 에 캐시 토큰 두 칸(`cache_read_tokens` · `cache_write_tokens` · `supabase/sermon_agent_cache_cols.sql` 운영 적용) · 닫으려면 `"test"` 나 빈 값 |
+
+## CLAUDE.md 에서 옮김 (2026-12-16)
+
+- 💬 「내게 주시는 말씀」 **AI 에이전트**(2026-11 · **모두에게 열림** — 문 app_config `scAgent` = `"on"`(닫으려면 `"test"` 나 빈 값 · 코드 배포 없이) · NEW `FEAT_SINCE.scAgent` · 액션 `sermonAgent`(`sermon-agent.ts` · NDJSON 흘려보내기 · `switch` 첫 `case`) · 화면 `js/sc-agent.js` 지연 · ⚠️ 저장된 답(kind `"agent"`)은 돌려줄 때 구절을 다시 거른다 · 앱이 보낸 앞 답 글은 믿지 않는다 · 실패하면 옛 `sermonChat` 으로 · AI 부르는 시험 전에 친구께 수를)
