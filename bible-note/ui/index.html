@@ -299,7 +299,7 @@ input[type=color] { width:38px; height:30px; padding:0 2px; border:1px solid var
     <div class="field"><button class="mini" type="button" id="btnCovers">표지 · 뒷장만 만들기</button><p class="hint">본문은 만들지 않고 표지와 뒷장 PDF 만 바로 만듭니다(고른 책 · 범위 · 뒷장 그대로).</p></div>
     <div id="coverOpts">
       <div class="field"><label>표지 타이틀 <small>(비우면 책 이름 · 여러 책이면 예: 잠언 · 전도서 — 범위와 진도 표는 빠집니다)</small></label><input type="text" data-k="cover_title" placeholder="예: 잠언 · 전도서"></div>
-      <div class="field"><label>이름 자리 앞 글 <small>(「지혜 있는 ◯◯◯(은)는」의 앞 — 말씀에 맞게 바꾸세요 · 비우면 ◯◯◯(은)는)</small></label><input type="text" data-k="cover_lead" placeholder="지혜 있는"></div>
+      <div class="field"><label>이름 자리 앞 글 <small>(비우면 말씀에서 저절로 만듭니다 — 「…하는 자는」「너는」을 ◯◯◯(은)는 으로 · 직접 적으면 그 글 + ◯◯◯(은)는)</small></label><input type="text" data-k="cover_lead" placeholder="비움 = 말씀에서 자동"></div>
       <div class="field"><span class="lbl">표지 · 뒷장 방향</span>
         <div class="seg" id="coverOrientSeg">
           <button type="button" data-v="portrait">세로<small>A4 세로</small></button><button type="button" data-v="landscape">가로<small>A4 가로</small></button>
@@ -526,7 +526,7 @@ function fixSelection() {
   if (typeof S.booklet_cover !== 'boolean') S.booklet_cover = false;
   if (typeof S.cover_pdf !== 'boolean') S.cover_pdf = false;
   for (const k of ['cover_title', 'cover_verse', 'cover_verse_text', 'cover_verse_ref']) if (typeof S[k] !== 'string') S[k] = '';
-  if (typeof S.cover_lead !== 'string') S.cover_lead = '지혜 있는';
+  if (typeof S.cover_lead !== 'string' || S.cover_lead === '지혜 있는') S.cover_lead = '';
   if (!['portrait', 'landscape'].includes(S.cover_orient)) S.cover_orient = 'portrait';
   if (!['church', 'app'].includes(S.back_style)) S.back_style = 'church';
   if (!['105', '11', '103', '130'].includes(S.back_verse)) S.back_verse = '105';

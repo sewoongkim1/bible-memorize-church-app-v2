@@ -754,7 +754,7 @@ def test_booklet_cover_pages():
         assert BK.booklet_html(_fake_print(3), 'wire-A4', 0, extra)[1] % 2 == 0
     assert BK.booklet_html(_fake_print(5), 'A4', 0)[1] == 5          # extra 없으면 본문만
     front = CV.front_cover('잠언', chs, '장', '개정개역4')
-    assert front.count('border-radius:50%') == 3 and '(은)는' in front and '1~31장' in front and '210mm' in front
+    assert front.count('border-radius:50%') == 3 and '(은)는' in front and '1~31장' not in front and '개정개역4' not in front and '개정개역' in front and '210mm' in front
     assert 'QR' in CV.back_cover('app') or CV.qr_src() == ''
     assert '시편 119편 11절' in CV.back_cover('church', '11') and '시편 119편 105절' in CV.back_cover('church', 'x')
     assert CV.range_label([3], '장') == '3장' and CV.range_label(chs, '편') == '1~31편'
@@ -791,7 +791,7 @@ def test_cover_verse_candidates():
     s = NB.normalize({'cover_title': '잠언 · 전도서', 'cover_verse': 'custom', 'cover_verse_text': '범사에 기한이 있고', 'cover_verse_ref': '전도서 3장 1절'})
     assert s['cover_title'] == '잠언 · 전도서'
     front = CV.front_cover('잠언 · 전도서', [1, 2], '장', '개정개역4', ('범사에 기한이 있고', '전도서 3장 1절'), False)
-    assert '전도서 3장 1절' in front and '1~2장' not in front and '>· 개정개역4' not in front and '지혜 있는' in front
+    assert '전도서 3장 1절' in front and '1~2장' not in front and '성도님께 주시는 말씀' in front
     assert 'titlepage' in CV.title_page('잠언 · 전도서', [1, 2], '장', False) and 'width:12mm; height:12mm' not in CV.title_page('잠언', [1, 2], '장', False)
     import pytest
     with pytest.raises(NB.UserError):
@@ -807,12 +807,12 @@ def test_cover_landscape_and_five_lines():
     por = CV.front_cover('잠언', [1, 2], '장', '개정개역4', ('말씀 본문 입니다', '잠언 1장 1절'))
     lan = CV.front_cover('잠언', [1, 2], '장', '개정개역4', ('말씀 본문 입니다', '잠언 1장 1절'), True, '믿음의', True)
     assert 'width:210mm; height:297mm' in por and 'width:297mm; height:210mm' in lan
-    assert '지혜 있는' in por and '믿음의' in lan and por.count('border-radius:50%') == 3 and lan.count('border-radius:50%') == 3
-    assert '(은)는' in por and '(은)는' in lan
+    assert '성도님께 주시는 말씀' in por and '믿음의' in lan and por.count('border-radius:50%') == 3 and lan.count('border-radius:50%') == 3
+    assert '(은)는' in lan
     for style in CV.BACK_STYLES:
         assert 'width:297mm; height:210mm' in CV.back_cover(style, '105', True) and 'width:210mm; height:297mm' in CV.back_cover(style, '105')
     s = NB.normalize({'cover_orient': 'zzz', 'cover_lead': '지혜 있는'})
-    assert s['cover_orient'] == 'portrait' and s['cover_lead'] == '지혜 있는'
+    assert s['cover_orient'] == 'portrait' and s['cover_lead'] == ''          # 옛 기본값은 「말씀에서 자동」으로
 
 
 def test_cover_top_label_by_layout():
@@ -821,3 +821,18 @@ def test_cover_top_label_by_layout():
     assert CV.top_label('') == '성경말씀 필사노트'
     f = CV.front_cover('잠언', [1], '장', '', None, True, '지혜 있는', False, 'below')
     assert '성경말씀 필사노트 · 아래쪽 필사형' in f and '제자양육부' not in f
+
+
+def test_cover_name_slot_from_verse():
+    """이름 자리(◯◯◯)를 말씀에서 만든다 — 「…하는 자는 / 너는」만 동그라미로 옮기고 나머지 글자는 그대로."""
+    import cover as CV
+    assert CV.verse_form('지혜 있는 자는 궁창의 빛과 같이 빛날 것이요') == ('지혜 있는', '(은)는', '궁창의 빛과 같이 빛날 것이요')
+    assert CV.verse_form('복 있는 사람은 악인들의 꾀를 따르지 아니하며')[:2] == ('복 있는', '(은)는')
+    assert CV.verse_form('오직 여호와를 앙망하는 자는 새 힘을 얻으리니') == ('오직 여호와를 앙망하는', '(은)는', '새 힘을 얻으리니')
+    assert CV.verse_form('너는 마음을 다하여 여호와를 신뢰하고') == ('', '(은)는', '마음을 다하여 여호와를 신뢰하고')
+    assert CV.verse_form('네가 가는 길을 그가 아시나니')[:2] == ('', '(이)가')
+    assert CV.verse_form('태초에 하나님이 천지를 창조하시니라') == ('', '성도님께 주시는 말씀', '태초에 하나님이 천지를 창조하시니라')
+    assert CV.verse_form('너는 가라', '믿음의') == ('믿음의', '(은)는', '너는 가라')           # 직접 적으면 그대로
+    assert CV.trans_label('개정개역4') == '개정개역' and CV.trans_label('NIV') == 'NIV' and CV.trans_label('') == ''
+    f = CV.front_cover('다니엘', [12], '장', '개정개역4', ('지혜 있는 자는 궁창의 빛과 같이 빛날 것이요', '다니엘 12장 3절'))
+    assert '지혜 있는' in f and '(은)는' in f and '지혜 있는 자는' not in f and f.count('border-radius:50%') == 3

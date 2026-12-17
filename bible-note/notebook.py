@@ -498,7 +498,7 @@ def defaults():
         # 표지 — 타이틀(비우면 책 이름 · 「잠언 · 전도서」처럼 여러 책을 적으면 범위·진도 표는 뺀다) · 말씀('' = 그 책 후보의 첫째 · 장:절 · 'custom' = 직접)
         'cover_title': '', 'cover_verse': '', 'cover_verse_text': '', 'cover_verse_ref': '',
         # 표지 · 뒷장 따로 PDF 의 종이 방향(portrait · landscape — 소책자 안 쪽은 늘 세로) · 이름 자리 앞 글(「지혜 있는 ◯◯◯(은)는」의 앞)
-        'cover_orient': 'portrait', 'cover_lead': '지혜 있는',
+        'cover_orient': 'portrait', 'cover_lead': '',
     }
     return d
 
@@ -604,6 +604,8 @@ def normalize(raw):
         if len(s[k]) > 120:
             raise UserError('글이 너무 깁니다: %s…' % s[k][:20])
     s['cover_verse_text'] = str(s['cover_verse_text'] or '').strip()
+    if s['cover_lead'].strip() == '지혜 있는':      # 옛 기본값(말씀이 무엇이든 이 글을 붙였다) — 지금은 비우면 말씀에서 저절로 만든다
+        s['cover_lead'] = ''
     if len(s['cover_verse_text']) > 300:
         raise UserError('표지 말씀이 너무 깁니다(300자까지)')
     for k in FONT_KEYS:
