@@ -770,3 +770,29 @@ def test_covers_only_entry_points():
     j = UI.Job(False, {}, True)
     assert j.covers is True and UI.Job(True).covers is False
     assert "cmd.append('--covers')" in inspect.getsource(UI.run_job)
+
+
+def test_cover_verse_candidates():
+    """책마다 표지 말씀 후보 — 66권 모두 있고, 두 번역본(NIV 의 「아가서」 이름 차이 포함) 어디서나 본문에서 찾아진다 · 각주 표시는 뗀다."""
+    import cover as CV
+    import cover_verses as CVS
+    assert len(CVS.VERSES) == 66 and CVS.parse_ref('3:5-6') == (3, 5, 6) and CVS.parse_ref('3:1') == (3, 1, 1)
+    assert CVS.ref_label('시편', '23:1') == '시편 23편 1절' and CVS.ref_label('잠언', '3:5-6') == '잠언 3장 5~6절'
+    assert CVS.ref_label('Proverbs', '3:5-6', True) == 'Proverbs 3:5-6'
+    pieces = [{'chapter': 3, 'verse': 18, 'body': '영광이 그에게 있을지어다3)'}, {'chapter': 3, 'verse': 19, 'body': '다음'}]
+    assert CVS.pick_text(pieces, '3:18') == '영광이 그에게 있을지어다' and CVS.pick_text(pieces, '3:18-19').endswith('다음')
+    assert CVS.pick_text(pieces, '9:9') == ''
+    env = NB.get_env()
+    for tr in NB.translations(env):
+        for b in tr['books']:
+            got = {o['ref'] for o in NB.cover_verse_options(env, tr['id'], b['file'])}
+            assert got == set(CVS.by_canon(b['canon'])) and got, (tr['id'], b['name'])
+    # 타이틀을 직접 적으면 범위 · 진도 표를 뺀다 / 말씀을 직접 쓸 수 있다
+    s = NB.normalize({'cover_title': '잠언 · 전도서', 'cover_verse': 'custom', 'cover_verse_text': '범사에 기한이 있고', 'cover_verse_ref': '전도서 3장 1절'})
+    assert s['cover_title'] == '잠언 · 전도서'
+    front = CV.front_cover('잠언 · 전도서', [1, 2], '장', '개정개역4', ('범사에 기한이 있고', '전도서 3장 1절'), False)
+    assert '전도서 3장 1절' in front and '1~2장' not in front and '>· 개정개역4' not in front and '성도님' in front
+    assert 'titlepage' in CV.title_page('잠언 · 전도서', [1, 2], '장', False) and 'width:12mm; height:12mm' not in CV.title_page('잠언', [1, 2], '장', False)
+    import pytest
+    with pytest.raises(NB.UserError):
+        NB.normalize({'cover_verse_text': 'x' * 301})

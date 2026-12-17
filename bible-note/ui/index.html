@@ -298,6 +298,14 @@ input[type=color] { width:38px; height:30px; padding:0 2px; border:1px solid var
     <label class="tog"><input type="checkbox" data-k="cover_pdf"><div><span>표지 · 뒷장 따로 PDF 로도 만들기</span><small>A4 한 쪽씩 — 두꺼운 종이에 따로 찍을 때(「…_표지.pdf」 · 「…_뒷장.pdf」). 이름 자리는 큰 동그라미 셋 · 손으로 씁니다</small></div></label>
     <div class="field"><button class="mini" type="button" id="btnCovers">표지 · 뒷장만 만들기</button><p class="hint">본문은 만들지 않고 표지와 뒷장 PDF 만 바로 만듭니다(고른 책 · 범위 · 뒷장 그대로).</p></div>
     <div id="coverOpts">
+      <div class="field"><label>표지 타이틀 <small>(비우면 책 이름 · 여러 책이면 예: 잠언 · 전도서 — 범위와 진도 표는 빠집니다)</small></label><input type="text" data-k="cover_title" placeholder="예: 잠언 · 전도서"></div>
+      <div class="field"><label>표지 말씀</label>
+        <select id="coverVerseSel"></select>
+        <div id="coverVerseCustom" hidden>
+          <input type="text" data-k="cover_verse_text" placeholder="말씀을 적어 주세요(300자까지)" style="margin-top:6px">
+          <input type="text" data-k="cover_verse_ref" placeholder="위치 — 예: 전도서 3장 1절" style="margin-top:6px">
+        </div>
+      </div>
       <div class="field"><span class="lbl">뒷장</span>
         <div class="seg" id="backStyleSeg">
           <button type="button" data-v="church">교회 마크 + 말씀<small>시편 119편</small></button><button type="button" data-v="app">성경암송 앱 알림<small>QR · 소개</small></button>
@@ -510,6 +518,7 @@ function fixSelection() {
   if (typeof S.make_booklet !== 'boolean') S.make_booklet = false;
   if (typeof S.booklet_cover !== 'boolean') S.booklet_cover = false;
   if (typeof S.cover_pdf !== 'boolean') S.cover_pdf = false;
+  for (const k of ['cover_title', 'cover_verse', 'cover_verse_text', 'cover_verse_ref']) if (typeof S[k] !== 'string') S[k] = '';
   if (!['church', 'app'].includes(S.back_style)) S.back_style = 'church';
   if (!['105', '11', '103', '130'].includes(S.back_verse)) S.back_verse = '105';
   if (!['A4', 'A3'].includes(S.booklet_paper)) S.booklet_paper = 'A4';
@@ -668,6 +677,8 @@ function render() {
   const coverOn = S.cover_pdf || (portrait && S.make_booklet && S.booklet_cover);
   $('#coverOpts').hidden = !coverOn;
   $('#backVerseField').hidden = S.back_style !== 'church';
+  $('#coverVerseCustom').hidden = S.cover_verse !== 'custom';
+  if ($('#coverVerseSel').value !== (S.cover_verse || coverVerseDefault())) $('#coverVerseSel').value = S.cover_verse === 'custom' ? 'custom' : (S.cover_verse || coverVerseDefault());
   for (const b of $$('#backStyleSeg button')) b.classList.toggle('on', b.dataset.v === S.back_style);
   for (const b of $$('#backVerseSeg button')) b.classList.toggle('on', b.dataset.v === S.back_verse);
   const wire = S.booklet_bind === 'wire';
@@ -739,6 +750,30 @@ function autoName() {
   return safeFileName(parts.join('_')) + '.html';
 }
 
+// 표지 말씀 후보 — 고른 번역본 · 책의 본문에서 뽑아 온다(cover_verses.py 는 장:절만)
+let coverVerses = [], coverVerseReq = 0;
+function coverVerseDefault() { return coverVerses.length ? coverVerses[0].ref : 'custom'; }
+async function refreshCoverVerses() {
+  const my = ++coverVerseReq;
+  coverVerses = [];
+  if (curTr() && curBook()) {
+    const r = await api(`/api/coververses?tr=${encodeURIComponent(S.translation)}&book=${encodeURIComponent(S.book)}`);
+    if (my !== coverVerseReq) return;
+    coverVerses = r.options || [];
+  }
+  const sel = $('#coverVerseSel');
+  sel.innerHTML = '';
+  for (const o of coverVerses) {
+    const op = document.createElement('option');
+    op.value = o.ref; op.textContent = `${o.label} — ${o.text.length > 34 ? o.text.slice(0, 34) + '…' : o.text}`;
+    sel.append(op);
+  }
+  const cu = document.createElement('option'); cu.value = 'custom'; cu.textContent = '직접 쓰기…'; sel.append(cu);
+  if (S.cover_verse !== 'custom' && !coverVerses.some((o) => o.ref === S.cover_verse)) S.cover_verse = '';   // 다른 책으로 바꾸면 그 책의 첫 말씀
+  render();
+}
+$('#coverVerseSel').addEventListener('change', (e) => { S.cover_verse = e.target.value; changed(); });
+
 async function refreshChapters() {
   const my = ++chapReq;           // 책을 빨리 바꿔도 마지막 물음의 답만 쓴다
   chapters = 0;
@@ -753,6 +788,7 @@ async function refreshChapters() {
   }
   for (const k of ['ch_from', 'ch_to']) { const i = document.querySelector(`[data-k="${k}"]`); if (i) i.max = chapters || 200; }
   render();
+  refreshCoverVerses();
 }
 
 // ── 바뀜 ───────────────────────────────────────────────────────

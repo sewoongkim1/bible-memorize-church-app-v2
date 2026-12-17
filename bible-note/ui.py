@@ -395,6 +395,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 warnings = []
                 env = NB.get_env(warnings)
                 return self._json({'env': env, 'env_status': NB.env_status(env), 'warnings': warnings})
+            if p == '/api/coververses':
+                return self._json({'options': NB.cover_verse_options(NB.get_env(), q.get('tr', [''])[0], q.get('book', [''])[0])})
             if p == '/api/chapters':
                 n = NB.chapter_count(NB.get_env(), q.get('tr', [''])[0], q.get('book', [''])[0])
                 return self._json({'chapters': n})

@@ -35,6 +35,7 @@ import generate as G
 import dictation as D
 import booklet as BK
 import cover as CV
+import cover_verses as CVS
 from paginate import paginate
 
 ENV_PATH = os.path.join(HERE, '_환경.json')        # 이 PC 의 폴더 · 크롬 — git 에 안 올라간다(_ 로 시작)
@@ -494,6 +495,8 @@ def defaults():
         'booklet_bind': 'saddle', 'wire_size': 'A5',
         # 소책자 앞뒤 쪽(표지 · 속표지 · 완주 쪽 · 뒷표지 — cover.py · 2026-12-17 친구) · 주인 이름(비우면 ○○○ 와 빈 줄)
         'booklet_cover': False, 'cover_pdf': False, 'back_style': 'church', 'back_verse': '105',
+        # 표지 — 타이틀(비우면 책 이름 · 「잠언 · 전도서」처럼 여러 책을 적으면 범위·진도 표는 뺀다) · 말씀('' = 그 책 후보의 첫째 · 장:절 · 'custom' = 직접)
+        'cover_title': '', 'cover_verse': '', 'cover_verse_text': '', 'cover_verse_ref': '',
     }
     return d
 
@@ -509,9 +512,9 @@ NUM_RULES = {
 }
 BOOL_KEYS = ('justify', 'keep_words', 'para_mark', 'chap_sub_inline', 'verse_break', 'show_date', 'make_pdf',
              'footer_like_sub', 'chap_new_page_right', 'chap_new_page_below', 'make_booklet', 'booklet_cover', 'cover_pdf')
-TEXT_KEYS = ('footer_left', 'footer_center_odd', 'footer_center_even', 'footer_right', 'date_prefix', 'out_name')
+TEXT_KEYS = ('footer_left', 'footer_center_odd', 'footer_center_even', 'footer_right', 'date_prefix', 'out_name', 'cover_title', 'cover_verse', 'cover_verse_ref')
 FONT_KEYS = ('body_font', 'bold_font', 'header_font', 'footer_font')
-LOOK_KEYS_EXCLUDED = ('translation', 'book', 'range_mode', 'ch_from', 'ch_to', 'out_name',
+LOOK_KEYS_EXCLUDED = ('translation', 'book', 'range_mode', 'ch_from', 'ch_to', 'out_name', 'cover_title', 'cover_verse', 'cover_verse_text', 'cover_verse_ref',
                       'pair', 'pair_translation')   # 설정 묶음에 안 넣는 것(무엇을 찍을지 — 모양이 아니다)
 
 
@@ -596,6 +599,9 @@ def normalize(raw):
         s[k] = str(s[k] or '')
         if len(s[k]) > 120:
             raise UserError('글이 너무 깁니다: %s…' % s[k][:20])
+    s['cover_verse_text'] = str(s['cover_verse_text'] or '').strip()
+    if len(s['cover_verse_text']) > 300:
+        raise UserError('표지 말씀이 너무 깁니다(300자까지)')
     for k in FONT_KEYS:
         s[k] = str(s[k] or '')
         if s[k] and not _font_ok(s[k]):
@@ -1124,7 +1130,8 @@ def build(raw, preview=False):
         if cv_paths:      # 표지 · 뒷장 따로(A4 한 쪽씩) — 소책자와 상관없이
             _check_cancel()
             say('표지 · 뒷장 PDF 를 만드는 중…')
-            for work, page in zip(work_cv, (CV.front_cover(bk['name'], chs, unit, tr['name']),
+            ctitle, chs, unit, ctrans, cverse, cshow = cover_args(env, s, tr, bk, pieces)
+            for work, page in zip(work_cv, (CV.front_cover(ctitle, chs, unit, ctrans, cverse, cshow),
                                           CV.back_cover(s['back_style'], s['back_verse']))):
                 _retry(lambda: BK.make_page_pdf(work_html, work, chrome, page), '표지')
         if bk_path:      # 자체 확인을 통과한 인쇄본(work_html)의 쪽을 그대로 옮겨 놓는다 — 옆의 fonts/ 를 같이 쓴다
@@ -1132,8 +1139,9 @@ def build(raw, preview=False):
             say('소책자 PDF 를 만드는 중…')
             extra = None
             if s['booklet_cover']:      # 표지 · 속표지 · 완주 쪽 · 뒷장 — 본문 쪽은 그대로, 앞뒤에만 붙인다(cover.py)
-                back, last = CV.back_pages(bk['name'], chs, unit, s['back_style'], s['back_verse'])
-                extra = {'front': CV.front_pages(bk['name'], chs, unit, tr['name']),
+                ctitle, chs, unit, ctrans, cverse, cshow = cover_args(env, s, tr, bk, pieces)
+                back, last = CV.back_pages(ctitle, chs, unit, s['back_style'], s['back_verse'], cshow)
+                extra = {'front': CV.front_pages(ctitle, chs, unit, ctrans, cverse, cshow),
                          'back': back, 'last': last, 'blank': CV.blank_page()}
             bk_info = _retry(lambda: BK.make(work_html, work_bk, chrome, bk_kind, s['bind_left_mm'], extra), '소책자')
         _check_cancel()
@@ -1166,6 +1174,44 @@ def build(raw, preview=False):
             'verses': G.verse_count(pieces), 'preview': preview, 'out_dir': env['out_dir']}
 
 
+def cover_verse_options(env, tr_id, book):
+    """그 번역본 · 책의 표지 말씀 후보 — [{'ref': '3:5-6', 'label': '잠언 3장 5~6절', 'text': 본문}]. 글은 책 본문에서 뽑고(cover_verses.py 는 장:절만),
+    그 장 · 절이 본문에 없으면 그 후보는 건너뛴다."""
+    tr, bk = find_book(env, tr_id, book)
+    refs = CVS.by_canon(bk['canon'])
+    if not refs:
+        return []
+    text = P.load_book_file(os.path.join(env['bible_dir'], tr['id'], bk['file']))
+    en = bk['fmt'] == 'en' and tr['lang'] != 'ko'
+    pieces = P.parse_book_en(text, bk['title']) if bk['fmt'] == 'en' else P.parse_book(text, bk['name'])
+    out = []
+    for ref in refs:
+        body = CVS.pick_text(pieces, ref)
+        if body:
+            out.append({'ref': ref, 'label': CVS.ref_label(bk['title'] if en else bk['name'], ref, en), 'text': body})
+    return out
+
+
+def cover_args(env, s, tr, bk, pieces):
+    """표지에 넣을 것 — (타이틀, 장 목록, 단위, 번역본 이름, (말씀, 위치) 또는 None, 범위를 보일지). 타이틀을 직접 적으면 범위 · 진도 표는 뺀다(여러 책)."""
+    unit = R.chapter_unit(bk['name'])
+    chs = [p['chapter'] for p in pieces]
+    title = s['cover_title'].strip() or bk['name']
+    verse = None
+    if s['cover_verse'] == 'custom':
+        if s['cover_verse_text']:
+            verse = (s['cover_verse_text'], s['cover_verse_ref'].strip())
+    else:
+        try:
+            opts = cover_verse_options(env, s['translation'], s['book'])
+        except UserError:
+            opts = []
+        pick = next((o for o in opts if o['ref'] == s['cover_verse']), None) or (opts[0] if opts else None)
+        if pick:
+            verse = (pick['text'], pick['label'])
+    return title, chs, unit, tr['name'], verse, not s['cover_title'].strip()
+
+
 def build_covers(raw):
     """「표지 · 뒷장만 만들기」 — 본문 쪽을 나누지 않고(크롬 줄 재기 없음) 표지 · 뒷장 PDF 와 둘을 담은 HTML 만 만든다(cover.py).
     책 이름 · 범위 · 번역본만 필요해 글을 읽기만 한다. 파일: <인쇄본 이름>_표지.html · _표지.pdf · _뒷장.pdf (인쇄본과 같은 저장 폴더)."""
@@ -1185,9 +1231,8 @@ def build_covers(raw):
     os.chdir(HERE)
     G.ensure_fonts()
     chrome = find_chrome(env)
-    unit = R.chapter_unit(bk['name'])
-    chs = [p['chapter'] for p in pieces]
-    front = CV.front_cover(bk['name'], chs, unit, tr['name'])
+    ctitle, chs, unit, ctrans, cverse, cshow = cover_args(env, s, tr, bk, pieces)
+    front = CV.front_cover(ctitle, chs, unit, ctrans, cverse, cshow)
     back = CV.back_cover(s['back_style'], s['back_verse'])
     say('%s · %s 표지 · 뒷장' % (tr['name'], bk['name']))
     page_css = '@page{size:A4 portrait;margin:0} html,body{margin:0;background:#fff} .page{page-break-after:always}'

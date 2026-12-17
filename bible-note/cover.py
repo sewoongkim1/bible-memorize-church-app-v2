@@ -141,9 +141,10 @@ def _abs(x, y, w=None, style=''):
     return 'position:absolute; left:%smm; top:%smm;%s %s' % (x, y, ' width:%smm;' % w if w is not None else '', style)
 
 
-def front_cover(title, chapters, unit, trans=''):
-    """표지 — 맨 위 작은 글씨 · 큰 책 이름과 범위 · 말씀(이름 자리는 큰 동그라미 셋) · 가로 로고."""
-    rng = range_label(chapters, unit)
+def front_cover(title, chapters, unit, trans='', verse=None, show_range=True):
+    """표지 — 맨 위 작은 글씨 · 큰 책 이름과 범위 · 말씀 · 가로 로고. 이름 자리는 큰 동그라미 셋.
+    verse = (말씀, 위치) — 없으면 다니엘 12:3 의 「지혜 있는 ◯◯◯(은)는」 꼴. show_range=False 면(타이틀을 직접 적음) 범위를 뺀다."""
+    rng = range_label(chapters, unit) if show_range else ''
     circles = ''.join('<span style="display:inline-block; width:19mm; height:19mm; border:0.7mm solid %s; border-radius:50%%;'
                       ' margin-right:3.2mm; vertical-align:middle;"></span>' % INK for _ in range(3))
     head, lines, ref = COVER_VERSE
@@ -154,21 +155,31 @@ def front_cover(title, chapters, unit, trans=''):
         % (_abs(24, 58, 162), SANS, _title_pt(title), esc(title)),
         '<div style="%s width:26mm; height:1.1mm; background:%s;"></div>' % (_abs(24, 100), INK),
         '<div style="%s %s font-size:17pt; color:#333;">%s%s</div>'
-        % (_abs(24, 108), SANS, esc(rng), ' · %s' % esc(trans) if trans else ''),
-        '<div style="%s %s font-size:20pt; line-height:1;">%s<span style="margin:0 4mm 0 5mm;">%s</span>(은)는</div>'
-        % (_abs(24, 160), SERIF, esc(head), circles),
-        '<div style="%s %s font-size:15pt; line-height:2.15; color:#222;">%s</div>'
-        % (_abs(24, 186, 162), SERIF, '<br>'.join(esc(x) for x in lines)),
-        '<div style="%s %s font-size:11.5pt; text-align:right; color:%s;">%s</div>' % (_abs(24, 231, 162), SANS, SOFT, esc(ref)),
+        % (_abs(24, 108), SANS, esc(' · '.join(x for x in (rng, trans) if x)), ''),
+        '@@VERSE@@',
         '<div style="%s width:162mm; height:0.3mm; background:#bbb;"></div>' % _abs(24, 252),
         _logo(15, _abs(24, 262)),
     ]
-    return _page(''.join(p))
+    if verse:
+        text, vref = verse
+        pt = 16 if len(text) <= 110 else 14 if len(text) <= 200 else 12
+        who = ('<div style="%s %s font-size:17pt; line-height:1;">%s<span style="margin-left:2mm; vertical-align:middle;">성도님</span></div>'
+               % (_abs(24, 150), SANS, circles.replace('margin-right:3.2mm', 'margin-right:2.4mm')))
+        body = ('<div style="%s %s font-size:%dpt; line-height:1.95; color:#222;">%s'
+                '<div style="%s font-size:11.5pt; text-align:right; color:%s; margin-top:4mm;">%s</div></div>'
+                % (_abs(24, 182, 162), SERIF, pt, esc(text), SANS, SOFT, esc(vref)))
+    else:
+        who = ('<div style="%s %s font-size:20pt; line-height:1;">%s<span style="margin:0 4mm 0 5mm;">%s</span>(은)는</div>'
+               % (_abs(24, 160), SERIF, esc(head), circles))
+        body = ('<div style="%s %s font-size:15pt; line-height:2.15; color:#222;">%s</div>'
+                '<div style="%s %s font-size:11.5pt; text-align:right; color:%s;">%s</div>'
+                % (_abs(24, 186, 162), SERIF, '<br>'.join(esc(x) for x in lines), _abs(24, 231, 162), SANS, SOFT, esc(ref)))
+    return _page(''.join(p).replace('@@VERSE@@', who + body))
 
 
-def title_page(title, chapters, unit):
+def title_page(title, chapters, unit, show_range=True):
     """속표지 — 필사노트 이름 · 주인 · 필사 기간 · 쓰는 법 · 진도 표(장마다 칸 하나). 이름은 빈 줄."""
-    cs = sorted(set(int(c) for c in chapters))
+    cs = sorted(set(int(c) for c in chapters)) if show_range else []      # 여러 책을 한 권으로 적었으면 진도 표는 뺀다
     line = 'display:inline-block; border-bottom:0.35mm solid %s;' % INK
     rows = [
         '<div style="%s %s font-weight:700; font-size:24pt;">%s 필사노트</div>' % (_abs(24, 28), SANS, esc(title)),
@@ -193,9 +204,9 @@ def title_page(title, chapters, unit):
     return _page(''.join(rows), 'titlepage')
 
 
-def finish_page(title, chapters, unit):
+def finish_page(title, chapters, unit, show_range=True):
     """완주 · 묵상 쪽 — 마쳤다는 글 · 날짜 · 서명 · 은혜를 적는 줄 노트."""
-    rng = range_label(chapters, unit)
+    rng = range_label(chapters, unit) if show_range else ''
     line = 'display:inline-block; border-bottom:0.35mm solid %s;' % INK
     lines = ''.join('<div style="height:10mm; border-bottom:0.3mm solid #aaa;"></div>' for _ in range(17))
     rows = [
@@ -250,10 +261,10 @@ def back_cover(style='church', verse='105'):
     return _back_app() if style == 'app' else _back_church(verse)
 
 
-def front_pages(title, chapters, unit, trans=''):
-    return [front_cover(title, chapters, unit, trans), title_page(title, chapters, unit)]
+def front_pages(title, chapters, unit, trans='', verse=None, show_range=True):
+    return [front_cover(title, chapters, unit, trans, verse, show_range), title_page(title, chapters, unit, show_range)]
 
 
-def back_pages(title, chapters, unit, style='church', verse='105'):
+def back_pages(title, chapters, unit, style='church', verse='105', show_range=True):
     """(본문 뒤에 붙일 쪽들, 맨 끝 뒷장) — 빈 쪽은 둘 사이에 booklet 이 채운다(뒷장이 늘 마지막 쪽)."""
-    return [finish_page(title, chapters, unit)], back_cover(style, verse)
+    return [finish_page(title, chapters, unit, show_range)], back_cover(style, verse)
