@@ -737,27 +737,26 @@ def test_resolve_inside_and_job_url(tmp_path):
 
 
 def test_booklet_cover_pages():
-    """표지 · 끝장 — 뒷표지가 늘 마지막 쪽 · 빈 쪽은 그 앞 · 총 쪽은 4의 배수(중철) · 이름 없으면 ○○○ 칸."""
+    """표지 · 끝장 — 뒷장이 늘 마지막 쪽 · 빈 쪽은 그 앞 · 총 쪽은 4의 배수(중철) · 이름 자리는 큰 동그라미 셋."""
     import booklet as BK
     import cover as CV
     chs = list(range(1, 32))
-    back, last = CV.back_pages('잠언', chs, '장', '김세웅')
-    extra = {'front': CV.front_pages('잠언', chs, '장', '', '개역개정'), 'back': back, 'last': last, 'blank': CV.blank_page()}
-    for n in (1, 4, 5, 9):
-        out, total, sides = BK.booklet_html(_fake_print(n), 'A4', 0, extra)
-        assert total % 4 == 0 and total == n + 3 + (-(n + 3 + 1)) % 4 + 1, (n, total)
-        seq = BK.wrap_pages(['B%d' % i for i in range(1, n + 1)], 'A4', extra)
-        assert seq[0] == extra['front'][0] and seq[-1] == last and seq[2:2 + n] == ['B%d' % i for i in range(1, n + 1)]
-        assert seq[2 + n] == back[0] and all(x == extra['blank'] for x in seq[3 + n:-1])
-        assert 'backcover' in out and 'finishpage' in out and 'titlepage' in out
-    single, _t, _s = BK.booklet_html(_fake_print(3), 'wire-A4', 0, extra)
-    assert _t % 2 == 0
+    for style in CV.BACK_STYLES:
+        back, last = CV.back_pages('잠언', chs, '장', style, '105')
+        extra = {'front': CV.front_pages('잠언', chs, '장', '개역개정'), 'back': back, 'last': last, 'blank': CV.blank_page()}
+        for n in (1, 4, 5, 9):
+            out, total, _sides = BK.booklet_html(_fake_print(n), 'A4', 0, extra)
+            assert total % 4 == 0 and total == n + 3 + (-(n + 3 + 1)) % 4 + 1, (n, total)
+            seq = BK.wrap_pages(['B%d' % i for i in range(1, n + 1)], 'A4', extra)
+            assert seq[0] == extra['front'][0] and seq[-1] == last and seq[2:2 + n] == ['B%d' % i for i in range(1, n + 1)]
+            assert seq[2 + n] == back[0] and all(x == extra['blank'] for x in seq[3 + n:-1])
+            assert 'backcover' in out and 'finishpage' in out and 'titlepage' in out
+        assert BK.booklet_html(_fake_print(3), 'wire-A4', 0, extra)[1] % 2 == 0
     assert BK.booklet_html(_fake_print(5), 'A4', 0)[1] == 5          # extra 없으면 본문만
-    assert '지혜 있는' in extra['front'][0] and 'border-radius:50%' in extra['front'][0]     # 이름 없음 — 빈 동그라미
-    named = CV.front_pages('잠언', chs, '장', '김세웅', '개역개정')[0]
-    assert "김세웅</span>은" in named and 'border-radius:50%' not in named   # 받침 있음 → 은
-    assert "</span>는" in CV.front_cover('잠언', chs, '장', '김세아')
+    front = CV.front_cover('잠언', chs, '장', '개정개역4')
+    assert front.count('border-radius:50%') == 3 and '(은)는' in front and '1~31장' in front and '210mm' in front
+    assert 'QR' in CV.back_cover('app') or CV.qr_src() == ''
+    assert '시편 119편 11절' in CV.back_cover('church', '11') and '시편 119편 105절' in CV.back_cover('church', 'x')
     assert CV.range_label([3], '장') == '3장' and CV.range_label(chs, '편') == '1~31편'
-    s = NB.normalize({'booklet_cover': True, 'cover_name': ' 김세웅 '})
-    assert s['booklet_cover'] is True and s['cover_name'] == ' 김세웅 '
-    assert 'cover_name' in NB.LOOK_KEYS_EXCLUDED
+    s = NB.normalize({'booklet_cover': True, 'cover_pdf': True, 'back_style': 'zzz', 'back_verse': '1'})
+    assert s['cover_pdf'] is True and s['back_style'] == 'church' and s['back_verse'] == '105'

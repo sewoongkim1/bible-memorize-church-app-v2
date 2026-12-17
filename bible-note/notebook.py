@@ -493,7 +493,7 @@ def defaults():
         # 제본 — 중철(saddle · 위 종이) · 와이어(wire · 가운데를 잘라 겹치는 A5 책이나 한 쪽씩 A4 책 — 2026-11-16 친구)
         'booklet_bind': 'saddle', 'wire_size': 'A5',
         # 소책자 앞뒤 쪽(표지 · 속표지 · 완주 쪽 · 뒷표지 — cover.py · 2026-12-17 친구) · 주인 이름(비우면 ○○○ 와 빈 줄)
-        'booklet_cover': False, 'cover_name': '',
+        'booklet_cover': False, 'cover_pdf': False, 'back_style': 'church', 'back_verse': '105',
     }
     return d
 
@@ -508,10 +508,10 @@ NUM_RULES = {
     'ch_from': (1, 200, '시작 장'), 'ch_to': (1, 200, '끝 장'),
 }
 BOOL_KEYS = ('justify', 'keep_words', 'para_mark', 'chap_sub_inline', 'verse_break', 'show_date', 'make_pdf',
-             'footer_like_sub', 'chap_new_page_right', 'chap_new_page_below', 'make_booklet', 'booklet_cover')
-TEXT_KEYS = ('footer_left', 'footer_center_odd', 'footer_center_even', 'footer_right', 'date_prefix', 'out_name', 'cover_name')
+             'footer_like_sub', 'chap_new_page_right', 'chap_new_page_below', 'make_booklet', 'booklet_cover', 'cover_pdf')
+TEXT_KEYS = ('footer_left', 'footer_center_odd', 'footer_center_even', 'footer_right', 'date_prefix', 'out_name')
 FONT_KEYS = ('body_font', 'bold_font', 'header_font', 'footer_font')
-LOOK_KEYS_EXCLUDED = ('translation', 'book', 'range_mode', 'ch_from', 'ch_to', 'out_name', 'cover_name',
+LOOK_KEYS_EXCLUDED = ('translation', 'book', 'range_mode', 'ch_from', 'ch_to', 'out_name',
                       'pair', 'pair_translation')   # 설정 묶음에 안 넣는 것(무엇을 찍을지 — 모양이 아니다)
 
 
@@ -558,6 +558,10 @@ def normalize(raw):
     if s['orient'] != 'portrait':
         s['make_booklet'] = False          # 소책자는 A4 세로만 — 가로 쪽 둘을 겹치면 위로 넘기는 책이 된다(화면도 칸을 숨긴다)
     # 안 쓰는 칸의 틀린 값은 막지 않고 기본값으로(검토 js-4 와 같은 규칙) — 튜플과 견준다(dict 에 목록 값이면 해시 오류로 죽는다)
+    if s['back_style'] not in CV.BACK_STYLES:
+        s['back_style'] = base['back_style']
+    if s['back_verse'] not in CV.BACK_VERSES:
+        s['back_verse'] = base['back_verse']
     if s['booklet_bind'] not in ('saddle', 'wire'):
         if s['make_booklet']:
             raise UserError('소책자 제본(중철 · 와이어)을 골라 주세요')
@@ -652,7 +656,7 @@ def out_file_name(s, tr, bk, en_tr=None):
 
 # 소책자 PDF 이름 꼬리 — 꼴(booklet.KINDS)마다 달라 서로 덮지 않는다. out_file_name 이 직접 적은 이름에서 막는다.
 BOOKLET_SUFFIX = {'A4': '_소책자', 'A3': '_소책자_A3', 'wire-A5': '_소책자_와이어', 'wire-A4': '_소책자_와이어_A4'}
-BOOKLET_SUFFIXES = tuple(BOOKLET_SUFFIX.values())
+BOOKLET_SUFFIXES = tuple(BOOKLET_SUFFIX.values()) + ('_표지', '_뒷장')   # 표지 · 뒷장 따로 PDF 의 꼬리도 같은 까닭으로 막는다
 
 
 def booklet_kind(s):
@@ -1062,17 +1066,19 @@ def build(raw, preview=False):
     pdf_path = os.path.splitext(out_path)[0] + '.pdf' if (s['make_pdf'] and not preview) else None
     bk_kind = booklet_kind(s)
     bk_path = booklet_path(out_path, bk_kind) if (s['make_booklet'] and not preview) else None
+    cv_paths = [os.path.splitext(out_path)[0] + x + '.pdf' for x in ('_표지', '_뒷장')] if (s['cover_pdf'] and not preview) else []
     # ⚠️ 확인을 통과하기 전에는 진짜 이름에 쓰지 않는다 — 걸리거나 멈추면 틀어진 HTML 이 전에 잘 만든 같은 이름 파일을
     #    덮고 옛 PDF 는 그 옆에 남았다(검토 nb-2 · dc-4). 임시 이름에 HTML(· PDF · 소책자)을 다 만든 뒤 PDF 들 → HTML 차례로 바꾼다.
     work_html = _work_path(out_path, '.html')
     work_pdf = _work_path(out_path, '.pdf') if pdf_path else None
     work_bk = _work_path(out_path, '.소책자.pdf') if bk_path else None
+    work_cv = [_work_path(out_path, '.표지.pdf'), _work_path(out_path, '.뒷장.pdf')] if cv_paths else []
 
     _apply_common(s)
-    for p in (out_path, work_html, pdf_path, work_pdf, bk_path, work_bk):
+    for p in (out_path, work_html, pdf_path, work_pdf, bk_path, work_bk) + tuple(cv_paths) + tuple(work_cv):
         if p:
             G.ensure_out_path_safe(p)          # 저장소 안이면 커밋에서 빠지는 자리만
-    for p in (pdf_path, bk_path):
+    for p in (pdf_path, bk_path) + tuple(cv_paths):
         if p:
             _check_writable(p)
     _check_writable(out_path)
@@ -1114,21 +1120,27 @@ def build(raw, preview=False):
             say('PDF 를 만드는 중…')
             _retry(lambda: _make_pdf(work_html, work_pdf, chrome), 'PDF')
         bk_info = None
+        chs = [p['chapter'] for p in pieces]
+        if cv_paths:      # 표지 · 뒷장 따로(A4 한 쪽씩) — 소책자와 상관없이
+            _check_cancel()
+            say('표지 · 뒷장 PDF 를 만드는 중…')
+            for work, page in zip(work_cv, (CV.front_cover(bk['name'], chs, unit, tr['name']),
+                                          CV.back_cover(s['back_style'], s['back_verse']))):
+                _retry(lambda: BK.make_page_pdf(work_html, work, chrome, page), '표지')
         if bk_path:      # 자체 확인을 통과한 인쇄본(work_html)의 쪽을 그대로 옮겨 놓는다 — 옆의 fonts/ 를 같이 쓴다
             _check_cancel()
             say('소책자 PDF 를 만드는 중…')
             extra = None
-            if s['booklet_cover']:      # 표지 · 속표지 · 완주 쪽 · 뒷표지 — 본문 쪽은 그대로, 앞뒤에만 붙인다(cover.py)
-                chs = [p['chapter'] for p in pieces]
-                back, last = CV.back_pages(bk['name'], chs, unit, s['cover_name'])
-                extra = {'front': CV.front_pages(bk['name'], chs, unit, s['cover_name'], tr['name']),
+            if s['booklet_cover']:      # 표지 · 속표지 · 완주 쪽 · 뒷장 — 본문 쪽은 그대로, 앞뒤에만 붙인다(cover.py)
+                back, last = CV.back_pages(bk['name'], chs, unit, s['back_style'], s['back_verse'])
+                extra = {'front': CV.front_pages(bk['name'], chs, unit, tr['name']),
                          'back': back, 'last': last, 'blank': CV.blank_page()}
             bk_info = _retry(lambda: BK.make(work_html, work_bk, chrome, bk_kind, s['bind_left_mm'], extra), '소책자')
         _check_cancel()
         # 모두 바뀌거나 모두 옛것 그대로
-        _swap_files(work_html, out_path, [(w, f) for w, f in ((work_pdf, pdf_path), (work_bk, bk_path)) if w])
+        _swap_files(work_html, out_path, [(w, f) for w, f in ((work_pdf, pdf_path), (work_bk, bk_path)) + tuple(zip(work_cv, cv_paths)) if w])
     finally:
-        for p in (work_html, work_pdf, work_bk):
+        for p in (work_html, work_pdf, work_bk) + tuple(work_cv):
             if p and os.path.exists(p):
                 try:
                     os.remove(p)
@@ -1150,7 +1162,7 @@ def build(raw, preview=False):
             say('⚠ 와이어는 구멍 자리가 있어 「제본 여백 — 왼쪽에 더」를 %d~10mm 주는 것을 권합니다(지금 %smm) — 바꾸면 다시 만들어 주세요'
                 % (WIRE_MIN_BIND_MM, R._mm(s['bind_left_mm'])))
     return {'html': out_path, 'pdf': pdf_path, 'booklet': bk_path, 'booklet_sheets': sheets,
-            'booklet_kind': bk_kind if bk_path else None, 'pages': n_pages,
+            'booklet_kind': bk_kind if bk_path else None, 'cover_pdfs': cv_paths, 'pages': n_pages,
             'verses': G.verse_count(pieces), 'preview': preview, 'out_dir': env['out_dir']}
 
 
