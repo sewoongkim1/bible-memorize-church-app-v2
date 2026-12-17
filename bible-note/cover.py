@@ -224,7 +224,7 @@ def front_cover(title, chapters, unit, trans='', verse=None, show_range=True, le
     text, vref = verse if verse else (COVER_VERSE[0] + ' 자는 ' + ' '.join(COVER_VERSE[1]), COVER_VERSE[2])
     pre, post, rest = verse_form(text, lead)
     sub = trans_label(trans)
-    vlines = break_lines(rest)
+    vlines = break_lines(rest, hi=8, per=17 if land else 20)
     nl = len(vlines)
     band = '<div style="%s width:12mm; height:%smm; background:%s;"></div>' % (_abs(0, 0), 210 if land else 297, NAVY)
     mark = ('<div style="%s width:0.9mm; height:%smm; background:%s;"></div><div style="%s width:%smm; height:0.9mm; background:%s;"></div>'
@@ -243,11 +243,11 @@ def front_cover(title, chapters, unit, trans='', verse=None, show_range=True, le
               % (_abs(150, 36, 127), SERIF, pre_html, circ, esc(post))) if head else '',
              '<div style="%s %s font-size:%dpt; line-height:2.05; color:#222;">%s'
              '<div style="%s font-size:11pt; text-align:right; color:%s; margin-top:3mm;">%s</div></div>'
-             % (_abs(150, 66 if head else 46, 127), SERIF, 14 if nl <= 4 else 12, '<br>'.join(_slot_html(x) for x in vlines), SANS, SOFT, esc(vref)),
+             % (_abs(150, 66 if head else 46, 127), SERIF, 17 if nl <= 5 else 15, '<br>'.join(_slot_html(x) for x in vlines), SANS, SOFT, esc(vref)),
              '<div style="%s width:247mm; height:0.3mm; background:#bbb;"></div>' % _abs(30, 168),
              _logo_center(14, 297, 178)]
         return _page(''.join(p), land=True)
-    pt = 15 if nl <= 3 else 13.5 if nl <= 5 else 12
+    pt = 18 if nl <= 4 else 16.5 if nl <= 6 else 15
     p = [band, mark, lab % (_abs(28, 26), SANS, NAVY, esc(top_label(kind))),
          '<div style="%s %s font-weight:700; font-size:%dpt; line-height:1.1; letter-spacing:-0.01em; color:%s;">%s</div>'
          % (_abs(28, 58, 150), SANS, _title_pt(title), NAVY, esc(title)),
@@ -255,7 +255,7 @@ def front_cover(title, chapters, unit, trans='', verse=None, show_range=True, le
          '<div style="%s %s font-size:15pt; color:#444;">%s</div>' % (_abs(28, 110), SANS, esc(sub)),
          '<div style="%s %s">'
          '%s'
-         '<div style="font-size:%spt; line-height:2.05; color:#222; margin-top:%smm;">%s</div>'
+         '<div style="font-size:%spt; line-height:1.95; color:#222; margin-top:%smm;">%s</div>'
          '<div style="%s font-size:11.5pt; text-align:right; color:%s; margin-top:3mm;">%s</div></div>'
          % (_abs(28, 142, 162), SERIF,
             ('<div style="font-size:19pt; line-height:1.55;">%s%s<span style="margin-left:2mm;">%s</span></div>'
