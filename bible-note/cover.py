@@ -313,21 +313,16 @@ def finish_page(title, chapters, unit, show_range=True):
 
 def _back_church(verse, land=False):
     v, ref = BACK_VERSES.get(verse) or BACK_VERSES['105']
+    # 말씀 · 짧은 줄 · 위치를 한 덩이로 흘려 보낸다 — 말씀 길이가 달라도 사이가 일정하다
+    def block(x, y, w, pt, per):
+        v2 = '<br>'.join(esc(x_) for x_ in break_lines(v, lo=1, hi=5, per=per))
+        return ('<div style="%s text-align:center;"><div style="%s font-size:%spt; line-height:1.8;">%s</div>'
+                '<div style="width:18mm; height:0.8mm; background:%s; margin:11mm auto 6mm;"></div>'
+                '<div style="%s font-size:13.5pt; color:%s;">%s</div></div>'
+                % (_abs(x, y, w), SERIF, pt, v2, INK, SANS, SOFT, esc(ref)))
     if land:
-        inner = [
-            '<div style="%s %s font-size:20pt; line-height:1.85; text-align:center;">%s</div>' % (_abs(48, 62, 201), SERIF, esc(v)),
-            '<div style="%s width:18mm; height:0.8mm; background:%s;"></div>' % (_abs(139.5, 112), INK),
-            '<div style="%s %s font-size:11.5pt; text-align:center; color:%s;">%s</div>' % (_abs(0, 120, 297), SANS, SOFT, esc(ref)),
-            _logo_center(16, 297, 168),
-        ]
-        return _page(''.join(inner), 'backcover', True)
-    inner = [
-        '<div style="%s %s font-size:19pt; line-height:1.85; text-align:center;">%s</div>' % (_abs(35, 98, 140), SERIF, esc(v)),
-        '<div style="%s width:18mm; height:0.8mm; background:%s;"></div>' % (_abs(96, 151), INK),
-        '<div style="%s %s font-size:11.5pt; text-align:center; color:%s;">%s</div>' % (_abs(0, 160, 210), SANS, SOFT, esc(ref)),
-        _logo_center(17, 210, 252),
-    ]
-    return _page(''.join(inner), 'backcover')
+        return _page(block(36, 52, 225, 25, 24) + _logo_center(16, 297, 168), 'backcover', True)
+    return _page(block(25, 96, 160, 24, 14) + _logo_center(17, 210, 252), 'backcover')
 
 
 def _back_app(land=False):
@@ -338,13 +333,13 @@ def _back_app(land=False):
             '<div style="%s %s font-size:10pt; letter-spacing:0.18em; color:%s;">%s</div>' % (_abs(20, 20), SANS, SOFT, esc(CHURCH)),
             '<div style="%s %s font-weight:700; font-size:30pt; line-height:1.25;">성경말씀<br>암송 앱</div>' % (_abs(20, 36, 140), SANS),
             '<div style="%s width:24mm; height:1.1mm; background:%s;"></div>' % (_abs(20, 82), INK),
-            '<div style="%s %s font-size:14pt; line-height:1.7;">하루 한 구절,<br>말씀을 마음에 새깁니다.</div>' % (_abs(20, 90, 140), SERIF),
-            '<div style="%s %s font-size:11.5pt; line-height:2.2; color:#333;">%s</div>'
-            % (_abs(20, 118, 160), SANS, '<br>'.join('· %s' % esc(x) for x in feats)),
+            '<div style="%s %s font-size:17pt; line-height:1.7;">하루 한 구절,<br>말씀을 마음에 새깁니다.</div>' % (_abs(20, 90, 150), SERIF),
+            '<div style="%s %s font-size:14pt; line-height:2.1; color:#333;">%s</div>'
+            % (_abs(20, 122, 165), SANS, '<br>'.join('· %s' % esc(x) for x in feats)),
         ]
         if qr:
             rows.append('<img src="%s" alt="QR" style="%s width:46mm; height:46mm; display:block;">' % (qr, _abs(205, 30)))
-            rows.append('<div style="%s %s font-size:10.5pt; line-height:1.8; color:#333; text-align:center;">카메라로 QR 을 비추면 열립니다.<br>'
+            rows.append('<div style="%s %s font-size:12pt; line-height:1.8; color:#333; text-align:center;">카메라로 QR 을 비추면 열립니다.<br>'
                         '<span style="font-weight:700;">%s</span></div>' % (_abs(185, 80, 86), SANS, esc(APP_SHOW)))
         else:
             rows.append('<div style="%s %s font-size:13pt; font-weight:700;">%s</div>' % (_abs(185, 60, 90), SANS, esc(APP_SHOW)))
@@ -355,13 +350,13 @@ def _back_app(land=False):
         '<div style="%s %s font-size:10pt; letter-spacing:0.18em; color:%s;">%s</div>' % (_abs(24, 28), SANS, SOFT, esc(CHURCH)),
         '<div style="%s %s font-weight:700; font-size:34pt; line-height:1.25;">성경말씀<br>암송 앱</div>' % (_abs(24, 56, 162), SANS),
         '<div style="%s width:26mm; height:1.1mm; background:%s;"></div>' % (_abs(24, 106), INK),
-        '<div style="%s %s font-size:15pt; line-height:1.7;">하루 한 구절,<br>말씀을 마음에 새깁니다.</div>' % (_abs(24, 116, 162), SERIF),
-        '<div style="%s %s font-size:12pt; line-height:2.3; color:#333;">%s</div>'
+        '<div style="%s %s font-size:18pt; line-height:1.7;">하루 한 구절,<br>말씀을 마음에 새깁니다.</div>' % (_abs(24, 114, 162), SERIF),
+        '<div style="%s %s font-size:14.5pt; line-height:2.1; color:#333;">%s</div>'
         % (_abs(24, 150, 162), SANS, '<br>'.join('· %s' % esc(x) for x in feats)),
     ]
     if qr:
         rows.append('<img src="%s" alt="QR" style="%s width:38mm; height:38mm; display:block;">' % (qr, _abs(24, 205)))
-        rows.append('<div style="%s %s font-size:11pt; line-height:1.8; color:#333;">카메라로 QR 을 비추면 열립니다.<br>'
+        rows.append('<div style="%s %s font-size:13pt; line-height:1.8; color:#333;">카메라로 QR 을 비추면 열립니다.<br>'
                     '<span style="font-weight:700;">%s</span></div>' % (_abs(70, 218, 120), SANS, esc(APP_SHOW)))
     else:
         rows.append('<div style="%s %s font-size:13pt; font-weight:700;">%s</div>' % (_abs(24, 215, 162), SANS, esc(APP_SHOW)))
