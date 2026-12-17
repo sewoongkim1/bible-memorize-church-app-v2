@@ -296,6 +296,7 @@ input[type=color] { width:38px; height:30px; padding:0 2px; border:1px solid var
     <div class="field"><label>파일 이름</label><input type="text" data-k="out_name" id="outName"></div>
     <label class="tog"><input type="checkbox" data-k="make_pdf"><div><span>PDF 로도 저장</span><small>인쇄소 · 담당자에게 보낼 때 — 서체 폴더 없이 파일 하나로 갑니다</small></div></label>
     <label class="tog"><input type="checkbox" data-k="cover_pdf"><div><span>표지 · 뒷장 따로 PDF 로도 만들기</span><small>A4 한 쪽씩 — 두꺼운 종이에 따로 찍을 때(「…_표지.pdf」 · 「…_뒷장.pdf」). 이름 자리는 큰 동그라미 셋 · 손으로 씁니다</small></div></label>
+    <div class="field"><button class="mini" type="button" id="btnCovers">표지 · 뒷장만 만들기</button><p class="hint">본문은 만들지 않고 표지와 뒷장 PDF 만 바로 만듭니다(고른 책 · 범위 · 뒷장 그대로).</p></div>
     <div id="coverOpts">
       <div class="field"><span class="lbl">뒷장</span>
         <div class="seg" id="backStyleSeg">
@@ -378,6 +379,8 @@ input[type=color] { width:38px; height:30px; padding:0 2px; border:1px solid var
     <button class="mini" type="button" id="resPrint">인쇄하기</button>
     <a class="mini" id="resPdf" target="_blank" rel="noopener" hidden>PDF 열기</a>
     <a class="mini" id="resBooklet" target="_blank" rel="noopener" hidden>소책자 PDF 열기</a>
+    <a class="mini" id="resCover" target="_blank" rel="noopener" hidden>표지 PDF 열기</a>
+    <a class="mini" id="resBack" target="_blank" rel="noopener" hidden>뒷장 PDF 열기</a>
     <button class="mini" type="button" data-open="out_dir">폴더 열기</button>
   </div>
   <div class="viewer">
@@ -1004,7 +1007,7 @@ function showWarnings(list) {
 }
 function busy(on) {
   // 만드는 중에는 환경도 못 바꾼다 — 바꾸면 결과 주소 · 저장 자리가 갈렸다(검토 sv-7)
-  $('#btnPreview').disabled = on; $('#btnBuild').disabled = on; $('#envSave').disabled = on; $('#btnCancel').hidden = !on;
+  $('#btnPreview').disabled = on; $('#btnBuild').disabled = on; $('#btnCovers').disabled = on; $('#envSave').disabled = on; $('#btnCancel').hidden = !on;
 }
 function showLog(lines) {
   const pre = $('#log'); pre.textContent = '';
@@ -1023,12 +1026,12 @@ function resume(run, why) {
   poll();
 }
 
-async function start(preview) {
+async function start(preview, covers) {
   showErr('');
   if (!ST) { showErr('화면을 아직 읽지 못했습니다 — 새로 고쳐 주세요(F5)'); return; }
   if (!curBook()) { showErr('책을 골라 주세요'); return; }
   const snap = snapOf();
-  const r = await api('/api/build', { settings: S, preview });
+  const r = await api('/api/build', { settings: S, preview, covers: !!covers });
   if (r.error) {
     if (r.running && !job) {
       // 다른 탭이 시작한 만들기가 돌고 있다 — 누른 것은 만들지 않았다고 분명히 알리고 그 작업을 보여 준다
@@ -1038,10 +1041,10 @@ async function start(preview) {
     }
     showErr(r.error); return;
   }
-  job = { id: r.id, preview, snap };
+  job = { id: r.id, preview, snap, covers: !!covers };
   busy(true);
   if (!preview) $('#result').hidden = true;
-  setStatus(preview ? '미리보기를 만드는 중…' : '만드는 중… 한 권은 1분쯤 걸립니다', true);
+  setStatus(covers ? '표지 · 뒷장을 만드는 중…' : preview ? '미리보기를 만드는 중…' : '만드는 중… 한 권은 1분쯤 걸립니다', true);
   poll();
 }
 
@@ -1079,6 +1082,18 @@ function done(res, mine, secs) {
   // 만드는 동안 왼쪽 칸을 바꿨으면(또는 남의 설정으로 만든 결과면) 「설정이 바뀌었습니다」를 남긴다(검토 js-6 · js-n2)
   $('#staleBadge').hidden = mine.snap === snapOf();
   if (res.url) showFrame(res.url);
+  for (const id of ['#resCover', '#resBack']) { $(id).hidden = true; }
+  if (res.covers) {      // 표지 · 뒷장만 — 틀에는 두 쪽이 나란히 · 두 PDF 를 바로 연다
+    setStatus(`표지 · 뒷장을 만들었습니다 (${secs}초).`);
+    $('#result').hidden = false;
+    $('#resName').textContent = res.html.split(/[\\/]/).pop();
+    $('#resMeta').textContent = '표지 · 뒷장 A4 한 쪽씩';
+    for (const id of ['#resPdf', '#resBooklet', '#resPrint']) $(id).hidden = true;
+    const hs = [['#resCover', 0], ['#resBack', 1]];
+    for (const [id, i] of hs) { const a = $(id), u = (res.cover_urls || [])[i]; if (u) { a.href = u; a.hidden = false; } }
+    const open = $('#resOpen'); if (res.url) { open.href = res.url; open.hidden = false; }
+    return;
+  }
   if (mine.preview) {
     setStatus(`미리보기 — 앞 ${res.pages}쪽 (${secs}초) · 마음에 들면 「만들기」를 누르세요.`);
     return;
@@ -1127,6 +1142,7 @@ window.addEventListener('resize', fitFrame);
 
 $('#btnPreview').addEventListener('click', () => start(true));
 $('#btnBuild').addEventListener('click', () => start(false));
+$('#btnCovers').addEventListener('click', () => start(false, true));
 $('#btnCancel').addEventListener('click', async () => { if (job) await api('/api/cancel', { id: job.id }); });
 $('#resPrint').addEventListener('click', () => {
   const url = $('#resOpen').getAttribute('href'); if (!url) return;

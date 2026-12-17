@@ -760,3 +760,13 @@ def test_booklet_cover_pages():
     assert CV.range_label([3], '장') == '3장' and CV.range_label(chs, '편') == '1~31편'
     s = NB.normalize({'booklet_cover': True, 'cover_pdf': True, 'back_style': 'zzz', 'back_verse': '1'})
     assert s['cover_pdf'] is True and s['back_style'] == 'church' and s['back_verse'] == '105'
+
+
+def test_covers_only_entry_points():
+    """「표지 · 뒷장만 만들기」 — notebook.build_covers 와 화면 서버의 covers 표시 · 명령줄 --covers 가 이어져 있나(크롬은 안 부른다)."""
+    import inspect
+    import ui as UI
+    assert callable(NB.build_covers) and '--covers' in inspect.getsource(NB.main)
+    j = UI.Job(False, {}, True)
+    assert j.covers is True and UI.Job(True).covers is False
+    assert "cmd.append('--covers')" in inspect.getsource(UI.run_job)

@@ -197,9 +197,11 @@ def make(html_path, pdf_path, chrome, kind='A4', inner_mm=0, extra=None):
 def make_page_pdf(html_path, pdf_path, chrome, page_html):
     """인쇄본 옆(서체 fonts/ 를 같이 쓴다)에 A4 세로 한 쪽짜리 PDF — 표지 · 뒷장을 따로 찍을 때(cover.py). 쪽 수 · 크기를 확인한다."""
     with io.open(html_path, encoding='utf-8') as f:
-        head, _pages, tail = split_pages(f.read())
-    if '</head>' not in head:
-        raise SystemExit('!! 인쇄본의 머리(head)를 찾지 못해 표지 PDF 를 만들 수 없습니다')
+        doc = f.read()
+    i, j = doc.find('<div class="page'), doc.rfind('</body>')       # 본문 쪽(class="page") 이든 표지 쪽(class="page cover")이든 첫 쪽 앞까지가 머리
+    head, tail = doc[:i], doc[j:]
+    if i < 0 or j < i or '</head>' not in head:
+        raise SystemExit('!! 머리(head)를 찾지 못해 표지 PDF 를 만들 수 없습니다')
     css = '@page { size: A4 portrait; margin: 0; } #font-warn { display:none !important; } .page { margin:0 !important; break-after:auto !important; page-break-after:auto !important; }'
     out = head.replace('</head>', '<style>%s</style></head>' % css, 1) + page_html + tail
     tmp = G._temp_beside(html_path, '_cover_', '.html')

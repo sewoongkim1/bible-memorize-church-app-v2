@@ -86,9 +86,10 @@ def cookie_value(header, name):
 
 
 class Job:
-    def __init__(self, preview, settings=None):
+    def __init__(self, preview, settings=None, covers=False):
         self.id = uuid.uuid4().hex[:12]
         self.preview = preview
+        self.covers = covers          # 표지 · 뒷장만 만들기
         self.settings = settings if isinstance(settings, dict) else {}
         self.log = []
         self.status = 'running'
@@ -157,6 +158,8 @@ def run_job(job, settings):
         cmd = [sys.executable, os.path.join(HERE, 'notebook.py'), 'build', path, '--cancel', job.cancel_path]
         if job.preview:
             cmd.append('--preview')
+        if job.covers:
+            cmd.append('--covers')
         env = dict(os.environ, PYTHONIOENCODING='utf-8', PYTHONUTF8='1')
         # 새 프로세스 그룹 — 콘솔의 Ctrl+C 가 자식에게 바로 가지 않게(자식은 멈춤 표시 파일을 보고 스스로 정리한다 · 검토 sv-8)
         job.proc = subprocess.Popen(cmd, cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
@@ -171,6 +174,7 @@ def run_job(job, settings):
                     res['url'] = job_url(job.id, res['out_dir'], res['html'])
                     res['pdf_url'] = job_url(job.id, res['out_dir'], res['pdf']) if res.get('pdf') else None
                     res['booklet_url'] = job_url(job.id, res['out_dir'], res['booklet']) if res.get('booklet') else None
+                    res['cover_urls'] = [job_url(job.id, res['out_dir'], c) for c in res.get('cover_pdfs') or []]
                     job.result = res
                 except (ValueError, KeyError, TypeError) as e:
                     job.log.append('!! 만든 결과를 읽지 못했습니다 — %s' % e)
@@ -425,7 +429,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         return self._json({'error': '만드는 중인 것이 있습니다 — 끝나거나 멈춘 뒤에 눌러 주세요',
                                            'running': {'id': busy.id, 'preview': busy.preview,
                                                        'settings': busy.settings}}, 409)
-                    job = Job(bool(data.get('preview')), data.get('settings'))
+                    job = Job(bool(data.get('preview')), data.get('settings'), bool(data.get('covers')))
                     JOBS[job.id] = job
                     old = sorted((j for j in JOBS.values() if j.status != 'running'), key=lambda j: j.started)
                     for j in old[:-50]:          # 끝난 작업은 50개까지만 둔다

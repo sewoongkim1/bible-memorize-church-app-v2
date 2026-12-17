@@ -1166,6 +1166,56 @@ def build(raw, preview=False):
             'verses': G.verse_count(pieces), 'preview': preview, 'out_dir': env['out_dir']}
 
 
+def build_covers(raw):
+    """「표지 · 뒷장만 만들기」 — 본문 쪽을 나누지 않고(크롬 줄 재기 없음) 표지 · 뒷장 PDF 와 둘을 담은 HTML 만 만든다(cover.py).
+    책 이름 · 범위 · 번역본만 필요해 글을 읽기만 한다. 파일: <인쇄본 이름>_표지.html · _표지.pdf · _뒷장.pdf (인쇄본과 같은 저장 폴더)."""
+    s = normalize(raw)
+    env = get_env()
+    en_tr = None
+    if s['pair'] != 'none':
+        tr, en_tr, bk, pieces, _missing, _extra = load_pair_pieces(env, s)
+    else:
+        tr, bk, pieces, _title, _lang = load_pieces(env, s)
+    os.makedirs(env['out_dir'], exist_ok=True)
+    base = os.path.splitext(os.path.join(env['out_dir'], out_file_name(s, tr, bk, en_tr)))[0]
+    html_path, pdf_front, pdf_back = base + '_표지.html', base + '_표지.pdf', base + '_뒷장.pdf'
+    for p in (html_path, pdf_front, pdf_back):
+        G.ensure_out_path_safe(p)
+        _check_writable(p)
+    os.chdir(HERE)
+    G.ensure_fonts()
+    chrome = find_chrome(env)
+    unit = R.chapter_unit(bk['name'])
+    chs = [p['chapter'] for p in pieces]
+    front = CV.front_cover(bk['name'], chs, unit, tr['name'])
+    back = CV.back_cover(s['back_style'], s['back_verse'])
+    say('%s · %s 표지 · 뒷장' % (tr['name'], bk['name']))
+    page_css = '@page{size:A4 portrait;margin:0} html,body{margin:0;background:#fff} .page{page-break-after:always}'
+    doc = ('<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>%s 표지</title><style>%s</style></head><body>%s%s</body></html>'
+           % (CV.esc(bk['name']), page_css, front, back))
+    G._chrome = _chrome_runner
+    G.CHROME_TIMEOUT_SEC = 90
+    work_html = _work_path(html_path, '.html')
+    with io.open(work_html, 'w', encoding='utf-8') as f:
+        f.write(doc)
+    try:
+        G._copy_fonts_beside(work_html)
+        for page, out in ((front, pdf_front), (back, pdf_back)):
+            _check_cancel()
+            say('PDF 를 만드는 중… %s' % os.path.basename(out))
+            _retry(lambda: BK.make_page_pdf(work_html, out, chrome, page), '표지')
+        _swap_in(work_html, html_path)
+    finally:
+        if os.path.exists(work_html):
+            try:
+                os.remove(work_html)
+            except OSError:
+                pass
+    say('완료 — %s · %s' % (os.path.basename(pdf_front), os.path.basename(pdf_back)))
+    return {'html': html_path, 'pdf': None, 'booklet': None, 'covers': True, 'cover_pdfs': [pdf_front, pdf_back],
+            'pages': 2, 'verses': 0, 'preview': False, 'out_dir': env['out_dir']}
+
+
 def main():
     if len(sys.argv) >= 2 and sys.argv[1] == 'list':
         env = get_env()
@@ -1182,7 +1232,7 @@ def main():
         raw = load_json(sys.argv[2], None)
         if raw is None:
             raise UserError('설정 파일이 없습니다: %s' % sys.argv[2])
-        result = build(raw, preview='--preview' in rest)
+        result = build_covers(raw) if '--covers' in rest else build(raw, preview='--preview' in rest)
     except Cancelled:
         print('!! 멈췄습니다', flush=True)
         sys.exit(2)
