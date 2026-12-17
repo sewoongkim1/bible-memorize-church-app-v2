@@ -159,10 +159,10 @@ def break_lines(text, lo=2, hi=6, per=26):
     return lines
 
 
-def _slot_html(line, d_mm=4.6):
+def _slot_html(line, d_mm=7.5):
     """줄 안의 ◯◯◯ 자리를 작은 동그라미 셋으로(글줄 높이는 그대로)."""
     c = ''.join('<span style="display:inline-block; width:%smm; height:%smm; border:0.4mm solid %s; border-radius:50%%;'
-                ' margin:0 0.6mm; vertical-align:-0.8mm;"></span>' % (d_mm, d_mm, NAVY) for _ in range(3))
+                ' margin:0 0.8mm; vertical-align:-1.6mm;"></span>' % (d_mm, d_mm, NAVY) for _ in range(3))
     return esc(line).replace(SLOT, c)
 
 
@@ -184,6 +184,7 @@ def trans_label(name):
 # 말씀 첫머리의 「…하는 자는 / …있는 사람은」 · 「너는 / 너희는 / 네가」 가 이름 자리(◯◯◯)로 바뀌는 곳 — 글자는 하나도 바꾸지 않고 그 낱말만 동그라미로 옮긴다
 _SUBJ = re.compile(r'^(\S+(?:\s+\S+){0,3}?)\s+(자는|자들은|사람은|사람들은)\s+(.+)$', re.S)
 SLOT = '◯◯◯'
+_JOSA = {'로': '(이)로', '를': '(을)를', '와': '(과)와'}      # 이름 끝소리에 따라 달라지는 조사는 (은)는 처럼 둘 다 보인다
 _MID = re.compile(r'(?<!\S)(너희|너)(로|를|와|도|에게|의)?(?=\s)')
 _YOU = (('너희는', '(은)는'), ('너는', '(은)는'), ('네가', '(이)가'), ('너희가', '(이)가'))
 
@@ -205,7 +206,7 @@ def verse_form(text, lead=''):
             return '', josa, text[len(you) + 1:]
     m = _MID.search(text)
     if m:                                    # 말씀 가운데의 「너로 · 너를 · 네게」 → 그 자리가 이름 자리 (예: 내가 ◯◯◯로 큰 민족을 이루고)
-        return '', '', text[:m.start(1)] + SLOT + (m.group(2) or '') + text[m.end():]
+        return '', '', text[:m.start(1)] + SLOT + _JOSA.get(m.group(2), m.group(2) or '') + text[m.end():]
     return '', '성도님께 주시는 말씀', text
 
 
@@ -243,7 +244,7 @@ def front_cover(title, chapters, unit, trans='', verse=None, show_range=True, le
               % (_abs(150, 36, 127), SERIF, pre_html, circ, esc(post))) if head else '',
              '<div style="%s %s font-size:%dpt; line-height:2.05; color:#222;">%s'
              '<div style="%s font-size:11pt; text-align:right; color:%s; margin-top:3mm;">%s</div></div>'
-             % (_abs(150, 66 if head else 46, 127), SERIF, 17 if nl <= 5 else 15, '<br>'.join(_slot_html(x) for x in vlines), SANS, SOFT, esc(vref)),
+             % (_abs(150, 66 if head else 46, 127), SERIF, 17 if nl <= 5 else 15, '<br>'.join(_slot_html(x, 6.5) for x in vlines), SANS, SOFT, esc(vref)),
              '<div style="%s width:247mm; height:0.3mm; background:#bbb;"></div>' % _abs(30, 168),
              _logo_center(14, 297, 178)]
         return _page(''.join(p), land=True)
