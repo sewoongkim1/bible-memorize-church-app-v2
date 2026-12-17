@@ -494,7 +494,7 @@ def defaults():
         # 제본 — 중철(saddle · 위 종이) · 와이어(wire · 가운데를 잘라 겹치는 A5 책이나 한 쪽씩 A4 책 — 2026-11-16 친구)
         'booklet_bind': 'saddle', 'wire_size': 'A5',
         # 소책자 앞뒤 쪽(표지 · 속표지 · 완주 쪽 · 뒷표지 — cover.py · 2026-12-17 친구) · 주인 이름(비우면 ○○○ 와 빈 줄)
-        'booklet_cover': False, 'cover_pdf': False, 'back_style': 'church', 'back_verse': '105',
+        'booklet_cover': False, 'cover_pdf': False, 'back_style': 'church', 'back_verse': '103',
         # 표지 — 타이틀(비우면 책 이름 · 「잠언 · 전도서」처럼 여러 책을 적으면 범위·진도 표는 뺀다) · 말씀('' = 그 책 후보의 첫째 · 장:절 · 'custom' = 직접)
         'cover_title': '', 'cover_verse': '', 'cover_verse_text': '', 'cover_verse_ref': '',
         # 표지 · 뒷장 따로 PDF 의 종이 방향(portrait · landscape — 소책자 안 쪽은 늘 세로) · 이름 자리 앞 글(「지혜 있는 ◯◯◯(은)는」의 앞)

@@ -27,7 +27,7 @@ COVER_VERSE = ('지혜 있는', ('궁창의 빛과 같이 빛날 것이요', '�
 BACK_VERSES = {
     '105': ('주의 말씀은 내 발에 등이요 내 길에 빛이니이다', '시편 119편 105절'),
     '11': ('내가 주께 범죄하지 아니하려 하여 주의 말씀을 내 마음에 두었나이다', '시편 119편 11절'),
-    '103': ('주의 말씀의 맛이 내게 어찌 그리 단지요 내 입에 꿀보다 더 다니이다', '시편 119편 103절'),
+    '103': ('{주}의 {말씀}의 {맛}이 내게 어찌 그리 단지요 내 입에 {꿀}보다 더 다니이다', '시편 119편 103절'),
     '130': ('주의 말씀을 열면 빛이 비치어 우둔한 사람들을 깨닫게 하나이다', '시편 119편 130절'),
 }
 BACK_STYLES = ('church', 'app')
@@ -311,11 +311,40 @@ def finish_page(title, chapters, unit, show_range=True):
     return _page(''.join(rows), 'finishpage')
 
 
+def _marked_lines(marked, lines):
+    """{강조} 표시가 든 말씀을 break_lines 가 나눈 줄에 다시 입힌다(글자는 그대로 · 표시만 옮긴다 — 띄어쓰기 아닌 글자 순서로 맞춘다)."""
+    flags, on = [], False
+    for ch in marked:
+        if ch == '{': on = True
+        elif ch == '}': on = False
+        elif ch != ' ': flags.append(on)
+    out, k = [], 0
+    for ln in lines:
+        buf, cur = '', False
+        for ch in ln:
+            if ch == ' ':
+                if cur: buf += '}'; cur = False
+                buf += ch
+                continue
+            f = flags[k] if k < len(flags) else False
+            k += 1
+            if f and not cur: buf += '{'; cur = True
+            if not f and cur: buf += '}'; cur = False
+            buf += ch
+        out.append(buf + ('}' if cur else ''))
+    return out
+
+
+def _em(html):
+    return re.sub(r'\{(.*?)\}', r'<span style="color:%s; font-size:1.3em; font-weight:700;">\1</span>' % NAVY, html)
+
+
 def _back_church(verse, land=False):
     v, ref = BACK_VERSES.get(verse) or BACK_VERSES['105']
     # 말씀 · 짧은 줄 · 위치를 한 덩이로 흘려 보낸다 — 말씀 길이가 달라도 사이가 일정하다
     def block(x, y, w, pt, per):
-        v2 = '<br>'.join(esc(x_) for x_ in break_lines(v, lo=1, hi=5, per=per))
+        pv = v.replace('{', '').replace('}', '')
+        v2 = '<br>'.join(_em(esc(x_)) for x_ in _marked_lines(v, break_lines(pv, lo=1, hi=5, per=per)))
         return ('<div style="%s text-align:center;"><div style="%s font-size:%spt; line-height:1.8;">%s</div>'
                 '<div style="width:18mm; height:0.8mm; background:%s; margin:11mm auto 6mm;"></div>'
                 '<div style="%s font-size:13.5pt; color:%s;">%s</div></div>'

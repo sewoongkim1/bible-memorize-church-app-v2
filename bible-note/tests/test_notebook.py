@@ -759,7 +759,7 @@ def test_booklet_cover_pages():
     assert '시편 119편 11절' in CV.back_cover('church', '11') and '시편 119편 105절' in CV.back_cover('church', 'x')
     assert CV.range_label([3], '장') == '3장' and CV.range_label(chs, '편') == '1~31편'
     s = NB.normalize({'booklet_cover': True, 'cover_pdf': True, 'back_style': 'zzz', 'back_verse': '1'})
-    assert s['cover_pdf'] is True and s['back_style'] == 'church' and s['back_verse'] == '105'
+    assert s['cover_pdf'] is True and s['back_style'] == 'church' and s['back_verse'] == '103'
 
 
 def test_covers_only_entry_points():
