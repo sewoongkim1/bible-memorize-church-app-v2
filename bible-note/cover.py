@@ -168,7 +168,15 @@ def _logo_center(h_mm, page_w, y):
     return _logo(h_mm, _abs(round((page_w - h_mm * ratio) / 2.0, 2), y))
 
 
-def front_cover(title, chapters, unit, trans='', verse=None, show_range=True, lead='지혜 있는', land=False):
+KIND_LABEL = {'right': '오른쪽 필사형', 'below': '아래쪽 필사형'}
+
+
+def top_label(kind=''):
+    """표지 맨 위 작은 글 — 「성경말씀 필사노트 · 오른쪽 필사형」 / 「… · 아래쪽 필사형」(꼴을 모르면 앞부분만)."""
+    return ' · '.join(x for x in ('성경말씀 필사노트', KIND_LABEL.get(kind, '')) if x)
+
+
+def front_cover(title, chapters, unit, trans='', verse=None, show_range=True, lead='지혜 있는', land=False, kind=''):
     """표지 — 책 이름과 범위 · 「지혜 있는 ◯◯◯(은)는」 + 말씀 3줄쯤 + 위치(모두 5줄쯤) · 가운데 가로 로고. 이름 자리는 큰 동그라미 셋.
     verse = (말씀, 위치) — 없으면 다니엘 12:3. show_range=False 면(타이틀을 직접 적음) 범위를 뺀다. land=True 면 A4 가로(297×210)."""
     rng = range_label(chapters, unit) if show_range else ''
@@ -182,8 +190,8 @@ def front_cover(title, chapters, unit, trans='', verse=None, show_range=True, le
         lpt = 30 if nl <= 3 else 22
         circ = _circles(14, 2.6)
         p = [
-            '<div style="%s %s font-size:10pt; letter-spacing:0.18em; color:%s;">%s %s · 성경말씀 필사노트</div>'
-            % (_abs(20, 20), SANS, SOFT, esc(CHURCH), esc(TEAM)),
+            '<div style="%s %s font-size:10pt; letter-spacing:0.18em; color:%s;">%s</div>'
+            % (_abs(20, 20), SANS, SOFT, esc(top_label(kind))),
             '<div style="%s %s font-weight:700; font-size:%dpt; line-height:1.1; letter-spacing:-0.01em;">%s</div>'
             % (_abs(20, 46, 120), SANS, int(_title_pt(title) * 0.85), esc(title)),
             '<div style="%s width:24mm; height:1.1mm; background:%s;"></div>' % (_abs(20, 84), INK),
@@ -199,8 +207,8 @@ def front_cover(title, chapters, unit, trans='', verse=None, show_range=True, le
         return _page(''.join(p), land=True)
     pt = 15 if nl <= 3 else 13.5 if nl <= 5 else 12
     p = [
-        '<div style="%s %s font-size:10pt; letter-spacing:0.18em; color:%s;">%s %s · 성경말씀 필사노트</div>'
-        % (_abs(24, 28), SANS, SOFT, esc(CHURCH), esc(TEAM)),
+        '<div style="%s %s font-size:10pt; letter-spacing:0.18em; color:%s;">%s</div>'
+        % (_abs(24, 28), SANS, SOFT, esc(top_label(kind))),
         '<div style="%s %s font-weight:700; font-size:%dpt; line-height:1.1; letter-spacing:-0.01em;">%s</div>'
         % (_abs(24, 58, 162), SANS, _title_pt(title), esc(title)),
         '<div style="%s width:26mm; height:1.1mm; background:%s;"></div>' % (_abs(24, 100), INK),
@@ -325,8 +333,8 @@ def back_cover(style='church', verse='105', land=False):
     return _back_app(land) if style == 'app' else _back_church(verse, land)
 
 
-def front_pages(title, chapters, unit, trans='', verse=None, show_range=True, lead='지혜 있는'):
-    return [front_cover(title, chapters, unit, trans, verse, show_range, lead), title_page(title, chapters, unit, show_range)]
+def front_pages(title, chapters, unit, trans='', verse=None, show_range=True, lead='지혜 있는', kind=''):
+    return [front_cover(title, chapters, unit, trans, verse, show_range, lead, False, kind), title_page(title, chapters, unit, show_range)]
 
 
 def back_pages(title, chapters, unit, style='church', verse='105', show_range=True):

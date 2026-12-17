@@ -813,3 +813,11 @@ def test_cover_landscape_and_five_lines():
         assert 'width:297mm; height:210mm' in CV.back_cover(style, '105', True) and 'width:210mm; height:297mm' in CV.back_cover(style, '105')
     s = NB.normalize({'cover_orient': 'zzz', 'cover_lead': '지혜 있는'})
     assert s['cover_orient'] == 'portrait' and s['cover_lead'] == '지혜 있는'
+
+
+def test_cover_top_label_by_layout():
+    import cover as CV
+    assert CV.top_label('right') == '성경말씀 필사노트 · 오른쪽 필사형' and CV.top_label('below') == '성경말씀 필사노트 · 아래쪽 필사형'
+    assert CV.top_label('') == '성경말씀 필사노트'
+    f = CV.front_cover('잠언', [1], '장', '', None, True, '지혜 있는', False, 'below')
+    assert '성경말씀 필사노트 · 아래쪽 필사형' in f and '제자양육부' not in f

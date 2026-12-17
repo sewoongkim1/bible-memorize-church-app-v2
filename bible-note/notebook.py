@@ -1136,7 +1136,7 @@ def build(raw, preview=False):
             say('표지 · 뒷장 PDF 를 만드는 중…')
             ctitle, chs, unit, ctrans, cverse, cshow = cover_args(env, s, tr, bk, pieces)
             land = s['cover_orient'] == 'landscape'
-            for work, page in zip(work_cv, (CV.front_cover(ctitle, chs, unit, ctrans, cverse, cshow, s['cover_lead'], land),
+            for work, page in zip(work_cv, (CV.front_cover(ctitle, chs, unit, ctrans, cverse, cshow, s['cover_lead'], land, s['layout']),
                                           CV.back_cover(s['back_style'], s['back_verse'], land))):
                 _retry(lambda: BK.make_page_pdf(work_html, work, chrome, page, land), '표지')
         if bk_path:      # 자체 확인을 통과한 인쇄본(work_html)의 쪽을 그대로 옮겨 놓는다 — 옆의 fonts/ 를 같이 쓴다
@@ -1146,7 +1146,7 @@ def build(raw, preview=False):
             if s['booklet_cover']:      # 표지 · 속표지 · 완주 쪽 · 뒷장 — 본문 쪽은 그대로, 앞뒤에만 붙인다(cover.py)
                 ctitle, chs, unit, ctrans, cverse, cshow = cover_args(env, s, tr, bk, pieces)
                 back, last = CV.back_pages(ctitle, chs, unit, s['back_style'], s['back_verse'], cshow)
-                extra = {'front': CV.front_pages(ctitle, chs, unit, ctrans, cverse, cshow, s['cover_lead']),
+                extra = {'front': CV.front_pages(ctitle, chs, unit, ctrans, cverse, cshow, s['cover_lead'], s['layout']),
                          'back': back, 'last': last, 'blank': CV.blank_page()}
             bk_info = _retry(lambda: BK.make(work_html, work_bk, chrome, bk_kind, s['bind_left_mm'], extra), '소책자')
         _check_cancel()
@@ -1238,7 +1238,7 @@ def build_covers(raw):
     chrome = find_chrome(env)
     ctitle, chs, unit, ctrans, cverse, cshow = cover_args(env, s, tr, bk, pieces)
     land = s['cover_orient'] == 'landscape'
-    front = CV.front_cover(ctitle, chs, unit, ctrans, cverse, cshow, s['cover_lead'], land)
+    front = CV.front_cover(ctitle, chs, unit, ctrans, cverse, cshow, s['cover_lead'], land, s['layout'])
     back = CV.back_cover(s['back_style'], s['back_verse'], land)
     say('%s · %s 표지 · 뒷장' % (tr['name'], bk['name']))
     page_css = '@page{size:A4 %s;margin:0} html,body{margin:0;background:#fff} .page{page-break-after:always}' % ('landscape' if land else 'portrait')
