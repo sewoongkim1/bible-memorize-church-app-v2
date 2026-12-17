@@ -159,6 +159,13 @@ def break_lines(text, lo=2, hi=6, per=26):
     return lines
 
 
+def _slot_html(line, d_mm=4.6):
+    """줄 안의 ◯◯◯ 자리를 작은 동그라미 셋으로(글줄 높이는 그대로)."""
+    c = ''.join('<span style="display:inline-block; width:%smm; height:%smm; border:0.4mm solid %s; border-radius:50%%;'
+                ' margin:0 0.6mm; vertical-align:-0.8mm;"></span>' % (d_mm, d_mm, NAVY) for _ in range(3))
+    return esc(line).replace(SLOT, c)
+
+
 def _circles(d_mm, gap_mm):
     return ''.join('<span style="display:inline-block; width:%smm; height:%smm; border:0.7mm solid %s; border-radius:50%%;'
                    ' margin-right:%smm; vertical-align:middle;"></span>' % (d_mm, d_mm, NAVY, gap_mm) for _ in range(3))
@@ -176,6 +183,8 @@ def trans_label(name):
 
 # 말씀 첫머리의 「…하는 자는 / …있는 사람은」 · 「너는 / 너희는 / 네가」 가 이름 자리(◯◯◯)로 바뀌는 곳 — 글자는 하나도 바꾸지 않고 그 낱말만 동그라미로 옮긴다
 _SUBJ = re.compile(r'^(\S+(?:\s+\S+){0,3}?)\s+(자는|자들은|사람은|사람들은)\s+(.+)$', re.S)
+SLOT = '◯◯◯'
+_MID = re.compile(r'(?<!\S)(너희|너)(로|를|와|도|에게|의)?(?=\s)')
 _YOU = (('너희는', '(은)는'), ('너는', '(은)는'), ('네가', '(이)가'), ('너희가', '(이)가'))
 
 
@@ -194,6 +203,9 @@ def verse_form(text, lead=''):
     for you, josa in _YOU:
         if text.startswith(you + ' '):
             return '', josa, text[len(you) + 1:]
+    m = _MID.search(text)
+    if m:                                    # 말씀 가운데의 「너로 · 너를 · 네게」 → 그 자리가 이름 자리 (예: 내가 ◯◯◯로 큰 민족을 이루고)
+        return '', '', text[:m.start(1)] + SLOT + (m.group(2) or '') + text[m.end():]
     return '', '성도님께 주시는 말씀', text
 
 
@@ -218,6 +230,7 @@ def front_cover(title, chapters, unit, trans='', verse=None, show_range=True, le
     mark = ('<div style="%s width:0.9mm; height:%smm; background:%s;"></div><div style="%s width:%smm; height:0.9mm; background:%s;"></div>'
             % (_abs(round((270 if land else 185) + 7.5, 2), 18), 24, NAVY, _abs(270 if land else 185, 18 + 8.5), 15, NAVY))
     lab = '<div style="%s %s font-weight:700; font-size:9.5pt; letter-spacing:0.2em; color:%s;">%s</div>'
+    head = bool(post)
     pre_html = ('%s<span style="margin-right:3.5mm;"></span>' % esc(pre)) if pre else ''
     if land:
         circ = _circles(14, 2.6)
@@ -226,11 +239,11 @@ def front_cover(title, chapters, unit, trans='', verse=None, show_range=True, le
              % (_abs(30, 46, 112), SANS, int(_title_pt(title) * 0.85), NAVY, esc(title)),
              '<div style="%s width:24mm; height:1.2mm; background:%s;"></div>' % (_abs(30, 86), NAVY),
              '<div style="%s %s font-size:14pt; color:#444;">%s</div>' % (_abs(30, 93), SANS, esc(sub)),
-             '<div style="%s %s font-size:16pt; line-height:1.5;">%s%s<span style="margin-left:2mm;">%s</span></div>'
-             % (_abs(150, 36, 127), SERIF, pre_html, circ, esc(post)),
+             ('<div style="%s %s font-size:16pt; line-height:1.5;">%s%s<span style="margin-left:2mm;">%s</span></div>'
+              % (_abs(150, 36, 127), SERIF, pre_html, circ, esc(post))) if head else '',
              '<div style="%s %s font-size:%dpt; line-height:2.05; color:#222;">%s'
              '<div style="%s font-size:11pt; text-align:right; color:%s; margin-top:3mm;">%s</div></div>'
-             % (_abs(150, 66, 127), SERIF, 14 if nl <= 4 else 12, '<br>'.join(esc(x) for x in vlines), SANS, SOFT, esc(vref)),
+             % (_abs(150, 66 if head else 46, 127), SERIF, 14 if nl <= 4 else 12, '<br>'.join(_slot_html(x) for x in vlines), SANS, SOFT, esc(vref)),
              '<div style="%s width:247mm; height:0.3mm; background:#bbb;"></div>' % _abs(30, 168),
              _logo_center(14, 297, 178)]
         return _page(''.join(p), land=True)
@@ -241,11 +254,13 @@ def front_cover(title, chapters, unit, trans='', verse=None, show_range=True, le
          '<div style="%s width:30mm; height:1.2mm; background:%s;"></div>' % (_abs(28, 102), NAVY),
          '<div style="%s %s font-size:15pt; color:#444;">%s</div>' % (_abs(28, 110), SANS, esc(sub)),
          '<div style="%s %s">'
-         '<div style="font-size:19pt; line-height:1.55;">%s%s<span style="margin-left:2mm;">%s</span></div>'
-         '<div style="font-size:%spt; line-height:2.05; color:#222; margin-top:8mm;">%s</div>'
+         '%s'
+         '<div style="font-size:%spt; line-height:2.05; color:#222; margin-top:%smm;">%s</div>'
          '<div style="%s font-size:11.5pt; text-align:right; color:%s; margin-top:3mm;">%s</div></div>'
-         % (_abs(28, 142, 162), SERIF, pre_html, _circles(17, 3), esc(post), pt,
-            '<br>'.join(esc(x) for x in vlines), SANS, SOFT, esc(vref)),
+         % (_abs(28, 142, 162), SERIF,
+            ('<div style="font-size:19pt; line-height:1.55;">%s%s<span style="margin-left:2mm;">%s</span></div>'
+             % (pre_html, _circles(17, 3), esc(post))) if head else '', pt, 8 if head else 0,
+            '<br>'.join(_slot_html(x) for x in vlines), SANS, SOFT, esc(vref)),
          '<div style="%s width:162mm; height:0.3mm; background:#bbb;"></div>' % _abs(28, 252),
          _logo_center(15, 210, 262)]
     return _page(''.join(p))
