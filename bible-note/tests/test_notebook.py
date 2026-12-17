@@ -734,3 +734,30 @@ def test_resolve_inside_and_job_url(tmp_path):
     url = ui.job_url('abc123', str(out), str(f))
     assert url.startswith('/files/job/abc123/') and url.endswith('.html') and '%' in url
     assert ui.job_url('abc123', str(out), str(tmp_path / '밖.html')) is None
+
+
+def test_booklet_cover_pages():
+    """표지 · 끝장 — 뒷표지가 늘 마지막 쪽 · 빈 쪽은 그 앞 · 총 쪽은 4의 배수(중철) · 이름 없으면 ○○○ 칸."""
+    import booklet as BK
+    import cover as CV
+    chs = list(range(1, 32))
+    back, last = CV.back_pages('잠언', chs, '장', '김세웅')
+    extra = {'front': CV.front_pages('잠언', chs, '장', '', '개역개정'), 'back': back, 'last': last, 'blank': CV.blank_page()}
+    for n in (1, 4, 5, 9):
+        out, total, sides = BK.booklet_html(_fake_print(n), 'A4', 0, extra)
+        assert total % 4 == 0 and total == n + 3 + (-(n + 3 + 1)) % 4 + 1, (n, total)
+        seq = BK.wrap_pages(['B%d' % i for i in range(1, n + 1)], 'A4', extra)
+        assert seq[0] == extra['front'][0] and seq[-1] == last and seq[2:2 + n] == ['B%d' % i for i in range(1, n + 1)]
+        assert seq[2 + n] == back[0] and all(x == extra['blank'] for x in seq[3 + n:-1])
+        assert 'backcover' in out and 'finishpage' in out and 'titlepage' in out
+    single, _t, _s = BK.booklet_html(_fake_print(3), 'wire-A4', 0, extra)
+    assert _t % 2 == 0
+    assert BK.booklet_html(_fake_print(5), 'A4', 0)[1] == 5          # extra 없으면 본문만
+    assert '지혜 있는' in extra['front'][0] and 'border-radius:50%' in extra['front'][0]     # 이름 없음 — 빈 동그라미
+    named = CV.front_pages('잠언', chs, '장', '김세웅', '개역개정')[0]
+    assert "김세웅</span>은" in named and 'border-radius:50%' not in named   # 받침 있음 → 은
+    assert "</span>는" in CV.front_cover('잠언', chs, '장', '김세아')
+    assert CV.range_label([3], '장') == '3장' and CV.range_label(chs, '편') == '1~31편'
+    s = NB.normalize({'booklet_cover': True, 'cover_name': ' 김세웅 '})
+    assert s['booklet_cover'] is True and s['cover_name'] == ' 김세웅 '
+    assert 'cover_name' in NB.LOOK_KEYS_EXCLUDED

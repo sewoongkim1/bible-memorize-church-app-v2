@@ -100,10 +100,26 @@ def split_pages(html):
     return html[:i], [PAGE_OPEN + p for p in html[i:j].split(PAGE_OPEN)[1:]], html[j:]
 
 
-def booklet_html(html, kind='A4', inner_mm=0):
-    """인쇄본 HTML → (소책자 HTML, 쪽 수, 면 수). inner_mm = 제본 여백(왼쪽에 더) — 짝수 쪽은 그만큼 왼쪽으로 옮긴다."""
+def wrap_pages(pages, kind, extra):
+    """본문 쪽 앞뒤에 표지 · 끝장을 붙인다(cover.py). extra = {'front': [쪽 HTML], 'back': [쪽 HTML], 'last': 뒷표지 HTML}.
+    뒷표지가 늘 맨 끝 쪽이 되게, 접는 차례가 바라는 배수(중철 · 자르기 4 · 한 쪽씩 2)가 되도록 빈 쪽을 뒷표지 앞에 채운다."""
+    if not extra:
+        return pages
+    body = list(extra.get('front') or []) + pages + list(extra.get('back') or [])
+    last = extra.get('last')
+    if last:
+        m = 2 if _spec(kind)['order'] == 'single' else 4
+        body += [extra['blank']] * ((-(len(body) + 1)) % m) if extra.get('blank') else []
+        body.append(last)
+    return body
+
+
+def booklet_html(html, kind='A4', inner_mm=0, extra=None):
+    """인쇄본 HTML → (소책자 HTML, 쪽 수, 면 수). inner_mm = 제본 여백(왼쪽에 더) — 짝수 쪽은 그만큼 왼쪽으로 옮긴다.
+    extra = 앞뒤에 붙일 쪽(wrap_pages) — 없으면 본문만."""
     sp = _spec(kind)
     head, pages, tail = split_pages(html)
+    pages = wrap_pages(pages, kind, extra)
     if '</head>' not in head:
         raise SystemExit('!! 인쇄본의 머리(head)를 찾지 못해 소책자를 만들 수 없습니다')
     sw, sh = sp['sheet']
@@ -157,11 +173,11 @@ def check_pdf(path, kind, want_sides):
     return True
 
 
-def make(html_path, pdf_path, chrome, kind='A4', inner_mm=0):
+def make(html_path, pdf_path, chrome, kind='A4', inner_mm=0, extra=None):
     """인쇄본 HTML(자체 확인을 통과한 것) → 소책자 PDF. (쪽 수, 면 수, 확인했나)를 돌려준다.
     크롬 부름은 generate._chrome 이다 — 화면(notebook)이 멈추기 · 시간 넘김을 아는 것으로 바꿔 끼운다."""
     with io.open(html_path, encoding='utf-8') as f:
-        out, n_pages, n_sides = booklet_html(f.read(), kind, inner_mm)
+        out, n_pages, n_sides = booklet_html(f.read(), kind, inner_mm, extra)
     tmp = G._temp_beside(html_path, '_booklet_', '.html')     # 「_」 로 시작 — bible-note 안이면 .gitignore 에 걸린다
     try:
         with io.open(tmp, 'w', encoding='utf-8') as f:

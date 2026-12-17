@@ -34,6 +34,7 @@ import render as R
 import generate as G
 import dictation as D
 import booklet as BK
+import cover as CV
 from paginate import paginate
 
 ENV_PATH = os.path.join(HERE, '_환경.json')        # 이 PC 의 폴더 · 크롬 — git 에 안 올라간다(_ 로 시작)
@@ -491,6 +492,8 @@ def defaults():
         'make_booklet': False, 'booklet_paper': 'A4',
         # 제본 — 중철(saddle · 위 종이) · 와이어(wire · 가운데를 잘라 겹치는 A5 책이나 한 쪽씩 A4 책 — 2026-11-16 친구)
         'booklet_bind': 'saddle', 'wire_size': 'A5',
+        # 소책자 앞뒤 쪽(표지 · 속표지 · 완주 쪽 · 뒷표지 — cover.py · 2026-12-17 친구) · 주인 이름(비우면 ○○○ 와 빈 줄)
+        'booklet_cover': False, 'cover_name': '',
     }
     return d
 
@@ -505,10 +508,10 @@ NUM_RULES = {
     'ch_from': (1, 200, '시작 장'), 'ch_to': (1, 200, '끝 장'),
 }
 BOOL_KEYS = ('justify', 'keep_words', 'para_mark', 'chap_sub_inline', 'verse_break', 'show_date', 'make_pdf',
-             'footer_like_sub', 'chap_new_page_right', 'chap_new_page_below', 'make_booklet')
-TEXT_KEYS = ('footer_left', 'footer_center_odd', 'footer_center_even', 'footer_right', 'date_prefix', 'out_name')
+             'footer_like_sub', 'chap_new_page_right', 'chap_new_page_below', 'make_booklet', 'booklet_cover')
+TEXT_KEYS = ('footer_left', 'footer_center_odd', 'footer_center_even', 'footer_right', 'date_prefix', 'out_name', 'cover_name')
 FONT_KEYS = ('body_font', 'bold_font', 'header_font', 'footer_font')
-LOOK_KEYS_EXCLUDED = ('translation', 'book', 'range_mode', 'ch_from', 'ch_to', 'out_name',
+LOOK_KEYS_EXCLUDED = ('translation', 'book', 'range_mode', 'ch_from', 'ch_to', 'out_name', 'cover_name',
                       'pair', 'pair_translation')   # 설정 묶음에 안 넣는 것(무엇을 찍을지 — 모양이 아니다)
 
 
@@ -1114,7 +1117,13 @@ def build(raw, preview=False):
         if bk_path:      # 자체 확인을 통과한 인쇄본(work_html)의 쪽을 그대로 옮겨 놓는다 — 옆의 fonts/ 를 같이 쓴다
             _check_cancel()
             say('소책자 PDF 를 만드는 중…')
-            bk_info = _retry(lambda: BK.make(work_html, work_bk, chrome, bk_kind, s['bind_left_mm']), '소책자')
+            extra = None
+            if s['booklet_cover']:      # 표지 · 속표지 · 완주 쪽 · 뒷표지 — 본문 쪽은 그대로, 앞뒤에만 붙인다(cover.py)
+                chs = [p['chapter'] for p in pieces]
+                back, last = CV.back_pages(bk['name'], chs, unit, s['cover_name'])
+                extra = {'front': CV.front_pages(bk['name'], chs, unit, s['cover_name'], tr['name']),
+                         'back': back, 'last': last, 'blank': CV.blank_page()}
+            bk_info = _retry(lambda: BK.make(work_html, work_bk, chrome, bk_kind, s['bind_left_mm'], extra), '소책자')
         _check_cancel()
         # 모두 바뀌거나 모두 옛것 그대로
         _swap_files(work_html, out_path, [(w, f) for w, f in ((work_pdf, pdf_path), (work_bk, bk_path)) if w])
