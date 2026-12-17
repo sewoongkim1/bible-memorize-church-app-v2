@@ -360,16 +360,16 @@ def _back_app(land=False):
     if land:
         rows = [
             '<div style="%s %s font-size:10pt; letter-spacing:0.18em; color:%s;">%s</div>' % (_abs(20, 20), SANS, SOFT, esc(CHURCH)),
-            '<div style="%s %s font-weight:700; font-size:30pt; line-height:1.25;">성경말씀<br>암송 앱</div>' % (_abs(20, 36, 140), SANS),
+            '<div style="%s %s font-weight:700; font-size:36pt; line-height:1.25;">성경말씀<br>암송 앱</div>' % (_abs(20, 36, 140), SANS),
             '<div style="%s width:24mm; height:1.1mm; background:%s;"></div>' % (_abs(20, 82), INK),
-            '<div style="%s %s font-size:17pt; line-height:1.7;">하루 한 구절,<br>말씀을 마음에 새깁니다.</div>' % (_abs(20, 90, 150), SERIF),
-            '<div style="%s %s font-size:14pt; line-height:2.1; color:#333;">%s</div>'
+            '<div style="%s %s font-size:20pt; line-height:1.7;">하루 한 구절,<br>말씀을 마음에 새깁니다.</div>' % (_abs(20, 90, 150), SERIF),
+            '<div style="%s %s font-size:16pt; line-height:2.1; color:#333;">%s</div>'
             % (_abs(20, 122, 165), SANS, '<br>'.join('· %s' % esc(x) for x in feats)),
         ]
         if qr:
-            rows.append('<img src="%s" alt="QR" style="%s width:46mm; height:46mm; display:block;">' % (qr, _abs(205, 30)))
-            rows.append('<div style="%s %s font-size:12pt; line-height:1.8; color:#333; text-align:center;">카메라로 QR 을 비추면 열립니다.<br>'
-                        '<span style="font-weight:700;">%s</span></div>' % (_abs(185, 80, 86), SANS, esc(APP_SHOW)))
+            rows.append('<img src="%s" alt="QR" style="%s width:52mm; height:52mm; display:block;">' % (qr, _abs(202, 28)))
+            rows.append('<div style="%s %s font-size:13.5pt; line-height:1.8; color:#333; text-align:center;">카메라로 QR 을 비추면 열립니다.<br>'
+                        '<span style="font-weight:700;">%s</span></div>' % (_abs(185, 86, 90), SANS, esc(APP_SHOW)))
         else:
             rows.append('<div style="%s %s font-size:13pt; font-weight:700;">%s</div>' % (_abs(185, 60, 90), SANS, esc(APP_SHOW)))
         rows.append('<div style="%s width:257mm; height:0.3mm; background:#bbb;"></div>' % _abs(20, 168))
@@ -377,16 +377,16 @@ def _back_app(land=False):
         return _page(''.join(rows), 'backcover', True)
     rows = [
         '<div style="%s %s font-size:10pt; letter-spacing:0.18em; color:%s;">%s</div>' % (_abs(24, 28), SANS, SOFT, esc(CHURCH)),
-        '<div style="%s %s font-weight:700; font-size:34pt; line-height:1.25;">성경말씀<br>암송 앱</div>' % (_abs(24, 56, 162), SANS),
-        '<div style="%s width:26mm; height:1.1mm; background:%s;"></div>' % (_abs(24, 106), INK),
-        '<div style="%s %s font-size:18pt; line-height:1.7;">하루 한 구절,<br>말씀을 마음에 새깁니다.</div>' % (_abs(24, 114, 162), SERIF),
-        '<div style="%s %s font-size:14.5pt; line-height:2.1; color:#333;">%s</div>'
+        '<div style="%s %s font-weight:700; font-size:40pt; line-height:1.25;">성경말씀<br>암송 앱</div>' % (_abs(24, 56, 162), SANS),
+        '<div style="%s width:26mm; height:1.1mm; background:%s;"></div>' % (_abs(24, 102), INK),
+        '<div style="%s %s font-size:21pt; line-height:1.7;">하루 한 구절,<br>말씀을 마음에 새깁니다.</div>' % (_abs(24, 112, 162), SERIF),
+        '<div style="%s %s font-size:16.5pt; line-height:2.1; color:#333;">%s</div>'
         % (_abs(24, 150, 162), SANS, '<br>'.join('· %s' % esc(x) for x in feats)),
     ]
     if qr:
-        rows.append('<img src="%s" alt="QR" style="%s width:38mm; height:38mm; display:block;">' % (qr, _abs(24, 205)))
-        rows.append('<div style="%s %s font-size:13pt; line-height:1.8; color:#333;">카메라로 QR 을 비추면 열립니다.<br>'
-                    '<span style="font-weight:700;">%s</span></div>' % (_abs(70, 218, 120), SANS, esc(APP_SHOW)))
+        rows.append('<img src="%s" alt="QR" style="%s width:44mm; height:44mm; display:block;">' % (qr, _abs(24, 202)))
+        rows.append('<div style="%s %s font-size:14.5pt; line-height:1.8; color:#333;">카메라로 QR 을 비추면 열립니다.<br>'
+                    '<span style="font-weight:700;">%s</span></div>' % (_abs(76, 216, 120), SANS, esc(APP_SHOW)))
     else:
         rows.append('<div style="%s %s font-size:13pt; font-weight:700;">%s</div>' % (_abs(24, 215, 162), SANS, esc(APP_SHOW)))
     rows.append('<div style="%s width:162mm; height:0.3mm; background:#bbb;"></div>' % _abs(24, 252))
