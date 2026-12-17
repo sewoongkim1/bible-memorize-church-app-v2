@@ -791,8 +791,25 @@ def test_cover_verse_candidates():
     s = NB.normalize({'cover_title': '잠언 · 전도서', 'cover_verse': 'custom', 'cover_verse_text': '범사에 기한이 있고', 'cover_verse_ref': '전도서 3장 1절'})
     assert s['cover_title'] == '잠언 · 전도서'
     front = CV.front_cover('잠언 · 전도서', [1, 2], '장', '개정개역4', ('범사에 기한이 있고', '전도서 3장 1절'), False)
-    assert '전도서 3장 1절' in front and '1~2장' not in front and '>· 개정개역4' not in front and '성도님' in front
+    assert '전도서 3장 1절' in front and '1~2장' not in front and '>· 개정개역4' not in front and '지혜 있는' in front
     assert 'titlepage' in CV.title_page('잠언 · 전도서', [1, 2], '장', False) and 'width:12mm; height:12mm' not in CV.title_page('잠언', [1, 2], '장', False)
     import pytest
     with pytest.raises(NB.UserError):
         NB.normalize({'cover_verse_text': 'x' * 301})
+
+
+def test_cover_landscape_and_five_lines():
+    """표지 — 「지혜 있는 ◯◯◯(은)는」 + 말씀 줄 + 위치 · 세로/가로 · 로고는 가운데."""
+    import cover as CV
+    lines = CV.break_lines('너는 마음을 다하여 여호와를 신뢰하고 네 명철을 의지하지 말라 너는 범사에 그를 인정하라 그리하면 네 길을 지도하시리라')
+    assert 2 <= len(lines) <= 4 and ' '.join(lines).split() == '너는 마음을 다하여 여호와를 신뢰하고 네 명철을 의지하지 말라 너는 범사에 그를 인정하라 그리하면 네 길을 지도하시리라'.split()
+    assert len(CV.break_lines('태초에 하나님이 천지를 창조하시니라')) == 2
+    por = CV.front_cover('잠언', [1, 2], '장', '개정개역4', ('말씀 본문 입니다', '잠언 1장 1절'))
+    lan = CV.front_cover('잠언', [1, 2], '장', '개정개역4', ('말씀 본문 입니다', '잠언 1장 1절'), True, '믿음의', True)
+    assert 'width:210mm; height:297mm' in por and 'width:297mm; height:210mm' in lan
+    assert '지혜 있는' in por and '믿음의' in lan and por.count('border-radius:50%') == 3 and lan.count('border-radius:50%') == 3
+    assert '(은)는' in por and '(은)는' in lan
+    for style in CV.BACK_STYLES:
+        assert 'width:297mm; height:210mm' in CV.back_cover(style, '105', True) and 'width:210mm; height:297mm' in CV.back_cover(style, '105')
+    s = NB.normalize({'cover_orient': 'zzz', 'cover_lead': '지혜 있는'})
+    assert s['cover_orient'] == 'portrait' and s['cover_lead'] == '지혜 있는'

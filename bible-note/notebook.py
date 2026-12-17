@@ -497,6 +497,8 @@ def defaults():
         'booklet_cover': False, 'cover_pdf': False, 'back_style': 'church', 'back_verse': '105',
         # 표지 — 타이틀(비우면 책 이름 · 「잠언 · 전도서」처럼 여러 책을 적으면 범위·진도 표는 뺀다) · 말씀('' = 그 책 후보의 첫째 · 장:절 · 'custom' = 직접)
         'cover_title': '', 'cover_verse': '', 'cover_verse_text': '', 'cover_verse_ref': '',
+        # 표지 · 뒷장 따로 PDF 의 종이 방향(portrait · landscape — 소책자 안 쪽은 늘 세로) · 이름 자리 앞 글(「지혜 있는 ◯◯◯(은)는」의 앞)
+        'cover_orient': 'portrait', 'cover_lead': '지혜 있는',
     }
     return d
 
@@ -512,9 +514,9 @@ NUM_RULES = {
 }
 BOOL_KEYS = ('justify', 'keep_words', 'para_mark', 'chap_sub_inline', 'verse_break', 'show_date', 'make_pdf',
              'footer_like_sub', 'chap_new_page_right', 'chap_new_page_below', 'make_booklet', 'booklet_cover', 'cover_pdf')
-TEXT_KEYS = ('footer_left', 'footer_center_odd', 'footer_center_even', 'footer_right', 'date_prefix', 'out_name', 'cover_title', 'cover_verse', 'cover_verse_ref')
+TEXT_KEYS = ('footer_left', 'footer_center_odd', 'footer_center_even', 'footer_right', 'date_prefix', 'out_name', 'cover_title', 'cover_verse', 'cover_verse_ref', 'cover_lead')
 FONT_KEYS = ('body_font', 'bold_font', 'header_font', 'footer_font')
-LOOK_KEYS_EXCLUDED = ('translation', 'book', 'range_mode', 'ch_from', 'ch_to', 'out_name', 'cover_title', 'cover_verse', 'cover_verse_text', 'cover_verse_ref',
+LOOK_KEYS_EXCLUDED = ('translation', 'book', 'range_mode', 'ch_from', 'ch_to', 'out_name', 'cover_title', 'cover_verse', 'cover_verse_text', 'cover_verse_ref', 'cover_orient', 'cover_lead',
                       'pair', 'pair_translation')   # 설정 묶음에 안 넣는 것(무엇을 찍을지 — 모양이 아니다)
 
 
@@ -561,6 +563,8 @@ def normalize(raw):
     if s['orient'] != 'portrait':
         s['make_booklet'] = False          # 소책자는 A4 세로만 — 가로 쪽 둘을 겹치면 위로 넘기는 책이 된다(화면도 칸을 숨긴다)
     # 안 쓰는 칸의 틀린 값은 막지 않고 기본값으로(검토 js-4 와 같은 규칙) — 튜플과 견준다(dict 에 목록 값이면 해시 오류로 죽는다)
+    if s['cover_orient'] not in ('portrait', 'landscape'):
+        s['cover_orient'] = base['cover_orient']
     if s['back_style'] not in CV.BACK_STYLES:
         s['back_style'] = base['back_style']
     if s['back_verse'] not in CV.BACK_VERSES:
@@ -1131,9 +1135,10 @@ def build(raw, preview=False):
             _check_cancel()
             say('표지 · 뒷장 PDF 를 만드는 중…')
             ctitle, chs, unit, ctrans, cverse, cshow = cover_args(env, s, tr, bk, pieces)
-            for work, page in zip(work_cv, (CV.front_cover(ctitle, chs, unit, ctrans, cverse, cshow),
-                                          CV.back_cover(s['back_style'], s['back_verse']))):
-                _retry(lambda: BK.make_page_pdf(work_html, work, chrome, page), '표지')
+            land = s['cover_orient'] == 'landscape'
+            for work, page in zip(work_cv, (CV.front_cover(ctitle, chs, unit, ctrans, cverse, cshow, s['cover_lead'], land),
+                                          CV.back_cover(s['back_style'], s['back_verse'], land))):
+                _retry(lambda: BK.make_page_pdf(work_html, work, chrome, page, land), '표지')
         if bk_path:      # 자체 확인을 통과한 인쇄본(work_html)의 쪽을 그대로 옮겨 놓는다 — 옆의 fonts/ 를 같이 쓴다
             _check_cancel()
             say('소책자 PDF 를 만드는 중…')
@@ -1141,7 +1146,7 @@ def build(raw, preview=False):
             if s['booklet_cover']:      # 표지 · 속표지 · 완주 쪽 · 뒷장 — 본문 쪽은 그대로, 앞뒤에만 붙인다(cover.py)
                 ctitle, chs, unit, ctrans, cverse, cshow = cover_args(env, s, tr, bk, pieces)
                 back, last = CV.back_pages(ctitle, chs, unit, s['back_style'], s['back_verse'], cshow)
-                extra = {'front': CV.front_pages(ctitle, chs, unit, ctrans, cverse, cshow),
+                extra = {'front': CV.front_pages(ctitle, chs, unit, ctrans, cverse, cshow, s['cover_lead']),
                          'back': back, 'last': last, 'blank': CV.blank_page()}
             bk_info = _retry(lambda: BK.make(work_html, work_bk, chrome, bk_kind, s['bind_left_mm'], extra), '소책자')
         _check_cancel()
@@ -1232,10 +1237,11 @@ def build_covers(raw):
     G.ensure_fonts()
     chrome = find_chrome(env)
     ctitle, chs, unit, ctrans, cverse, cshow = cover_args(env, s, tr, bk, pieces)
-    front = CV.front_cover(ctitle, chs, unit, ctrans, cverse, cshow)
-    back = CV.back_cover(s['back_style'], s['back_verse'])
+    land = s['cover_orient'] == 'landscape'
+    front = CV.front_cover(ctitle, chs, unit, ctrans, cverse, cshow, s['cover_lead'], land)
+    back = CV.back_cover(s['back_style'], s['back_verse'], land)
     say('%s · %s 표지 · 뒷장' % (tr['name'], bk['name']))
-    page_css = '@page{size:A4 portrait;margin:0} html,body{margin:0;background:#fff} .page{page-break-after:always}'
+    page_css = '@page{size:A4 %s;margin:0} html,body{margin:0;background:#fff} .page{page-break-after:always}' % ('landscape' if land else 'portrait')
     doc = ('<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>%s 표지</title><style>%s</style></head><body>%s%s</body></html>'
            % (CV.esc(bk['name']), page_css, front, back))
     G._chrome = _chrome_runner
@@ -1248,7 +1254,7 @@ def build_covers(raw):
         for page, out in ((front, pdf_front), (back, pdf_back)):
             _check_cancel()
             say('PDF 를 만드는 중… %s' % os.path.basename(out))
-            _retry(lambda: BK.make_page_pdf(work_html, out, chrome, page), '표지')
+            _retry(lambda: BK.make_page_pdf(work_html, out, chrome, page, land), '표지')
         _swap_in(work_html, html_path)
     finally:
         if os.path.exists(work_html):

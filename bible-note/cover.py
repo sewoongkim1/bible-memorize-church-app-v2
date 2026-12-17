@@ -115,9 +115,9 @@ def has_batchim(word):
     return False
 
 
-def _page(inner, cls='cover'):
-    return ('<div class="page %s" style="position:relative; overflow:hidden; box-sizing:border-box; width:210mm; height:297mm;'
-            ' padding:0; margin:0; background:#fff; color:%s;">%s%s</div>' % (cls, INK, FACES, inner))
+def _page(inner, cls='cover', land=False):
+    return ('<div class="page %s" style="position:relative; overflow:hidden; box-sizing:border-box; width:%smm; height:%smm;'
+            ' padding:0; margin:0; background:#fff; color:%s;">%s%s</div>' % (cls, 297 if land else 210, 210 if land else 297, INK, FACES, inner))
 
 
 def blank_page():
@@ -141,40 +141,80 @@ def _abs(x, y, w=None, style=''):
     return 'position:absolute; left:%smm; top:%smm;%s %s' % (x, y, ' width:%smm;' % w if w is not None else '', style)
 
 
-def front_cover(title, chapters, unit, trans='', verse=None, show_range=True):
-    """표지 — 맨 위 작은 글씨 · 큰 책 이름과 범위 · 말씀 · 가로 로고. 이름 자리는 큰 동그라미 셋.
-    verse = (말씀, 위치) — 없으면 다니엘 12:3 의 「지혜 있는 ◯◯◯(은)는」 꼴. show_range=False 면(타이틀을 직접 적음) 범위를 뺀다."""
+def break_lines(text, lo=2, hi=6, per=26):
+    """말씀을 띄어쓰기에서 고르게 나눈다 — 글자 수 ÷ per 줄(lo~hi)."""
+    words = str(text).split()
+    n = max(lo, min(hi, int(round(len(str(text)) / float(per)) or lo)))
+    n = min(n, max(1, len(words)))
+    target = len(str(text)) / float(n)
+    lines, cur = [], ''
+    for w in words:
+        if cur and len(cur) + 1 + len(w) / 2.0 > target and len(lines) < n - 1:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = (cur + ' ' + w) if cur else w
+    lines.append(cur)
+    return lines
+
+
+def _circles(d_mm, gap_mm):
+    return ''.join('<span style="display:inline-block; width:%smm; height:%smm; border:0.7mm solid %s; border-radius:50%%;'
+                   ' margin-right:%smm; vertical-align:middle;"></span>' % (d_mm, d_mm, INK, gap_mm) for _ in range(3))
+
+
+def _logo_center(h_mm, page_w, y):
+    _src, ratio = logo_src()
+    return _logo(h_mm, _abs(round((page_w - h_mm * ratio) / 2.0, 2), y))
+
+
+def front_cover(title, chapters, unit, trans='', verse=None, show_range=True, lead='지혜 있는', land=False):
+    """표지 — 책 이름과 범위 · 「지혜 있는 ◯◯◯(은)는」 + 말씀 3줄쯤 + 위치(모두 5줄쯤) · 가운데 가로 로고. 이름 자리는 큰 동그라미 셋.
+    verse = (말씀, 위치) — 없으면 다니엘 12:3. show_range=False 면(타이틀을 직접 적음) 범위를 뺀다. land=True 면 A4 가로(297×210)."""
     rng = range_label(chapters, unit) if show_range else ''
-    circles = ''.join('<span style="display:inline-block; width:19mm; height:19mm; border:0.7mm solid %s; border-radius:50%%;'
-                      ' margin-right:3.2mm; vertical-align:middle;"></span>' % INK for _ in range(3))
-    head, lines, ref = COVER_VERSE
+    text, vref = verse if verse else (' '.join(COVER_VERSE[1]), COVER_VERSE[2])
+    sub = ' · '.join(x for x in (rng, trans) if x)
+    lead = (lead or '').strip()
+    vlines = break_lines(text)
+    nl = len(vlines)
+    if land:
+        W = 297
+        lpt = 30 if nl <= 3 else 22
+        circ = _circles(14, 2.6)
+        p = [
+            '<div style="%s %s font-size:10pt; letter-spacing:0.18em; color:%s;">%s %s · 성경말씀 필사노트</div>'
+            % (_abs(20, 20), SANS, SOFT, esc(CHURCH), esc(TEAM)),
+            '<div style="%s %s font-weight:700; font-size:%dpt; line-height:1.1; letter-spacing:-0.01em;">%s</div>'
+            % (_abs(20, 46, 120), SANS, int(_title_pt(title) * 0.85), esc(title)),
+            '<div style="%s width:24mm; height:1.1mm; background:%s;"></div>' % (_abs(20, 84), INK),
+            '<div style="%s %s font-size:15pt; color:#333;">%s</div>' % (_abs(20, 91), SANS, esc(sub)),
+            '<div style="%s %s font-size:17pt; line-height:1; white-space:nowrap;">%s<span style="margin:0 3mm 0 %smm;">%s</span>(은)는</div>'
+            % (_abs(150, 40, 130), SERIF, esc(lead), 3 if lead else 0, circ),
+            '<div style="%s %s font-size:%dpt; line-height:2.05; color:#222;">%s'
+            '<div style="%s font-size:11pt; text-align:right; color:%s; margin-top:3mm;">%s</div></div>'
+            % (_abs(150, 68, 127), SERIF, 14 if nl <= 4 else 12, '<br>'.join(esc(x) for x in vlines), SANS, SOFT, esc(vref)),
+            '<div style="%s width:257mm; height:0.3mm; background:#bbb;"></div>' % _abs(20, 168),
+            _logo_center(14, W, 178),
+        ]
+        return _page(''.join(p), land=True)
+    pt = 15 if nl <= 3 else 13.5 if nl <= 5 else 12
     p = [
         '<div style="%s %s font-size:10pt; letter-spacing:0.18em; color:%s;">%s %s · 성경말씀 필사노트</div>'
         % (_abs(24, 28), SANS, SOFT, esc(CHURCH), esc(TEAM)),
         '<div style="%s %s font-weight:700; font-size:%dpt; line-height:1.1; letter-spacing:-0.01em;">%s</div>'
         % (_abs(24, 58, 162), SANS, _title_pt(title), esc(title)),
         '<div style="%s width:26mm; height:1.1mm; background:%s;"></div>' % (_abs(24, 100), INK),
-        '<div style="%s %s font-size:17pt; color:#333;">%s%s</div>'
-        % (_abs(24, 108), SANS, esc(' · '.join(x for x in (rng, trans) if x)), ''),
-        '@@VERSE@@',
+        '<div style="%s %s font-size:17pt; color:#333;">%s</div>' % (_abs(24, 108), SANS, esc(sub)),
+        '<div style="%s %s">'
+        '<div style="font-size:20pt; line-height:1; white-space:nowrap;">%s<span style="margin:0 4mm 0 %smm;">%s</span>(은)는</div>'
+        '<div style="font-size:%spt; line-height:2.05; color:#222; margin-top:8mm;">%s</div>'
+        '<div style="%s font-size:11.5pt; text-align:right; color:%s; margin-top:3mm;">%s</div></div>'
+        % (_abs(24, 140, 162), SERIF, esc(lead), 5 if lead else 0, _circles(19, 3.2), pt,
+           '<br>'.join(esc(x) for x in vlines), SANS, SOFT, esc(vref)),
         '<div style="%s width:162mm; height:0.3mm; background:#bbb;"></div>' % _abs(24, 252),
-        _logo(15, _abs(24, 262)),
+        _logo_center(15, 210, 262),
     ]
-    if verse:
-        text, vref = verse
-        pt = 16 if len(text) <= 110 else 14 if len(text) <= 200 else 12
-        who = ('<div style="%s %s font-size:17pt; line-height:1;">%s<span style="margin-left:2mm; vertical-align:middle;">성도님</span></div>'
-               % (_abs(24, 150), SANS, circles.replace('margin-right:3.2mm', 'margin-right:2.4mm')))
-        body = ('<div style="%s %s font-size:%dpt; line-height:1.95; color:#222;">%s'
-                '<div style="%s font-size:11.5pt; text-align:right; color:%s; margin-top:4mm;">%s</div></div>'
-                % (_abs(24, 182, 162), SERIF, pt, esc(text), SANS, SOFT, esc(vref)))
-    else:
-        who = ('<div style="%s %s font-size:20pt; line-height:1;">%s<span style="margin:0 4mm 0 5mm;">%s</span>(은)는</div>'
-               % (_abs(24, 160), SERIF, esc(head), circles))
-        body = ('<div style="%s %s font-size:15pt; line-height:2.15; color:#222;">%s</div>'
-                '<div style="%s %s font-size:11.5pt; text-align:right; color:%s;">%s</div>'
-                % (_abs(24, 186, 162), SERIF, '<br>'.join(esc(x) for x in lines), _abs(24, 231, 162), SANS, SOFT, esc(ref)))
-    return _page(''.join(p).replace('@@VERSE@@', who + body))
+    return _page(''.join(p))
 
 
 def title_page(title, chapters, unit, show_range=True):
@@ -221,22 +261,46 @@ def finish_page(title, chapters, unit, show_range=True):
     return _page(''.join(rows), 'finishpage')
 
 
-def _back_church(verse):
+def _back_church(verse, land=False):
     v, ref = BACK_VERSES.get(verse) or BACK_VERSES['105']
+    if land:
+        inner = [
+            '<div style="%s %s font-size:20pt; line-height:1.85; text-align:center;">%s</div>' % (_abs(48, 62, 201), SERIF, esc(v)),
+            '<div style="%s width:18mm; height:0.8mm; background:%s;"></div>' % (_abs(139.5, 112), INK),
+            '<div style="%s %s font-size:11.5pt; text-align:center; color:%s;">%s</div>' % (_abs(0, 120, 297), SANS, SOFT, esc(ref)),
+            _logo_center(16, 297, 168),
+        ]
+        return _page(''.join(inner), 'backcover', True)
     inner = [
         '<div style="%s %s font-size:19pt; line-height:1.85; text-align:center;">%s</div>' % (_abs(35, 98, 140), SERIF, esc(v)),
         '<div style="%s width:18mm; height:0.8mm; background:%s;"></div>' % (_abs(96, 151), INK),
         '<div style="%s %s font-size:11.5pt; text-align:center; color:%s;">%s</div>' % (_abs(0, 160, 210), SANS, SOFT, esc(ref)),
+        _logo_center(17, 210, 252),
     ]
-    src, ratio = logo_src()
-    h = 17
-    inner.append(_logo(h, _abs(round((210 - h * ratio) / 2.0, 2), 252)))
     return _page(''.join(inner), 'backcover')
 
 
-def _back_app():
+def _back_app(land=False):
     qr = qr_src()
     feats = ('이번 주 말씀을 보기 · 듣기 · 암송 세 단계로', '말씀 앞에 쉬어 가는 매일 묵상', '함께 암송하는 순위와 응원')
+    if land:
+        rows = [
+            '<div style="%s %s font-size:10pt; letter-spacing:0.18em; color:%s;">%s</div>' % (_abs(20, 20), SANS, SOFT, esc(CHURCH)),
+            '<div style="%s %s font-weight:700; font-size:30pt; line-height:1.25;">성경말씀<br>암송 앱</div>' % (_abs(20, 36, 140), SANS),
+            '<div style="%s width:24mm; height:1.1mm; background:%s;"></div>' % (_abs(20, 82), INK),
+            '<div style="%s %s font-size:14pt; line-height:1.7;">하루 한 구절,<br>말씀을 마음에 새깁니다.</div>' % (_abs(20, 90, 140), SERIF),
+            '<div style="%s %s font-size:11.5pt; line-height:2.2; color:#333;">%s</div>'
+            % (_abs(20, 118, 160), SANS, '<br>'.join('· %s' % esc(x) for x in feats)),
+        ]
+        if qr:
+            rows.append('<img src="%s" alt="QR" style="%s width:46mm; height:46mm; display:block;">' % (qr, _abs(205, 30)))
+            rows.append('<div style="%s %s font-size:10.5pt; line-height:1.8; color:#333; text-align:center;">카메라로 QR 을 비추면 열립니다.<br>'
+                        '<span style="font-weight:700;">%s</span></div>' % (_abs(185, 80, 86), SANS, esc(APP_SHOW)))
+        else:
+            rows.append('<div style="%s %s font-size:13pt; font-weight:700;">%s</div>' % (_abs(185, 60, 90), SANS, esc(APP_SHOW)))
+        rows.append('<div style="%s width:257mm; height:0.3mm; background:#bbb;"></div>' % _abs(20, 168))
+        rows.append(_logo_center(14, 297, 178))
+        return _page(''.join(rows), 'backcover', True)
     rows = [
         '<div style="%s %s font-size:10pt; letter-spacing:0.18em; color:%s;">%s</div>' % (_abs(24, 28), SANS, SOFT, esc(CHURCH)),
         '<div style="%s %s font-weight:700; font-size:34pt; line-height:1.25;">성경말씀<br>암송 앱</div>' % (_abs(24, 56, 162), SANS),
@@ -252,17 +316,17 @@ def _back_app():
     else:
         rows.append('<div style="%s %s font-size:13pt; font-weight:700;">%s</div>' % (_abs(24, 215, 162), SANS, esc(APP_SHOW)))
     rows.append('<div style="%s width:162mm; height:0.3mm; background:#bbb;"></div>' % _abs(24, 252))
-    rows.append(_logo(15, _abs(24, 262)))
+    rows.append(_logo_center(15, 210, 262))
     return _page(''.join(rows), 'backcover')
 
 
-def back_cover(style='church', verse='105'):
-    """뒷장 — 'church'(교회 마크 + 시편 119편 말씀) · 'app'(성경암송 앱 알림)."""
-    return _back_app() if style == 'app' else _back_church(verse)
+def back_cover(style='church', verse='105', land=False):
+    """뒷장 — 'church'(교회 마크 + 시편 119편 말씀) · 'app'(성경암송 앱 알림). land=True 면 A4 가로."""
+    return _back_app(land) if style == 'app' else _back_church(verse, land)
 
 
-def front_pages(title, chapters, unit, trans='', verse=None, show_range=True):
-    return [front_cover(title, chapters, unit, trans, verse, show_range), title_page(title, chapters, unit, show_range)]
+def front_pages(title, chapters, unit, trans='', verse=None, show_range=True, lead='지혜 있는'):
+    return [front_cover(title, chapters, unit, trans, verse, show_range, lead), title_page(title, chapters, unit, show_range)]
 
 
 def back_pages(title, chapters, unit, style='church', verse='105', show_range=True):

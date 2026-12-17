@@ -299,6 +299,13 @@ input[type=color] { width:38px; height:30px; padding:0 2px; border:1px solid var
     <div class="field"><button class="mini" type="button" id="btnCovers">표지 · 뒷장만 만들기</button><p class="hint">본문은 만들지 않고 표지와 뒷장 PDF 만 바로 만듭니다(고른 책 · 범위 · 뒷장 그대로).</p></div>
     <div id="coverOpts">
       <div class="field"><label>표지 타이틀 <small>(비우면 책 이름 · 여러 책이면 예: 잠언 · 전도서 — 범위와 진도 표는 빠집니다)</small></label><input type="text" data-k="cover_title" placeholder="예: 잠언 · 전도서"></div>
+      <div class="field"><label>이름 자리 앞 글 <small>(「지혜 있는 ◯◯◯(은)는」의 앞 — 말씀에 맞게 바꾸세요 · 비우면 ◯◯◯(은)는)</small></label><input type="text" data-k="cover_lead" placeholder="지혜 있는"></div>
+      <div class="field"><span class="lbl">표지 · 뒷장 방향</span>
+        <div class="seg" id="coverOrientSeg">
+          <button type="button" data-v="portrait">세로<small>A4 세로</small></button><button type="button" data-v="landscape">가로<small>A4 가로</small></button>
+        </div>
+        <p class="hint">따로 만드는 PDF 에만 적용됩니다(소책자 안의 표지 · 뒷장은 세로).</p>
+      </div>
       <div class="field"><label>표지 말씀</label>
         <select id="coverVerseSel"></select>
         <div id="coverVerseCustom" hidden>
@@ -519,6 +526,8 @@ function fixSelection() {
   if (typeof S.booklet_cover !== 'boolean') S.booklet_cover = false;
   if (typeof S.cover_pdf !== 'boolean') S.cover_pdf = false;
   for (const k of ['cover_title', 'cover_verse', 'cover_verse_text', 'cover_verse_ref']) if (typeof S[k] !== 'string') S[k] = '';
+  if (typeof S.cover_lead !== 'string') S.cover_lead = '지혜 있는';
+  if (!['portrait', 'landscape'].includes(S.cover_orient)) S.cover_orient = 'portrait';
   if (!['church', 'app'].includes(S.back_style)) S.back_style = 'church';
   if (!['105', '11', '103', '130'].includes(S.back_verse)) S.back_verse = '105';
   if (!['A4', 'A3'].includes(S.booklet_paper)) S.booklet_paper = 'A4';
@@ -680,6 +689,7 @@ function render() {
   $('#coverVerseCustom').hidden = S.cover_verse !== 'custom';
   if ($('#coverVerseSel').value !== (S.cover_verse || coverVerseDefault())) $('#coverVerseSel').value = S.cover_verse === 'custom' ? 'custom' : (S.cover_verse || coverVerseDefault());
   for (const b of $$('#backStyleSeg button')) b.classList.toggle('on', b.dataset.v === S.back_style);
+  for (const b of $$('#coverOrientSeg button')) b.classList.toggle('on', b.dataset.v === S.cover_orient);
   for (const b of $$('#backVerseSeg button')) b.classList.toggle('on', b.dataset.v === S.back_verse);
   const wire = S.booklet_bind === 'wire';
   for (const b of $$('#bookletBindSeg button')) b.classList.toggle('on', b.dataset.v === S.booklet_bind);
@@ -937,7 +947,7 @@ $('#chapPageSeg').addEventListener('click', (e) => {
   changed();
 });
 // 소책자 — 제본(중철 · 와이어) · 중철 종이 · 와이어 책 단추(찍는 법 글 BOOKLET_HOWTO 는 맨 위 상수들 옆)
-for (const [sel, key] of [['#bookletBindSeg', 'booklet_bind'], ['#bookletSeg', 'booklet_paper'], ['#wireSizeSeg', 'wire_size'], ['#backStyleSeg', 'back_style'], ['#backVerseSeg', 'back_verse']]) {
+for (const [sel, key] of [['#bookletBindSeg', 'booklet_bind'], ['#bookletSeg', 'booklet_paper'], ['#wireSizeSeg', 'wire_size'], ['#backStyleSeg', 'back_style'], ['#coverOrientSeg', 'cover_orient'], ['#backVerseSeg', 'back_verse']]) {
   $(sel).addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !ST || b.dataset.v === S[key]) return;
     S[key] = b.dataset.v;
