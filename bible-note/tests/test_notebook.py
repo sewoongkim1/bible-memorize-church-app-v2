@@ -836,3 +836,13 @@ def test_cover_name_slot_from_verse():
     assert CV.trans_label('개정개역4') == '개정개역' and CV.trans_label('NIV') == 'NIV' and CV.trans_label('') == ''
     f = CV.front_cover('다니엘', [12], '장', '개정개역4', ('지혜 있는 자는 궁창의 빛과 같이 빛날 것이요', '다니엘 12장 3절'))
     assert '지혜 있는' in f and '(은)는' in f and '지혜 있는 자는' not in f and f.count('border-radius:50%') == 3
+
+
+def test_cover_verse_hand_line_breaks():
+    """표지 말씀에 「|」 를 넣으면 거기서 줄을 바꾼다(민수기 6장 24~26절 · 2026-12-18 친구)."""
+    import cover as CV
+    html = CV.front_cover('민수기', [], '', '개정개역4',
+                          ('여호와는 네게 복을 주시고|너를 지키시기를 원하며|여호와는 그의 얼굴을', '민수기 6장 24~26절'))
+    assert '|' not in html
+    assert html.count('지키시기를 원하며') == 1 and '여호와는 그의 얼굴을' in html
+    assert '<br>' in html

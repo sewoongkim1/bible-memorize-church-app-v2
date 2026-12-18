@@ -229,8 +229,10 @@ def front_cover(title, chapters, unit, trans='', verse=None, show_range=True, le
     text, vref = verse if verse else (COVER_VERSE[0] + ' 자는 ' + ' '.join(COVER_VERSE[1]), COVER_VERSE[2])
     pre, post, rest = verse_form(text, lead)
     sub = trans_label(trans)
+    hand = [x.strip() for x in rest.split('|') if x.strip()] if '|' in rest else None     # 말씀에 「|」 를 넣으면 거기서 줄을 바꾼다(손으로 · 2026-12-18 친구)
+    rest = ' '.join(hand) if hand else rest
     short = len(rest) <= (60 if land else 70)          # 짧은 말씀은 더 크게
-    vlines = break_lines(rest, hi=8, per=(14 if short else 17) if land else (16 if short else 20))
+    vlines = hand or break_lines(rest, hi=8, per=(14 if short else 17) if land else (16 if short else 20))
     nl = len(vlines)
     band = '<div style="%s width:12mm; height:%smm; background:%s;"></div>' % (_abs(0, 0), 210 if land else 297, NAVY)
     mark = ('<div style="%s width:0.9mm; height:%smm; background:%s;"></div><div style="%s width:%smm; height:0.9mm; background:%s;"></div>'
