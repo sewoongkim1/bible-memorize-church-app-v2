@@ -846,3 +846,14 @@ def test_cover_verse_hand_line_breaks():
     assert '|' not in html
     assert html.count('지키시기를 원하며') == 1 and '여호와는 그의 얼굴을' in html
     assert '<br>' in html
+
+
+def test_cover_verse_backslash_slot_and_ref():
+    """말씀 한 칸에 「\\」 줄바꿈 · 「OOO」 이름 자리 · 맨 끝 위치를 다 적어도 된다(2026-12-18 친구)."""
+    import cover as CV
+    t = '여호와는 OOO에게 복을 주시고\\너를 지키시기를 원하며\\평강 주시기를 원하노라\\ 할지니라 하라\\민수기 6장 24~26절'
+    lines, text, ref = CV.split_verse(t)
+    assert '민수기 6장 24~26절' not in lines and lines[-1] == '할지니라 하라' and ref == '민수기 6장 24~26절'
+    html = CV.front_cover('민수기', [], '', '개정개역4', (t, ''))
+    assert '\\' not in html and html.count('<br>') == 3 and '민수기 6장 24~26절' in html
+    assert CV.split_verse('가\\나', '민수기 6장')[2] == '민수기 6장'

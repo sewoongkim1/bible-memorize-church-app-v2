@@ -189,6 +189,23 @@ _MID = re.compile(r'(?<!\S)(?:(너희|너)(로|를|와|도|에게|의|는|가)?|
 _YOU = (('너희는', '(은)는'), ('너는', '(은)는'), ('네가', '(이)가'), ('너희가', '(이)가'))
 
 
+_HAND_SLOT = re.compile(r'[OoＯ○〇◯]{3}')
+_BREAKS = re.compile(r'[\\₩＼|]')            # 줄바꿈 글자 — 「\」(한글 자판에서는 ₩ 로 보이기도) · 「|」
+_REF = re.compile(r'\d+\s*(?:장|편|:)\s*\d+')    # 「민수기 6장 24~26절」 꼴의 위치
+
+
+def split_verse(text, vref=''):
+    """말씀 칸 글 → (줄 목록 또는 None, 말씀 글, 위치). 줄바꿈 글자가 있으면 거기서 나누고, 맨 끝 조각이 「민수기 6장 24~26절」 꼴이고
+    위치 칸이 비었으면 그것을 위치로 쓴다(친구가 말씀 한 칸에 다 적는다 · 2026-12-18)."""
+    text = str(text or '')
+    if not _BREAKS.search(text):
+        return None, text, vref
+    parts = [x.strip() for x in _BREAKS.split(text) if x.strip()]
+    if not str(vref).strip() and len(parts) > 1 and _REF.search(parts[-1]) and parts[-1].endswith('절'):
+        vref = parts.pop()
+    return parts, ' | '.join(parts), vref       # 「 | 」 로 이어 verse_form 에 넣는다 — 이름 자리 찾기가 줄 끝의 「너를」도 본다
+
+
 def verse_form(text, lead=''):
     """말씀 → (동그라미 앞 글, 동그라미 뒤 글, 이어 보일 말씀). 이름 자리를 말씀에서 만든다.
       lead 를 직접 적었으면 그대로(「◯◯◯(은)는」 + 말씀 전체) ·
@@ -196,6 +213,8 @@ def verse_form(text, lead=''):
       「너는 마음을 다하여…」 → ('', '(은)는', '마음을 다하여…') ·
       그 밖의 말씀 → ('', '성도님께 주시는 말씀', 말씀 전체)."""
     text = ' '.join(str(text).split())
+    if _HAND_SLOT.search(text):              # 손으로 적은 이름 자리 — 「OOO에게」 · 「○○○는」 → 동그라미(조사는 적은 그대로)
+        return '', '', _HAND_SLOT.sub(SLOT, text)
     if lead.strip():
         return lead.strip(), '(은)는', text
     m = _SUBJ.match(text)
@@ -227,9 +246,10 @@ def front_cover(title, chapters, unit, trans='', verse=None, show_range=True, le
     verse = (말씀, 위치) — 없으면 다니엘 12:3. 범위는 표지에 안 쓴다(번역본 이름만 · 친구). land=True 면 A4 가로(297×210).
     show_range 는 속표지 · 완주 쪽과 같은 인자 꼴을 맞추려 남겨 둔다."""
     text, vref = verse if verse else (COVER_VERSE[0] + ' 자는 ' + ' '.join(COVER_VERSE[1]), COVER_VERSE[2])
+    _, text, vref = split_verse(text, vref)         # 말씀에 「\」 · 「|」 를 넣으면 거기서 줄을 바꾼다(손으로 · 2026-12-18 친구)
     pre, post, rest = verse_form(text, lead)
     sub = trans_label(trans)
-    hand = [x.strip() for x in rest.split('|') if x.strip()] if '|' in rest else None     # 말씀에 「|」 를 넣으면 거기서 줄을 바꾼다(손으로 · 2026-12-18 친구)
+    hand = [x.strip() for x in rest.split('|') if x.strip()] if '|' in rest else None
     rest = ' '.join(hand) if hand else rest
     short = len(rest) <= (60 if land else 70)          # 짧은 말씀은 더 크게
     vlines = hand or break_lines(rest, hi=8, per=(14 if short else 17) if land else (16 if short else 20))
