@@ -1120,8 +1120,8 @@ def build(raw, preview=False):
     max_pages = 2 if preview else None
     # 크롬 한 번을 얼마나 기다릴지 — 시편 전체(2,461절)가 이 PC 에서 28초 · 미리보기는 크롬 셋에 6~29초.
     # 크롬은 드물게 아예 멈추므로(_retry) 너무 길게 잡지 않되, 느린 PC 를 생각해 절 수만큼 넉넉히.
-    # 2026-12-18 0.06 → 0.3 — 창세기 전체(1,533절 · 아래쪽 세로)가 181초 안에 두 번 다 못 끝났다(친구 화면). 창세기 약 9분 · 시편 약 14분.
-    G.CHROME_TIMEOUT_SEC = 60 if preview else int(90 + 0.3 * G.verse_count(pieces))
+    # 2026-12-18 0.06 → 0.6 — 창세기 전체(1,533절 · 아래쪽 세로 · 257쪽)는 PDF 만들기만 5분(실측)이라 181초에 두 번 다 걸렸다. 창세기 약 17분 · 시편 약 25분.
+    G.CHROME_TIMEOUT_SEC = 60 if preview else int(90 + 0.6 * G.verse_count(pieces))
     G._chrome = _chrome_runner
     try:
         if s['layout'] == 'right':
