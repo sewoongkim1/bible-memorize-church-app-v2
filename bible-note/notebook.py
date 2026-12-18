@@ -509,7 +509,7 @@ NUM_RULES = {
     'text_mm': (6, 20, '원문 줄 높이'), 'write_mm': (6, 25, '필사줄 높이'),
     'head_pt': (8, 24, '장 표시 · 소제목 크기'), 'header_pt': (8, 28, '머리글 크기'),
     'date_pt': (8, 24, '날짜 칸 크기'), 'footer_pt': (6, 24, '바닥글 크기'),
-    'shift_up_mm': (0, 10, '위쪽 여백 줄이기'), 'bind_top_mm': (0, 30, '제본 여백(위)'), 'bind_left_mm': (0, 30, '제본 여백(왼쪽)'),
+    'shift_up_mm': (-10, 10, '위쪽 여백 줄이기'), 'bind_top_mm': (0, 30, '제본 여백(위)'), 'bind_left_mm': (0, 30, '제본 여백(왼쪽)'),
     'ch_from': (1, 200, '시작 장'), 'ch_to': (1, 200, '끝 장'),
 }
 BOOL_KEYS = ('justify', 'keep_words', 'para_mark', 'chap_sub_inline', 'verse_break', 'show_date', 'make_pdf',
