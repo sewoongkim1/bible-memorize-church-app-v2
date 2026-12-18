@@ -54,6 +54,7 @@ CHAPTER_NEW_PAGE = False  # True 면 장이 바뀔 때 다음 쪽에서 시작(F
 TEXT_COLOR = '#111'   # 원문 글자 색(회색으로 하면 내 글씨가 돋보인다)
 BIND_TOP_MM = 0       # 제본 여백 — 위쪽에 더
 BIND_LEFT_MM = 0      # 제본 여백 — 왼쪽에 더
+SHIFT_UP_MM = 0       # 위쪽 여백을 이만큼 줄이고 아래쪽 여백에 그만큼 더(쪽 높이 · 줄 수는 그대로 · 2026-12-18 친구)
 BODY_FONT = 'fonts/NotoSerifKR-400.woff'
 BOLD_FONT = 'fonts/NotoSerifKR-700.woff'   # 머리글 날짜 · 장 표시 · 소제목
 HEADER_FONT = ''      # 머리글(책·절 범위) — 비우면 본문 서체
@@ -393,7 +394,7 @@ def page_css(total=None):
     ft_pt = round(ft_pt * footer_scale(), 1)       # 세로(좁은 쪽)면 줄인다 — 가로는 그대로
     return faces + """
 @page { size: A4 %(orient)s; margin: 0; }
-.page { width:%(w)smm; height:%(h)smm; padding:%(m)smm; padding-top:%(mt)smm; padding-left:%(ml)smm;
+.page { width:%(w)smm; height:%(h)smm; padding:%(m)smm; padding-top:%(mt)smm; padding-bottom:%(mb)smm; padding-left:%(ml)smm;
         background:#fff; overflow:hidden; }
 @media print {
   .page { page-break-after:always; }
@@ -414,7 +415,7 @@ def page_css(total=None):
       column-gap:6mm; font-size:%(fpt)spt; color:%(fcolor)s; border-top:1.5pt solid #111;%(ft_rule)s }
 .ft span { white-space:nowrap; overflow:hidden; }
 .ft .fl { text-align:left; } .ft .fc { text-align:center; } .ft .fr { text-align:right; }
-""" % {'orient': page_orient(), 'w': R.PAGE_W_MM, 'h': R.PAGE_H_MM, 'm': R.MARGIN_MM, 'mt': _mm(R.MARGIN_MM + BIND_TOP_MM),
+""" % {'orient': page_orient(), 'w': R.PAGE_W_MM, 'h': R.PAGE_H_MM, 'm': R.MARGIN_MM, 'mt': _mm(R.MARGIN_MM + BIND_TOP_MM - SHIFT_UP_MM), 'mb': _mm(R.MARGIN_MM + SHIFT_UP_MM),
        'ml': _mm(R.MARGIN_MM + BIND_LEFT_MM), 'hh': _mm(HEADER_MM), 'hpt': _mm(HEADER_PT),
        'dpt': _mm(DATE_PT), 'bh': _mm(body_mm()),
        'th': _mm(TEXT_MM), 'wh': _mm(WRITE_MM), 'fh': _mm(R.FOOTER_MM), 'fpt': _mm(ft_pt),

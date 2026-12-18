@@ -487,7 +487,7 @@ def defaults():
         'footer_center_even': R.FOOTER_CENTER_EVEN, 'footer_right': R.FOOTER_RIGHT,
         'footer_pt': R.FOOTER_PT, 'footer_font': '',
         'footer_like_sub': bool(getattr(R, 'FOOTER_LIKE_SUBTITLE', False)),
-        'bind_top_mm': 0, 'bind_left_mm': 0,
+        'bind_top_mm': 0, 'bind_left_mm': 0, 'shift_up_mm': 0,
         'out_name': '', 'make_pdf': False,
         # 소책자 PDF(가운데 접어 철하는 책 · A4 세로만 · 2026-11-16 친구) — 종이 A4 = A5 크기 책(0.707 배) · A3 = A4 크기 책
         'make_booklet': False, 'booklet_paper': 'A4',
@@ -508,8 +508,8 @@ NUM_RULES = {
     'line_mm': (6, 20, '줄 높이'), 'orig_pct': (30, 70, '원문 칸 비율'),
     'text_mm': (6, 20, '원문 줄 높이'), 'write_mm': (6, 25, '필사줄 높이'),
     'head_pt': (8, 24, '장 표시 · 소제목 크기'), 'header_pt': (8, 28, '머리글 크기'),
-    'date_pt': (8, 20, '날짜 칸 크기'), 'footer_pt': (6, 16, '바닥글 크기'),
-    'bind_top_mm': (0, 30, '제본 여백(위)'), 'bind_left_mm': (0, 30, '제본 여백(왼쪽)'),
+    'date_pt': (8, 24, '날짜 칸 크기'), 'footer_pt': (6, 24, '바닥글 크기'),
+    'shift_up_mm': (0, 10, '위쪽 여백 줄이기'), 'bind_top_mm': (0, 30, '제본 여백(위)'), 'bind_left_mm': (0, 30, '제본 여백(왼쪽)'),
     'ch_from': (1, 200, '시작 장'), 'ch_to': (1, 200, '끝 장'),
 }
 BOOL_KEYS = ('justify', 'keep_words', 'para_mark', 'chap_sub_inline', 'verse_break', 'show_date', 'make_pdf',
@@ -528,7 +528,7 @@ def _font_ok(path):
 def _used_numbers(s):
     """지금 고른 꼴 · 범위 · 켬/끔에서 실제로 쓰는 숫자 칸. 쓰지 않는 칸(화면에서 숨기거나 막아 둔 칸)의 틀린 값은
     멈추지 않고 기본값으로 둔다 — 보이지 않는 칸 때문에 만들기 · 설정 저장이 막혔다(검토 js-4)."""
-    used = {'font_pt', 'letter_spacing_em', 'header_pt', 'bind_top_mm', 'bind_left_mm'}
+    used = {'font_pt', 'letter_spacing_em', 'header_pt', 'bind_top_mm', 'bind_left_mm', 'shift_up_mm'}
     used |= {'line_mm', 'orig_pct'} if s['layout'] == 'right' else {'text_mm', 'write_mm', 'head_pt'}
     if s['range_mode'] in ('chapter', 'chapters'):
         used.add('ch_from')
@@ -798,7 +798,9 @@ def _patch_right(s):
     if portrait:      # 바닥글 글씨를 좁은 폭에 맞춰 줄인다(dictation.footer_scale 과 같은 배율) — render 의 .ft 크기를 뒤에서 덮는다
         base = s['font_pt'] if (s['footer_like_sub'] and hasattr(R, 'FOOTER_LIKE_SUBTITLE')) else s['footer_pt']
         extra.append('.ft { font-size:%spt; }' % R._mm(round(base * D.footer_scale(), 1)))
-    bt, bl = s['bind_top_mm'], s['bind_left_mm']
+    bt, bl, su = s['bind_top_mm'], s['bind_left_mm'], s['shift_up_mm']
+    if su:      # 위쪽 여백을 su 줄이고 아래쪽에 su 더 — 쪽 높이 · 줄 수는 그대로(오른쪽 필사형 · 아래쪽 필사형은 D.SHIFT_UP_MM)
+        extra.append('.page { padding-top:%smm; padding-bottom:%smm; }' % (R._mm(R.MARGIN_MM + bt - su), R._mm(R.MARGIN_MM + su)))
     if bt or bl:
         orig_usable, orig_avail = R.usable_body_mm, R._avail_width_mm
         R.usable_body_mm = lambda: orig_usable() - bt
@@ -837,6 +839,7 @@ def _apply_below(s):
     D.TEXT_COLOR = s['text_color']
     D.BIND_TOP_MM = s['bind_top_mm']
     D.BIND_LEFT_MM = s['bind_left_mm']
+    D.SHIFT_UP_MM = s['shift_up_mm']
     D.BODY_FONT = s['body_font']
     D.BOLD_FONT = s['bold_font']
     D.HEADER_FONT = '' if s['header_font'] == s['body_font'] else s['header_font']
