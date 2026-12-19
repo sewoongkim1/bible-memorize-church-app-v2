@@ -798,6 +798,7 @@ def _patch_right(s):
     if portrait:      # 바닥글 글씨를 좁은 폭에 맞춰 줄인다(dictation.footer_scale 과 같은 배율) — render 의 .ft 크기를 뒤에서 덮는다
         base = s['font_pt'] if (s['footer_like_sub'] and hasattr(R, 'FOOTER_LIKE_SUBTITLE')) else s['footer_pt']
         extra.append('.ft { font-size:%spt; }' % R._mm(round(base * D.footer_scale(), 1)))
+    extra.append('.hd .date .by { width:4.5mm; } .hd .date .bm, .hd .date .bd { width:9mm; }')   # 날짜 빈칸 간격(render.py 는 20·12mm — 손대지 않고 여기서 덮는다)
     bt, bl, su = s['bind_top_mm'], s['bind_left_mm'], s['shift_up_mm']
     if su:      # 위쪽 여백을 su 줄이고 아래쪽에 su 더 — 쪽 높이 · 줄 수는 그대로(오른쪽 필사형 · 아래쪽 필사형은 D.SHIFT_UP_MM)
         extra.append('.page { padding-top:%smm; padding-bottom:%smm; }' % (R._mm(R.MARGIN_MM + bt - su), R._mm(R.MARGIN_MM + su)))
