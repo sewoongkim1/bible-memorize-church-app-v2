@@ -1221,7 +1221,11 @@ def cover_args(env, s, tr, bk, pieces):
         pick = next((o for o in opts if o['ref'] == s['cover_verse']), None) or (opts[0] if opts else None)
         if pick:
             verse = (pick['text'], pick['label'])
-    return title, chs, unit, tr['name'], verse, not s['cover_title'].strip()
+    name = tr['name']
+    if s.get('pair') in PAIRS and s.get('pair_translation'):      # 한영 → 「개정개역 / NIV」 · 영한 → 「NIV / 개정개역」(표지 번역본 칸 · 2026-12-19 친구)
+        ko, en = CV.trans_label(name), CV.trans_label(s['pair_translation'])
+        name = '%s / %s' % ((ko, en) if s['pair'] == 'koen' else (en, ko))
+    return title, chs, unit, name, verse, not s['cover_title'].strip()
 
 
 def build_covers(raw):
