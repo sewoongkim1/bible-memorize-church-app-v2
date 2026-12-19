@@ -405,7 +405,7 @@ def page_css(total=None):
 .hd .rng { font-size:%(hpt)spt; line-height:1;%(hd_rule)s }
 .hd .date { font-size:%(dpt)spt; line-height:1; font-family:'NSKB',serif; }
 .hd .date .blank { display:inline-block; width:10mm; }
-.hd .date .by { width:8mm; }
+.hd .date .by { width:4.5mm; }
 .bd { height:%(bh)smm; overflow:hidden; }
 .bd .tx { height:%(th)smm; white-space:nowrap; }
 .bd .jl { display:flex; justify-content:space-between; }
