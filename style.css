@@ -9183,6 +9183,26 @@ html[data-fs="xl"] .pt-field { font-size: 20px; }
 .dark .pt-chip.pt-c-work { background: #263340; color: #b3c6d9; }
 .dark .pt-chip.pt-c-etc { background: #2a2f38; color: #c4cad4; }
 
+/* 📅 기도한 날 달력(2026-12-22 친구) — 머리 오른쪽 달력 단추 · 안에 펴는 한 달 */
+.pt-days-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pt-cal-b { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--border); background: var(--white); font-size: 1.15rem; line-height: 1; cursor: pointer; }
+.pt-cal { margin-top: 2px; }
+.pt-cal-h { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.pt-cal-h b { flex: 1 1 auto; text-align: center; font-size: .98rem; color: var(--navy); }
+.pt-cal-n, .pt-cal-x { flex: 0 0 auto; min-width: 36px; height: 34px; border-radius: 10px; border: 1px solid var(--border); background: var(--white); color: #1b2333; font-size: 1.1rem; cursor: pointer; padding: 0 8px; }
+.pt-cal-x { font-size: .82rem; }
+.pt-cal-n:disabled { opacity: .35; cursor: default; }
+.pt-cal-g { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px 2px; text-align: center; }
+.pt-cal-w { font-size: .74rem; color: #6b7280; font-weight: 700; padding-bottom: 2px; }
+.pt-cal-c { justify-self: center; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; font-size: .86rem; color: #1b2333; }
+.pt-cal-c.on { background: #2f6b4f; color: #fff; font-weight: 700; }
+.pt-cal-c.today { box-shadow: 0 0 0 2px rgba(26, 58, 107, .35); font-weight: 800; }
+.pt-cal-c.future { opacity: .4; }
+.dark .pt-cal-h b { color: #8fb3e6; }
+.dark .pt-cal-b, .dark .pt-cal-n, .dark .pt-cal-x { background: #1f2430; color: #e6e9ef; }
+.dark .pt-cal-c { color: #e6e9ef; }
+.dark .pt-cal-c.on { background: #3d8a67; color: #fff; }
+.dark .pt-cal-w { color: #9aa3b2; }
 /* ── 📿 나의 기도제목 2027 (끝) ── */
 .pt-samples { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 2px; }
 .pt-sample { text-align: left; padding: 9px 12px; border: 1px dashed #c9cfda; border-radius: 10px; background: #f7f8fb; font: inherit; font-size: .88rem; line-height: 1.4; color: #374151; cursor: pointer; }

@@ -130,7 +130,8 @@ function ptWeekHtml(week, dow) {
 var PT_DAYNOTE_ON = false;
 function ptDaysHtml(daily, today) {
   var d = daily || {}, total = Number(d.total) || 0, done = d.todayDone === true;
-  return '<div class="pt-days-h">기도한 날 <b>' + total + '일</b></div>' +
+  return '<div class="pt-days-top"><div class="pt-days-h">기도한 날 <b>' + total + '일</b></div>' +
+    '<button type="button" class="pt-cal-b" data-act="cal" aria-label="달력으로 보기" title="달력으로 보기">📅</button></div>' +
     '<p class="pt-days-cap">이번 주 · 주일(일) ~ 토요일</p>' +
     ptWeekHtml(d.week, ptDowIndex(today)) +
     (PT_DAYNOTE_ON && done && d.todayNote ? '<p class="pt-tnote">오늘 메모 · ' + ptEsc(d.todayNote) + '</p>' : '') +
@@ -138,7 +139,25 @@ function ptDaysHtml(daily, today) {
       '<button type="button" class="pt-btn pt-day' + (done ? ' on' : '') + '" data-act="day" aria-pressed="' + (done ? 'true' : 'false') + '">' + (done ? '✓ 오늘 기도했어요' : '오늘 기도했어요') + '</button>' +
       (PT_DAYNOTE_ON ? '<button type="button" class="pt-btn ghost" data-act="daynote">' + (done && d.todayNote ? '메모 고치기' : '한 줄 메모') + '</button>' : '') +
     '</div>' +
-    '<div class="pt-inline" id="pt-day-inline"></div>';
+    '<div class="pt-inline" id="pt-day-inline">' + (typeof ptState === 'object' && ptState && ptState.cal ? ptCalHtml(ptState.cal, today) : '') + '</div>';
+}
+// 📅 달력 — 한 달(일요일부터) · 기도한 날은 채운 동그라미 · 오늘은 테두리. cal = { month: 'YYYY-MM', days: [일...] | null(불러오는 중) }
+function ptCalHtml(cal, today) {
+  var m = /^(\d{4})-(\d{2})$/.exec(cal && cal.month || ''); if (!m) return '';
+  var y = Number(m[1]), mo = Number(m[2]), first = new Date(Date.UTC(y, mo - 1, 1)).getUTCDay(), n = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  var on = {}, ds = cal.days || []; for (var k = 0; k < ds.length; k++) on[ds[k]] = true;
+  var tm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(today || '')), isNow = !!tm && Number(tm[1]) === y && Number(tm[2]) === mo, td = isNow ? Number(tm[3]) : 0;
+  var head = '', cells = '', i;
+  for (i = 0; i < 7; i++) head += '<span class="pt-cal-w">' + (i === 0 ? '일' : PT_DOW[i]) + '</span>';
+  for (i = 0; i < first; i++) cells += '<span class="pt-cal-c empty"></span>';
+  for (i = 1; i <= n; i++) cells += '<span class="pt-cal-c' + (on[i] ? ' on' : '') + (i === td ? ' today' : '') + (isNow && i > td ? ' future' : '') + '" aria-label="' + mo + '월 ' + i + '일' + (on[i] ? ' 기도한 날' : '') + '">' + i + '</span>';
+  var canNext = !(tm && (y > Number(tm[1]) || (y === Number(tm[1]) && mo >= Number(tm[2]))));
+  return '<div class="pt-cal">' +
+    '<div class="pt-cal-h"><button type="button" class="pt-cal-n" data-act="cal-prev" aria-label="지난달">‹</button><b>' + y + '년 ' + mo + '월' + (cal.days ? ' · ' + ds.length + '일' : '') + '</b>' +
+    '<button type="button" class="pt-cal-n" data-act="cal-next" aria-label="다음달"' + (canNext ? '' : ' disabled') + '>›</button>' +
+    '<button type="button" class="pt-cal-x" data-act="cal-close" aria-label="달력 닫기">닫기</button></div>' +
+    '<div class="pt-cal-g" role="grid">' + head + cells + '</div>' +
+    (cal.days ? '' : '<p class="pt-note">불러오는 중이에요…</p>') + '</div>';
 }
 // 오늘의 한 줄 메모 칸(맨 위 카드 안에 펴진다)
 function ptDayNoteHtml(daily) {
@@ -479,6 +498,9 @@ function ptAct(act, id, b) {
   if (act === 'prayer-make') { ptMakePrayer(); return; }
   if (act === 'prayer-share') { ptSharePrayer(); return; }
   if (act === 'prayer-read') { ptReadPrayer(); return; }
+  if (act === 'cal') { if (ptState.cal) { ptCalClose(); } else { var t0 = String(ptState.today || ''); ptCalGo(t0.slice(0, 7)); } return; }
+  if (act === 'cal-prev' || act === 'cal-next') { ptCalStep(act === 'cal-next' ? 1 : -1); return; }
+  if (act === 'cal-close') { ptCalClose(); return; }
   if (act === 'prayer-edit') { ptReadPrayerStop(); ptState.prayerEdit = true; ptDrawTopics(); ptFocus('pt-pe'); return; }
   if (act === 'prayer-edit-cancel') { ptState.prayerEdit = false; ptDrawTopics(); return; }
   if (act === 'prayer-edit-save') { ptSavePrayerEdit(); return; }
@@ -486,6 +508,27 @@ function ptAct(act, id, b) {
   if (act === 'prayer-delete') { ptDeletePrayer(); return; }
 }
 function ptCloseInline() { var s = document.getElementById('pt-day-inline'); if (s) s.innerHTML = ''; }
+function ptCalClose() { ptState.cal = null; var s = document.getElementById('pt-day-inline'); if (s) s.innerHTML = ''; }
+function ptCalDraw() { var s = document.getElementById('pt-day-inline'); if (s) s.innerHTML = ptState.cal ? ptCalHtml(ptState.cal, ptState.today) : ''; }
+function ptCalGo(month) {   // 그 달을 서버에서 받아 그린다(읽기만 — 겹치는 요청은 마지막 것만 받는다)
+  var uid = ptUid(); if (!uid) { ptNoUser(); return; }
+  if (!/^\d{4}-\d{2}$/.test(month)) return;
+  ptState.cal = { month: month, days: null }; ptCalDraw();
+  var my = ptTick;
+  api.ptMonth(uid, month).then(function (r) {
+    if (my !== ptTick || !ptWrap() || !ptState.cal || ptState.cal.month !== month) return;
+    ptState.cal = { month: month, days: Array.isArray(r && r.days) ? r.days : [] }; ptCalDraw();
+  }, function (e) {
+    if (my !== ptTick || !ptWrap()) return;
+    ptState.cal = null; ptCalDraw(); appAlert(ptEsc(ptErrOf(e)));
+  });
+}
+function ptCalStep(d) {
+  var c = ptState.cal, m = c && /^(\d{4})-(\d{2})$/.exec(c.month); if (!m) return;
+  var t = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1 + d, 1)), ym = t.getUTCFullYear() + '-' + String(t.getUTCMonth() + 1).padStart(2, '0');
+  var tm = String(ptState.today || '').slice(0, 7); if (tm && ym > tm) return;
+  ptCalGo(ym);
+}
 function ptOpenDayNote() {   // 같은 단추를 다시 누르면 닫는다
   var s = document.getElementById('pt-day-inline'); if (!s) return;
   if (s.innerHTML) { s.innerHTML = ''; return; }
@@ -531,7 +574,7 @@ function ptNoUser() { renderEntryScreen(); }
 function ptDoDay() {
   var uid = ptUid(); if (!uid) { ptNoUser(); return; }
   var on = !(ptState.daily && ptState.daily.todayDone === true);
-  ptCall(function () { return api.ptDay(uid, on); }, function () { ptSay(on ? '오늘 기도하셨어요. 🙏' : '오늘 표시를 지웠어요.'); });
+  ptCall(function () { return api.ptDay(uid, on); }, function () { ptSay(on ? '오늘 기도하셨어요. 🙏' : '오늘 표시를 지웠어요.'); if (ptState.cal) ptCalGo(ptState.cal.month); });
 }
 function ptSaveDayNote() {
   var uid = ptUid(); if (!uid) { ptNoUser(); return; }

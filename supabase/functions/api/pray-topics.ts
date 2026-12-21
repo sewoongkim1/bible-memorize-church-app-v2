@@ -401,6 +401,17 @@ async function ptDelete(b, deps, f) {
 // 오늘 기도했어요 켜기 · 끄기 — **기도제목과 상관없이 하루 한 줄**. 서버가 만든 KST 오늘 하루만(지난 날 채우기 없음 · 기본키 (user_id, day)).
 //   켤 때 메모(note)를 같이 주면 그 글로 바꾸고, 안 주면 이미 있는 메모는 그대로 둔다(ignoreDuplicates).
 async function ptDay(b, deps, f) {
+  // 📅 달력(읽기만) — month "YYYY-MM" 을 주면 그 달에 기도한 날의 일(1~31)만 돌려준다. 바꾸는 것은 없다.
+  if (b.month !== undefined) {
+    const m = /^(20[2-9][0-9])-(0[1-9]|1[0-2])$/.exec(String(b.month));
+    if (!m) return { ok: false, error: "bad-op" };
+    const y = Number(m[1]), mo = Number(m[2]);
+    const next = mo === 12 ? (y + 1) + "-01-01" : y + "-" + String(mo + 1).padStart(2, "0") + "-01";
+    const r = await deps.db.from("prayer_checkins").select("day").eq("user_id", f.uid).gte("day", m[1] + "-" + m[2] + "-01").lt("day", next);
+    if (r.error) throw r.error;
+    const days = (Array.isArray(r.data) ? r.data : []).map((x) => Number(String(x && x.day).slice(8, 10))).filter((n) => n >= 1 && n <= 31);
+    return { ok: true, month: m[1] + "-" + m[2], days };
+  }
   if (b.on !== true && b.on !== false) return { ok: false, error: "bad-op" };
   const today = deps.kstToday();
   if (b.on === true) {

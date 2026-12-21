@@ -182,6 +182,9 @@ function mkDeps(st, over) {
       }
     }
     if (f.table === 'prayer_checkins') {
+      if (f.op === 'select') {
+        return { data: st.checkins.filter((d) => d.user_id === f.eq.user_id && d.day >= f.gte[1] && d.day < f.lt[1]).map((d) => ({ day: d.day })), error: null };
+      }
       if (f.op === 'upsert') {
         st.upserts.push({ row: J(f.row), opts: J(f.opts || {}) });
         const i = st.checkins.findIndex((d) => d.user_id === f.row.user_id && d.day === f.row.day);
@@ -204,6 +207,8 @@ function mkDeps(st, over) {
     const f = { table, op: 'select', eq: {} };
     const q = {
       select() { return q; },
+      gte(c, v) { f.gte = [c, v]; return q; },
+      lt(c, v) { f.lt = [c, v]; return q; },
       insert(row) { f.op = 'insert'; f.row = row; return q; },
       update(patch) { f.op = 'update'; f.patch = patch; return q; },
       upsert(row, opts) { f.op = 'upsert'; f.row = row; f.opts = opts; return q; },
@@ -332,6 +337,14 @@ test('⑦ 처리 — 목록 · 등록(분류) · 고치기 · 하루 한 줄 체
   assert.deepEqual(r.daily.week, [true, false, false, false, false, false, false], '일요일(주일)이 맨 앞');
   r = J(await act('ptDay', { on: true }));
   assert.equal(r.daily.total, 1, '두 번 눌러도 하루 한 줄');
+  // 📅 달력 — 그 달에 기도한 날(일)만 · 읽기만(아무것도 안 바뀐다) · 달 꼴이 틀리면 bad-op
+  st.checkins.push({ user_id: UID, day: '2027-02-03', note: '' }, { user_id: UID2, day: '2027-01-20', note: '' });
+  r = J(await act('ptDay', { month: '2027-01' }));
+  assert.deepEqual(r, { ok: true, month: '2027-01', days: [10] }, '남의 날은 안 보이고 다른 달도 안 섞인다');
+  assert.deepEqual(J(await act('ptDay', { month: '2027-02' })).days, [3]);
+  assert.deepEqual(J(await act('ptDay', { month: '2027-13' })), { ok: false, error: 'bad-op' });
+  assert.deepEqual(J(await act('ptDay', { month: '2027-1' })), { ok: false, error: 'bad-op' });
+  st.checkins.splice(-2, 2);   // 시험용으로 넣은 두 줄은 치운다
   assert.equal(st.checkins.length, 1);
   r = J(await act('ptDay', { on: true, note: '오늘 메모' }));
   assert.equal(r.daily.todayNote, '오늘 메모');

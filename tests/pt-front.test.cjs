@@ -368,7 +368,7 @@ test('⑤ 틀 — 순서 = 기도한 날 → 알림 → 기도제목 머리 → 
   assert.ok(!f.includes('Anthropic'), '화면 맨 아래 메모에는 AI 서비스 문구를 두지 않는다(친구 2026-12-22 · 개인정보 안내 세 자리가 말한다)');
 });
 
-test('⑤ data-act — 그리는 단추 스물하나와 ptAct 가 받는 이름이 같다', () => {
+test('⑤ data-act — 그리는 단추 스물다섯과 ptAct 가 받는 이름이 같다', () => {
   const c = pt(), made = new Set();
   const grab = (h) => { for (const m of h.matchAll(/data-act="([a-z-]+)"/g)) made.add(m[1]); };
   const t = { id: 'a', title: 't', note: '', category: 'me', status: 'praying', createdAt: '2027-01-03' };
@@ -376,12 +376,12 @@ test('⑤ data-act — 그리는 단추 스물하나와 ptAct 가 받는 이름�
   const P = { has: true, body: '글', madeAt: '2027-01-10', canMake: true, left: 2, max: 3, reason: '' };
   c.PT_DAYNOTE_ON = true; grab(c.ptDaysHtml({ total: 1, week: [], todayDone: true, todayNote: 'x' }, '2027-01-12')); c.PT_DAYNOTE_ON = false; grab(c.ptDayNoteHtml({ todayDone: false })); grab(c.ptHeadHtml(1, P));
   grab(c.ptPrayerHtml(P, false)); grab(c.ptPrayerHtml(P, false, true)); grab(c.ptFilterHtml([t], 'all')); grab(c.ptCardHtml(t)); grab(c.ptAnsweredHtml(Object.assign({}, t, { status: 'answered' })));
-  grab(c.ptModalHtml(M())); grab(c.ptModalHtml(M({ mode: 'edit' })));
+  grab(c.ptModalHtml(M())); grab(c.ptModalHtml(M({ mode: 'edit' }))); grab(c.ptCalHtml({ month: '2027-01', days: [3] }, '2027-01-12'));
   const m = /\nfunction ptAct\(act, id, b\) \{[\s\S]*?\n\}\n/.exec(read('js', 'pray-topics.js'));
   assert.ok(m, 'ptAct 를 못 찾았다');
   const handled = new Set([...m[0].matchAll(/act === '([a-z-]+)'/g)].map((x) => x[1]));
   assert.deepEqual([...made].sort(), [...handled].sort());
-  assert.equal(made.size, 21);
+  assert.equal(made.size, 25);
 });
 
 test('⑥ js/pray-topics.js — 맨 위 이름은 모두 pt · PT_ · renderPt · app.js · 다른 js 와 안 겹침 · 기기에 글을 남기지 않는다', () => {
