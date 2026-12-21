@@ -26,6 +26,7 @@
 | 첫 화면·묶음·색·아래 고정 단추 · 「새 소식」(`HA_NEWS`) · 「이번 주 말씀」 보내기(`VERSE_SHARE_OPEN` · 카카오 SDK) · 「💬 나눔」 · 게시판 이름 「문의·응원·기도」 | `docs/notes/home-screen.md` 끝 「나눔」 · `docs/notes/prayer-book.md` 끝 「📖 이번 주 말씀도 보내기」 |
 | 🎓 💌 **말씀카드**(수험생 · 기념일 · 철 카드 — 문 `CARD_SHARE_OPEN`·`CARD_MORE_OPEN`·`CARD_TOPICS_OPEN` · 기간 `cardSeasons` · ⚠️ `// ⟪card-data⟫` 는 통째로 갈아 끼운다) | `docs/notes/occasion-card.md` |
 | ✍️ **릴레이 성경쓰기**(문 `relayOpen` · ⚠️ 절 고르기는 SQL `relay_claim` · 본문 SQL 커밋 금지 · 따라 치기에 `readOnly` 금지) | `docs/notes/relay.md` |
+| 📿 **나의 기도제목 2027**(문 `prayerTopicsOpen` · 본인만 · ⚠️ 응답에 `user_id` 금지 · 변경 액션도 전체 목록을 돌려줌 · 지우면 정말 지움 — 방침이 그 말에 기댐) | `docs/notes/prayer-topics.md` |
 | 게시판 글·답글·사진 | `docs/notes/board.md` |
 | 💬 「내게 주시는 말씀」 **AI 에이전트**(문 `scAgent` · `sermon-agent.ts`·`js/sc-agent.js` · ⚠️ AI 부르는 시험 전에 친구께 수를) | `docs/notes/sermon-agent.md` |
 | 구글 출시 심사 전 고친 것(2026-10-01) — 어린 부서 **보호자 확인** · 게시판 **이용 규칙**·**🙈 가리기** · AI **답 알리기** · 방침의 유튜브 문구 | `docs/notes/store-review.md` · 결정 근거 `자료/store/README.md` 「구글 출시 심사 전 결정」 |
