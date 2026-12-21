@@ -296,6 +296,7 @@ function ptCall(req, ok) {
   if (ptState.busy) return;   // 먼저 누른 것이 끝나기 전의 두 번째 누름은 받지 않는다
   var my = ptTick;
   ptState.busy = my; ptBusy(true);
+  ptSay('');   // 새 동작을 시작하면 옛 한 줄 알림은 지운다 — 남아 있으면 지금 한 일처럼 읽힌다
   var end = function () { if (ptState.busy === my) ptState.busy = 0; if (my === ptTick) ptBusy(false); };
   req().then(function (r) {
     end();
@@ -343,7 +344,8 @@ function ptDoDay(t) {
 function ptSaveDayNote(t) {
   var uid = ptUid(); if (!uid) { ptNoUser(); return; }
   var no = document.getElementById('pt-dn'), note = no ? no.value : '';
-  ptCall(function () { return api.ptDay(uid, t.id, true, note); }, function () { ptSay('오늘 기도를 기록했어요. 🙏'); });   // 메모를 비워 저장하면 메모만 지운다
+  var clearing = t.todayDone === true && !String(note).replace(/\s+/g, '');   // 오늘 이미 기도한 제목의 메모를 비워 저장 — 메모만 지운다
+  ptCall(function () { return api.ptDay(uid, t.id, true, note); }, function () { ptSay(clearing ? '메모를 지웠어요.' : '오늘 기도를 기록했어요. 🙏'); });
 }
 function ptSaveEdit(t) {
   var uid = ptUid(); if (!uid) { ptNoUser(); return; }

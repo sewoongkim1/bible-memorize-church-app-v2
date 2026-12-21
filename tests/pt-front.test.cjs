@@ -438,3 +438,23 @@ test('⑧ 응답받았어요 · 한 줄 메모 — 칸의 글을 그대로 싣�
   click(E, 'edit-save', 't2'); await tick();
   assert.deepEqual(J(sent), [['save', 'answer', { id: 't1', answerNote: '합격했어요' }], ['day', 't2', true, ''], ['save', 'edit', { id: 't2', title: '새 제목', note: '' }]]);
 });
+
+test('⑧ 한 줄 알림 — 다른 동작을 하면 옛 알림은 지운다(실패해도 남기지 않는다) · 이미 기도한 제목의 메모를 비워 저장하면 「메모를 지웠어요」 · 아직이면 「기록했어요」', async () => {
+  const E = ptEnv({ ptSave: () => Promise.resolve(LIST()), ptDay: () => Promise.resolve(LIST()) });
+  E.c.renderPtHome(); await tick();
+  click(E, 'day', 't1'); await tick();
+  assert.equal(E.els['pt-say'].textContent, '오늘 기도하셨어요. 🙏');
+  E.els['pt-an'] = { value: '' };
+  click(E, 'answer-save', 't1'); await tick();
+  assert.equal(E.els['pt-say'].textContent, '', '응답받음은 알림 창이 따로 뜬다 — 옛 한 줄 알림은 남기지 않는다');
+  E.els['pt-dn'] = { value: '   ' };
+  click(E, 'daynote-save', 't2'); await tick();
+  assert.equal(E.els['pt-say'].textContent, '메모를 지웠어요.', 't2 는 오늘 이미 기도했다 — 메모만 지운 것');
+  E.els['pt-dn'] = { value: '' };
+  click(E, 'daynote-save', 't1'); await tick();
+  assert.equal(E.els['pt-say'].textContent, '오늘 기도를 기록했어요. 🙏', 't1 은 오늘 아직이었다 — 비워 저장해도 오늘 기도한 것으로 표시된다');
+  E.c.api.ptDay = () => Promise.reject(errOf('db'));
+  click(E, 'day', 't1'); await tick();
+  assert.equal(E.els['pt-say'].textContent, '', '실패하면 옛 알림도 남기지 않는다(오류 말은 알림 창으로)');
+  assert.equal(E.alerts.length, 2, '응답받음 알림 하나 + 오류 알림 하나');
+});
