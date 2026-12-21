@@ -353,9 +353,28 @@ function ptDrawTopics() {
     ? '<h3 class="pt-h3">🙌 응답받은 기도 <span>' + s.answered.length + '</span></h3>' + s.answered.map(function (t) { return ptAnsweredHtml(t); }).join('') : '';
 }
 function ptDrawAll() { ptDrawDays(); ptDrawTopics(); }
+// 자판이 올라오면 보이는 높이(visualViewport)가 줄어든다 — 팝업을 그 높이에 맞추고, 눌러 둔 칸이 가려지지 않게 끌어올린다(2026-12-22 친구 「자판이 올라오면 스크롤이 안 돼요」)
+var ptVvOn = false;
+function ptFitModal() {
+  var card = document.querySelector('#pt-modal .pt-m-card'), mod = document.getElementById('pt-modal');
+  if (!card || !mod) return;
+  var vv = window.visualViewport, h = vv && vv.height ? vv.height : window.innerHeight;
+  mod.style.height = h + 'px';
+  mod.style.bottom = 'auto';
+  card.style.maxHeight = Math.max(240, Math.round(h * 0.96)) + 'px';
+  var a = document.activeElement;
+  if (a && a.scrollIntoView && card.contains(a)) { try { a.scrollIntoView({ block: 'center' }); } catch (x) {} }
+}
+function ptWatchViewport(on) {
+  var vv = window.visualViewport; if (!vv) return;
+  if (on && !ptVvOn) { vv.addEventListener('resize', ptFitModal); vv.addEventListener('scroll', ptFitModal); ptVvOn = true; }
+  if (!on && ptVvOn) { vv.removeEventListener('resize', ptFitModal); vv.removeEventListener('scroll', ptFitModal); ptVvOn = false; }
+}
 function ptDrawModal() {
   var h = document.getElementById('pt-modal-host');
   if (h) h.innerHTML = ptState.modal ? ptModalHtml(ptState.modal) : '';
+  ptWatchViewport(!!ptState.modal);
+  if (ptState.modal) ptFitModal();
 }
 
 // ── 팝업 ──
