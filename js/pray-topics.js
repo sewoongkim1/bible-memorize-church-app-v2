@@ -651,6 +651,7 @@ function ptKoVoice() {
 function ptReadPrayer() {
   var p = ptState.prayer; if (!p || !p.body) return;
   if (ptReading) { ptReadPrayerStop(); ptDrawTopics(); return; }
+  try { if (typeof ttsUnmute === 'function') ttsUnmute(); } catch (x) {}   // 아이폰 무음 스위치에도 들리게(app.js)
   var ss = window.speechSynthesis;
   if (!ss || typeof SpeechSynthesisUtterance === 'undefined') { appAlert(ptEsc('이 기기에서는 읽어주기를 쓸 수 없어요.')); return; }
   if (typeof splitForSpeech !== 'function' || typeof ttsSaid !== 'function') { ptSay('읽어주기를 아직 못 불러왔어요. 앱을 껐다가 다시 열어 주세요.'); return; }

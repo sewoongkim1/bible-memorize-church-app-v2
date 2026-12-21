@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261222x";
+const APP_BUILD = "20261222y";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -9122,8 +9122,22 @@ function ttsKoRefs(text) {
 // ── 읽어 줄 숫자 — 순수 (여기까지) ──
 function ttsSaid(text, lang) { return /^ko/i.test(String(lang || "")) ? ttsKoRefs(text) : String(text == null ? "" : text); }
 
+// 아이폰은 기기 옆 「무음 스위치」가 켜져 있으면 읽어주기(speechSynthesis)를 소리 없이 지나간다 — 유튜브 같은 「미디어 소리」는 무음에서도 나는데 읽어주기는 「벨소리 소리」라서다.
+// 아주 짧은 무음 소리를 먼저 재생(누른 그 순간에)하면 사파리가 오디오 세션을 「미디어」로 바꿔 읽어주기도 무음 스위치와 상관없이 들린다. 실패해도 읽기는 그대로 진행한다.
+let _ttsUnmuteAudio = null;
+function ttsUnmute() {
+  try {
+    if (!_ttsUnmuteAudio) {
+      _ttsUnmuteAudio = new Audio("data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==");
+      _ttsUnmuteAudio.loop = false; _ttsUnmuteAudio.volume = 0.01;
+    }
+    _ttsUnmuteAudio.currentTime = 0;
+    const p = _ttsUnmuteAudio.play(); if (p && p.catch) p.catch(() => {});
+  } catch (e) {}
+}
 // text 를 times 번 연속해서 읽어준다. (빠르게 N번 클릭하면 N번 반복)
 function speakText(text, onEnd, times = 1, lang = "ko-KR") {
+  ttsUnmute();
   if (!("speechSynthesis" in window)) {
     appAlert("이 브라우저는 읽어주기(음성 합성)를 지원하지 않습니다.\n크롬·사파리에서 이용해 주세요.");
     if (onEnd) onEnd();
@@ -9203,6 +9217,7 @@ function playSermonAudio(url, onEnd) {
 let _ttsGen = 0;
 
 function speakLong(text, onEnd, lang = "ko-KR") {
+  ttsUnmute();
   if (!("speechSynthesis" in window)) {
     appAlert("이 브라우저는 읽어주기(음성 합성)를 지원하지 않습니다.\n크롬·사파리에서 이용해 주세요.");
     if (onEnd) onEnd();
