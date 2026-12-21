@@ -361,7 +361,7 @@ STEPS = [
     # 📿 나의 기도제목 2027(2026-12-21 · 12-22 고침) — 목록(기도한 날 · 이번 주 주일~토요일 · 기도문 단추 · 분류 칩 · 카드 · 응답받은 기도) ·
     #   기도문을 펼친 모습 · 팝업 넷(새 기도제목 3줄 · 고치기(메모가 있어 자세히 쓰기가 펴짐) · 응답 + 감사 메모 · 지움 경고)
     ("59-pray-topics", [_PT_LOAD + "renderPtHome();"]),
-    ("60-pray-topics-prayer", [_PT_LOAD + "renderPtHome();", clk('[data-act="prayer-toggle"]')]),
+    ("60-pray-topics-prayer", [_PT_LOAD + "renderPtHome();"]),
     ("61-pray-topics-add", [_PT_LOAD + "renderPtHome();", clk('[data-act="add-open"]'), _PT_TYPE]),
     ("62-pray-topics-edit", [_PT_LOAD + "renderPtHome();", _PT_EDIT]),   # 첫 카드는 메모가 있어 「자세히 쓰기」가 이미 펴져 있다
     ("63-pray-topics-answered", [_PT_LOAD + "renderPtHome();", _PT_EDIT, clk('[data-act="m-status"][data-status="answered"]')]),

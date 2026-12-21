@@ -181,13 +181,12 @@ function ptPrayerHtml(p, open, editing) {
         '<div class="pt-card-b"><button type="button" class="pt-btn small" data-act="prayer-edit-save">저장</button>' +
         '<button type="button" class="pt-btn ghost small" data-act="prayer-edit-cancel">취소</button></div>' +
       '</div>'
-      : '<p class="pt-prayer-body' + (open ? '' : ' clamp') + '" id="pt-prayer-body">' + ptEsc(p.body) + '</p>' +
-    '<div class="pt-card-b">' +
-      '<button type="button" class="pt-btn ghost small" data-act="prayer-toggle" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="pt-prayer-body">' + (open ? '접기' : '펼쳐 읽기') + '</button>' +
-      '<button type="button" class="pt-btn ghost small" data-act="prayer-share">📤 글로 보내기</button>' +
-      '<button type="button" class="pt-btn ghost small" data-act="prayer-image">🖼️ 그림으로 보내기</button>' +
+      : '<p class="pt-prayer-body" id="pt-prayer-body">' + ptEsc(p.body) + '</p>' +
+    '<div class="pt-card-b">' +   // 접기 · 펼치기는 없앴다(2026-12-22 친구 — 늘 펼쳐 보인다) · 차례: 고치기 · 지우기 · 그림으로 보내기 · 글로 보내기
       '<button type="button" class="pt-btn ghost small" data-act="prayer-edit">✏️ 고치기</button>' +
       '<button type="button" class="pt-btn ghost small danger" data-act="prayer-delete">기도문 지우기</button>' +
+      '<button type="button" class="pt-btn ghost small" data-act="prayer-image">🖼️ 그림으로 보내기</button>' +
+      '<button type="button" class="pt-btn ghost small" data-act="prayer-share">📤 글로 보내기</button>' +
     '</div>' +
   '</div>');
 }
@@ -481,7 +480,6 @@ function ptAct(act, id, b) {
   if (act === 'prayer-edit-save') { ptSavePrayerEdit(); return; }
   if (act === 'prayer-image') { ptSharePrayerImage(); return; }
   if (act === 'prayer-delete') { ptDeletePrayer(); return; }
-  if (act === 'prayer-toggle') { ptState.prayerOpen = !ptState.prayerOpen; ptDrawTopics(); return; }
 }
 function ptCloseInline() { var s = document.getElementById('pt-day-inline'); if (s) s.innerHTML = ''; }
 function ptOpenDayNote() {   // 같은 단추를 다시 누르면 닫는다
