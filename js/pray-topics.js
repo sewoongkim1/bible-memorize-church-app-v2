@@ -259,7 +259,7 @@ function ptFrameHtml() {
     '<div id="pt-list"></div>' +
     '<div id="pt-done"></div>' +
     '<div id="pt-prayer"></div>' +
-    '<p class="pt-note">이 기록은 나만 볼 수 있어요. 다른 성도님이나 목자 · 교회 관리 화면에는 나오지 않아요.</p>' +
+    '<p class="pt-note">기도제목은 나만 볼 수 있어요. 다른 성도님이나 목자 · 교회 관리 화면에는 나오지 않아요.</p>' +
     '<div id="pt-modal-host"></div>';
 }
 // ── 나의 기도제목 순수 함수 (여기까지) ──

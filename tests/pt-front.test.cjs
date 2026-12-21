@@ -365,7 +365,7 @@ test('⑤ 틀 — 순서 = 기도한 날 → 알림 → 기도제목 머리 → 
   assert.ok(at.every((x) => x >= 0), '틀의 칸 id: ' + ids.filter((id, i) => at[i] < 0));
   assert.equal(at.slice().sort((a, b) => a - b).join(), at.join(), '친구가 정한 순서(기도한 날 아래에 기도제목들 · 2026-12-22)');
   assert.ok(f.includes('role="status"') && f.includes('aria-live="polite"'));
-  assert.ok(f.includes('이 기록은 나만 볼 수 있어요.'));
+  assert.ok(f.includes('기도제목은 나만 볼 수 있어요.'));
   assert.ok(!f.includes('Anthropic'), '화면 맨 아래 메모에는 AI 서비스 문구를 두지 않는다(친구 2026-12-22 · 개인정보 안내 세 자리가 말한다)');
 });
 
