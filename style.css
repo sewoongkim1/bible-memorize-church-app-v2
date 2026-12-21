@@ -9187,3 +9187,4 @@ html[data-fs="xl"] .pt-field { font-size: 20px; }
 .pt-samples { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 2px; }
 .pt-sample { text-align: left; padding: 9px 12px; border: 1px dashed #c9cfda; border-radius: 10px; background: #f7f8fb; font: inherit; font-size: .88rem; line-height: 1.4; color: #374151; cursor: pointer; }
 .dark .pt-sample { background: #1f2633; border-color: #3a4558; color: #cfd6e3; }
+.pt-make-b { margin: 14px 0 4px; }

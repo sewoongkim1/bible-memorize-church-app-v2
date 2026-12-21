@@ -305,11 +305,13 @@ test('⑤ 기도문 — 단추 아래 안내는 서버 이유(reason · left)로
   assert.ok(c.ptPrayerHint(P({ has: true, left: 1 })).includes('기도제목이 바뀌었어요') && c.ptPrayerHint(P({ has: true, left: 1 })).includes('오늘 1번 더 만들 수 있어요'));
   assert.equal(c.ptPrayerHint(null), '');
   // 머리 — 「기도 중 N/20」 · [＋ 새 기도제목] · [📝 기도문 작성](만들 수 있을 때만 켜진다)
-  const hOff = c.ptHeadHtml(2, P({ canMake: false, reason: 'fresh' })), hOn = c.ptHeadHtml(2, P());
-  assert.ok(hOff.includes('기도 중 <span id="pt-n1">2/20</span>') && hOff.includes('data-act="add-open"') && hOff.includes('data-act="prayer-make"') && hOff.includes('📝 기도문 작성'));
+  const hOff = c.ptPrayerHtml(P({ canMake: false, reason: 'fresh' }), false), hOn = c.ptPrayerHtml(P(), false);
+  const hd = c.ptHeadHtml(2, P());
+  assert.ok(hd.includes('기도 중 <span id="pt-n1">2/20</span>') && hd.includes('data-act="add-open"') && !hd.includes('prayer-make'), '머리에는 기도문 단추가 없다(친구 2026-12-22 — 기도문 위로)');
+  assert.ok(hOff.includes('data-act="prayer-make"') && hOff.includes('📝 기도문 작성') && hOff.indexOf('prayer-make') < hOff.indexOf('id="pt-hint"'), '단추가 기도문 영역 맨 위');
   assert.ok(/id="pt-make"[^>]* disabled>/.test(hOff) && !/id="pt-make"[^>]* disabled>/.test(hOn), '버튼은 canMake 일 때만 켜진다');
   assert.ok(/aria-describedby="pt-hint"/.test(hOff), '왜 꺼졌는지는 안내 줄이 읽어 준다');
-  assert.ok(/id="pt-make"[^>]* disabled>/.test(c.ptHeadHtml(0, null)), '모르면 꺼 둔다');
+  assert.ok(/id="pt-make"[^>]* disabled>/.test(c.ptPrayerHtml(null, false)), '모르면 꺼 둔다');
   // 카드
   const body = EVIL + '\n\n둘째 단락';
   const p = P({ has: true, body, madeAt: '2027-01-10', canMake: false, reason: 'fresh', left: 2 });
@@ -317,7 +319,7 @@ test('⑤ 기도문 — 단추 아래 안내는 서버 이유(reason · left)로
   assert.ok(!closed.includes('<img') && closed.includes(EVIL_ESC) && closed.includes('2027.01.10 만듦') && closed.includes('🙏 나의 기도문'));
   assert.ok(/pt-prayer-body clamp"/.test(closed) && closed.includes('aria-expanded="false"') && closed.includes('펼쳐 읽기'));
   assert.ok(!/pt-prayer-body clamp"/.test(open) && open.includes('aria-expanded="true"') && open.includes('>접기<'));
-  assert.deepEqual([...closed.matchAll(/data-act="([a-z-]+)"/g)].map((m) => m[1]), ['prayer-toggle', 'prayer-delete']);
+  assert.deepEqual([...closed.matchAll(/data-act="([a-z-]+)"/g)].map((m) => m[1]), ['prayer-make', 'prayer-toggle', 'prayer-delete']);
   assert.ok(closed.includes('id="pt-hint"'), '안내 줄도 같이 그린다');
   const none = c.ptPrayerHtml(P({ canMake: false, reason: 'no-topics' }), false);
   assert.ok(none.includes('id="pt-hint"') && !none.includes('pt-prayer"'), '기도문이 없으면 안내 한 줄만');
@@ -490,7 +492,7 @@ test('⑧ renderPtHome — 기도한 날 · 기도제목 머리 · 기도문 안
   assert.ok(E.els['pt-days'].innerHTML.includes('기도한 날 <b>5일</b>') && E.els['pt-days'].innerHTML.includes('class="pt-week"'));
   assert.ok(/pt-d[^"]* today"[^>]*aria-label="오늘 화요일 기록이 없어요"/.test(E.els['pt-days'].innerHTML), '서버가 준 오늘(화요일)이 표시된다');
   assert.ok(E.els['pt-head'].innerHTML.includes('기도 중 <span id="pt-n1">2/20</span>'));
-  assert.ok(!/id="pt-make"[^>]* disabled>/.test(E.els['pt-head'].innerHTML), '서버가 만들 수 있다고 했으니 켜진다');
+  assert.ok(!/id="pt-make"[^>]* disabled>/.test(E.els['pt-prayer'].innerHTML), '서버가 만들 수 있다고 했으니 켜진다');
   assert.ok(E.els['pt-prayer'].innerHTML.includes('AI 가 기도제목으로 기도문을 만들어 드려요. 오늘 3번 더 만들 수 있어요.'));
   assert.ok(E.els['pt-filter'].innerHTML.includes('data-cat="family"'));
   const list = E.els['pt-list'].innerHTML;
@@ -673,7 +675,7 @@ test('⑧ 기도문 — 서버가 켜 준 때만 · 만드는 동안 안내 · �
   // ① 꺼져 있으면(서버가 canMake false) 눌러도 안 부른다
   state = PRAYER({ canMake: false, reason: 'fresh', has: true, body: '기도문 글', madeAt: '2027-01-12', fresh: true, left: 2 });
   E.c.renderPtHome(); await tick();
-  assert.ok(/id="pt-make"[^>]* disabled>/.test(E.els['pt-head'].innerHTML));
+  assert.ok(/id="pt-make"[^>]* disabled>/.test(E.els['pt-prayer'].innerHTML));
   click(E, 'prayer-make'); await tick();
   assert.equal(sent.length, 0);
   assert.ok(/pt-prayer-body clamp"/.test(E.els['pt-prayer'].innerHTML) && E.els['pt-prayer'].innerHTML.includes('기도문 글'), '처음엔 접어서');
@@ -698,7 +700,7 @@ test('⑧ 기도문 — 서버가 켜 준 때만 · 만드는 동안 안내 · �
   await tick();
   assert.ok(E.els['pt-prayer'].innerHTML.includes('새 기도문') && !/pt-prayer-body clamp"/.test(E.els['pt-prayer'].innerHTML), '만든 직후에는 펼쳐 보인다');
   assert.equal(E.els['pt-say'].textContent, '기도문을 만들었어요. 🙏');
-  assert.ok(/id="pt-make"[^>]* disabled>/.test(E.els['pt-head'].innerHTML), '같은 내용이면 다시 꺼진다');
+  assert.ok(/id="pt-make"[^>]* disabled>/.test(E.els['pt-prayer'].innerHTML), '같은 내용이면 다시 꺼진다');
   // ③ 기도문이 없을 때는 묻지 않는다 · 실패하면 오류 말 + 목록을 다시 받는다(횟수는 서버 값)
   state = PRAYER({ left: 3 });
   E.c.renderPtHome(); await tick();

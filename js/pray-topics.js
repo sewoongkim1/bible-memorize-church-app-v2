@@ -148,11 +148,9 @@ function ptDayNoteHtml(daily) {
 }
 // 기도제목 목록 머리 — 「기도 중 N/20」 · [＋ 새 기도제목] · [📝 기도문 작성](서버가 만들 수 있다고 한 때만 켜진다 — prayer.canMake)
 function ptHeadHtml(n, prayer) {
-  var can = !!prayer && prayer.canMake === true;
   return '<h3 class="pt-h3">기도 중 <span id="pt-n1">' + (Number(n) || 0) + '/' + PT_LIMITS.active + '</span></h3>' +
     '<div class="pt-list-b">' +
       '<button type="button" class="pt-btn small" data-act="add-open">＋ 새 기도제목</button>' +
-      '<button type="button" class="pt-btn small gold" id="pt-make" data-act="prayer-make" aria-describedby="pt-hint"' + (can ? '' : ' disabled') + '>📝 기도문 작성</button>' +
     '</div>';
 }
 // 기도문 단추 아래 안내 — 서버가 준 이유(reason)와 횟수(left · max)로만 말한다(내 쪽 계산을 믿지 않는다)
@@ -167,7 +165,9 @@ function ptPrayerHint(p) {
 }
 // 안내 한 줄 + (있으면) 기도문 카드 — open 이면 전부 펼치고 아니면 몇 줄만
 function ptPrayerHtml(p, open) {
-  var out = '<p class="pt-hint" id="pt-hint">' + ptEsc(ptPrayerHint(p)) + '</p>';
+  var can = !!p && p.canMake === true;
+  var out = '<div class="pt-make-b"><button type="button" class="pt-btn small gold" id="pt-make" data-act="prayer-make" aria-describedby="pt-hint"' + (can ? '' : ' disabled') + '>📝 기도문 작성</button></div>' +
+    '<p class="pt-hint" id="pt-hint">' + ptEsc(ptPrayerHint(p)) + '</p>';
   if (!p || p.has !== true || !p.body) return out;
   var md = ptDateText(p.madeAt);
   return out + '<div class="pt-prayer">' +
@@ -249,7 +249,7 @@ function ptModalHtml(m) {
     '</div>' +
   '</div>';
 }
-// 화면 틀 — 맨 위 「기도한 날」 · 한 줄 알림 · 기도제목 머리(+기도문 단추) · 분류 고르기 · 기도 중 목록 · 응답받은 기도 · 기도문(2026-12-22 친구 — 기도제목 아래) · 「나만 볼 수 있어요」 · 팝업 자리
+// 화면 틀 — 맨 위 「기도한 날」 · 한 줄 알림 · 기도제목 머리 · 분류 고르기 · 기도 중 목록 · 응답받은 기도 · 기도문(2026-12-22 친구 — 기도제목 아래 · 「기도문 작성」 단추는 기도문 위) · 「나만 볼 수 있어요」 · 팝업 자리
 function ptFrameHtml() {
   return '<h2 class="pt-h">📿 나의 기도제목 2027</h2>' +
     '<div class="pt-days" id="pt-days"></div>' +
