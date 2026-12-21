@@ -64,7 +64,7 @@ test('② prayer_topics 칸 — 제목 1~100 · 분류 여섯 · 이름 붙인 �
   assert.match(SQL, /alter table public\.prayer_topics add column if not exists category text not null default 'me';/);
   assert.match(SQL, /alter table public\.prayer_topics drop constraint if exists prayer_topics_title_check;/, '옛 판의 이름 없는 제목 검사(1~60 · 줄바꿈 없음)를 걷는다');
   assert.match(SQL, /alter table public\.prayer_topics drop constraint if exists prayer_topics_title_len;\nalter table public\.prayer_topics add constraint prayer_topics_title_len check \(char_length\(title\) between 1 and 100\);/);
-  assert.match(SQL, /alter table public\.prayer_topics drop constraint if exists prayer_topics_category_chk;\nalter table public\.prayer_topics add constraint prayer_topics_category_chk check \(category in \('me', 'church', 'family', 'friend', 'work', 'etc'\)\);/);
+  assert.match(SQL, /alter table public\.prayer_topics drop constraint if exists prayer_topics_category_chk;\nalter table public\.prayer_topics add constraint prayer_topics_category_chk check \(category in \('me', 'church', 'mission', 'family', 'friend', 'work', 'etc'\)\);/);
   assert.doesNotMatch(SQL, /position\(chr\(10\) in title\)/, '제목에 줄바꿈이 들어갈 수 있다(3줄 칸)');
   assert.doesNotMatch(SQL, /between 1 and 60/, '60자 제한은 없다');
   assert.match(SQL, /create index if not exists prayer_topics_user on public\.prayer_topics\(user_id, created_at desc\);/);

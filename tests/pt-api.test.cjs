@@ -79,8 +79,8 @@ test('③ ptNote — 없음은 "" · 글자가 아니면 null · 줄 끝 · 탭 
 });
 
 test('④ ptCategory · ptRow · ptDaily — 분류는 목록에 있는 코드만 · 고른 칸만 · 주간 7칸 · 응답받음일 때만 응답 칸', () => {
-  assert.deepEqual(J(P.PT_CATEGORIES), ['me', 'church', 'family', 'friend', 'work', 'etc']);
-  assert.deepEqual(J(P.PT_CATEGORY_LABELS), { me: '나의 기도', church: '교회', family: '가족', friend: '친구', work: '직장/학교', etc: '기타' });
+  assert.deepEqual(J(P.PT_CATEGORIES), ['me', 'church', 'mission', 'family', 'friend', 'work', 'etc']);
+  assert.deepEqual(J(P.PT_CATEGORY_LABELS), { me: '나의 기도', church: '교회', mission: '선교', family: '가족', friend: '친구', work: '직장/학교', etc: '기타' });
   for (const c of P.PT_CATEGORIES) assert.equal(P.ptCategory(c), c);
   for (const v of ['', 'zzz', 'ME', undefined, null, 5, {}, ['me']]) assert.equal(P.ptCategory(v), '', JSON.stringify(v));
   const r = J(P.ptRow({ id: 'a', title: 't', note: 'n', category: 'church', status: 'praying', createdAt: '2026-12-22', answeredAt: '2027-01-05', answerNote: 'x', user_id: 'SECRET', extra: 1 }));

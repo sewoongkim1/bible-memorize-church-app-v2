@@ -54,7 +54,7 @@ alter table public.prayer_topics drop constraint if exists prayer_topics_title_c
 alter table public.prayer_topics drop constraint if exists prayer_topics_title_len;
 alter table public.prayer_topics add constraint prayer_topics_title_len check (char_length(title) between 1 and 100);
 alter table public.prayer_topics drop constraint if exists prayer_topics_category_chk;
-alter table public.prayer_topics add constraint prayer_topics_category_chk check (category in ('me', 'church', 'family', 'friend', 'work', 'etc'));
+alter table public.prayer_topics add constraint prayer_topics_category_chk check (category in ('me', 'church', 'mission', 'family', 'friend', 'work', 'etc'));
 alter table public.prayer_topics enable row level security;
 revoke all on public.prayer_topics from public, anon, authenticated;
 grant all on public.prayer_topics to service_role;

@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261222c";
+const APP_BUILD = "20261222d";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -1129,7 +1129,7 @@ const HA_ICON = {
 };
 const HA_GROUPS = [
   // 2026-12-22 친구 「메뉴 변경: 말씀 묵상 → 매일 기도-묵상 · 나의 기도제목을 그 아래에」 — 묶음 이름만 바꿨다(안 단추 id · 문은 그대로) · 📿 나의 기도제목은 「내 기록」에서 이 묶음 맨 아래로 옮겼다(문 ptVisible — 닫혀 있으면 줄째 없다).
-  { title: "매일 기도-묵상", ids: ["open-sermon-chat", "open-meditation", "open-pray-topics"] },
+  { title: "매일 기도-묵상", ids: ["open-sermon-chat", "open-meditation"] },   // 📿 나의 기도제목 2027 은 2026-12-22 「새 소식」 맨 위로(HA_NEWS · 친구)
   { title: "내 기록", ids: ["open-event-list", "open-album", "open-ranking"] },
   { title: "교회 생활", ids: ["open-ministry-history", "open-edu", "open-duty"] },   // 📝 헌금내역조회동의서는 2026-12-11 「새 소식」 맨 위로(HA_NEWS · 친구)
   { title: "함께", ids: ["open-prayer", "open-pilsa", "open-relay"] },   // 💬 게시판은 2026-12-05 「새 소식」 사역신청 현황 아래로(HA_NEWS · 친구) · 💌 축복기도 말씀카드는 2026-11-10 「새 소식」 맨 위로 옮겼다(HA_NEWS · 친구) · ✍️ 릴레이 성경쓰기는 끝에(2026-12-02 · 문 relayVisible — 닫혀 있으면 줄째 없다)
@@ -1145,7 +1145,7 @@ const HA_GROUPS = [
 // 💬 문의·응원·기도(2026-12-05 친구 「응원·기도·공감 → 문의·응원·기도로 바꿔 2027년 사역신청 현황 아래로」 · 정정 공지 #72 답글을 받는 곳) — 단추는 하나(「새글 N」 배지도 따라간다)
 // 📝 헌금내역조회동의서(2026-12-11 친구 「첫화면 헌금내역조회동의서를 새소식 제일 위로」) — 단추는 하나(문 ocVisibleCached — 명단에 든 분 · 받는 기간에만 · 아니면 줄째 없다)
 // 📋 헌금내역조회동의서 현황(2026-12-12) — 동의서 바로 아래(문 ocViewCached — 선거관리위원회가 정한 볼 분만 · 아니면 줄째 없다)
-const HA_NEWS = ["open-offering-consent", "open-oc-view", "open-ministry", "open-ministry-view", "open-board", "open-cards"];
+const HA_NEWS = ["open-pray-topics", "open-offering-consent", "open-oc-view", "open-ministry", "open-ministry-view", "open-board", "open-cards"];
 function haGroupsFor() {
   return [{ title: "새 소식", ids: HA_NEWS }].concat(HA_GROUPS);
 }

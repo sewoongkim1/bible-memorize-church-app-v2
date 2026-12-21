@@ -19,8 +19,8 @@
 export const PT_CONFIG_KEY = "prayerTopicsOpen";
 export const PT_LIMITS = { active: 20, total: 300, title: 100, note: 500, answerNote: 300, dayNote: 200 };
 // 분류 — 화면 PT_CATS(js/pray-topics.js) · DB prayer_topics_category_chk 와 같다(tests/pt-api.test.cjs ⑤ 가 맞댄다). 맨 앞(me)이 기본.
-export const PT_CATEGORIES = ["me", "church", "family", "friend", "work", "etc"];
-export const PT_CATEGORY_LABELS = { me: "나의 기도", church: "교회", family: "가족", friend: "친구", work: "직장/학교", etc: "기타" };
+export const PT_CATEGORIES = ["me", "church", "mission", "family", "friend", "work", "etc"];
+export const PT_CATEGORY_LABELS = { me: "나의 기도", church: "교회", mission: "선교", family: "가족", friend: "친구", work: "직장/학교", etc: "기타" };
 // 기도문(AI) — 하루 3번(DB prayer_text_claim 이 지킨다 · 여기 숫자는 말과 남은 횟수 셈에만) · 쓰는 기도제목 · 글자 수.
 //   answeredKeep = 감사로 쓰는 응답받은 기도의 수(가장 최근 것부터) · memoCut · answerCut = AI 에 보내는 메모 · 감사 메모의 글자 수(코드 포인트).
 export const PT_PRAYER = { perDay: 3, minBody: 30, maxBody: 4000, answeredKeep: 10, memoCut: 200, answerCut: 150, maxTokens: 1800 };

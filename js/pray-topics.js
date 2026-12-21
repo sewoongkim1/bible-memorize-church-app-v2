@@ -14,8 +14,8 @@
 // 상한 숫자 — 서버 PT_LIMITS(pray-topics.ts)와 같다. 지키는 것은 서버(DB 트리거 · 검사)이고 여기서는 입력 칸 길이 · 말에만 쓴다(tests/pt-front.test.cjs ④ 가 맞댄다).
 var PT_LIMITS = { active: 20, total: 300, title: 100, note: 500, answerNote: 300, dayNote: 200 };
 // 분류 여섯 — 서버 PT_CATEGORIES · PT_CATEGORY_LABELS 와 DB CHECK 와 같다(세 곳 — tests/pt-front.test.cjs ④ · pt-sql.test.cjs 가 맞댄다)
-var PT_CATS = ['me', 'church', 'family', 'friend', 'work', 'etc'];
-var PT_CAT_LABELS = { me: '나의 기도', church: '교회', family: '가족', friend: '친구', work: '직장/학교', etc: '기타' };
+var PT_CATS = ['me', 'church', 'mission', 'family', 'friend', 'work', 'etc'];
+var PT_CAT_LABELS = { me: '나의 기도', church: '교회', mission: '선교', family: '가족', friend: '친구', work: '직장/학교', etc: '기타' };
 var PT_DOW = ['주일', '월', '화', '수', '목', '금', '토'];   // 한 주는 주일(일)부터 — 서버 daily.week 의 맨 앞 칸 = 주일
 var PT_STATUS_LABELS = { praying: '기도중', answered: '응답', 'delete': '지움' };
 function ptEsc(s) {
@@ -63,6 +63,21 @@ function ptDowIndex(today) {
   return m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).getUTCDay() : -1;
 }
 function ptDayName(i) { return i === 0 ? '주일' : PT_DOW[i] + '요일'; }
+// 예시 기도제목 — 더하기 팝업에서 누르면 제목 칸으로 옮겨진다(분류마다 셋)
+var PT_SAMPLES = {
+  me: ['말씀 안에서 날마다 주님과 동행하게 해 주세요', '조급함 대신 감사와 평안으로 하루를 살게 해 주세요', '건강을 지켜 주시고 맡은 일을 성실히 감당하게 해 주세요'],
+  church: ['고척교회가 말씀과 기도로 든든히 서 가게 해 주세요', '담임목사님과 사역자들에게 지혜와 건강을 주세요', '교회학교와 다음 세대가 주님을 사랑하게 해 주세요'],
+  mission: ['캄보디아 류등준·유소영 선교사님의 가정을 지켜주시고 섬기는 두 마을의 주민과 아이들이 예수님을 만나게 하소서.', '쪔벅플루어 마을의 선교센터 건축에 필요한 재정을 채워주셔서 건축이 순적하게 진행되도록 도와주소서.', '캄보디아와 태국의 국경 문제가 속히 해결되어 주민들이 안전하게 일상으로 돌아가게 하소서.'],
+  family: ['우리 가정에 평안과 화목을 주세요', '가족 모두가 건강하고 믿음 안에서 자라게 해 주세요', '자녀가 주님의 길을 따라 바르게 자라게 해 주세요'],
+  friend: ['아직 예수님을 모르는 친구에게 복음이 전해지게 해 주세요', '힘든 시간을 보내는 친구에게 위로를 주세요', '서로 격려하며 믿음을 나누는 친구가 되게 해 주세요'],
+  work: ['일터와 학교에서 정직하고 성실하게 살게 해 주세요', '함께하는 사람들과 좋은 관계를 맺게 해 주세요', '시험과 중요한 결정 앞에서 지혜를 주세요'],
+  etc: ['나라와 사회를 위해 기도합니다. 정의와 평화를 주세요', '어려운 이웃과 선교지를 기억하게 해 주세요', '올 한 해 계획한 일을 주님께 맡깁니다']
+};
+function ptSampleHtml(cat) {
+  var list = PT_SAMPLES[ptCatKey(cat)] || [];
+  return '<div class="pt-lbl" id="pt-m-sm">예시 <span>(누르면 위 칸에 들어가요)</span></div><div class="pt-samples" role="group" aria-labelledby="pt-m-sm">' +
+    list.map(function (t, i) { return '<button type="button" class="pt-sample" data-act="m-sample" data-i="' + i + '">' + ptEsc(t) + '</button>'; }).join('') + '</div>';
+}
 function ptCatKey(c) { return PT_CATS.indexOf(c) >= 0 ? c : 'me'; }
 // 긴 글을 한 줄로 줄여 확인 창 · 알림에 쓴다
 function ptShort(s, n) {
@@ -222,6 +237,7 @@ function ptModalHtml(m) {
       '<div class="pt-cats" role="group" aria-labelledby="pt-m-cl">' + cats + '</div>' +
       '<label class="pt-lbl" for="pt-m-title">기도제목 <span>(3줄 · ' + PT_LIMITS.title + '자까지)</span></label>' +
       '<textarea id="pt-m-title" class="pt-field pt-ta3" rows="3" maxlength="' + PT_LIMITS.title + '" placeholder="예) 우리 가정에 평안을 주세요">\n' + ptEsc(m.title) + '</textarea>' +
+      (edit ? '' : ptSampleHtml(cat)) +
       seg +
       (m.noteOpen === true
         ? '<label class="pt-lbl" for="pt-m-note">자세히 쓰기 <span>(선택)</span></label><textarea id="pt-m-note" class="pt-field pt-ta" rows="3" maxlength="' + PT_LIMITS.note + '" placeholder="자세히 적어 두고 싶은 것이 있으면 적어 주세요">\n' + ptEsc(m.note) + '</textarea>'
@@ -233,16 +249,16 @@ function ptModalHtml(m) {
     '</div>' +
   '</div>';
 }
-// 화면 틀 — 맨 위 「기도한 날」 · 한 줄 알림 · 기도제목 머리(+기도문 단추) · 기도문 · 분류 고르기 · 기도 중 목록 · 응답받은 기도 · 「나만 볼 수 있어요」 · 팝업 자리
+// 화면 틀 — 맨 위 「기도한 날」 · 한 줄 알림 · 기도제목 머리(+기도문 단추) · 분류 고르기 · 기도 중 목록 · 응답받은 기도 · 기도문(2026-12-22 친구 — 기도제목 아래) · 「나만 볼 수 있어요」 · 팝업 자리
 function ptFrameHtml() {
   return '<h2 class="pt-h">📿 나의 기도제목 2027</h2>' +
     '<div class="pt-days" id="pt-days"></div>' +
     '<p class="pt-say" id="pt-say" role="status" aria-live="polite"></p>' +
     '<div class="pt-list-h" id="pt-head"></div>' +
-    '<div id="pt-prayer"></div>' +
     '<div class="pt-filter" id="pt-filter" role="group" aria-label="분류로 골라 보기"></div>' +
     '<div id="pt-list"></div>' +
     '<div id="pt-done"></div>' +
+    '<div id="pt-prayer"></div>' +
     '<p class="pt-note">이 기록은 나만 볼 수 있어요. 다른 성도님이나 목자 · 교회 관리 화면에는 나오지 않아요.</p>' +
     '<p class="pt-note">기도문을 만들 때는 기도제목의 분류 · 제목 · 메모 · 감사 메모만 AI 서비스(Anthropic)로 보내져요. 이름 · 소속은 보내지 않아요.</p>' +
     '<div id="pt-modal-host"></div>';
@@ -411,6 +427,13 @@ function ptAct(act, id, b) {
       m.status = s === 'answered' || s === 'delete' ? s : 'praying';
       ptModalRedraw('.pt-seg-b[data-status="' + m.status + '"]');
     }
+    return;
+  }
+  if (act === 'm-sample') {
+    if (!m || !b) return;
+    ptSyncModal();
+    var sm = PT_SAMPLES[ptCatKey(m.category)] || [], si = parseInt(b.getAttribute('data-i'), 10);
+    if (sm[si]) { m.title = sm[si]; ptModalRedraw('', 'pt-m-title'); }
     return;
   }
   if (act === 'm-memo') { if (!m) return; ptSyncModal(); m.noteOpen = true; ptModalRedraw('', 'pt-m-note'); return; }

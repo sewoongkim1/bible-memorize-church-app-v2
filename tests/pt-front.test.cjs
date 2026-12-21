@@ -47,7 +47,8 @@ test('① 앱 배선 — 지연 파일 · 문 갱신 · 첫 화면 단추 · 「
   assert.match(RA, /refreshRelayOpen\(\);[^\n]*\n\s*refreshPtOpen\(\);/, 'refreshPtOpen 이 refreshRelayOpen 바로 뒤에 없다');
   const RS = fnSrc('renderSummary');
   assert.match(RS, /id="open-album">[^\n]*\n\s*\$\{ptVisible\(\) \? `<button class="summary-help" id="open-pray-topics">📿 나의 기도제목 2027\$\{newBadge\("pt"\)\}<\/button>` : ""\}\n\s*<button class="summary-help" id="open-ranking">/, '첫 화면 단추가 앨범과 순위 사이에 없다');
-  assert.match(APP, /\{ title: "매일 기도-묵상", ids: \["open-sermon-chat", "open-meditation", "open-pray-topics"\] \}/, '「매일 기도-묵상」 맨 아래에 open-pray-topics 가 없다(친구 2026-12-22)');
+  assert.match(APP, /\{ title: "매일 기도-묵상", ids: \["open-sermon-chat", "open-meditation"\] \}/, '「매일 기도-묵상」에는 open-pray-topics 가 없다(2026-12-22 「새 소식」 맨 위로 옮김)');
+  assert.match(APP, /const HA_NEWS = \["open-pray-topics", /, '「새 소식」 맨 위에 open-pray-topics 가 없다(친구 2026-12-22)');
   assert.match(APP, /\{ title: "내 기록", ids: \["open-event-list", "open-album", "open-ranking"\] \}/, '「내 기록」 묶음이 바뀌었다 — open-pray-topics 는 거기 없어야 한다');
   assert.match(APP, /\n  "open-pray-topics": "bookmark",/, 'HA_ROW_ICON 에 없다');
   assert.match(APP, /\n  bookmark: "M/, 'HA_ICON 에 bookmark 가 없다');
@@ -171,7 +172,7 @@ test('④ ptEsc · 상한 숫자 · 분류(서버 · DB 와 같다) · 오류 �
   assert.deepEqual(J(c.PT_LIMITS), J(srv().PT_LIMITS), '화면의 상한 숫자는 서버 PT_LIMITS 와 같다(지키는 것은 서버 · 여기는 입력 칸 길이와 말)');
   assert.deepEqual(J(c.PT_CATS), J(srv().PT_CATEGORIES), '분류 코드는 화면 · 서버 · DB CHECK 가 같다(세 곳)');
   assert.deepEqual(J(c.PT_CAT_LABELS), J(srv().PT_CATEGORY_LABELS), '분류 이름');
-  assert.deepEqual(Object.values(J(c.PT_CAT_LABELS)), ['나의 기도', '교회', '가족', '친구', '직장/학교', '기타'], '친구가 정한 여섯(2026-12-22)');
+  assert.deepEqual(Object.values(J(c.PT_CAT_LABELS)), ['나의 기도', '교회', '선교', '가족', '친구', '직장/학교', '기타'], '친구가 정한 여섯(2026-12-22)');
   assert.deepEqual(J(c.PT_DOW), ['주일', '월', '화', '수', '목', '금', '토'], '요일은 주일(일) ~ 토요일로 통일(친구 2026-12-22)');
   assert.deepEqual(J(c.PT_STATUS_LABELS), { praying: '기도중', answered: '응답', delete: '지움' });
   assert.equal(ERR_CODES.length, 17);
@@ -237,9 +238,9 @@ test('④ 분류 칩 · 분류로 골라 보기 — 코드는 목록에서만 ·
   assert.equal(c.ptFilterHtml([], 'all'), '');
   assert.equal(c.ptFilterHtml(null, 'all'), '');
   const f = c.ptFilterHtml([{ id: 'x' }], 'family');
-  assert.equal((f.match(/data-act="filter"/g) || []).length, 7, '전체 + 여섯');
-  assert.deepEqual([...f.matchAll(/data-cat="([a-z]+)"/g)].map((m) => m[1]), ['all', 'me', 'church', 'family', 'friend', 'work', 'etc']);
-  assert.deepEqual([...f.matchAll(/>([^<>]+)<\/button>/g)].map((m) => m[1]), ['전체', '나의 기도', '교회', '가족', '친구', '직장/학교', '기타']);
+  assert.equal((f.match(/data-act="filter"/g) || []).length, 8, '전체 + 일곱');
+  assert.deepEqual([...f.matchAll(/data-cat="([a-z]+)"/g)].map((m) => m[1]), ['all', 'me', 'church', 'mission', 'family', 'friend', 'work', 'etc']);
+  assert.deepEqual([...f.matchAll(/>([^<>]+)<\/button>/g)].map((m) => m[1]), ['전체', '나의 기도', '교회', '선교', '가족', '친구', '직장/학교', '기타']);
   assert.equal((f.match(/aria-pressed="true"/g) || []).length, 1);
   assert.ok(/pt-fchip on" data-act="filter" data-cat="family" aria-pressed="true"/.test(f), '고른 분류만 눌림');
   assert.ok(/pt-fchip on" data-act="filter" data-cat="all"/.test(c.ptFilterHtml([{ id: 'x' }], 'zzz')), '모르는 분류는 전체');
@@ -328,8 +329,8 @@ test('⑤ 팝업 — 분류 여섯 · 3줄 제목 · (고치기) 기도 상태 �
   const M = (o) => Object.assign({ mode: 'add', title: '', note: '', category: 'me', status: 'praying', origStatus: 'praying', answerNote: '', noteOpen: false }, o);
   const add = c.ptModalHtml(M({ category: 'friend' }));
   assert.ok(add.includes('role="dialog"') && add.includes('aria-modal="true"') && add.includes('새 기도제목') && add.includes('>더하기<'));
-  assert.deepEqual([...add.matchAll(/data-act="m-cat" data-cat="([a-z]+)" aria-pressed="(true|false)"/g)].map((m) => m[1] + ':' + m[2]), ['me:false', 'church:false', 'family:false', 'friend:true', 'work:false', 'etc:false']);
-  assert.deepEqual([...add.matchAll(/pt-cat[^>]*>([^<]+)<\/button>/g)].map((m) => m[1]), ['나의 기도', '교회', '가족', '친구', '직장/학교', '기타']);
+  assert.deepEqual([...add.matchAll(/data-act="m-cat" data-cat="([a-z]+)" aria-pressed="(true|false)"/g)].map((m) => m[1] + ':' + m[2]), ['me:false', 'church:false', 'mission:false', 'family:false', 'friend:true', 'work:false', 'etc:false']);
+  assert.deepEqual([...add.matchAll(/pt-cat[^>]*>([^<]+)<\/button>/g)].map((m) => m[1]), ['나의 기도', '교회', '선교', '가족', '친구', '직장/학교', '기타']);
   assert.ok(/<textarea id="pt-m-title" class="pt-field pt-ta3" rows="3" maxlength="100"/.test(add), '제목은 3줄 칸 · 100자');
   assert.ok(!add.includes('m-status') && !add.includes('pt-m-an'), '더하기에는 기도 상태가 없다(늘 기도중)');
   assert.ok(add.includes('data-act="m-memo"') && !add.includes('id="pt-m-note"'), '자세히 쓰기는 접어 둔다');
@@ -355,9 +356,9 @@ test('⑤ 팝업 — 분류 여섯 · 3줄 제목 · (고치기) 기도 상태 �
   assert.ok(!/undefined|NaN|null/.test(c.ptModalHtml(null)) && c.ptModalHtml({ mode: 'edit', category: '"><x>', status: 'zzz' }).includes('data-status="praying" aria-pressed="true"'), '꼴이 틀려도 낱말이 새지 않고 · 모르는 값은 기본으로');
 });
 
-test('⑤ 틀 — 순서 = 기도한 날 → 알림 → 기도제목 머리 → 기도문 → 분류 → 목록 → 응답받은 기도 · 「나만 볼 수 있어요」 · AI 로 보내는 것을 알린다', () => {
+test('⑤ 틀 — 순서 = 기도한 날 → 알림 → 기도제목 머리 → 분류 → 목록 → 응답받은 기도 → 기도문 · 「나만 볼 수 있어요」 · AI 로 보내는 것을 알린다', () => {
   const c = pt(), f = c.ptFrameHtml();
-  const ids = ['pt-days', 'pt-say', 'pt-head', 'pt-prayer', 'pt-filter', 'pt-list', 'pt-done', 'pt-modal-host'];
+  const ids = ['pt-days', 'pt-say', 'pt-head', 'pt-filter', 'pt-list', 'pt-done', 'pt-prayer', 'pt-modal-host'];
   const at = ids.map((id) => f.indexOf('id="' + id + '"'));
   assert.ok(at.every((x) => x >= 0), '틀의 칸 id: ' + ids.filter((id, i) => at[i] < 0));
   assert.equal(at.slice().sort((a, b) => a - b).join(), at.join(), '친구가 정한 순서(기도한 날 아래에 기도제목들 · 2026-12-22)');
@@ -366,7 +367,7 @@ test('⑤ 틀 — 순서 = 기도한 날 → 알림 → 기도제목 머리 → 
   assert.ok(f.includes('AI 서비스(Anthropic)') && f.includes('이름 · 소속은 보내지 않아요'), '기도문을 만들 때 글이 AI 로 간다는 것을 화면에서도 알린다(개인정보 안내 세 자리와 같은 말)');
 });
 
-test('⑤ data-act — 그리는 단추 열다섯과 ptAct 가 받는 이름이 같다', () => {
+test('⑤ data-act — 그리는 단추 열여섯과 ptAct 가 받는 이름이 같다', () => {
   const c = pt(), made = new Set();
   const grab = (h) => { for (const m of h.matchAll(/data-act="([a-z-]+)"/g)) made.add(m[1]); };
   const t = { id: 'a', title: 't', note: '', category: 'me', status: 'praying', createdAt: '2027-01-03' };
@@ -379,7 +380,7 @@ test('⑤ data-act — 그리는 단추 열다섯과 ptAct 가 받는 이름이 
   assert.ok(m, 'ptAct 를 못 찾았다');
   const handled = new Set([...m[0].matchAll(/act === '([a-z-]+)'/g)].map((x) => x[1]));
   assert.deepEqual([...made].sort(), [...handled].sort());
-  assert.equal(made.size, 15);
+  assert.equal(made.size, 16);
 });
 
 test('⑥ js/pray-topics.js — 맨 위 이름은 모두 pt · PT_ · renderPt · app.js · 다른 js 와 안 겹침 · 기기에 글을 남기지 않는다', () => {
@@ -786,4 +787,14 @@ test('⑧ 한 줄 알림 — 다른 동작을 하면 옛 알림은 지운다(실
   click(E, 'day'); await tick();
   assert.equal(E.els['pt-say'].textContent, '', '실패하면 옛 알림도 남기지 않는다(오류 말은 알림 창으로)');
   assert.equal(E.alerts.length, 1);
+});
+
+test('⑯ 예시 기도제목 — 분류마다 셋 · 100자 이하 · 더하기 팝업에만', () => {
+  const S = pt();
+  for (const c of S.PT_CATS) {
+    assert.equal(S.PT_SAMPLES[c].length, 3, c);
+    for (const t of S.PT_SAMPLES[c]) assert.ok(t.length > 0 && t.length <= 100, t);
+  }
+  assert.ok(S.ptModalHtml({ mode: 'add', category: 'family' }).includes('data-act="m-sample"'));
+  assert.ok(!S.ptModalHtml({ mode: 'edit', category: 'family', title: 'x' }).includes('m-sample'));
 });

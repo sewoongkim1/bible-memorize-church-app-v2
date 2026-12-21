@@ -104,7 +104,7 @@ test('③ app.js 배선 — 묶음 · 줄 아이콘 · 옛 첫 화면 단추 · 
   assert.deepEqual(ids, ['open-ministry-history', 'open-edu', 'open-duty'], '「교회 생활」에는 없다(2026-12-11 친구 「새 소식 제일 위로」)');
   const news = /const HA_NEWS = \[([^\]]*)\];/.exec(APP);
   assert.ok(news, 'HA_NEWS 를 못 찾았다');
-  assert.equal([...news[1].matchAll(/"([^"]+)"/g)].map((x) => x[1])[0], 'open-offering-consent', '「새 소식」 맨 위(친구 2026-12-11)');
+  assert.equal([...news[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]).filter((x) => x !== 'open-pray-topics')[0], 'open-offering-consent', '「새 소식」 맨 위(친구 2026-12-11)');
   const icon = APP.slice(APP.indexOf('const HA_ROW_ICON = {'), APP.indexOf('};', APP.indexOf('const HA_ROW_ICON = {')));
   assert.ok(icon.includes('"open-offering-consent": "pen"'), '줄 아이콘(기존 그림 pen)');
   assert.ok(APP.includes('${ocVisibleCached() ? \'<button class="summary-help" id="open-offering-consent">📝 헌금내역조회동의서</button>\' : ""}'), '옛 첫 화면 단추');
@@ -410,7 +410,7 @@ test('⑤-2 문 — 볼 분 캐시(oc-view-<user_id>)는 "1" 만 참 · view 가
 
 test('⑤-3 배선 — 「새 소식」 동의서 바로 아래 · 줄 아이콘 list · 옛 첫 화면 단추 · 누름(확인 번호 문 + 같은 지연 파일) · 로그아웃 때 지움', () => {
   const news = /const HA_NEWS = \[([^\]]*)\];/.exec(APP);
-  assert.deepEqual([...news[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]).slice(0, 2), ['open-offering-consent', 'open-oc-view']);
+  assert.deepEqual([...news[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]).filter((x) => x !== 'open-pray-topics').slice(0, 2), ['open-offering-consent', 'open-oc-view']);
   const icon = APP.slice(APP.indexOf('const HA_ROW_ICON = {'), APP.indexOf('};', APP.indexOf('const HA_ROW_ICON = {')));
   assert.ok(icon.includes('"open-oc-view": "list"'), '줄 아이콘(기존 그림 list)');
   assert.ok(APP.includes('${ocViewCached() ? \'<button class="summary-help" id="open-oc-view">📋 헌금내역조회동의서 현황</button>\' : ""}'), '옛 첫 화면 단추(A안이 옮겨 담는다)');
