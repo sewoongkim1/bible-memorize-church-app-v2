@@ -1055,7 +1055,7 @@ function applyHomeB() {
 // 🧪 첫 화면 A안 미리보기(2026-10-12 친구 — 디자인 개편 시안 A · 「이번 주 말씀」 아래만 · 지금 앱 색).
 //   ?home=a 로 연 기기에서만(?home=off 나 「원래 화면으로」로 되돌림 · ?home=b 는 B안). 성도님 화면에서는 부르지 않는다.
 //   이번 주 말씀 아래 단추들을 시안 A 처럼 「묶음 제목 + 흰 카드 안 줄 목록(선 아이콘 · 이름 · ›)」으로 **옮겨 담는다** —
-//   「말씀 묵상」(내게 주시는 말씀 · 매일 묵상) · 내 기록 · 교회 생활 · 암송 과정(물가 · 내 안에 거하는 말씀 · 네비게이토 · 퀴즈 — 2026-10-13) ·
+//   「매일 기도-묵상」(내게 주시는 말씀 · 매일 묵상 · 나의 기도제목 — 2026-12-22 이름 바꿈 · 옛 이름 「말씀 묵상」) · 내 기록 · 교회 생활 · 암송 과정(물가 · 내 안에 거하는 말씀 · 네비게이토 · 퀴즈 — 2026-10-13) ·
 //   함께(+ 필사) · 교회 사이트(앱 밖으로 나가요 · 아카이브 둘).
 //   「더 보기」는 풀린다. 맨 아래 아이콘 줄은 시안 A 의 도구 칸으로(구절 · 쓰기 · 도움말 / 알림 · 설정).
 //   단추 자신(id·연결)은 그대로라 모두 지금과 똑같이 동작한다. 나중에 붙는 것(새글 · 진행 알약 · NEW)은 CSS order 로 자리를 잡는다.
@@ -1128,8 +1128,9 @@ const HA_ICON = {
   mail: "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3 7l9 6 9-6",   // 💌 말씀카드(「함께」 · 2026-11-07)
 };
 const HA_GROUPS = [
-  { title: "말씀 묵상", ids: ["open-sermon-chat", "open-meditation"] },
-  { title: "내 기록", ids: ["open-event-list", "open-album", "open-pray-topics", "open-ranking"] },
+  // 2026-12-22 친구 「메뉴 변경: 말씀 묵상 → 매일 기도-묵상 · 나의 기도제목을 그 아래에」 — 묶음 이름만 바꿨다(안 단추 id · 문은 그대로) · 📿 나의 기도제목은 「내 기록」에서 이 묶음 맨 아래로 옮겼다(문 ptVisible — 닫혀 있으면 줄째 없다).
+  { title: "매일 기도-묵상", ids: ["open-sermon-chat", "open-meditation", "open-pray-topics"] },
+  { title: "내 기록", ids: ["open-event-list", "open-album", "open-ranking"] },
   { title: "교회 생활", ids: ["open-ministry-history", "open-edu", "open-duty"] },   // 📝 헌금내역조회동의서는 2026-12-11 「새 소식」 맨 위로(HA_NEWS · 친구)
   { title: "함께", ids: ["open-prayer", "open-pilsa", "open-relay"] },   // 💬 게시판은 2026-12-05 「새 소식」 사역신청 현황 아래로(HA_NEWS · 친구) · 💌 축복기도 말씀카드는 2026-11-10 「새 소식」 맨 위로 옮겼다(HA_NEWS · 친구) · ✍️ 릴레이 성경쓰기는 끝에(2026-12-02 · 문 relayVisible — 닫혀 있으면 줄째 없다)
   // 📚 암송 과정 — 「함께」 바로 아래(친구 2026-10-29 · 10-13 에는 「함께」 위였다) · 외우는 것 넷을 이 차례로(쉴만한 물가·내 안에 거하는 말씀·퀴즈는 「함께」에서 옮김).
@@ -1170,7 +1171,7 @@ const HA_BADGE = ".new-badge, .board-new, .ev-pill";
 function haRow(b, ext) {
   if (b.classList.contains("ha-row")) return;
   b.classList.add("ha-row");
-  let lab = b.querySelector(".act-tx");   // 「말씀 묵상」 둘(.summary-go) — 「내게 주시는<br>말씀」을 한 줄로
+  let lab = b.querySelector(".act-tx");   // 「매일 기도-묵상」의 앞 둘(.summary-go) — 「내게 주시는<br>말씀」을 한 줄로
   if (lab) {
     lab.querySelectorAll("br").forEach((br) => br.replaceWith(" "));
     lab.classList.add("ha-label");

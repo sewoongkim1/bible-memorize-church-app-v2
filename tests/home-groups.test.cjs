@@ -31,14 +31,14 @@ const newsM = /const HA_NEWS = \[([^\]]*)\];/.exec(APP);
 assert.ok(newsM, 'HA_NEWS 를 못 찾았다 — 이 검사가 낡았다');
 const newsIds = [...newsM[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
 const haIds = groups.flatMap((g) => g.ids).concat(newsIds);
-// 묶음에 들어가는 단추 — 「함께」 꼴(.summary-help)과 「말씀 묵상」 둘(.feat-actions 의 .summary-go). 위쪽 큰 단추(말씀 암송·도전 — ${s.id})는 묶음 밖이다.
+// 묶음에 들어가는 단추 — 「함께」 꼴(.summary-help)과 「매일 기도-묵상」(옛 이름 「말씀 묵상」 · 2026-12-22)의 앞 둘(.feat-actions 의 .summary-go). 위쪽 큰 단추(말씀 암송·도전 — ${s.id})는 묶음 밖이다.
 const tplHelp = [...RS.matchAll(/<button class="summary-help[^"]*" id="([^"]+)"/g)].map((m) => m[1]);
 const featBox = RS.slice(RS.indexOf('<div class="summary-actions feat-actions">'), RS.indexOf('</div>', RS.indexOf('<div class="summary-actions feat-actions">')));
 const tplFeat = [...featBox.matchAll(/<button class="summary-go[^"]*" id="([^"]+)"/g)].map((m) => m[1]);
 
 test('A안 묶음표 — 템플릿의 묶음 단추가 모두 정확히 한 번씩 들어 있다(빠지면 띠 밖에 옛 모양으로 남는다)', () => {
   assert.ok(groups.length >= 5 && tplHelp.length >= 10, '묶음·단추를 못 읽었다 — 이 검사가 낡았다');
-  assert.deepEqual(tplFeat, ['open-sermon-chat', 'open-meditation'], '「말씀 묵상」 두 단추');
+  assert.deepEqual(tplFeat, ['open-sermon-chat', 'open-meditation'], '「매일 기도-묵상」 앞 두 단추(옛 템플릿 .feat-actions)');
   const dup = haIds.filter((x, i) => haIds.indexOf(x) !== i);
   assert.deepEqual(dup, [], 'HA_GROUPS 에 두 번 쓴 단추');
   const tpl = tplFeat.concat(tplHelp);
@@ -50,7 +50,7 @@ test('A안 묶음표 — 템플릿의 묶음 단추가 모두 정확히 한 번�
 });
 
 test('A안 묶음 차례 — 「암송 과정」은 「함께」 바로 아래(친구 2026-10-29) · 쉴만한 물가 · 내 안에 거하는 말씀 · 네비게이토 · 퀴즈(친구 2026-10-13)', () => {
-  assert.deepEqual(groups.map((g) => g.title), ['말씀 묵상', '내 기록', '교회 생활', '함께', '암송 과정', '교회 사이트']);
+  assert.deepEqual(groups.map((g) => g.title), ['매일 기도-묵상', '내 기록', '교회 생활', '함께', '암송 과정', '교회 사이트']);   // 첫 묶음은 2026-12-22 「말씀 묵상」 → 「매일 기도-묵상」(친구)
   assert.deepEqual(groups.find((g) => g.title === '암송 과정').ids, ['open-psalm', 'open-passages', 'open-navi', 'open-quiz']);
   assert.deepEqual(groups.find((g) => g.title === '함께').ids, ['open-prayer', 'open-pilsa', 'open-relay']);   // 💌 축복기도 말씀카드는 2026-11-10 · 💬 게시판은 2026-12-05 「새 소식」으로(HA_NEWS)
   // 교회 사이트 — 찬양 · 말씀 아카이브 아래 고척교회 유튜브(친구 2026-10-13)

@@ -40,14 +40,15 @@ const memStore = (init) => {
   return { map: m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
 };
 
-test('① 앱 배선 — 지연 파일 · 문 갱신 · 첫 화면 단추 · 「내 기록」 · 줄 아이콘 · NEW 가드 · 누름(열람 기록 · 확인 번호 문) · typeof', () => {
+test('① 앱 배선 — 지연 파일 · 문 갱신 · 첫 화면 단추 · 「매일 기도-묵상」 · 줄 아이콘 · NEW 가드 · 누름(열람 기록 · 확인 번호 문) · typeof', () => {
   assert.match(APP, /\n  prayTopics: \{ src: "js\/pray-topics\.js", fn: "renderPtHome" \},/, 'LAZY_JS 에 prayTopics 가 없다');
   assert.match(APP, /\nconst PT_KEY = "prayerTopicsOpen:v1";\n/);
   const RA = fnSrc('routeAfterLoad');
   assert.match(RA, /refreshRelayOpen\(\);[^\n]*\n\s*refreshPtOpen\(\);/, 'refreshPtOpen 이 refreshRelayOpen 바로 뒤에 없다');
   const RS = fnSrc('renderSummary');
   assert.match(RS, /id="open-album">[^\n]*\n\s*\$\{ptVisible\(\) \? `<button class="summary-help" id="open-pray-topics">📿 나의 기도제목 2027\$\{newBadge\("pt"\)\}<\/button>` : ""\}\n\s*<button class="summary-help" id="open-ranking">/, '첫 화면 단추가 앨범과 순위 사이에 없다');
-  assert.match(APP, /\{ title: "내 기록", ids: \["open-event-list", "open-album", "open-pray-topics", "open-ranking"\] \}/, '「내 기록」에 open-pray-topics 가 없다');
+  assert.match(APP, /\{ title: "매일 기도-묵상", ids: \["open-sermon-chat", "open-meditation", "open-pray-topics"\] \}/, '「매일 기도-묵상」 맨 아래에 open-pray-topics 가 없다(친구 2026-12-22)');
+  assert.match(APP, /\{ title: "내 기록", ids: \["open-event-list", "open-album", "open-ranking"\] \}/, '「내 기록」 묶음이 바뀌었다 — open-pray-topics 는 거기 없어야 한다');
   assert.match(APP, /\n  "open-pray-topics": "bookmark",/, 'HA_ROW_ICON 에 없다');
   assert.match(APP, /\n  bookmark: "M/, 'HA_ICON 에 bookmark 가 없다');
   assert.match(fnSrc('newestNewFeat'), /if \(k === "pt" && !ptVisible\(\)\) return;/, 'NEW 배지는 문이 열렸을 때만');
