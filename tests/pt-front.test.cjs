@@ -678,11 +678,11 @@ test('⑧ 기도문 — 서버가 켜 준 때만 · 만드는 동안 안내 · �
   assert.ok(/id="pt-make"[^>]* disabled>/.test(E.els['pt-prayer'].innerHTML));
   click(E, 'prayer-make'); await tick();
   assert.equal(sent.length, 0);
-  assert.ok(/pt-prayer-body clamp"/.test(E.els['pt-prayer'].innerHTML) && E.els['pt-prayer'].innerHTML.includes('기도문 글'), '처음엔 접어서');
+  assert.ok(!/pt-prayer-body clamp"/.test(E.els['pt-prayer'].innerHTML) && E.els['pt-prayer'].innerHTML.includes('기도문 글'), '처음부터 펼쳐서(친구 2026-12-22)');
   click(E, 'prayer-toggle');
-  assert.ok(!/pt-prayer-body clamp"/.test(E.els['pt-prayer'].innerHTML) && E.els['pt-prayer'].innerHTML.includes('>접기<'));
+  assert.ok(/pt-prayer-body clamp"/.test(E.els['pt-prayer'].innerHTML) && E.els['pt-prayer'].innerHTML.includes('펼쳐 읽기'));
   click(E, 'prayer-toggle');
-  assert.ok(/pt-prayer-body clamp"/.test(E.els['pt-prayer'].innerHTML));
+  assert.ok(!/pt-prayer-body clamp"/.test(E.els['pt-prayer'].innerHTML));
   // ② 만들 수 있고 기도문이 이미 있다 — 바뀐다고 묻는다(취소하면 안 부른다)
   state = PRAYER({ has: true, body: '옛 기도문', madeAt: '2027-01-11', left: 2 });
   E.c.renderPtHome(); await tick();

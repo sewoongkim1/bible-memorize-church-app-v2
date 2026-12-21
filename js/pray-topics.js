@@ -266,7 +266,7 @@ function ptFrameHtml() {
 // ── 화면 (여기부터 · 순수 구간 아래) ──
 //   본보기: js/relay.js(화면 번호 rlTick 으로 늦은 응답 막기 · 아래 「첫 화면으로」 .home-fab) · js/duty.js(appConfirm 확인 창).
 //   서버가 변경 액션마다 전체 목록을 돌려준다 — 화면은 받은 목록으로 통째로 다시 그린다(내 쪽 계산을 믿지 않는다).
-var ptState = { topics: [], daily: null, prayer: null, today: '', busy: 0, filter: 'all', modal: null, prayerOpen: false, openerSel: '' };   // busy = 요청 중인 화면 번호(0 = 없음) — 두 번 눌림 · 겹침을 막는다
+var ptState = { topics: [], daily: null, prayer: null, today: '', busy: 0, filter: 'all', modal: null, prayerOpen: true, openerSel: '' };   // busy = 요청 중인 화면 번호(0 = 없음) — 두 번 눌림 · 겹침을 막는다
 var ptTick = 0;   // 화면을 그릴 때마다 올라간다 — 늦게 온 응답이 다른 화면을 덮지 않게
 function ptWrap() { return document.querySelector('.pt-wrap'); }
 function ptOn(id, fn) { var b = document.getElementById(id); if (b) b.addEventListener('click', function (e) { fn(e); }); }
@@ -312,7 +312,7 @@ function ptTake(r) {
 function renderPtHome() {
   var u = loadUser(); if (!u) { renderEntryScreen(); return; }
   var my = ptShell(u);
-  ptState = { topics: [], daily: null, prayer: null, today: '', busy: 0, filter: 'all', modal: null, prayerOpen: false, openerSel: '' };
+  ptState = { topics: [], daily: null, prayer: null, today: '', busy: 0, filter: 'all', modal: null, prayerOpen: true, openerSel: '' };
   if (!window.api || typeof api.ptList !== 'function') { ptFail('앱이 새 판으로 바뀌었어요. 앱을 껐다가 다시 열어 주세요.'); return; }
   api.ptList(u.user_id || '').then(function (r) {
     if (my !== ptTick || !ptWrap()) return;   // 그사이 다른 화면으로 갔다
@@ -574,7 +574,7 @@ function ptDeletePrayer() {
   var uid = ptUid(); if (!uid) { ptNoUser(); return; }
   appConfirm('기도문을 지울까요?<br>지워도 오늘 만든 횟수는 그대로예요.', { okText: '지우기', danger: true }).then(function (yes) {
     if (!yes) return;
-    ptCall(function () { return api.ptPrayer(uid, 'delete'); }, function () { ptState.prayerOpen = false; ptDrawTopics(); ptSay('기도문을 지웠어요.'); });
+    ptCall(function () { return api.ptPrayer(uid, 'delete'); }, function () { ptState.prayerOpen = true; ptDrawTopics(); ptSay('기도문을 지웠어요.'); });
   });
 }
 // ── 화면 (끝) ──
