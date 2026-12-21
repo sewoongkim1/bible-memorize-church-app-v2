@@ -9021,3 +9021,91 @@ html[data-fs="xl"] .oc-v-head, html[data-fs="xl"] .oc-v-sub, html[data-fs="xl"] 
 .oc-v-titlebar { margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
 .oc-v-titlebar .edu-title { margin: 0; }
 .oc-v-refresh { flex: none; min-height: 40px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line, #d9d9d9); background: var(--card, #fff); color: inherit; font: inherit; font-size: 0.9em; cursor: pointer; }
+
+/* ── 📿 나의 기도제목 2027 ── */
+/* (2026-12 · js/pray-topics.js · docs/notes/prayer-topics.md) 흰 카드 줄 · 「첫 화면으로」(.home-fab)는 늘 아래.
+   ⚠️ 새 글자색마다 .dark 짝(tests/pt-front.test.cjs 가 맞댄다). 큰 글씨(html[data-fs])는 제목 · 입력 칸을 키운다 — 나머지는 rem 이라 기기 글씨 크기를 따른다. */
+.pt-wrap { padding: 12px 14px calc(110px + env(safe-area-inset-bottom, 0px)); max-width: 640px; margin: 0 auto; word-break: keep-all; }   /* keep-all — 한글은 띄어쓰기에서만 줄을 바꾼다(단추 · 제목이 글자 중간에서 끊기지 않게 · 아주 긴 낱말은 .pt-title 등의 overflow-wrap 이 받는다) */
+.pt-wrap.busy .pt-btn { opacity: .55; pointer-events: none; }
+.pt-h { font-size: 1.15rem; font-weight: 800; color: var(--navy); margin: 6px 0 10px; }
+.pt-h3 { display: flex; align-items: baseline; gap: 8px; font-size: .95rem; font-weight: 800; color: var(--navy); margin: 20px 0 8px; }
+.pt-h3 span { font-size: .8rem; font-weight: 600; color: #6b7280; }
+.pt-note { font-size: .85rem; color: #6b7280; line-height: 1.5; margin: 14px 0 0; }
+.pt-empty { text-align: center; color: #6b7280; padding: 18px 0; line-height: 1.6; }
+
+/* 위쪽 요약 · 한 줄 알림 */
+.pt-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 12px 16px; margin-bottom: 8px; font-size: 1rem; color: #1b2333; }
+.pt-sum b { font-size: 1.2rem; color: var(--navy); }
+.pt-sum-ok { font-size: .88rem; font-weight: 700; color: #1f5f3f; }
+.pt-say { min-height: 1.3em; font-size: .9rem; color: #1f5f3f; margin: 0 0 8px; line-height: 1.5; }
+
+/* 새 기도제목 · 입력 칸 */
+.pt-add { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 10px 16px 14px; }
+.pt-lbl { display: block; font-size: .92rem; font-weight: 800; color: #1b2333; margin: 6px 0; }
+.pt-lbl span { font-size: .8rem; font-weight: 500; color: #6b7280; }
+.pt-field { display: block; width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--white); color: inherit; font: inherit; font-size: 16px; }
+.pt-field:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(26, 58, 107, .15); }
+.pt-ta { resize: vertical; min-height: 84px; line-height: 1.5; }
+.pt-link { display: inline-block; margin: 8px 0 6px; padding: 8px 0; border: 0; background: none; font: inherit; font-size: .92rem; font-weight: 700; color: var(--navy); cursor: pointer; }
+.pt-link span { font-weight: 500; color: #6b7280; }
+
+/* 단추 */
+.pt-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; padding: 10px 12px; line-height: 1.25; text-align: center; border: 1.5px solid var(--navy); border-radius: 12px; background: var(--navy); color: #fff; font: inherit; font-size: 1rem; font-weight: 800; cursor: pointer; }
+.pt-btn.big { display: flex; width: 100%; min-height: 54px; margin-top: 10px; font-size: 1.05rem; }
+.pt-btn.ghost { background: var(--white); color: var(--navy); }
+.pt-btn.small { min-height: 38px; padding: 6px 8px; font-size: .88rem; }
+.pt-btn.danger { border-color: #c0392b; color: #c0392b; }
+.pt-btn.pt-day.on { background: #2f6b4f; border-color: #2f6b4f; color: #fff; }
+.pt-btn:disabled { opacity: .5; cursor: default; }
+
+/* 기도제목 카드 */
+.pt-card { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(13, 27, 62, .06); }
+.pt-card.done { border-color: var(--gold); }
+.pt-title { font-size: 1.05rem; font-weight: 800; color: #1b2333; line-height: 1.45; min-width: 0; overflow-wrap: anywhere; }
+.pt-memo { margin: 4px 0 0; font-size: .92rem; line-height: 1.55; color: #3a4358; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pt-meta { margin: 8px 0 0; font-size: .85rem; color: #6b7280; }
+.pt-meta b { color: #1f5f3f; white-space: nowrap; }
+.pt-tnote { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: #e6f4ec; font-size: .9rem; line-height: 1.5; color: #1f5f3f; overflow-wrap: anywhere; }
+.pt-anote { margin: 8px 0 0; padding: 8px 12px; border-radius: 10px; background: #fff7e0; font-size: .9rem; line-height: 1.5; color: #3a2a00; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pt-card-b { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.pt-card-b .pt-btn { flex: 1 1 110px; }
+.pt-card-b .pt-btn.pt-day { flex: 2 1 160px; }   /* 「오늘 기도했어요」가 가장 큰 단추 */
+.pt-card-b.pt-sub .pt-btn { flex: 1 1 64px; }
+.pt-card-b.pt-sub .pt-btn:first-child { flex: 2 1 118px; }   /* 「응답받았어요」 · 「다시 기도 중으로」 */
+
+/* 최근 7일 — 맨 오른쪽이 오늘 */
+.pt-week { display: flex; gap: 6px; margin: 8px 0 10px; }
+.pt-d { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: .72rem; color: #6b7280; }
+.pt-d i { display: block; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--border); background: transparent; }
+.pt-d b { font-weight: 700; }
+.pt-d.on i { background: #2f6b4f; border-color: #2f6b4f; }
+.pt-d.today b { color: var(--navy); }
+.pt-d.today i { box-shadow: 0 0 0 2px rgba(26, 58, 107, .28); }
+
+/* 카드 안에 펴는 칸 */
+.pt-inline:not(:empty) { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
+.pt-form .pt-note { margin: 4px 0 8px; }
+
+/* 큰 글씨(설정 → 크게 · 아주 크게) — 제목 · 메모 · 입력 칸 */
+html[data-fs="lg"] .pt-title { font-size: 1.2rem; }
+html[data-fs="xl"] .pt-title { font-size: 1.35rem; }
+html[data-fs="lg"] .pt-memo, html[data-fs="lg"] .pt-tnote, html[data-fs="lg"] .pt-anote { font-size: 1rem; }
+html[data-fs="xl"] .pt-memo, html[data-fs="xl"] .pt-tnote, html[data-fs="xl"] .pt-anote { font-size: 1.1rem; }
+html[data-fs="lg"] .pt-field { font-size: 18px; }
+html[data-fs="xl"] .pt-field { font-size: 20px; }
+
+/* 어두운 모드 — 글자색마다 짝 */
+.dark .pt-h, .dark .pt-h3, .dark .pt-sum b, .dark .pt-link, .dark .pt-d.today b { color: #8fb3e6; }
+.dark .pt-h3 span, .dark .pt-note, .dark .pt-empty, .dark .pt-lbl span, .dark .pt-link span, .dark .pt-meta, .dark .pt-d { color: #9aa6b8; }
+.dark .pt-sum, .dark .pt-lbl, .dark .pt-title { color: #e6e9ef; }
+.dark .pt-memo { color: #cbd3e1; }
+.dark .pt-sum-ok, .dark .pt-say, .dark .pt-meta b { color: #7fd1a4; }
+.dark .pt-tnote { background: #16362a; color: #9fe0bc; }
+.dark .pt-anote { background: #2e2710; color: #f0d98c; }
+.dark .pt-btn { background: #2b4c80; border-color: #2b4c80; color: #fff; }
+.dark .pt-btn.ghost { background: #151d2b; border-color: #46587c; color: #8fb3e6; }
+.dark .pt-btn.danger { border-color: #a8504a; color: #ff8a80; }
+.dark .pt-btn.pt-day.on { background: #2f7a55; border-color: #2f7a55; color: #fff; }
+.dark .pt-d.on i { background: #3f9b6c; border-color: #3f9b6c; }
+
+/* ── 📿 나의 기도제목 2027 (끝) ── */

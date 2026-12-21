@@ -134,3 +134,307 @@ test('③ js/api.js — 기도제목 메서드 넷(액션 이름 · body 칸 = �
   assert.deepEqual(C(api.ptDay('u1', 'p1', false)), ['ptDay', { user_id: 'u1', id: 'p1', on: false }]);
   assert.deepEqual(C(api.ptDay('u1', 'p1', 'true')), ['ptDay', { user_id: 'u1', id: 'p1', on: false }], 'on 은 true 일 때만 참(그 밖은 취소 쪽 — 뜻밖의 기록을 안 만든다)');
 });
+
+// ── 여기부터 Task 7 ──────────────────────────────────────────────────────────
+// ── Task 7 · js/pray-topics.js 순수 함수 ───────────────────────────────────
+let _pt = null;
+function pt() {   // js/pray-topics.js 의 표식 사이를 한 번만 떼어 vm 에(화면 코드는 그 아래라 들어오지 않는다)
+  if (_pt) return _pt;
+  const src = read('js', 'pray-topics.js');
+  const a = src.indexOf('// ── 나의 기도제목 순수 함수 (여기부터) ──'), b = src.indexOf('// ── 나의 기도제목 순수 함수 (여기까지) ──');
+  assert.ok(a >= 0 && b > a, 'js/pray-topics.js 순수 구간 표식을 못 찾았다');
+  const ctx = {}; vm.createContext(ctx); vm.runInContext(src.slice(a, b), ctx);
+  _pt = ctx;
+  return ctx;
+}
+// 서버 pray-topics.ts 의 순수 구간(Task 3) — export 를 떼고 vm 에(tests/pt-api.test.cjs 와 같은 꼴)
+let _srv = null;
+function srv() {
+  if (_srv) return _srv;
+  const SRC = read('supabase', 'functions', 'api', 'pray-topics.ts');
+  const s = SRC.indexOf('// ── 나의 기도제목 — 순수 함수 (여기부터) ──'), e = SRC.indexOf('// ── 나의 기도제목 — 순수 함수 (여기까지) ──');
+  assert.ok(s >= 0 && e > s, 'pray-topics.ts 순수 구간 표식을 못 찾았다(Task 3 이 먼저다)');
+  _srv = vm.runInContext(SRC.slice(s, e).replace(/^export /gm, '') + '\n;({ PT_LIMITS })', vm.createContext({}));
+  return _srv;
+}
+const EVIL = '<img src=x onerror=alert(1)>"\'&';
+const EVIL_ESC = '&lt;img src=x onerror=alert(1)&gt;&quot;&#39;&amp;';
+const ERR_CODES = ['closed', 'no-user', 'guardian', 'pin-needed', 'pin-locked', 'bad-op', 'bad-title', 'bad-note', 'limit', 'limit-total', 'not-found', 'not-praying', 'db'];
+
+test('④ ptEsc · 상한 숫자(서버 PT_LIMITS 와 같다) · 오류 말 열셋(존댓말 · 「요.」로 끝) · 모르는 코드는 기본 말', () => {
+  const c = pt(), DEF = '잠시 뒤 다시 해 주세요.';
+  assert.equal(c.ptEsc(EVIL), EVIL_ESC);
+  assert.deepEqual([c.ptEsc(null), c.ptEsc(undefined), c.ptEsc(0)], ['', '', '0']);
+  assert.deepEqual(J(c.PT_LIMITS), J(srv().PT_LIMITS), '화면의 상한 숫자는 서버 PT_LIMITS 와 같다(지키는 것은 서버 · 여기는 입력 칸 길이와 말)');
+  assert.equal(ERR_CODES.length, 13);
+  for (const code of ERR_CODES) {
+    const m = c.ptErrMsg(code);
+    assert.ok(typeof m === 'string' && m && m !== DEF, code + ' — 기본 말이다');
+    assert.match(m, /요\.$/, code + ' — 「요.」로 끝나지 않는다');
+    assert.doesNotMatch(m, /undefined|NaN|null/, code);
+  }
+  const L = srv().PT_LIMITS;
+  assert.ok(c.ptErrMsg('limit').includes(L.active + '개'), 'limit');
+  assert.ok(c.ptErrMsg('limit-total').includes(L.total + '개'), 'limit-total');
+  assert.ok(c.ptErrMsg('bad-title').includes(L.title + '자'), 'bad-title');
+  for (const x of ['x', '', null, undefined, 'constructor', '__proto__', 'toString']) assert.equal(c.ptErrMsg(x), DEF, String(x));
+  const e1 = new Error('limit'); e1.data = { error: 'limit' };
+  assert.equal(c.ptErrMsg(e1), c.ptErrMsg('limit'), 'supaCall 이 던진 Error(e.data.error)');
+  assert.equal(c.ptErrMsg(new Error('limit-total')), c.ptErrMsg('limit-total'), 'e.message = 코드');
+  assert.equal(c.ptErrMsg(new Error('HTTP 500')), DEF);
+  assert.deepEqual([c.ptCode(e1), c.ptCode(new Error('x')), c.ptCode(null), c.ptCode({ data: { error: 5 } })], ['limit', '', '', '']);
+});
+
+test('④ ptWeekLabels · ptMdText — 서버가 준 오늘로만 센다(맨 끝 = 오늘 · 윤일을 건너도)', () => {
+  const c = pt();
+  assert.deepEqual(J(c.ptWeekLabels('2027-01-06')), ['목', '금', '토', '일', '월', '화', '수']);
+  assert.deepEqual(J(c.ptWeekLabels('2027-01-03')), ['월', '화', '수', '목', '금', '토', '일']);
+  assert.deepEqual(J(c.ptWeekLabels('2028-03-01')), ['목', '금', '토', '일', '월', '화', '수'], '2028-02-29 를 건넌다');
+  for (const bad of ['', null, undefined, '2027-1-6', 'x']) assert.deepEqual(J(c.ptWeekLabels(bad)), ['', '', '', '', '', '', ''], String(bad));
+  assert.deepEqual([c.ptMdText('2027-01-05'), c.ptMdText('2027-01-05T03:00:00Z'), c.ptMdText('2027-12-31'), c.ptMdText(''), c.ptMdText(null), c.ptMdText('x')], ['1/5', '1/5', '12/31', '', '', '']);
+});
+
+test('④ ptSplit · ptSummary · ptSumHtml — 기도 중은 서버 차례 · 응답받은 기도는 응답일이 가까운 것부터 · 오늘 요약은 기도 중만 센다', () => {
+  const c = pt();
+  const T = (id, status, at, done) => ({ id, status, answeredAt: at || null, todayDone: done === true });
+  const list = [T('a', 'praying', null, true), T('b', 'answered', '2027-02-01', true), T('c', 'praying'), T('d', 'answered', '2027-03-01'), null, T('e', 'answered', '2027-03-01'), T('f', 'answered', '2027-01-15'), T('g', 'praying', null, true), { id: 'h', status: 'praying', todayDone: 'true' }];
+  const s = J(c.ptSplit(list));
+  assert.deepEqual(s.praying.map((t) => t.id), ['a', 'c', 'g', 'h']);
+  assert.deepEqual(s.answered.map((t) => t.id), ['d', 'e', 'b', 'f'], '응답받은 날이 가까운 것부터 · 같은 날은 서버 차례');
+  assert.deepEqual(J(c.ptSplit(null)), { praying: [], answered: [] });
+  assert.deepEqual(J(c.ptSummary(list)), { done: 2, total: 4 }, '응답받은 기도(b)는 안 센다 · 「true」 글자는 참이 아니다');
+  assert.match(c.ptSumHtml({ done: 0, total: 0 }), /기도제목을 적어 보세요/);
+  assert.ok(c.ptSumHtml({ done: 2, total: 3 }).includes('<b>2/3</b>') && !c.ptSumHtml({ done: 2, total: 3 }).includes('pt-sum-ok'));
+  assert.ok(c.ptSumHtml({ done: 3, total: 3 }).includes('pt-sum-ok') && c.ptSumHtml({ done: 3, total: 3 }).includes('오늘 모두 기도하셨어요'));
+  assert.ok(!/undefined|NaN/.test(c.ptSumHtml(undefined)));
+});
+
+const T1 = () => ({ id: 'i"d', title: EVIL, note: EVIL, status: 'praying', answeredAt: null, answerNote: '', days: 3, week: [true, false, true, false, true, false, true], todayDone: true, todayNote: EVIL });
+
+test('⑤ 카드 · 응답받은 카드 · 칸 — 서버 글자는 막아서 그린다 · 숫자는 틀 안에서만', () => {
+  const c = pt(), t = T1(), labels = c.ptWeekLabels('2027-01-06');
+  const card = c.ptCardHtml(t, labels);
+  assert.ok(!card.includes('<img'), '서버 글자가 그대로 들어갔다');
+  assert.ok((card.split(EVIL_ESC).length - 1) >= 3, '제목 · 메모 · 오늘 메모가 막혀 들어간다');
+  assert.ok(card.includes('data-id="i&quot;d"'));
+  assert.ok(card.includes('기도한 날 <b>3일</b>') && card.includes('✓ 오늘 기도했어요') && card.includes('aria-pressed="true"') && card.includes('메모 고치기'));
+  const off = c.ptCardHtml(Object.assign(T1(), { todayDone: false, todayNote: '', days: 0 }), labels);
+  assert.ok(off.includes('aria-pressed="false"') && off.includes('>오늘 기도했어요<') && off.includes('한 줄 메모') && !off.includes('pt-tnote'), '오늘 아직 안 한 카드');
+  const bad = c.ptCardHtml({ id: 'x', title: 't', note: '', week: null, days: 'abc', todayDone: false }, null);
+  assert.ok(!/undefined|NaN|null/.test(bad), '꼴이 틀린 줄에도 낱말이 새지 않는다');
+  const a = Object.assign(T1(), { status: 'answered', answeredAt: '2027-02-03', answerNote: EVIL, days: 12 });
+  const ans = c.ptAnsweredHtml(a);
+  assert.ok(!ans.includes('<img') && ans.includes('🙌 2/3 응답받았어요 · 기도한 날 <b>12일</b>') && (ans.split(EVIL_ESC).length - 1) >= 3);
+  assert.ok(c.ptAnsweredHtml(Object.assign({}, a, { answeredAt: null })).includes('🙌 응답받았어요'), '날짜가 없어도 말이 된다');
+  const ed = c.ptEditHtml(t);
+  assert.ok(ed.includes('value="' + EVIL_ESC + '"') && ed.includes('>' + EVIL_ESC + '</textarea>') && !ed.includes('<img'), '고치기 칸');
+  assert.ok(ed.includes('maxlength="60"') && ed.includes('maxlength="500"'), '제목 60 · 메모 500');
+  const dn = c.ptDayNoteHtml(t);
+  assert.ok(dn.includes('value="' + EVIL_ESC + '"') && dn.includes('maxlength="200"') && !dn.includes('저장하면 오늘 기도한 것으로 표시돼요.'), '오늘 메모 칸(이미 한 날 — 안내 없음)');
+  const dn2 = c.ptDayNoteHtml(Object.assign(T1(), { todayDone: false }));
+  assert.ok(dn2.includes('value=""') && dn2.includes('저장하면 오늘 기도한 것으로 표시돼요.'), '아직 안 한 날 — 칸은 비고 안내가 있다');
+  const an = c.ptAnswerHtml(t);
+  assert.ok(an.includes('maxlength="300"') && an.includes('「' + EVIL_ESC + '」') && !an.includes('<img'), '응답 칸');
+});
+
+test('⑤ 주간 7칸 · 틀 — 칸 일곱 · 오늘 표시 · 읽는 말 · 틀의 칸 id · 입력 길이', () => {
+  const c = pt();
+  const w = c.ptWeekHtml([true, false, true, false, true, false, true], c.ptWeekLabels('2027-01-06'));
+  assert.equal((w.match(/class="pt-d/g) || []).length, 7);
+  assert.equal((w.match(/pt-d on/g) || []).length, 4);
+  assert.equal((w.match(/ today"/g) || []).length, 1);
+  assert.ok(w.includes('aria-label="오늘 기도했어요"') && w.includes('aria-label="6일 전 기도했어요"') && w.includes('aria-label="5일 전 기록이 없어요"'));
+  assert.ok(w.includes('<b>목</b>') && w.includes('<b>수</b>'));
+  assert.equal((c.ptWeekHtml(null, null).match(/class="pt-d/g) || []).length, 7, '꼴이 틀려도 일곱 칸');
+  const f = c.ptFrameHtml();
+  for (const id of ['pt-sum', 'pt-say', 'pt-new-title', 'pt-new-note-box', 'pt-new-note', 'pt-n1', 'pt-list', 'pt-done']) assert.ok(f.includes('id="' + id + '"'), id);
+  assert.ok(f.includes('maxlength="60"') && f.includes('maxlength="500"') && f.includes('이 기록은 나만 볼 수 있어요.'));
+  assert.ok(/id="pt-new-note-box" hidden>/.test(f), '메모 칸은 접어 둔다');
+});
+
+test('⑤ data-act — 그리는 단추 열둘과 ptAct 가 받는 이름이 같다', () => {
+  const c = pt(), made = new Set();
+  const grab = (h) => { for (const m of h.matchAll(/data-act="([a-z-]+)"/g)) made.add(m[1]); };
+  const t = T1(), a = Object.assign(T1(), { status: 'answered', answeredAt: '2027-02-03', answerNote: 'x' });
+  grab(c.ptCardHtml(t, c.ptWeekLabels('2027-01-06'))); grab(c.ptAnsweredHtml(a)); grab(c.ptEditHtml(t)); grab(c.ptDayNoteHtml(t)); grab(c.ptAnswerHtml(t)); grab(c.ptFrameHtml());
+  const m = /\nfunction ptAct\(act, id\) \{[\s\S]*?\n\}/.exec(read('js', 'pray-topics.js'));
+  assert.ok(m, 'ptAct 를 못 찾았다');
+  const handled = new Set([...m[0].matchAll(/act === '([a-z-]+)'/g)].map((x) => x[1]));
+  assert.deepEqual([...made].sort(), [...handled].sort());
+  assert.equal(made.size, 12);
+});
+
+test('⑥ js/pray-topics.js — 맨 위 이름은 모두 pt · PT_ · renderPt · app.js · 다른 js 와 안 겹침 · 기기에 글을 남기지 않는다', () => {
+  const src = read('js', 'pray-topics.js');
+  const names = (src.match(/^(?:async )?function [A-Za-z0-9_$]+|^(?:var|let|const|class) [A-Za-z0-9_$]+/gm) || []).map((x) => x.split(' ').pop());
+  assert.ok(names.includes('ptEsc') && names.includes('PT_LIMITS') && names.includes('renderPtHome'), '이름을 못 읽었다 — 이 검사가 낡았다');
+  assert.deepEqual(names.filter((n) => !/^(pt[A-Z]\w*|PT_[A-Z0-9_]+|renderPt[A-Z]\w*)$/.test(n)), [], '머리글자가 다른 맨 위 이름');
+  assert.equal(new Set(names).size, names.length, '같은 이름을 두 번 선언했다');
+  const top = (s) => new Set([...s.matchAll(/^(?:var|let|const|function|async function|class)\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]));
+  const mine = top(src), dir = path.join(__dirname, '..', 'js');
+  const others = ['app.js'].concat(fs.readdirSync(dir).filter((f) => f.endsWith('.js') && f !== 'pray-topics.js').map((f) => 'js/' + f));
+  const hit = [];
+  for (const f of others) { const t = top(read(...f.split('/'))); for (const n of mine) if (t.has(n)) hit.push(f + ':' + n); }
+  assert.deepEqual(hit, [], '다른 파일과 이름이 겹친다(지연 파일은 받는 순간 SyntaxError)');
+  // 기기에 글을 남기지 않는다 — 문 캐시를 비우는 한 줄뿐(공용 기기 · 개인 글)
+  const store = codeOnly(src).split('\n').filter((l) => /localStorage|sessionStorage|indexedDB|document\.cookie/.test(l));
+  assert.equal(store.length, 1, '기기에 쓰는 줄은 하나뿐이어야 한다: ' + store.join(' | '));
+  assert.ok(store[0].includes("localStorage.setItem(PT_KEY, '')"), '그 한 줄은 문 캐시를 비우는 줄이다');
+});
+
+test('⑦ style.css — 📿 구간 · 필수 선택자 · 새 글자색마다 .dark 짝 · 큰 글씨', () => {
+  const CSS = read('style.css');
+  const a = CSS.indexOf('/* ── 📿 나의 기도제목 2027 ── */');
+  assert.ok(a >= 0, '구간 머리가 없다');
+  const e = CSS.indexOf('/* ── 📿 나의 기도제목 2027 (끝) ── */', a);
+  assert.ok(e > a, '구간 끝 표지가 없다');
+  const sec = CSS.slice(a, e);
+  for (const s of ['.pt-wrap', '.pt-h ', '.pt-sum', '.pt-say', '.pt-add', '.pt-field', '.pt-btn', '.pt-card', '.pt-title', '.pt-memo', '.pt-meta', '.pt-week', '.pt-d ', '.pt-inline', '.pt-tnote', '.pt-anote']) assert.ok(sec.includes(s), s + ' 규칙이 없다');
+  // 글자색을 쓴 규칙마다 같은 선택자의 .dark 규칙이 있어야 한다(토큰 색은 어두운 모드에서 안 바뀐다 — CLAUDE.md 프론트 체크리스트)
+  const missing = [];
+  for (const [, sel, body] of sec.matchAll(/^([^{}@\n][^{}\n]*)\{([^}]*)\}/gm)) {
+    const s = sel.trim();
+    if (/^(\.dark|html|from|to)\b/.test(s)) continue;
+    if (!/(^|[;{\s])color:\s*(#|rgba?\(|var\(--(navy|gold|green|error|white)\))/.test(body)) continue;
+    for (const one of s.split(',').map((x) => x.trim())) if (!sec.includes('.dark ' + one)) missing.push(one);
+  }
+  assert.deepEqual(missing, [], '.dark 짝이 없는 글자색');
+  for (const s of ['html[data-fs="lg"] .pt-title', 'html[data-fs="xl"] .pt-title', 'html[data-fs="lg"] .pt-field', 'html[data-fs="xl"] .pt-field']) assert.ok(sec.includes(s), s);
+  assert.ok(!sec.includes('test-ref-sticky'), '구절 띠에는 아무것도 넣지 않는다(아이폰 앱이 읽는다)');
+});
+
+// ── 동작 시험 — js/pray-topics.js 파일 전체를 가짜 api · 가짜 DOM 으로 ──
+const tick = () => new Promise((r) => setImmediate(r));
+const LIST = (mut) => {
+  const r = { ok: true, today: '2027-01-06', limits: { active: 20, total: 300 }, topics: [
+    { id: 't1', title: '가정 평안', note: '', status: 'praying', answeredAt: null, answerNote: '', days: 2, week: [false, false, false, false, true, true, false], todayDone: false, todayNote: '' },
+    { id: 't2', title: '<건강>', note: '자세히', status: 'praying', answeredAt: null, answerNote: '', days: 5, week: [true, true, true, true, true, true, true], todayDone: true, todayNote: '감사' },
+    { id: 't3', title: '취업', note: '', status: 'answered', answeredAt: '2027-01-04', answerNote: '합격했어요', days: 9, week: [false, false, false, false, false, false, false], todayDone: false, todayNote: '' },
+  ] };
+  if (mut) mut(r);
+  return r;
+};
+function ptEnv(over) {
+  const c = {}; vm.createContext(c);
+  const els = {}, alerts = [], calls = [];
+  const mk = (id) => ({ id, innerHTML: '', textContent: '', value: '', hidden: false, attrs: {}, classList: { toggle() {}, add() {}, remove() {} },
+    setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }, addEventListener() {}, focus() {} });
+  const wrap = { innerHTML: '', onclick: null, classList: { toggle() {}, add() {}, remove() {} }, contains: () => true };
+  c.window = c;
+  c.document = { getElementById: (id) => (els[id] = els[id] || mk(id)), querySelector: (q) => (q === '.pt-wrap' ? wrap : null), querySelectorAll: () => [] };
+  c.scrollTo = () => {};
+  c.loadUser = () => ({ user_id: 'u1' });
+  c.homeFabLabel = () => '🏠';
+  c.renderSummary = () => { calls.push('summary'); };
+  c.renderEntryScreen = () => { calls.push('entry'); };
+  c.appAlert = (m) => { alerts.push(m); return Promise.resolve(); };
+  c.appConfirm = () => Promise.resolve(c._yes !== false);
+  c.localStorage = memStore();
+  vm.runInContext('const PT_KEY = "prayerTopicsOpen:v1";', c);
+  vm.runInContext(read('js', 'pray-topics.js'), c);   // 맨 위 코드가 DOM 을 건드리면 여기서 던진다
+  c.api = Object.assign({ ptList: () => Promise.resolve(LIST()) }, over || {});
+  return { c, els, wrap, alerts, calls };
+}
+function click(env, act, id) {   // 틀 위의 한 곳(w.onclick)으로 들어오는 누름 — 카드 안이면 id 를 준다
+  const card = { getAttribute: (k) => (k === 'data-id' ? id : null) };
+  const btn = { getAttribute: (k) => (k === 'data-act' ? act : null), closest: (s) => (s === '[data-act]' ? btn : s === '.pt-card' ? (id ? card : null) : null) };
+  env.wrap.onclick({ target: btn });
+}
+const errOf = (code) => { const e = new Error(code); e.data = { error: code }; return e; };
+
+test('⑧ renderPtHome — 목록을 받아 요약 · 기도 중 · 응답받은 기도를 그린다(서버 글자는 막아서) · 로그인 전이면 처음 화면으로', async () => {
+  const E = ptEnv();
+  E.c.renderPtHome(); await tick();
+  assert.match(E.els['pt-sum'].innerHTML, /<b>1\/2<\/b>/);
+  assert.equal(E.els['pt-n1'].textContent, '2/20');
+  const list = E.els['pt-list'].innerHTML;
+  assert.ok(list.includes('data-id="t1"') && list.includes('&lt;건강&gt;') && !list.includes('<건강>'));
+  assert.ok(E.els['pt-done'].innerHTML.includes('취업') && E.els['pt-done'].innerHTML.includes('🙌 1/4 응답받았어요'));
+  assert.equal(typeof E.wrap.onclick, 'function');
+  const N = ptEnv(); N.c.loadUser = () => null;
+  N.c.renderPtHome();
+  assert.deepEqual(N.calls, ['entry'], '로그인 전에는 서버를 부르지 않는다');
+});
+
+test('⑧ 오늘 기도했어요 — 두 번 눌러도 서버는 한 번 · 받은 목록으로 다시 그린다 · 다시 누르면 취소(on:false)', async () => {
+  const sent = []; let reply;
+  const E = ptEnv({ ptDay: (u, id, on, note) => { sent.push([u, id, on, note]); return new Promise((r) => { reply = r; }); } });
+  E.c.renderPtHome(); await tick();
+  click(E, 'day', 't1'); click(E, 'day', 't1');
+  assert.deepEqual(J(sent), [['u1', 't1', true, null]], '먼저 누른 것이 끝나기 전의 두 번째 누름은 받지 않는다');
+  reply(LIST((r) => { r.topics[0].todayDone = true; r.topics[0].days = 3; }));
+  await tick();
+  assert.match(E.els['pt-sum'].innerHTML, /<b>2\/2<\/b>/);
+  assert.ok(E.els['pt-sum'].innerHTML.includes('pt-sum-ok'), '오늘 모두 기도하셨어요');
+  assert.equal(E.els['pt-say'].textContent, '오늘 기도하셨어요. 🙏');
+  click(E, 'day', 't1');
+  assert.deepEqual(J(sent[1]), ['u1', 't1', false, null], '오늘 이미 했으면 누름 = 취소');
+});
+
+test('⑧ 기도제목 더하기 — 빈 제목은 보내지 않는다 · 보내면 ptSave(add) · 성공하면 칸을 비우고 한 줄 알림', async () => {
+  const sent = [];
+  const E = ptEnv({ ptSave: (u, op, f) => { sent.push([u, op, f]); return Promise.resolve(LIST()); } });
+  E.c.renderPtHome(); await tick();
+  E.els['pt-new-title'].value = '   ';
+  click(E, 'add');
+  assert.deepEqual([sent.length, E.alerts.length], [0, 1], '빈 제목은 보내지 않고 알린다');
+  E.els['pt-new-title'].value = ' 새 제목 '; E.els['pt-new-note'].value = '메모';
+  click(E, 'add'); await tick();
+  assert.deepEqual(J(sent), [['u1', 'add', { title: ' 새 제목 ', note: '메모' }]], '글은 그대로 보낸다(다듬는 것은 서버)');
+  assert.deepEqual([E.els['pt-new-title'].value, E.els['pt-new-note'].value], ['', '']);
+  assert.equal(E.els['pt-say'].textContent, '기도제목을 더했어요. 🙏');
+});
+
+test('⑧ 오류 — not-found 는 한 줄 알림 + 목록을 다시 받는다 · closed 는 문 캐시를 비운다 · 통신이 끊기면 기본 말', async () => {
+  let lists = 0, mode = 'not-found';
+  const E = ptEnv({ ptList: () => { lists++; return Promise.resolve(LIST()); }, ptDay: () => (mode === 'net' ? Promise.reject(new Error('Failed to fetch')) : Promise.reject(errOf(mode))) });
+  E.c.renderPtHome(); await tick();
+  assert.equal(lists, 1);
+  click(E, 'day', 't1'); await tick();
+  assert.equal(E.alerts[0], E.c.ptEsc(E.c.ptErrMsg('not-found')));
+  assert.equal(lists, 2, '다른 기기에서 지워졌을 수 있다 — 목록을 다시 받는다');
+  mode = 'closed'; E.c.localStorage.setItem('prayerTopicsOpen:v1', 'on');
+  click(E, 'day', 't1'); await tick();
+  assert.equal(E.alerts[1], E.c.ptEsc(E.c.ptErrMsg('closed')));
+  assert.equal(E.c.localStorage.getItem('prayerTopicsOpen:v1'), '', '닫혔다는 답이면 문 캐시를 비운다');
+  assert.equal(lists, 2, 'closed 는 목록을 다시 받지 않는다');
+  mode = 'net';
+  click(E, 'day', 't1'); await tick();
+  assert.equal(E.alerts[2], '잠시 뒤 다시 해 주세요.');
+});
+
+test('⑧ 늦게 온 답 — 화면을 다시 열었으면 먼저 부른 목록 답은 버린다', async () => {
+  const replies = [];
+  const E = ptEnv({ ptList: () => new Promise((r) => { replies.push(r); }) });
+  E.c.renderPtHome(); E.c.renderPtHome();
+  replies[0](LIST()); await tick();
+  assert.equal((E.els['pt-list'] || {}).innerHTML || '', '', '옛 답은 그리지 않는다');
+  replies[1](LIST()); await tick();
+  assert.ok(E.els['pt-list'].innerHTML.includes('data-id="t1"'));
+});
+
+test('⑧ 지우기 · 다시 기도 중으로 — 확인 창에서 취소하면 부르지 않는다 · 확인하면 ptDelete / ptSave(reopen)', async () => {
+  const sent = [];
+  const E = ptEnv({ ptDelete: (u, id) => { sent.push(['del', u, id]); return Promise.resolve(LIST()); }, ptSave: (u, op, f) => { sent.push(['save', u, op, f]); return Promise.resolve(LIST()); } });
+  E.c.renderPtHome(); await tick();
+  E.c._yes = false;
+  click(E, 'delete', 't1'); click(E, 'reopen', 't3'); await tick();
+  assert.deepEqual(sent, [], '취소하면 서버를 부르지 않는다');
+  E.c._yes = true;
+  click(E, 'delete', 't1'); await tick();
+  click(E, 'reopen', 't3'); await tick();
+  assert.deepEqual(J(sent), [['del', 'u1', 't1'], ['save', 'u1', 'reopen', { id: 't3' }]]);
+});
+
+test('⑧ 응답받았어요 · 한 줄 메모 — 칸의 글을 그대로 싣는다(서버가 다듬는다) · 메모를 비워 저장하면 note "" 로 메모만 지운다', async () => {
+  const sent = [];
+  const E = ptEnv({ ptSave: (u, op, f) => { sent.push(['save', op, f]); return Promise.resolve(LIST()); }, ptDay: (u, id, on, note) => { sent.push(['day', id, on, note]); return Promise.resolve(LIST()); } });
+  E.c.renderPtHome(); await tick();
+  E.els['pt-an'] = { value: '합격했어요' };
+  click(E, 'answer-save', 't1'); await tick();
+  E.els['pt-dn'] = { value: '' };
+  click(E, 'daynote-save', 't2'); await tick();
+  E.els['pt-et'] = { value: '새 제목' }; E.els['pt-en'] = { value: '' };
+  click(E, 'edit-save', 't2'); await tick();
+  assert.deepEqual(J(sent), [['save', 'answer', { id: 't1', answerNote: '합격했어요' }], ['day', 't2', true, ''], ['save', 'edit', { id: 't2', title: '새 제목', note: '' }]]);
+});

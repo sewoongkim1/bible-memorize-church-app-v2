@@ -228,6 +228,24 @@ _RELAY_TYPE = ("var t=document.querySelector('.rl-input'); if(!t) throw new Erro
                "t.value=" + json.dumps("이것은 화면 점검을 위해 지어난", ensure_ascii=False) + "; t.dispatchEvent(new Event('input'));")
 
 
+# 📿 나의 기도제목 2027(2026-12-21) — 필요할 때 받는다(js/pray-topics.js · LAZY_JS.prayTopics). 화면 함수가 api.ptList 를 부르므로
+#   지어낸 자료를 돌려주는 함수로 바꿔 끼운 뒤 화면 함수를 바로 부른다 — 개발 DB 의 표 · 문(prayerTopicsOpen)과 상관없이 찍힌다. 이름 · 글은 모두 지어낸 것.
+#   바꿔 끼운 api 는 그 조건(run)이 끝날 때까지 남는다(뒤 단계는 api.pt* 를 안 쓴다). 쓰기 액션(ptSave · ptDay · ptDelete)은 바꿔 끼우지 않는다 — 이 단계는 저장 단추를 누르지 않는다.
+_PT_DATA = dict(ok=True, today="2027-01-06", limits=dict(active=20, total=300), topics=[
+    dict(id="t1", title="우리 가정에 평안을 주세요", note="아이들이 건강하게 자라고, 부부가 서로 더 많이 웃게 해 주세요.", status="praying", answeredAt=None, answerNote="", days=5,
+         week=[True, True, False, True, True, True, True], todayDone=True, todayNote="감사 기도를 드렸어요"),
+    dict(id="t2", title="아주 길고 긴 기도제목 한 줄 — 줄이 넘쳐도 화면이 옆으로 밀리지 않는지 살펴보려고 일부러 길게 적은 지어낸 제목입니다", note="", status="praying", answeredAt=None, answerNote="", days=0,
+         week=[False, False, False, False, False, False, False], todayDone=False, todayNote=""),
+    dict(id="t3", title="믿지 않는 가족이 교회에 나오게 해 주세요", note="", status="praying", answeredAt=None, answerNote="", days=12,
+         week=[False, True, False, True, False, False, False], todayDone=False, todayNote=""),
+    dict(id="t4", title="새 직장을 허락해 주세요", note="", status="answered", answeredAt="2027-01-04", answerNote="면접에 합격했어요. 감사합니다!", days=21,
+         week=[False, False, False, False, False, False, False], todayDone=False, todayNote=""),
+])
+_PT_LOAD = ("if (typeof LAZY_JS !== 'object' || !LAZY_JS.prayTopics) throw new Error('NOBTN LAZY_JS.prayTopics'); await loadLazyJs('prayTopics'); "
+            "var _dm=document.getElementById('daily-message'); if(_dm) _dm.remove(); "
+            "api.ptList=function(){ return Promise.resolve(" + json.dumps(_PT_DATA, ensure_ascii=False) + "); }; ")
+
+
 # (이름, [동작 JS…]) — 각 단계는 첫 화면에서 새로 시작한다(HOME). "NOHOME" 이면 바로 앞 화면에 이어 간다.
 STEPS = [
     ("01-summary", []),
@@ -325,6 +343,9 @@ STEPS = [
     ("56-relay-group", [_RELAY_LOAD + "renderRelayGroup('g-1');"]),
     ("57-relay-write", [_RELAY_LOAD + "renderRelayWrite('g-1');", _RELAY_TYPE]),
     ("58-relay-done", [_RELAY_LOAD + "renderRelayDone(_G, _G.finished[0]);"]),
+    # 📿 나의 기도제목 2027(2026-12-21) — 목록(요약 · 새 기도제목 칸 · 카드 · 응답받은 기도) · 「응답받았어요」 칸과 메모 칸을 편 모습
+    ("59-pray-topics", [_PT_LOAD + "renderPtHome();"]),
+    ("60-pray-topics-forms", [_PT_LOAD + "renderPtHome();", clk('[data-act="answer"]'), clk('[data-act="memo-toggle"]')]),
     ("P1-privacy-page", ["GOTO privacy/"]),
     ("P2-quiz-page", ["GOTO quiz/"]),
     ("P3-guide-page", ["GOTO guide/"]),
