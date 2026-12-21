@@ -264,12 +264,12 @@ test('⑤ 맨 위 「기도한 날」 — 한 주 일곱 칸(주일 ~ 토요일)
   // 맨 위 카드
   const done = c.ptDaysHtml({ total: 12, week: [true, true, true, false, false, false, false], todayDone: true, todayNote: EVIL }, '2027-01-12');
   assert.ok(!done.includes('<img'), '서버 글자가 그대로 들어갔다');
-  assert.ok(done.includes('기도한 날 <b>12일</b>') && done.includes('이번 주 · 주일(일) ~ 토요일') && done.includes('✓ 오늘 기도했어요') && done.includes('aria-pressed="true"') && done.includes('메모 고치기') && done.includes('오늘 메모 · ' + EVIL_ESC) && done.includes('id="pt-day-inline"'));
+  assert.ok(done.includes('기도한 날 <b>12일</b>') && done.includes('이번 주 · 주일(일) ~ 토요일') && done.includes('✓ 오늘 기도했어요') && done.includes('aria-pressed="true"') && !done.includes('메모 고치기') && !done.includes('data-act="daynote"') && !done.includes('pt-tnote') && done.includes('id="pt-day-inline"'), '한 줄 메모는 숨겼다(친구 2026-12-22 · PT_DAYNOTE_ON)');
   const order = ['pt-days-h', 'pt-days-cap', 'class="pt-week"', 'data-act="day"'].map((k) => done.indexOf(k));
   assert.ok(order.every((x) => x >= 0) && order.slice().sort((a, b) => a - b).join() === order.join(), '기도한 날 → 주일~토요일 → 오늘 기도했어요 순서(친구 2026-12-22): ' + order);
   assert.ok(!done.includes('data-id'), '하루 한 줄 — 기도제목마다의 단추가 아니다');
   const off = c.ptDaysHtml({ total: 0, week: [false, false, false, false, false, false, false], todayDone: false, todayNote: '' }, '2027-01-12');
-  assert.ok(off.includes('기도한 날 <b>0일</b>') && off.includes('aria-pressed="false"') && off.includes('>오늘 기도했어요<') && off.includes('한 줄 메모') && !off.includes('pt-tnote'));
+  assert.ok(off.includes('기도한 날 <b>0일</b>') && off.includes('aria-pressed="false"') && off.includes('>오늘 기도했어요<') && !off.includes('한 줄 메모') && !off.includes('pt-tnote'));
   assert.ok(!/undefined|NaN|null/.test(c.ptDaysHtml(null, null)), '꼴이 틀려도 낱말이 새지 않는다');
   const dn = c.ptDayNoteHtml({ todayDone: true, todayNote: EVIL });
   assert.ok(dn.includes('value="' + EVIL_ESC + '"') && dn.includes('maxlength="200"') && dn.includes('id="pt-dn"') && !dn.includes('저장하면 오늘 기도한 것으로 표시돼요.') && !dn.includes('<img'));
@@ -375,7 +375,7 @@ test('⑤ data-act — 그리는 단추 열여덟과 ptAct 가 받는 이름이 
   const t = { id: 'a', title: 't', note: '', category: 'me', status: 'praying', createdAt: '2027-01-03' };
   const M = (o) => Object.assign({ mode: 'add', title: '', note: '', category: 'me', status: 'praying', origStatus: 'praying', answerNote: '', noteOpen: false }, o);
   const P = { has: true, body: '글', madeAt: '2027-01-10', canMake: true, left: 2, max: 3, reason: '' };
-  grab(c.ptDaysHtml({ total: 1, week: [], todayDone: true, todayNote: 'x' }, '2027-01-12')); grab(c.ptDayNoteHtml({ todayDone: false })); grab(c.ptHeadHtml(1, P));
+  c.PT_DAYNOTE_ON = true; grab(c.ptDaysHtml({ total: 1, week: [], todayDone: true, todayNote: 'x' }, '2027-01-12')); c.PT_DAYNOTE_ON = false; grab(c.ptDayNoteHtml({ todayDone: false })); grab(c.ptHeadHtml(1, P));
   grab(c.ptPrayerHtml(P, false)); grab(c.ptFilterHtml([t], 'all')); grab(c.ptCardHtml(t)); grab(c.ptAnsweredHtml(Object.assign({}, t, { status: 'answered' })));
   grab(c.ptModalHtml(M())); grab(c.ptModalHtml(M({ mode: 'edit' })));
   const m = /\nfunction ptAct\(act, id, b\) \{[\s\S]*?\n\}\n/.exec(read('js', 'pray-topics.js'));

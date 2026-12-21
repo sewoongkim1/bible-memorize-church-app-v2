@@ -124,15 +124,17 @@ function ptWeekHtml(week, dow) {
   return '<div class="pt-week" role="list" aria-label="이번 주 주일부터 토요일까지">' + out + '</div>';
 }
 // 맨 위 「기도한 날 N일」 — 한 주 일곱 칸 · 오늘 메모 · [오늘 기도했어요][한 줄 메모] · 메모 칸이 펴지는 자리(기도제목마다가 아니라 하루 한 줄)
+// 「한 줄 메모」는 2026-12-22 친구 요청으로 숨겼다 — 다시 켜려면 PT_DAYNOTE_ON = true 한 줄(서버 · 저장은 그대로 · 처리 함수도 남아 있다)
+var PT_DAYNOTE_ON = false;
 function ptDaysHtml(daily, today) {
   var d = daily || {}, total = Number(d.total) || 0, done = d.todayDone === true;
   return '<div class="pt-days-h">기도한 날 <b>' + total + '일</b></div>' +
     '<p class="pt-days-cap">이번 주 · 주일(일) ~ 토요일</p>' +
     ptWeekHtml(d.week, ptDowIndex(today)) +
-    (done && d.todayNote ? '<p class="pt-tnote">오늘 메모 · ' + ptEsc(d.todayNote) + '</p>' : '') +
+    (PT_DAYNOTE_ON && done && d.todayNote ? '<p class="pt-tnote">오늘 메모 · ' + ptEsc(d.todayNote) + '</p>' : '') +
     '<div class="pt-card-b">' +
       '<button type="button" class="pt-btn pt-day' + (done ? ' on' : '') + '" data-act="day" aria-pressed="' + (done ? 'true' : 'false') + '">' + (done ? '✓ 오늘 기도했어요' : '오늘 기도했어요') + '</button>' +
-      '<button type="button" class="pt-btn ghost" data-act="daynote">' + (done && d.todayNote ? '메모 고치기' : '한 줄 메모') + '</button>' +
+      (PT_DAYNOTE_ON ? '<button type="button" class="pt-btn ghost" data-act="daynote">' + (done && d.todayNote ? '메모 고치기' : '한 줄 메모') + '</button>' : '') +
     '</div>' +
     '<div class="pt-inline" id="pt-day-inline"></div>';
 }
