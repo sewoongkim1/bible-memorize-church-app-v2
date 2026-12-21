@@ -368,6 +368,7 @@ STEPS = [
     ("64-pray-topics-delete", [_PT_LOAD + "renderPtHome();", _PT_EDIT, clk('[data-act="m-status"][data-status="delete"]')]),
     ("65-pray-topics-image", [_PT_LOAD + "renderPtHome();", clk('[data-act="prayer-image"]')]),   # 기도문을 그림에 넣어 보내는 판(배경 고르기)
     ("66-pray-topics-prayer-edit", [_PT_LOAD + "renderPtHome();", clk('[data-act="prayer-edit"]')]),   # 기도문 고치기(글 칸 + 저장 · 취소)
+    ("67-pray-topics-image-long", [_PT_LOAD + "renderPtHome();", "withLazyJs('prayShare', function(){ openPtPrayerShare('사랑의 하나님 아버지, 새해에도 우리 가정에 평안을 주시고 건강하게 지켜 주세요. 일터에서 맡은 일을 성실히 감당하게 하시고 동료들과 좋은 관계를 맺게 해 주세요. 교회가 말씀과 기도로 든든히 서 가게 하시고 담임목사님과 사역자들에게 지혜와 건강을 주세요. 믿지 않는 친구에게 복음이 전해지게 하시고 힘든 시간을 보내는 이웃에게 위로를 주세요. 캄보디아의 선교사님 가정을 지켜 주시고 선교센터 건축에 필요한 재정을 채워 주세요. 지난날 응답해 주신 은혜에 감사드리며 오늘도 말씀 안에서 주님과 동행하게 해 주세요. 조급함 대신 감사와 평안으로 하루를 살게 하시고 시험과 중요한 결정 앞에서 지혜를 주세요. 나라와 사회를 위해 기도합니다. 정의와 평화를 주시고 어려운 이웃을 기억하게 해 주세요. 예수님의 이름으로 기도드립니다. 아멘.'); });"]),   # 아주 긴 기도문 — 글씨 크기
     ("P1-privacy-page", ["GOTO privacy/"]),
     ("P2-quiz-page", ["GOTO quiz/"]),
     ("P3-guide-page", ["GOTO guide/"]),
