@@ -157,10 +157,10 @@ function ptHeadHtml(n, prayer) {
 function ptPrayerHint(p) {
   var left = Number(p && p.left) || 0, max = Number(p && p.max) || 3;
   if (!p) return '';
-  if (p.reason === 'no-topics') return '기도제목을 적으면 AI 가 기도문을 만들어 드려요.';
+  if (p.reason === 'no-topics') return '기도제목에 맞는 기도문을 만들어 드려요.';
   if (p.reason === 'fresh') return '지금 기도제목으로 만든 기도문이에요. 기도제목이나 상태가 바뀌면 다시 만들 수 있어요.';
   if (p.reason === 'limit') return '오늘은 ' + max + '번 모두 만들었어요. 내일 다시 만들 수 있어요.';
-  if (p.canMake === true) return (p.has === true ? '기도제목이 바뀌었어요. 새 기도문을 만들 수 있어요.' : 'AI 가 기도제목으로 기도문을 만들어 드려요.') + ' 오늘 ' + left + '번 더 만들 수 있어요.';
+  if (p.canMake === true) return (p.has === true ? '기도제목이 바뀌었어요. 새 기도문을 만들 수 있어요.' : '기도제목에 맞는 기도문을 만들어 드려요.') + ' 오늘 ' + left + '번 더 만들 수 있어요.';
   return '';
 }
 // 안내 한 줄 + (있으면) 기도문 카드 — open 이면 전부 펼치고 아니면 몇 줄만

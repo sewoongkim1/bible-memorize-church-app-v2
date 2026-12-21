@@ -298,10 +298,10 @@ test('⑤ 기도제목 카드 · 응답받은 카드 — 분류 · 입력한 날
 test('⑤ 기도문 — 단추 아래 안내는 서버 이유(reason · left)로만 · 카드는 접어 몇 줄만 · 펼치기 · 지우기 · 서버 글자는 막아서', () => {
   const c = pt();
   const P = (o) => Object.assign({ has: false, body: '', madeAt: null, fresh: false, left: 3, max: 3, canMake: true, reason: '' }, o);
-  assert.equal(c.ptPrayerHint(P({ canMake: false, reason: 'no-topics' })), '기도제목을 적으면 AI 가 기도문을 만들어 드려요.');
+  assert.equal(c.ptPrayerHint(P({ canMake: false, reason: 'no-topics' })), '기도제목에 맞는 기도문을 만들어 드려요.');
   assert.ok(c.ptPrayerHint(P({ has: true, canMake: false, reason: 'fresh', left: 2 })).includes('기도제목이나 상태가 바뀌면 다시 만들 수 있어요'));
   assert.ok(/오늘은 3번 모두 만들었어요\. 내일 다시 만들 수 있어요\./.test(c.ptPrayerHint(P({ has: true, canMake: false, reason: 'limit', left: 0 }))));
-  assert.ok(c.ptPrayerHint(P()).includes('AI 가 기도제목으로 기도문을 만들어 드려요') && c.ptPrayerHint(P()).includes('오늘 3번 더 만들 수 있어요'));
+  assert.ok(c.ptPrayerHint(P()).includes('기도제목에 맞는 기도문을 만들어 드려요') && c.ptPrayerHint(P()).includes('오늘 3번 더 만들 수 있어요'));
   assert.ok(c.ptPrayerHint(P({ has: true, left: 1 })).includes('기도제목이 바뀌었어요') && c.ptPrayerHint(P({ has: true, left: 1 })).includes('오늘 1번 더 만들 수 있어요'));
   assert.equal(c.ptPrayerHint(null), '');
   // 머리 — 「기도 중 N/20」 · [＋ 새 기도제목] · [📝 기도문 작성](만들 수 있을 때만 켜진다)
@@ -493,7 +493,7 @@ test('⑧ renderPtHome — 기도한 날 · 기도제목 머리 · 기도문 안
   assert.ok(/pt-d[^"]* today"[^>]*aria-label="오늘 화요일 기록이 없어요"/.test(E.els['pt-days'].innerHTML), '서버가 준 오늘(화요일)이 표시된다');
   assert.ok(E.els['pt-head'].innerHTML.includes('기도 중 <span id="pt-n1">2개</span>'));
   assert.ok(!/id="pt-make"[^>]* disabled>/.test(E.els['pt-prayer'].innerHTML), '서버가 만들 수 있다고 했으니 켜진다');
-  assert.ok(E.els['pt-prayer'].innerHTML.includes('AI 가 기도제목으로 기도문을 만들어 드려요. 오늘 3번 더 만들 수 있어요.'));
+  assert.ok(E.els['pt-prayer'].innerHTML.includes('기도제목에 맞는 기도문을 만들어 드려요. 오늘 3번 더 만들 수 있어요.'));
   assert.ok(E.els['pt-filter'].innerHTML.includes('data-cat="family"'));
   const list = E.els['pt-list'].innerHTML;
   assert.ok(list.includes('data-id="t1"') && list.includes('&lt;건강&gt;') && !list.includes('<건강>') && list.indexOf('t1') < list.indexOf('t2'), '서버 차례 그대로');
