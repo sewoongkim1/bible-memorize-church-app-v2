@@ -228,22 +228,37 @@ _RELAY_TYPE = ("var t=document.querySelector('.rl-input'); if(!t) throw new Erro
                "t.value=" + json.dumps("이것은 화면 점검을 위해 지어난", ensure_ascii=False) + "; t.dispatchEvent(new Event('input'));")
 
 
-# 📿 나의 기도제목 2027(2026-12-21) — 필요할 때 받는다(js/pray-topics.js · LAZY_JS.prayTopics). 화면 함수가 api.ptList 를 부르므로
+# 📿 나의 기도제목 2027(2026-12-21 · 12-22 고침) — 필요할 때 받는다(js/pray-topics.js · LAZY_JS.prayTopics). 화면 함수가 api.ptList 를 부르므로
 #   지어낸 자료를 돌려주는 함수로 바꿔 끼운 뒤 화면 함수를 바로 부른다 — 개발 DB 의 표 · 문(prayerTopicsOpen)과 상관없이 찍힌다. 이름 · 글은 모두 지어낸 것.
-#   바꿔 끼운 api 는 그 조건(run)이 끝날 때까지 남는다(뒤 단계는 api.pt* 를 안 쓴다). 쓰기 액션(ptSave · ptDay · ptDelete)은 바꿔 끼우지 않는다 — 이 단계는 저장 단추를 누르지 않는다.
+#   바꿔 끼운 api 는 그 조건(run)이 끝날 때까지 남는다(뒤 단계는 api.pt* 를 안 쓴다). 쓰기 액션(ptSave · ptDay · ptDelete · ptPrayer)은 바꿔 끼우지 않는다 —
+#   이 단계는 저장 · 기도문 만들기 단추를 누르지 않는다(AI 도 안 부른다).
+#   오늘 = 2027-01-06(수) → 한 주는 주일 01-03 ~ 토요일 01-09 · 앞 네 칸(주일 · 월 · 화 · 수)만 지난 날이고 목 · 금 · 토는 아직 안 온 날(흐리게).
 _PT_DATA = dict(ok=True, today="2027-01-06", limits=dict(active=20, total=300), topics=[
-    dict(id="t1", title="우리 가정에 평안을 주세요", note="아이들이 건강하게 자라고, 부부가 서로 더 많이 웃게 해 주세요.", status="praying", answeredAt=None, answerNote="", days=5,
-         week=[True, True, False, True, True, True, True], todayDone=True, todayNote="감사 기도를 드렸어요"),
-    dict(id="t2", title="아주 길고 긴 기도제목 한 줄 — 줄이 넘쳐도 화면이 옆으로 밀리지 않는지 살펴보려고 일부러 길게 적은 지어낸 제목입니다", note="", status="praying", answeredAt=None, answerNote="", days=0,
-         week=[False, False, False, False, False, False, False], todayDone=False, todayNote=""),
-    dict(id="t3", title="믿지 않는 가족이 교회에 나오게 해 주세요", note="", status="praying", answeredAt=None, answerNote="", days=12,
-         week=[False, True, False, True, False, False, False], todayDone=False, todayNote=""),
-    dict(id="t4", title="새 직장을 허락해 주세요", note="", status="answered", answeredAt="2027-01-04", answerNote="면접에 합격했어요. 감사합니다!", days=21,
-         week=[False, False, False, False, False, False, False], todayDone=False, todayNote=""),
-])
+    dict(id="t1", title="우리 가정에 평안을 주세요", note="아이들이 건강하게 자라고, 부부가 서로 더 많이 웃게 해 주세요.", category="family", status="praying",
+         createdAt="2026-12-28", answeredAt=None, answerNote=""),
+    dict(id="t2", title="아주 길고 긴 기도제목 한 줄 — 줄이 넘쳐도 화면이 옆으로 밀리지 않는지 살펴보려고 일부러 길게 적은 지어낸 제목입니다.\n둘째 줄에는 다른 내용을 적어 봅니다.\n셋째 줄까지 적을 수 있어요.",
+         note="", category="work", status="praying", createdAt="2027-01-02", answeredAt=None, answerNote=""),
+    dict(id="t3", title="교회 청년부 수련회가 은혜롭게 마쳐지게 해 주세요", note="", category="church", status="praying",
+         createdAt="2026-12-20", answeredAt=None, answerNote=""),
+    dict(id="t4", title="믿지 않는 친구가 마음을 열게 해 주세요", note="", category="friend", status="praying",
+         createdAt="2026-12-15", answeredAt=None, answerNote=""),
+    dict(id="t5", title="말씀을 꾸준히 암송하게 해 주세요", note="", category="me", status="praying",
+         createdAt="2026-12-10", answeredAt=None, answerNote=""),
+    dict(id="t6", title="새 직장을 허락해 주세요", note="", category="work", status="answered",
+         createdAt="2026-11-30", answeredAt="2027-01-04", answerNote="면접에 합격했어요. 감사합니다!"),
+    dict(id="t7", title="가족 여행을 안전하게 다녀오게 해 주세요", note="", category="etc", status="answered",
+         createdAt="2026-12-01", answeredAt="2026-12-27", answerNote=""),
+], daily=dict(total=12, week=[True, True, False, True, False, False, False], todayDone=True, todayNote="감사 기도를 드렸어요"),
+   prayer=dict(has=True, madeAt="2027-01-05", fresh=False, left=2, max=3, canMake=True, reason="",
+               body="사랑의 하나님 아버지,\n\n새해에도 우리 가정에 평안을 주시고 일터에서 맡은 일을 성실히 감당하게 해 주세요. 교회와 믿지 않는 친구를 위해서도 기도합니다.\n\n지난날 응답해 주신 은혜에 감사드리며 예수님의 이름으로 기도드립니다. 아멘."))
 _PT_LOAD = ("if (typeof LAZY_JS !== 'object' || !LAZY_JS.prayTopics) throw new Error('NOBTN LAZY_JS.prayTopics'); await loadLazyJs('prayTopics'); "
             "var _dm=document.getElementById('daily-message'); if(_dm) _dm.remove(); "
             "api.ptList=function(){ return Promise.resolve(" + json.dumps(_PT_DATA, ensure_ascii=False) + "); }; ")
+# 새 기도제목 팝업 — 3줄 제목을 채운 모습(입력 칸은 3줄 높이 · 글자 수 안내)
+_PT_TYPE = ("var t=document.getElementById('pt-m-title'); if(!t) throw new Error('NOBTN #pt-m-title'); "
+            "t.value=" + json.dumps("첫째 줄 기도제목입니다\n둘째 줄에는 이어서 적어요\n셋째 줄까지 적을 수 있어요", ensure_ascii=False) + "; t.dispatchEvent(new Event('input'));")
+# 기도 중 첫 카드의 「고치기」 — 팝업(고치기)을 연다
+_PT_EDIT = clk('.pt-card:not(.done) [data-act="edit"]')
 
 
 # (이름, [동작 JS…]) — 각 단계는 첫 화면에서 새로 시작한다(HOME). "NOHOME" 이면 바로 앞 화면에 이어 간다.
@@ -343,9 +358,14 @@ STEPS = [
     ("56-relay-group", [_RELAY_LOAD + "renderRelayGroup('g-1');"]),
     ("57-relay-write", [_RELAY_LOAD + "renderRelayWrite('g-1');", _RELAY_TYPE]),
     ("58-relay-done", [_RELAY_LOAD + "renderRelayDone(_G, _G.finished[0]);"]),
-    # 📿 나의 기도제목 2027(2026-12-21) — 목록(요약 · 새 기도제목 칸 · 카드 · 응답받은 기도) · 「응답받았어요」 칸과 메모 칸을 편 모습
+    # 📿 나의 기도제목 2027(2026-12-21 · 12-22 고침) — 목록(기도한 날 · 이번 주 주일~토요일 · 기도문 단추 · 분류 칩 · 카드 · 응답받은 기도) ·
+    #   기도문을 펼친 모습 · 팝업 넷(새 기도제목 3줄 · 고치기(메모가 있어 자세히 쓰기가 펴짐) · 응답 + 감사 메모 · 지움 경고)
     ("59-pray-topics", [_PT_LOAD + "renderPtHome();"]),
-    ("60-pray-topics-forms", [_PT_LOAD + "renderPtHome();", clk('[data-act="answer"]'), clk('[data-act="memo-toggle"]')]),
+    ("60-pray-topics-prayer", [_PT_LOAD + "renderPtHome();", clk('[data-act="prayer-toggle"]')]),
+    ("61-pray-topics-add", [_PT_LOAD + "renderPtHome();", clk('[data-act="add-open"]'), _PT_TYPE]),
+    ("62-pray-topics-edit", [_PT_LOAD + "renderPtHome();", _PT_EDIT]),   # 첫 카드는 메모가 있어 「자세히 쓰기」가 이미 펴져 있다
+    ("63-pray-topics-answered", [_PT_LOAD + "renderPtHome();", _PT_EDIT, clk('[data-act="m-status"][data-status="answered"]')]),
+    ("64-pray-topics-delete", [_PT_LOAD + "renderPtHome();", _PT_EDIT, clk('[data-act="m-status"][data-status="delete"]')]),
     ("P1-privacy-page", ["GOTO privacy/"]),
     ("P2-quiz-page", ["GOTO quiz/"]),
     ("P3-guide-page", ["GOTO guide/"]),

@@ -9023,89 +9023,164 @@ html[data-fs="xl"] .oc-v-head, html[data-fs="xl"] .oc-v-sub, html[data-fs="xl"] 
 .oc-v-refresh { flex: none; min-height: 40px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line, #d9d9d9); background: var(--card, #fff); color: inherit; font: inherit; font-size: 0.9em; cursor: pointer; }
 
 /* ── 📿 나의 기도제목 2027 ── */
-/* (2026-12 · js/pray-topics.js · docs/notes/prayer-topics.md) 흰 카드 줄 · 「첫 화면으로」(.home-fab)는 늘 아래.
-   ⚠️ 새 글자색마다 .dark 짝(tests/pt-front.test.cjs 가 맞댄다). 큰 글씨(html[data-fs])는 제목 · 입력 칸을 키운다 — 나머지는 rem 이라 기기 글씨 크기를 따른다. */
+/* (2026-12 · 12-22 고침 · js/pray-topics.js · docs/notes/prayer-topics.md) 흰 카드 줄 · 「첫 화면으로」(.home-fab)는 늘 아래 · 기도제목 더하기 · 고치기는 아래에서 올라오는 판(.pt-modal · 릴레이 .rl-sheet 와 같은 꼴).
+   ⚠️ 새 글자색마다 .dark 짝(tests/pt-front.test.cjs 가 맞댄다). 큰 글씨(html[data-fs])는 제목 · 입력 칸을 키운다 — 나머지는 rem 이라 기기 글씨 크기를 따른다.
+   ⚠️ 한 주는 주일(일)부터 — .pt-week 일곱 칸의 맨 앞이 주일이다. 아직 안 온 날은 .future 로 흐리게. */
 .pt-wrap { padding: 12px 14px calc(110px + env(safe-area-inset-bottom, 0px)); max-width: 640px; margin: 0 auto; word-break: keep-all; }   /* keep-all — 한글은 띄어쓰기에서만 줄을 바꾼다(단추 · 제목이 글자 중간에서 끊기지 않게 · 아주 긴 낱말은 .pt-title 등의 overflow-wrap 이 받는다) */
-.pt-wrap.busy .pt-btn { opacity: .55; pointer-events: none; }
+.pt-wrap.busy .pt-btn, .pt-wrap.busy .pt-cat, .pt-wrap.busy .pt-seg-b { opacity: .55; pointer-events: none; }
 .pt-h { font-size: 1.15rem; font-weight: 800; color: var(--navy); margin: 6px 0 10px; }
 .pt-h3 { display: flex; align-items: baseline; gap: 8px; font-size: .95rem; font-weight: 800; color: var(--navy); margin: 20px 0 8px; }
 .pt-h3 span { font-size: .8rem; font-weight: 600; color: #6b7280; }
 .pt-note { font-size: .85rem; color: #6b7280; line-height: 1.5; margin: 14px 0 0; }
 .pt-empty { text-align: center; color: #6b7280; padding: 18px 0; line-height: 1.6; }
 
-/* 위쪽 요약 · 한 줄 알림 */
-.pt-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 12px 16px; margin-bottom: 8px; font-size: 1rem; color: #1b2333; }
-.pt-sum b { font-size: 1.2rem; color: var(--navy); }
-.pt-sum-ok { font-size: .88rem; font-weight: 700; color: #1f5f3f; }
+/* 맨 위 「기도한 날 N일」 — 한 주 일곱 칸(주일 ~ 토요일) · 오늘 기도했어요 · 한 줄 알림 */
+.pt-days { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; margin-bottom: 8px; }
+.pt-days-h { font-size: 1.02rem; font-weight: 800; color: #1b2333; }
+.pt-days-h b { margin-left: 4px; font-size: 1.5rem; color: var(--navy); }
+.pt-days-cap { margin: 2px 0 0; font-size: .8rem; color: #6b7280; }
 .pt-say { min-height: 1.3em; font-size: .9rem; color: #1f5f3f; margin: 0 0 8px; line-height: 1.5; }
 
-/* 새 기도제목 · 입력 칸 */
-.pt-add { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 10px 16px 14px; }
-.pt-lbl { display: block; font-size: .92rem; font-weight: 800; color: #1b2333; margin: 6px 0; }
+/* 입력 칸 */
+.pt-lbl { display: block; font-size: .92rem; font-weight: 800; color: #1b2333; margin: 12px 0 6px; }
 .pt-lbl span { font-size: .8rem; font-weight: 500; color: #6b7280; }
 .pt-field { display: block; width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--white); color: inherit; font: inherit; font-size: 16px; }
 .pt-field:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(26, 58, 107, .15); }
 .pt-ta { resize: vertical; min-height: 84px; line-height: 1.5; }
-.pt-link { display: inline-block; margin: 8px 0 6px; padding: 8px 0; border: 0; background: none; font: inherit; font-size: .92rem; font-weight: 700; color: var(--navy); cursor: pointer; }
+.pt-ta3 { resize: none; min-height: 96px; line-height: 1.5; }   /* 기도제목 — 3줄 정도 */
+.pt-link { display: inline-block; margin: 10px 0 2px; padding: 8px 0; border: 0; background: none; font: inherit; font-size: .92rem; font-weight: 700; color: var(--navy); cursor: pointer; }
 .pt-link span { font-weight: 500; color: #6b7280; }
 
 /* 단추 */
 .pt-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; padding: 10px 12px; line-height: 1.25; text-align: center; border: 1.5px solid var(--navy); border-radius: 12px; background: var(--navy); color: #fff; font: inherit; font-size: 1rem; font-weight: 800; cursor: pointer; }
 .pt-btn.big { display: flex; width: 100%; min-height: 54px; margin-top: 10px; font-size: 1.05rem; }
 .pt-btn.ghost { background: var(--white); color: var(--navy); }
-.pt-btn.small { min-height: 38px; padding: 6px 8px; font-size: .88rem; }
+.pt-btn.small { min-height: 38px; padding: 6px 10px; font-size: .88rem; }
 .pt-btn.danger { border-color: #c0392b; color: #c0392b; }
+.pt-btn.danger-fill { background: #c0392b; border-color: #c0392b; color: #fff; }   /* 팝업의 「지우기」 */
+.pt-btn.gold { background: #8a6410; border-color: #8a6410; color: #fff; }   /* 📝 기도문 작성 */
 .pt-btn.pt-day.on { background: #2f6b4f; border-color: #2f6b4f; color: #fff; }
-.pt-btn:disabled { opacity: .5; cursor: default; }
+.pt-btn:disabled { opacity: .45; cursor: default; }
+
+/* 기도제목 목록 머리 — 「기도 중 N/20」 · [＋ 새 기도제목] [📝 기도문 작성] */
+.pt-list-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px; margin: 18px 0 4px; }
+.pt-list-h .pt-h3 { margin: 0; }
+.pt-list-b { display: flex; flex-wrap: wrap; gap: 8px; }
+.pt-list-b .pt-btn { flex: 0 0 auto; }
+.pt-hint { margin: 6px 0 8px; font-size: .84rem; line-height: 1.5; color: #6b7280; min-height: 1.2em; }
+.pt-hint:empty { display: none; }
+
+/* 기도문 카드 */
+.pt-prayer { background: #fffaf0; border: 1px solid var(--gold); border-radius: 14px; padding: 14px 16px 12px; margin: 4px 0 12px; }
+.pt-prayer-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
+.pt-prayer-h b { font-size: 1rem; color: var(--navy); }
+.pt-prayer-body { margin: 8px 0 0; font-size: 1rem; line-height: 1.85; color: #2a2417; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pt-prayer-body.clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* 분류로 골라 보기 */
+.pt-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
+.pt-filter:empty { display: none; }
+.pt-fchip { min-height: 36px; padding: 4px 12px; border: 1.5px solid var(--border); border-radius: 999px; background: var(--white); color: #3a4358; font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
+.pt-fchip.on { background: var(--navy); border-color: var(--navy); color: #fff; }
 
 /* 기도제목 카드 */
 .pt-card { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(13, 27, 62, .06); }
 .pt-card.done { border-color: var(--gold); }
-.pt-title { font-size: 1.05rem; font-weight: 800; color: #1b2333; line-height: 1.45; min-width: 0; overflow-wrap: anywhere; }
+.pt-card-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 6px; }
+.pt-date { font-size: .78rem; color: #6b7280; }
+.pt-chip { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #eaf0fa; color: #1a3a6b; font-size: .76rem; font-weight: 800; line-height: 1.5; }
+.pt-chip.pt-c-church { background: #efe9fa; color: #4a2a7a; }
+.pt-chip.pt-c-family { background: #fdeee3; color: #8a3b00; }
+.pt-chip.pt-c-friend { background: #e3f4ee; color: #14604a; }
+.pt-chip.pt-c-work { background: #e9eef2; color: #37506b; }
+.pt-chip.pt-c-etc { background: #efefef; color: #4b5563; }
+.pt-title { font-size: 1.05rem; font-weight: 800; color: #1b2333; line-height: 1.45; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }   /* pre-wrap — 3줄로 적은 줄바꿈을 그대로 */
 .pt-memo { margin: 4px 0 0; font-size: .92rem; line-height: 1.55; color: #3a4358; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pt-meta { margin: 8px 0 0; font-size: .85rem; color: #6b7280; }
-.pt-meta b { color: #1f5f3f; white-space: nowrap; }
 .pt-tnote { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: #e6f4ec; font-size: .9rem; line-height: 1.5; color: #1f5f3f; overflow-wrap: anywhere; }
 .pt-anote { margin: 8px 0 0; padding: 8px 12px; border-radius: 10px; background: #fff7e0; font-size: .9rem; line-height: 1.5; color: #3a2a00; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pt-card-b { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .pt-card-b .pt-btn { flex: 1 1 110px; }
 .pt-card-b .pt-btn.pt-day { flex: 2 1 160px; }   /* 「오늘 기도했어요」가 가장 큰 단추 */
-.pt-card-b.pt-sub .pt-btn { flex: 1 1 64px; }
-.pt-card-b.pt-sub .pt-btn:first-child { flex: 2 1 118px; }   /* 「응답받았어요」 · 「다시 기도 중으로」 */
+.pt-card-b.end { justify-content: flex-end; }
+.pt-card-b.end .pt-btn { flex: 0 0 auto; min-width: 88px; }
 
-/* 최근 7일 — 맨 오른쪽이 오늘 */
-.pt-week { display: flex; gap: 6px; margin: 8px 0 10px; }
-.pt-d { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: .72rem; color: #6b7280; }
-.pt-d i { display: block; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--border); background: transparent; }
-.pt-d b { font-weight: 700; }
+/* 이번 주 일곱 칸 — 맨 왼쪽이 주일 · 오늘은 표시 · 아직 안 온 날은 흐리게 */
+.pt-week { display: flex; gap: 6px; margin: 10px 0 12px; }
+.pt-d { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: .76rem; color: #6b7280; }
+.pt-d i { display: block; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--border); background: transparent; }
+.pt-d b { font-weight: 700; white-space: nowrap; }
 .pt-d.on i { background: #2f6b4f; border-color: #2f6b4f; }
 .pt-d.today b { color: var(--navy); }
 .pt-d.today i { box-shadow: 0 0 0 2px rgba(26, 58, 107, .28); }
+.pt-d.future { opacity: .45; }
 
-/* 카드 안에 펴는 칸 */
+/* 안에 펴는 칸(오늘의 한 줄 메모) */
 .pt-inline:not(:empty) { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
 .pt-form .pt-note { margin: 4px 0 8px; }
 
-/* 큰 글씨(설정 → 크게 · 아주 크게) — 제목 · 메모 · 입력 칸 */
+/* 팝업 — 기도제목 더하기 · 고치기(아래에서 올라오는 판 · 넓은 화면은 가운데) */
+.pt-modal { position: fixed; inset: 0; z-index: 1900; display: flex; align-items: flex-end; justify-content: center; overflow-y: auto; overscroll-behavior: contain; background: rgba(15, 23, 42, .5); }
+.pt-m-card { width: 100%; max-width: 560px; max-height: 94vh; overflow-y: auto; box-sizing: border-box; background: var(--white); border-radius: 22px 22px 0 0; box-shadow: 0 -8px 30px rgba(13, 27, 62, .22); padding: 16px 18px 0; animation: ptSheetUp .18s ease-out; }
+@keyframes ptSheetUp { from { transform: translateY(36px); opacity: .5; } to { transform: none; opacity: 1; } }
+.pt-m-h { margin: 0 0 4px; font-size: 1.1rem; font-weight: 800; color: var(--navy); }
+/* [저장][취소] — 카드가 길어 안에서 스크롤돼도 늘 아래에 보이는 바닥 줄 · 아이폰 홈 막대 높이는 이 줄이 스스로 갖는다(카드 아래 여백은 0) */
+.pt-m-b { display: flex; gap: 8px; position: sticky; bottom: 0; margin: 18px -18px 0; padding: 12px 18px calc(14px + env(safe-area-inset-bottom, 0px)); background: var(--white); border-top: 1px solid var(--border); }
+.pt-m-b .pt-btn { flex: 1 1 0; }
+.pt-m-warn { margin: 6px 0 0; font-size: .88rem; font-weight: 700; line-height: 1.5; color: #c0392b; }
+.pt-cats { display: flex; flex-wrap: wrap; gap: 8px; }
+.pt-cat { min-height: 40px; padding: 6px 14px; border: 1.5px solid var(--border); border-radius: 999px; background: var(--white); color: #3a4358; font: inherit; font-size: .92rem; font-weight: 700; cursor: pointer; }
+.pt-cat.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.pt-seg { display: flex; border: 1.5px solid var(--border); border-radius: 12px; overflow: hidden; }
+.pt-seg-b { flex: 1 1 0; min-height: 44px; padding: 8px 6px; border: 0; border-left: 1.5px solid var(--border); background: var(--white); color: #3a4358; font: inherit; font-size: .95rem; font-weight: 800; cursor: pointer; }
+.pt-seg-b:first-child { border-left: 0; }
+.pt-seg-b.danger { color: #c0392b; }
+.pt-seg-b.on { background: var(--navy); color: #fff; }
+.pt-seg-b.danger.on { background: #c0392b; color: #fff; }
+@media (min-width: 600px) {
+  .pt-modal { align-items: center; padding: 20px; }
+  .pt-m-card { border-radius: 18px; max-height: 90vh; }
+  .pt-m-b { padding-bottom: 14px; }
+}
+
+/* 큰 글씨(설정 → 크게 · 아주 크게) — 제목 · 메모 · 기도문 · 입력 칸 */
 html[data-fs="lg"] .pt-title { font-size: 1.2rem; }
 html[data-fs="xl"] .pt-title { font-size: 1.35rem; }
 html[data-fs="lg"] .pt-memo, html[data-fs="lg"] .pt-tnote, html[data-fs="lg"] .pt-anote { font-size: 1rem; }
 html[data-fs="xl"] .pt-memo, html[data-fs="xl"] .pt-tnote, html[data-fs="xl"] .pt-anote { font-size: 1.1rem; }
+html[data-fs="lg"] .pt-prayer-body { font-size: 1.1rem; }
+html[data-fs="xl"] .pt-prayer-body { font-size: 1.22rem; }
 html[data-fs="lg"] .pt-field { font-size: 18px; }
 html[data-fs="xl"] .pt-field { font-size: 20px; }
 
 /* 어두운 모드 — 글자색마다 짝 */
-.dark .pt-h, .dark .pt-h3, .dark .pt-sum b, .dark .pt-link, .dark .pt-d.today b { color: #8fb3e6; }
-.dark .pt-h3 span, .dark .pt-note, .dark .pt-empty, .dark .pt-lbl span, .dark .pt-link span, .dark .pt-meta, .dark .pt-d { color: #9aa6b8; }
-.dark .pt-sum, .dark .pt-lbl, .dark .pt-title { color: #e6e9ef; }
+.dark .pt-h, .dark .pt-h3, .dark .pt-days-h b, .dark .pt-link, .dark .pt-d.today b, .dark .pt-prayer-h b, .dark .pt-m-h { color: #8fb3e6; }
+.dark .pt-h3 span, .dark .pt-note, .dark .pt-empty, .dark .pt-days-cap, .dark .pt-lbl span, .dark .pt-link span, .dark .pt-meta, .dark .pt-d, .dark .pt-date, .dark .pt-hint { color: #9aa6b8; }
+.dark .pt-days-h, .dark .pt-lbl, .dark .pt-title { color: #e6e9ef; }
 .dark .pt-memo { color: #cbd3e1; }
-.dark .pt-sum-ok, .dark .pt-say, .dark .pt-meta b { color: #7fd1a4; }
+.dark .pt-say { color: #7fd1a4; }
 .dark .pt-tnote { background: #16362a; color: #9fe0bc; }
 .dark .pt-anote { background: #2e2710; color: #f0d98c; }
 .dark .pt-btn { background: #2b4c80; border-color: #2b4c80; color: #fff; }
 .dark .pt-btn.ghost { background: #151d2b; border-color: #46587c; color: #8fb3e6; }
 .dark .pt-btn.danger { border-color: #a8504a; color: #ff8a80; }
+.dark .pt-btn.danger-fill { background: #b53a30; border-color: #b53a30; color: #fff; }
+.dark .pt-btn.gold { background: #b88a22; border-color: #b88a22; color: #1a1406; }
 .dark .pt-btn.pt-day.on { background: #2f7a55; border-color: #2f7a55; color: #fff; }
 .dark .pt-d.on i { background: #3f9b6c; border-color: #3f9b6c; }
+.dark .pt-prayer { background: #2b2616; border-color: #8a6a20; }
+.dark .pt-prayer-body { color: #f1e8d0; }
+.dark .pt-fchip, .dark .pt-cat, .dark .pt-seg-b { background: #151d2b; border-color: #46587c; color: #cbd3e1; }
+.dark .pt-fchip.on, .dark .pt-cat.on, .dark .pt-seg-b.on { background: #2b4c80; border-color: #2b4c80; color: #fff; }
+.dark .pt-seg-b.danger { color: #ff8a80; }
+.dark .pt-seg-b.danger.on { background: #b53a30; color: #fff; }
+.dark .pt-m-warn { color: #ff8a80; }
+.dark .pt-modal { background: rgba(0, 0, 0, .62); }
+.dark .pt-chip { background: #1f3050; color: #a9c4ee; }
+.dark .pt-chip.pt-c-church { background: #2d2346; color: #cbb6ee; }
+.dark .pt-chip.pt-c-family { background: #43291a; color: #f0bf98; }
+.dark .pt-chip.pt-c-friend { background: #17382d; color: #9bdcc0; }
+.dark .pt-chip.pt-c-work { background: #263340; color: #b3c6d9; }
+.dark .pt-chip.pt-c-etc { background: #2a2f38; color: #c4cad4; }
 
 /* ── 📿 나의 기도제목 2027 (끝) ── */
