@@ -181,6 +181,8 @@ PURE_TESTS += ["tests/relay.test.cjs"]
 PURE_TESTS += ["tests/relay-sql.test.cjs"]
 # 📿 나의 기도제목(2026-12-21 · 문 prayerTopicsOpen 닫힌 채) — SQL 꼴: 표 둘 RLS·revoke · TO authenticated 없음 · 20·300 제한 트리거(잠금 · trg_ 이름) · prayer_list 에 user_id 없음 · deleted_at 없음
 PURE_TESTS += ["tests/pt-sql.test.cjs"]
+# 📿 나의 기도제목(2026-12-21 · 문 prayerTopicsOpen 닫힌 채) — 서버: 문 세 값 · 제목 · 메모 · 응답 줄 · 파일 꼴(역슬래시 · import 없음) · SQL 숫자와 PT_LIMITS · 처리 함수(가짜 db) · index.ts 이음
+PURE_TESTS += ["tests/pt-api.test.cjs"]
 # 📝 헌금내역조회동의서 SQL(2026-12-11) — 표 둘 RLS·revoke · user_id 칸 없음 · 함수 넷 revoke · oc_key 규칙 · 열쇠 트리거 · 현황 목록
 PURE_TESTS += ["tests/oc-sql.test.cjs"]
 # 📝 헌금내역조회동의서(2026-12-11) — 서버 순수 규칙(전화번호 맞춤 · 받는 기간 · 소속 글) · 처리 함수(가짜 db: 세 조건 · 오류 차례 · 다시 내도 덮어쓰지 않음 · 경쟁 · 종이) · index.ts 이음 · 응답에 user_id 없음
