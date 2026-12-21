@@ -701,6 +701,7 @@ Deno.serve(async (req) => {
       case "ptSave":
       case "ptDelete":
       case "ptDay":
+      case "ptPrayer":
         return json(await ptAction(body.action, body, PT_DEPS));
 
       // ---- 사역신청 ----
@@ -4657,7 +4658,27 @@ const RELAY_DEPS = { db, storeUid, needsGuardian, ministryIsTester };
 // 📝 헌금내역조회동의서(offering-consent.ts)에 넘기는 도우미 — lifeError · storeUid 는 function 선언(끌어올려진다) · db · kstDay 는 _shared.ts import.
 const OC_DEPS = { db, storeUid, lifeError, kstToday: () => kstDay(new Date().toISOString()) };
 // 📿 나의 기도제목(pray-topics.ts) — 문 · 시험 참여자 · 보호자 확인 · 확인 번호 · KST 오늘. 이 값 한 줄이 ptAction 이 아는 index.ts 의 전부다(들여오기 고리 금지).
-const PT_DEPS = { db, storeUid, needsGuardian, ministryIsTester, lifeError, kstToday: () => kstDay(new Date().toISOString()) };
+const PT_DEPS = { db, storeUid, needsGuardian, ministryIsTester, lifeError, kstToday: () => kstDay(new Date().toISOString()), aiPrayer: ptAiPrayer };
+// 📿 「기도문 작성」(pray-topics.ts ptPrayer 가 부른다 · 2026-12-22) — 적어 둔 기도제목으로 AI 가 쓴 기도문. 모델은 PRAYER_MODEL(없으면 claude-sonnet-5 —
+//   「내 안에 거하는 말씀」 도움 · 장면 그림 글과 같은 이름). 답 글만 돌려주고 실패하면 던진다(받는 쪽이 센 횟수를 돌려주고 ai-failed). 비밀값은 글로 새지 않게 상태 숫자만 남긴다.
+//   ⚠️ 실제로 부르면 Anthropic 비용이 든다 — 시험 · 스모크 전에 친구께 수를 말한다(docs/notes/sermon-agent.md 와 같은 규칙).
+async function ptAiPrayer(system: string, user: string): Promise<string> {
+  const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
+  if (!apiKey) throw new Error("ANTHROPIC_API_KEY 시크릿 미설정");
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 60_000);
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "Content-Type": "application/json" },
+      body: JSON.stringify({ model: Deno.env.get("PRAYER_MODEL") || "claude-sonnet-5", max_tokens: 1800, system, messages: [{ role: "user", content: user }] }),
+      signal: ctl.signal,
+    });
+    if (!res.ok) { console.error("ptAiPrayer anthropic-" + res.status); throw new Error("anthropic-" + res.status); }
+    const d = await res.json();
+    return String((d.content ?? []).find((x: any) => x.type === "text")?.text ?? "");
+  } finally { clearTimeout(timer); }
+}
 
 // 하루 지난 주인 없는 사진 치우기 — 올릴 때마다 조금씩(열 장). 표가 없으면(SQL 전) 아무것도 안 한다.
 // ⚠️ **지우기 전에 글을 다시 찾아본다.** 어느 글이든 그 이름을 갖고 있으면 지우지 않고 kept 로 적는다 —

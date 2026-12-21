@@ -8,7 +8,9 @@
 # 문 값(prayerTopicsOpen)은 getConfig 로 읽어 기대값을 고른다 — "on" 이면 열린 대답, 그 밖(없음 · "test" · 빈 값 · 키를 모르는 옛 판)은 closed.
 # 순서(서버 ptFront): user_id 꼴 → no-user · 문 → closed · users 줄 → no-user · 보호자 → guardian · 확인 번호 → pin-needed / pin-locked.
 # ⚠️ 응답 어디에도 uuid 꼴(8-4-4-4-12)이 없어야 한다 — 이 기능은 user_id 를 어떤 응답에도 싣지 않는다.
-# ⚠️ 본문에 한글을 넣지 않는다(curl 이 깨뜨린다) — 쓰기(등록 · 응답 · 오늘 기도했어요)는 개발 SQL 시험 · 가짜 db 시험 · 화면에서 본다.
+# ⚠️ 본문에 한글을 넣지 않는다(curl 이 깨뜨린다) — 쓰기(등록 · 고치기 · 오늘 기도했어요)는 개발 SQL 시험 · 가짜 db 시험 · 화면에서 본다.
+# ⚠️ ptPrayer(기도문 작성 — AI 를 부른다 · 돈이 든다)는 여기서 「문 · 계정 검사에서 막히는 경우」만 부른다(없는 계정 · user_id 없음 → AI 에 닿지 않는다).
+#    진짜 AI 를 부르는 시험은 이 스크립트에 넣지 않는다 — 친구께 부를 횟수를 말하고 허락을 받은 뒤 손으로 한다.
 set -u
 # 대상: 첫 인자(prod | dev) 가 먼저, 없으면 EVT_ENV, 둘 다 없으면 개발. 모르는 값이면 멈춘다(조용히 개발로 가지 않게).
 TARGET="${1:-${EVT_ENV:-dev}}"
@@ -48,7 +50,8 @@ echo "[1] user_id 없음 → no-user(문과 상관없이 — 꼴 검사가 문�
 chk "ptList"   "$(rcall '{"action":"ptList"}' | py "d.get('error')")" "no-user"
 chk "ptSave"   "$(rcall '{"action":"ptSave","op":"add","title":"x"}' | py "d.get('error')")" "no-user"
 chk "ptDelete" "$(rcall '{"action":"ptDelete","id":"x"}' | py "d.get('error')")" "no-user"
-chk "ptDay"    "$(rcall '{"action":"ptDay","id":"x","on":true}' | py "d.get('error')")" "no-user"
+chk "ptDay"    "$(rcall '{"action":"ptDay","on":true}' | py "d.get('error')")" "no-user"
+chk "ptPrayer" "$(rcall '{"action":"ptPrayer","op":"make"}' | py "d.get('error')")" "no-user"
 
 echo "[2] user_id 꼴이 틀림 → no-user"
 chk "ptList(꼴 틀림)" "$(rcall '{"action":"ptList","user_id":"not-a-uuid"}' | py "d.get('error')")" "no-user"
@@ -58,7 +61,8 @@ if [ "$OPEN" = 1 ]; then WANT="no-user"; else WANT="closed"; fi
 chk "ptList"   "$(rcall "{\"action\":\"ptList\",\"user_id\":\"$FAKE\"}" | py "d.get('error')")" "$WANT"
 chk "ptSave"   "$(rcall "{\"action\":\"ptSave\",\"user_id\":\"$FAKE\",\"op\":\"add\",\"title\":\"x\"}" | py "d.get('error')")" "$WANT"
 chk "ptDelete" "$(rcall "{\"action\":\"ptDelete\",\"user_id\":\"$FAKE\",\"id\":\"$FAKE\"}" | py "d.get('error')")" "$WANT"
-chk "ptDay"    "$(rcall "{\"action\":\"ptDay\",\"user_id\":\"$FAKE\",\"id\":\"$FAKE\",\"on\":true}" | py "d.get('error')")" "$WANT"
+chk "ptDay"    "$(rcall "{\"action\":\"ptDay\",\"user_id\":\"$FAKE\",\"on\":true}" | py "d.get('error')")" "$WANT"
+chk "ptPrayer" "$(rcall "{\"action\":\"ptPrayer\",\"user_id\":\"$FAKE\",\"op\":\"make\"}" | py "d.get('error')")" "$WANT"
 
 echo "[4] 응답에 uuid 꼴이 없다"
 chk "uuid 수" "$(PYTHONIOENCODING=utf-8 python -c "import re,sys; print(len(re.findall('[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', open(sys.argv[1], encoding='utf-8').read())))" "$OUT")" "0"
@@ -74,8 +78,12 @@ if [ -n "${PT_UID:-}" ]; then
     ST=$(echo "$r" | py "'ok' if d.get('ok') is True else d.get('error')")
     chk_in "대답" "$ST" "ok pin-needed pin-locked guardian"
     if [ "$ST" = "ok" ]; then
-      chk "맨 칸" "$(echo "$r" | py "sorted(d.keys())")" "['limits', 'ok', 'today', 'topics']"
-      chk "제목 칸" "$(echo "$r" | py "sorted({k for t in d.get('topics',[]) for k in t} - {'id','title','note','status','answeredAt','answerNote','days','week','todayDone','todayNote'})")" "[]"
+      chk "맨 칸" "$(echo "$r" | py "sorted(d.keys())")" "['daily', 'limits', 'ok', 'prayer', 'today', 'topics']"
+      chk "제목 칸" "$(echo "$r" | py "sorted({k for t in d.get('topics',[]) for k in t} - {'id','title','note','category','status','createdAt','answeredAt','answerNote'})")" "[]"
+      chk "기도한 날 칸" "$(echo "$r" | py "sorted(d.get('daily',{}).keys())")" "['todayDone', 'todayNote', 'total', 'week']"
+      chk "이번 주 일곱 칸" "$(echo "$r" | py "len(d.get('daily',{}).get('week',[]))")" "7"
+      chk "기도문 칸" "$(echo "$r" | py "sorted(d.get('prayer',{}).keys())")" "['body', 'canMake', 'fresh', 'has', 'left', 'madeAt', 'max', 'reason']"
+      chk "하루 기도문 한도" "$(echo "$r" | py "d.get('prayer',{}).get('max')")" "3"
       chk "한도" "$(echo "$r" | py "d.get('limits')")" "{'active': 20, 'total': 300}"
     fi
     chk "user_id 가 응답에 없다" "$(printf '%s' "$r" | grep -c -e 'user_id' -e "$PT_UID")" "0"

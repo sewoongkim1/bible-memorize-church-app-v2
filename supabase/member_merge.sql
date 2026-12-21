@@ -9,7 +9,7 @@
 --   2) 사용자 연관 표·칸을 만드는 SQL — users_consents.sql · board_blocks.sql · board_reports.sql ·
 --      sermon_answer_reports.sql (2026-10-01) · ios_push_tokens.sql · push_evening.sql (2026-09-15·23) ·
 --      교회 어드민 저장소 supabase/sql/008_ministry_history_requests.sql (2026-10-01 · 정정 신청) ·
---      edu.sql (2026-10-05 · 교육신청) · duty.sql (2026-10-06 · 봉사 당번) · relay.sql (2026-12-02 · 릴레이 성경쓰기) · prayer_topics.sql (2026-12-21 · 나의 기도제목).
+--      edu.sql (2026-10-05 · 교육신청) · duty.sql (2026-10-06 · 봉사 당번) · relay.sql (2026-12-02 · 릴레이 성경쓰기) · prayer_topics.sql (2026-12-21 · 나의 기도제목 · 12-22 기도한 날은 하루 한 줄 prayer_checkins · 기도문 prayer_texts).
 --      ⚠️ 표가 **먼저** 있어야 아래 쓰기 연결 트리거가 그 표에 붙는다. 없는 표는 건너뛴다(to_regclass) —
 --      나중에 그 표를 만들면 이 파일을 **다시** 돌린다(교회 어드민이 008 표를 지웠다 다시 만들어도 마찬가지).
 --   3) 이 파일 전체
@@ -20,7 +20,7 @@
 --                                                             수료번호가 있는 취소 겹침 줄은 지우지 않고 멈춤 — 2026-10-05 3단계)
 --      supabase/tests/member_merge_duty.dev.sql              (봉사 당번 · 같은 자리의 두 줄은 한 줄로 · 앞날의 겹치는 자리는 멈춤 — 2026-10-06)
 --      supabase/tests/member_merge_relay.dev.sql             (릴레이 성경쓰기 · 같은 모임의 두 줄은 한 줄로 · 모임지기 · 맡은 칸 · 쓴 칸 — 2026-12-02)
---      supabase/tests/member_merge_prayer.dev.sql            (나의 기도제목 · 기도한 날이 남는 계정으로 · 합친 뒤 옛 번호로 온 쓰기 · 활성 20 을 넘긴 합치기 — 2026-12-21)
+--      supabase/tests/member_merge_prayer.dev.sql            (나의 기도제목 · 기도한 날(같은 날은 한 줄로) · 기도문 · 합친 뒤 옛 번호로 온 쓰기 · 활성 20 을 넘긴 합치기 — 2026-12-21 · 12-22)
 --      「통과」 줄이 나오거나 오류 없이 끝나야 한다.
 --   ⚠️ 새 사용자 연관 표를 만들면 ① 합치기 본체의 옮기기 ② 두 허용 목록(FK·user_id) ③ member_merge_counts
 --      ④ 쓰기 연결 트리거 — 넷을 함께 더하고 이 파일을 다시 돌린다. 빠뜨리면 그 기록이 있는 계정은
@@ -88,7 +88,7 @@ begin
     'board_posts','board_replies','board_reactions','event_entries','push_subscriptions',
     'pilsa_orders','ministry_orders','event_signups','daily_activity',
     'ios_push_tokens','ministry_history_requests','edu_enrollments','duty_signups',
-    'life_devices','life_pins','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_days'] loop
+    'life_devices','life_pins','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_checkins','prayer_texts'] loop
     if to_regclass('public.' || t) is not null then
       execute format('drop trigger if exists redirect_merged_member_write on public.%I', t);
       execute format('create trigger redirect_merged_member_write before insert or update on public.%I for each row execute function public.redirect_merged_member_write(''user_id'')', t);
@@ -136,7 +136,7 @@ begin
   foreach t in array array['challenge_log','progress','reviews','passage_progress','board_posts',
     'board_replies','event_entries','pilsa_orders','ministry_orders','event_signups','push_subscriptions',
     'blessing_log','daily_activity','feature_log','ios_push_tokens','ministry_history_requests','edu_enrollments','duty_signups',
-    'life_pins','life_devices','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_days'] loop
+    'life_pins','life_devices','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_checkins','prayer_texts'] loop
     if to_regclass('public.' || t) is not null then
       execute format('select count(*) from public.%I where user_id::text=$1',t) into n using p_id::text;
       result := result || jsonb_build_object(t,n);
@@ -275,7 +275,7 @@ begin
       'push_subscriptions','board_posts','board_replies','event_signups',
       'board_blocks','board_reports','sermon_answer_reports',
       'ios_push_tokens','ministry_history_requests','edu_enrollments','duty_signups',
-      'relay_groups','relay_members','relay_cells','prayer_topics','prayer_days') then
+      'relay_groups','relay_members','relay_cells','prayer_topics','prayer_checkins','prayer_texts') then
       execute format('select count(*) from %s where %I::text=$1',ref.tbl,ref.col) into n using s.id::text;
       if n>0 then return jsonb_build_object('ok',false,'error','merge-unsupported-records'); end if;
     end if;
@@ -289,7 +289,7 @@ begin
         'daily_activity','pilsa_orders','ministry_orders','event_signups','user_identity_aliases','user_profile_changes',
         'board_blocks','board_reports','sermon_answer_reports',
         'ios_push_tokens','ministry_history_requests','edu_enrollments','duty_signups',
-        'life_pins','life_devices','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_days')
+        'life_pins','life_devices','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_checkins','prayer_texts')
   loop
     execute format('select count(*) from public.%I where %I::text=$1',ref.tbl,ref.col) into n using s.id::text;
     if n>0 then return jsonb_build_object('ok',false,'error','merge-unsupported-records'); end if;
@@ -514,13 +514,38 @@ begin
     update public.relay_cells set claimed_by=t.id where claimed_by=s.id;
     update public.relay_cells set written_by=t.id where written_by=s.id;
   end if;
-  -- 나의 기도제목(2026-12-21) — prayer_topics · prayer_days 는 아래 일반 반복(owner 만 옮기기)이 맡는다. 기도제목 번호(id)가 그대로라
-  --   두 계정이 같은 줄을 가질 수 없고((topic_id, day) 기본키에 user_id 가 없다) 충돌이 없다 — 합친 뒤 활성이 20 을 넘을 수 있고 그대로 둔다
+  -- 나의 기도제목(2026-12-21) — prayer_topics 는 아래 일반 반복(owner 만 옮기기)이 맡는다. 기도제목 번호(id)가 그대로라
+  --   두 계정이 같은 줄을 가질 수 없고 충돌이 없다 — 합친 뒤 활성이 20 을 넘을 수 있고 그대로 둔다
   --   (제한은 새로 넣을 때 · 다시 기도 중으로 돌릴 때만 본다 — prayer_topics.sql 의 트리거는 user_id 옮기기에 안 돈다).
+  --   기도한 날(prayer_checkins · 2026-12-22 — 기도제목마다가 아니라 **하루 한 줄**: 기본키 (user_id, day))은 두 계정이 같은 날을 가질 수 있어
+  --   일반 반복으로 옮기면 23505 로 합치기가 멈춘다 — 날짜별로 합친다: 같은 날이면 남는 쪽 한 줄 메모를 두고(비었으면 원본 것) 이른 시각을 남긴다.
+  --   기도문(prayer_texts · 성도 한 줄)은 남는 쪽에 글이 있으면 그것을 두고 없으면 원본 것을 가져온다. 하루 횟수(0~3)는 **같은 날이면 더해 3 까지**
+  --   (합쳐서 횟수를 되살리지 못하게) · 날이 다르면 더 늦은 날의 횟수. 둘 다 옮기기 전에 지우면 원본 사용자를 지울 때 cascade 로 조용히 사라진다.
+  if to_regclass('public.prayer_checkins') is not null then
+    insert into public.prayer_checkins(user_id,day,note,created_at)
+      select t.id,day,note,created_at from public.prayer_checkins where user_id=s.id
+      on conflict(user_id,day) do update set
+        note=case when prayer_checkins.note='' then excluded.note else prayer_checkins.note end,
+        created_at=least(prayer_checkins.created_at,excluded.created_at);
+    delete from public.prayer_checkins where user_id=s.id;
+  end if;
+  if to_regclass('public.prayer_texts') is not null then
+    insert into public.prayer_texts(user_id,body,source_hash,made_at,made_day,day_count)
+      select t.id,body,source_hash,made_at,made_day,day_count from public.prayer_texts where user_id=s.id
+      on conflict(user_id) do update set
+        body=case when prayer_texts.body='' then excluded.body else prayer_texts.body end,
+        source_hash=case when prayer_texts.body='' then excluded.source_hash else prayer_texts.source_hash end,
+        made_at=case when prayer_texts.body='' then excluded.made_at else prayer_texts.made_at end,
+        day_count=case when prayer_texts.made_day is not distinct from excluded.made_day then least(3,prayer_texts.day_count+excluded.day_count)
+                       when excluded.made_day>coalesce(prayer_texts.made_day,date '1900-01-01') then excluded.day_count
+                       else prayer_texts.day_count end,
+        made_day=greatest(prayer_texts.made_day,excluded.made_day);
+    delete from public.prayer_texts where user_id=s.id;
+  end if;
   -- 로그/게시물/신청/구독은 행을 삭제하거나 다시 생성하지 않고 소유자만 옮긴다.
   for ref in select table_name,data_type from information_schema.columns where table_schema='public'
     and column_name='user_id' and table_name in ('challenge_log','board_posts','board_replies',
-      'push_subscriptions','pilsa_orders','ministry_orders','event_signups','user_profile_changes','user_identity_aliases','edu_enrollments','duty_signups','prayer_topics','prayer_days')
+      'push_subscriptions','pilsa_orders','ministry_orders','event_signups','user_profile_changes','user_identity_aliases','edu_enrollments','duty_signups','prayer_topics')
   loop
     execute format('update public.%I set user_id=$1::%s where user_id=$2::%s',ref.table_name,ref.data_type,ref.data_type)
       using t.id::text,s.id::text;
