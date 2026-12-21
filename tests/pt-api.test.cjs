@@ -334,3 +334,19 @@ test('⑧ 본인만 — 남의 번호는 not-found(고치기 · 응답 · 지우
     assert.ok(!s.includes('user_id'), 'user_id 칸이 응답에 있다: ' + s);
   }
 });
+
+test('⑨ index.ts 이음 — import · case 넷(한 줄에 하나) · PT_DEPS · 공개 설정 키 · 열람 기록 값 · 스모크 목록', () => {
+  assert.match(INDEX, /^import \{ ptAction \} from "\.\/pray-topics\.ts";/m);
+  const names = J(F.PT_ACTION_NAMES);
+  for (const n of names) assert.match(INDEX, new RegExp('^\\s*case "' + n + '":\\s*$', 'm'), n + ' 는 한 줄에 case 하나(deploy-fn 가드가 줄 머리의 case 만 센다)');
+  const i0 = INDEX.indexOf('case "' + names[0] + '":');
+  assert.ok(i0 > 0, 'case "ptList": 를 못 찾았다');
+  assert.match(INDEX.slice(i0), /return json\(await ptAction\(body\.action, body, PT_DEPS\)\);/);
+  assert.match(INDEX, /const PT_DEPS = \{ db, storeUid, needsGuardian, ministryIsTester, lifeError, kstToday: \(\) => kstDay\(new Date\(\)\.toISOString\(\)\) \};/);
+  const pub = /const PUBLIC_CONFIG_KEYS = new Set\(\[([^\]]*)\]\);/.exec(INDEX);
+  assert.ok(pub && pub[1].includes('"prayerTopicsOpen"'), 'PUBLIC_CONFIG_KEYS 에 prayerTopicsOpen 이 없다 — 앱이 문을 못 읽는다');
+  const feats = INDEX.slice(INDEX.indexOf('const FEATURES = new Set(['), INDEX.indexOf(']);', INDEX.indexOf('const FEATURES = new Set([')));
+  assert.ok(feats.includes('"pray-topics"'), 'FEATURES 에 pray-topics 가 없다 — 앱의 logFeature 가 조용히 버려진다');
+  const smoke = fs.readFileSync(path.join(__dirname, '..', 'tests', 'feature-log-smoke.sh'), 'utf8');
+  assert.match(smoke, /^for F in [^;]*\bpray-topics\b[^;]*; do/m, 'feature-log-smoke.sh 목록에 pray-topics');
+});

@@ -16,6 +16,7 @@ import { sermonAgentStream } from "./sermon-agent.ts";   // 💬 내게 주시�
 import { VIEW_STATUSES, VIEW_YEAR, viewGate, viewRows, viewTeams } from "./ministry-view.ts";   // 📋 2027년 사역신청 현황(2026-11-30 · 문 ministryView2027 · docs/superpowers/plans/2026-11-30-ministry-2027-view.md)
 import { relayAction } from "./relay.ts";   // ✍️ 릴레이 성경쓰기(2026-12-02 · 문 relayOpen · 액션 열은 relay.ts RELAY_ACTION_NAMES · docs/superpowers/specs/2026-12-02-relay-bible-writing-design.md)
 import { ocAction } from "./offering-consent.ts";   // 📝 헌금내역조회동의서(2026-12-11 · 명단이 곧 문 · 기간 app_config offeringConsent · docs/superpowers/specs/2026-12-11-offering-consent-design.md)
+import { ptAction } from "./pray-topics.ts";   // 📿 나의 기도제목 2027(2026-12-21 · 문 prayerTopicsOpen · 본인만 · 액션 열은 pray-topics.ts PT_ACTION_NAMES · docs/superpowers/specs/2026-12-21-prayer-topics-2027-design.md)
 import { widgetVerseBadge, queueVerseEmojiFill } from "./verse-emoji.ts";   // 이번주 말씀 위젯 머리말 「🐑 3일째」(2026-10-13)
 
 const VAPID_PUBLIC = Deno.env.get("VAPID_PUBLIC");
@@ -694,6 +695,13 @@ Deno.serve(async (req) => {
       case "ocCancel":
       case "ocViewList":
         return json(await ocAction(body.action, body, OC_DEPS));
+      // ---- 📿 나의 기도제목 2027(2026-12-21 · 문 prayerTopicsOpen · 처리는 pray-topics.ts ptAction 한 곳 · 본인만) ----
+      //   ⚠️ 한 줄에 case 하나 — tools/deploy-fn.py 는 줄 머리의 case 만 센다. 이 열은 PT_ACTION_NAMES 와 같게(tests/pt-api.test.cjs ⑨).
+      case "ptList":
+      case "ptSave":
+      case "ptDelete":
+      case "ptDay":
+        return json(await ptAction(body.action, body, PT_DEPS));
 
       // ---- 사역신청 ----
       case "ministryCatalog":  return json(await ministryCatalog(body));
@@ -1963,6 +1971,7 @@ const FEATURES = new Set([
   "share-kakao",      // 📤 카카오톡을 엶(pshKakaoGo — sendDefault 가 예외 없이 끝남) — item = 3 (2026-11-06)
   "share-sheet",      // 📤 공유 창으로 넘김(navigator.share 가 resolve) — item = 종류 코드 (2026-11-06)
   "share-save",       // 📤 그림 내려받기 시작 · 글 · 주소 복사 끝 — item = 종류 코드 (2026-11-06)
+  "pray-topics",      // 📿 나의 기도제목 2027 — 첫 화면 「내 기록」 단추로 엶 — item = 1 고정 (2026-12-21 · 앱 logFeature 가 남긴다 · 서버 pray-topics.ts 는 남기지 않는다)
   "relay",            // ✍️ 릴레이 성경쓰기 — item 1 열기(첫 화면 단추) · 2 만들기 · 3 들어가기 · 4 쓰기(맡은 3절 묶음을 마칠 때) · 5 완주 (2026-12-02 · 앱 logFeature 가 남긴다 — relay.ts 는 안 남긴다 · 「누가」(USAGE_FEATURES)에는 넣지 않는다)
 ]);
 // 「누가」를 보는 다섯 값(2026-11-06 · 설계 docs/superpowers/specs/2026-11-06-share-board-usage-log-design.md) —
@@ -3029,7 +3038,7 @@ async function login(b: any) {
 
 // ---------- app_config: 관리자가 배포 없이 편집하는 설정(키-값) ----------
 // 공개로 읽어도 되는 키만 화이트리스트로 허용(임의 키 노출 방지).
-const PUBLIC_CONFIG_KEYS = new Set(["heartMessages", "dailyMessage", "introSlides", "milestoneMessages", "passagesPublic", "psalmPublic", "songPublic", "event", "ministry", "eduOpen", "dutyOpen", "errorLogOn", "naviPublic", "cardSeasons", "scAgent", "ministryView2027", "relayOpen"]);
+const PUBLIC_CONFIG_KEYS = new Set(["heartMessages", "dailyMessage", "introSlides", "milestoneMessages", "passagesPublic", "psalmPublic", "songPublic", "event", "ministry", "eduOpen", "dutyOpen", "errorLogOn", "naviPublic", "cardSeasons", "scAgent", "ministryView2027", "relayOpen", "prayerTopicsOpen"]);
 const STRICT_CONFIG_KEYS = new Set(["cardSeasons"]);   // 읽기 오류를 null 로 뭉개지 않는 키(getConfig) — 담당자 화면이 읽은 값 위에 덮어쓰는 키
 
 async function getConfig(b: any) {
@@ -4647,6 +4656,8 @@ const AGENT_DEPS = {
 const RELAY_DEPS = { db, storeUid, needsGuardian, ministryIsTester };
 // 📝 헌금내역조회동의서(offering-consent.ts)에 넘기는 도우미 — lifeError · storeUid 는 function 선언(끌어올려진다) · db · kstDay 는 _shared.ts import.
 const OC_DEPS = { db, storeUid, lifeError, kstToday: () => kstDay(new Date().toISOString()) };
+// 📿 나의 기도제목(pray-topics.ts) — 문 · 시험 참여자 · 보호자 확인 · 확인 번호 · KST 오늘. 이 값 한 줄이 ptAction 이 아는 index.ts 의 전부다(들여오기 고리 금지).
+const PT_DEPS = { db, storeUid, needsGuardian, ministryIsTester, lifeError, kstToday: () => kstDay(new Date().toISOString()) };
 
 // 하루 지난 주인 없는 사진 치우기 — 올릴 때마다 조금씩(열 장). 표가 없으면(SQL 전) 아무것도 안 한다.
 // ⚠️ **지우기 전에 글을 다시 찾아본다.** 어느 글이든 그 이름을 갖고 있으면 지우지 않고 kept 로 적는다 —
