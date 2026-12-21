@@ -195,7 +195,7 @@ function mkDeps(st, over) {
     }
     if (f.table === 'prayer_texts' && f.op === 'update') {
       const p = st.prayers[f.eq.user_id];
-      if (p) { p.body = f.patch.body; p.hash = f.patch.source_hash; p.madeAt = f.patch.made_at ? String(f.patch.made_at).slice(0, 10) : null; }
+      if (p) { p.body = f.patch.body; if ('source_hash' in f.patch) p.hash = f.patch.source_hash; if ('made_at' in f.patch) p.madeAt = f.patch.made_at ? String(f.patch.made_at).slice(0, 10) : null; }   // 진짜 SQL update 처럼 준 칸만 바꾼다
       return { data: null, error: null };
     }
     throw new Error('가짜 db 가 모르는 질의: ' + JSON.stringify(f));
@@ -611,4 +611,21 @@ test('⑩ ptPrayer — AI 가 실패하면(오류 · 너무 짧은 답 · 키 �
   const before = st.aiCalls.length;
   assert.deepEqual(J(await act('ptPrayer', {})), { ok: false, error: 'limit-day' });
   assert.equal(st.aiCalls.length, before, '한도에 걸리면 AI 를 안 부른다');
+});
+
+test('⑪ ptPrayer edit — 기도문이 있을 때만 · 글만 바꾼다(AI 안 부름 · 횟수 · 만든 때 표식 그대로) · 너무 짧으면 bad-body', async () => {
+  const st = mkSt();
+  const act = as(UID, mkDeps(st));
+  assert.deepEqual(J(await act('ptPrayer', { op: 'edit', text: '하나님 아버지 우리 가정에 평안을 주시고 건강하게 지켜 주세요 아멘' })), { ok: false, error: 'no-prayer' }, '기도문이 없으면 고칠 것이 없다');
+  await act('ptSave', { op: 'add', title: '가정 평안' });
+  await act('ptPrayer', {});
+  const aiBefore = st.aiCalls.length, a = J(await act('ptList', {})).prayer;
+  assert.deepEqual(J(await act('ptPrayer', { op: 'edit', text: '짧음' })), { ok: false, error: 'bad-body' });
+  assert.deepEqual(J(await act('ptPrayer', { op: 'edit' })), { ok: false, error: 'bad-body' });
+  const NEW = '하나님 아버지, 제가 직접 고친 기도입니다. 우리 가정에 평안을 주시고 건강하게 지켜 주세요. 아멘.';
+  const r = J(await act('ptPrayer', { op: 'edit', text: NEW }));
+  assert.equal(r.ok, true);
+  assert.equal(r.prayer.body, NEW);
+  assert.deepEqual([r.prayer.left, r.prayer.fresh, r.prayer.madeAt], [a.left, a.fresh, a.madeAt], '횟수 · 바뀌지 않았다는 표식 · 만든 날은 그대로');
+  assert.equal(st.aiCalls.length, aiBefore, '고치기는 AI 를 부르지 않는다');
 });

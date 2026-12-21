@@ -417,17 +417,28 @@ async function ptDay(b, deps, f) {
   return await ptReply(deps, f.uid, today);
 }
 
-// 기도문 — op "make"(기본 · 쓰기) · "delete"(지우기).
+// 기도문 — op "make"(기본 · 쓰기) · "delete"(지우기) · "edit"(성도님이 글을 직접 고침 · text).
 //   쓰기: ① 지금 기도제목들로 재료(ptPrayerInput)를 만든다 — 없으면 no-topics ② 마지막 기도문을 만들 때와 같으면 unchanged(AI 를 안 부른다 · 횟수도 안 쓴다)
 //   ③ 오늘 횟수를 먼저 센다(DB prayer_text_claim — 두 기기가 동시에 눌러도 3번) — 넘으면 limit-day ④ AI 를 부른다(deps.aiPrayer) —
 //   실패 · 너무 짧은 답이면 센 횟수를 돌려주고 ai-failed ⑤ 저장하고 전체 응답.  지우기: 글만 비운다 — 오늘 센 횟수는 그대로(지워서 되살리지 못하게).
 async function ptPrayer(b, deps, f) {
   const op = b.op === undefined || b.op === null ? "make" : String(b.op);
-  if (op !== "make" && op !== "delete") return { ok: false, error: "bad-op" };
+  if (op !== "make" && op !== "delete" && op !== "edit") return { ok: false, error: "bad-op" };
   const today = deps.kstToday();
   if (op === "delete") {
     const del = await deps.db.from("prayer_texts").update({ body: "", source_hash: "", made_at: null }).eq("user_id", f.uid);
     if (del.error) throw del.error;
+    return await ptReply(deps, f.uid, today);
+  }
+  if (op === "edit") {
+    // 고치기 — 성도님이 저장된 기도문의 글을 직접 고친다. 글만 바꾼다(만들 때의 기도제목 표식 · 만든 날 · 오늘 횟수는 그대로 — AI 를 안 부른다)
+    const L0 = await ptLoad(deps, f.uid, today);
+    const row = L0.prayerRow && typeof L0.prayerRow === "object" ? L0.prayerRow : {};
+    if (typeof row.body !== "string" || row.body === "") return { ok: false, error: "no-prayer" };
+    const text = ptPrayerClean(b.text);
+    if (!text) return { ok: false, error: "bad-body" };
+    const ed = await deps.db.from("prayer_texts").update({ body: text }).eq("user_id", f.uid);
+    if (ed.error) throw ed.error;
     return await ptReply(deps, f.uid, today);
   }
   const L = await ptLoad(deps, f.uid, today);

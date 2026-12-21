@@ -9198,3 +9198,4 @@ html[data-fs="xl"] .pt-field { font-size: 20px; }
 .pt-make-row { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 4px; }
 .pt-make-row .pt-make-b { margin: 0; flex: 0 0 auto; }
 .pt-make-row .pt-hint { margin: 0; font-size: .8rem; line-height: 1.35; flex: 1 1 auto; }
+.pt-ta-pray { width: 100%; box-sizing: border-box; min-height: 14em; line-height: 1.6; margin: 8px 0; }

@@ -163,9 +163,9 @@ function srv() {
 }
 const EVIL = '<img src=x onerror=alert(1)>"\'&';
 const EVIL_ESC = '&lt;img src=x onerror=alert(1)&gt;&quot;&#39;&amp;';
-const ERR_CODES = ['closed', 'no-user', 'guardian', 'pin-needed', 'pin-locked', 'bad-op', 'bad-title', 'bad-note', 'bad-category', 'limit', 'limit-total', 'not-found', 'no-topics', 'unchanged', 'limit-day', 'ai-failed', 'db'];
+const ERR_CODES = ['closed', 'no-user', 'guardian', 'pin-needed', 'pin-locked', 'bad-op', 'bad-title', 'bad-note', 'bad-category', 'limit', 'limit-total', 'not-found', 'no-topics', 'unchanged', 'limit-day', 'ai-failed', 'bad-body', 'no-prayer', 'db'];
 
-test('④ ptEsc · 상한 숫자 · 분류(서버 · DB 와 같다) · 오류 말 열일곱(존댓말 · 「요.」로 끝) · 서버의 오류 코드를 빠짐없이 안다', () => {
+test('④ ptEsc · 상한 숫자 · 분류(서버 · DB 와 같다) · 오류 말 열아홉(존댓말 · 「요.」로 끝) · 서버의 오류 코드를 빠짐없이 안다', () => {
   const c = pt(), DEF = '잠시 뒤 다시 해 주세요.';
   assert.equal(c.ptEsc(EVIL), EVIL_ESC);
   assert.deepEqual([c.ptEsc(null), c.ptEsc(undefined), c.ptEsc(0)], ['', '', '0']);
@@ -175,7 +175,7 @@ test('④ ptEsc · 상한 숫자 · 분류(서버 · DB 와 같다) · 오류 �
   assert.deepEqual(Object.values(J(c.PT_CAT_LABELS)), ['나의 기도', '교회', '선교', '가족', '친구', '직장/학교', '기타'], '친구가 정한 여섯(2026-12-22)');
   assert.deepEqual(J(c.PT_DOW), ['주일', '월', '화', '수', '목', '금', '토'], '요일은 주일(일) ~ 토요일로 통일(친구 2026-12-22)');
   assert.deepEqual(J(c.PT_STATUS_LABELS), { praying: '기도중', answered: '응답', delete: '지움' });
-  assert.equal(ERR_CODES.length, 17);
+  assert.equal(ERR_CODES.length, 19);
   assert.deepEqual(Object.keys(J(c.PT_ERR)).sort(), ERR_CODES.slice().sort(), '오류 말 표의 코드가 이 시험의 목록과 같다');
   for (const code of ERR_CODES) {
     const m = c.ptErrMsg(code);
@@ -319,7 +319,7 @@ test('⑤ 기도문 — 단추 아래 안내는 서버 이유(reason · left)로
   assert.ok(!closed.includes('<img') && closed.includes(EVIL_ESC) && closed.includes('2027.01.10 만듦') && closed.includes('🙏 나의 기도문'));
   assert.ok(/pt-prayer-body clamp"/.test(closed) && closed.includes('aria-expanded="false"') && closed.includes('펼쳐 읽기'));
   assert.ok(!/pt-prayer-body clamp"/.test(open) && open.includes('aria-expanded="true"') && open.includes('>접기<'));
-  assert.deepEqual([...closed.matchAll(/data-act="([a-z-]+)"/g)].map((m) => m[1]), ['prayer-make', 'prayer-toggle', 'prayer-share', 'prayer-image', 'prayer-delete']);
+  assert.deepEqual([...closed.matchAll(/data-act="([a-z-]+)"/g)].map((m) => m[1]), ['prayer-make', 'prayer-toggle', 'prayer-share', 'prayer-image', 'prayer-edit', 'prayer-delete']);
   assert.ok(closed.includes('id="pt-hint"'), '안내 줄도 같이 그린다');
   const none = c.ptPrayerHtml(P({ canMake: false, reason: 'no-topics' }), false);
   assert.ok(none.includes('id="pt-hint"') && !none.includes('pt-prayer"'), '기도문이 없으면 안내 한 줄만');
@@ -369,20 +369,20 @@ test('⑤ 틀 — 순서 = 기도한 날 → 알림 → 기도제목 머리 → 
   assert.ok(!f.includes('Anthropic'), '화면 맨 아래 메모에는 AI 서비스 문구를 두지 않는다(친구 2026-12-22 · 개인정보 안내 세 자리가 말한다)');
 });
 
-test('⑤ data-act — 그리는 단추 열여덟과 ptAct 가 받는 이름이 같다', () => {
+test('⑤ data-act — 그리는 단추 스물하나와 ptAct 가 받는 이름이 같다', () => {
   const c = pt(), made = new Set();
   const grab = (h) => { for (const m of h.matchAll(/data-act="([a-z-]+)"/g)) made.add(m[1]); };
   const t = { id: 'a', title: 't', note: '', category: 'me', status: 'praying', createdAt: '2027-01-03' };
   const M = (o) => Object.assign({ mode: 'add', title: '', note: '', category: 'me', status: 'praying', origStatus: 'praying', answerNote: '', noteOpen: false }, o);
   const P = { has: true, body: '글', madeAt: '2027-01-10', canMake: true, left: 2, max: 3, reason: '' };
   c.PT_DAYNOTE_ON = true; grab(c.ptDaysHtml({ total: 1, week: [], todayDone: true, todayNote: 'x' }, '2027-01-12')); c.PT_DAYNOTE_ON = false; grab(c.ptDayNoteHtml({ todayDone: false })); grab(c.ptHeadHtml(1, P));
-  grab(c.ptPrayerHtml(P, false)); grab(c.ptFilterHtml([t], 'all')); grab(c.ptCardHtml(t)); grab(c.ptAnsweredHtml(Object.assign({}, t, { status: 'answered' })));
+  grab(c.ptPrayerHtml(P, false)); grab(c.ptPrayerHtml(P, false, true)); grab(c.ptFilterHtml([t], 'all')); grab(c.ptCardHtml(t)); grab(c.ptAnsweredHtml(Object.assign({}, t, { status: 'answered' })));
   grab(c.ptModalHtml(M())); grab(c.ptModalHtml(M({ mode: 'edit' })));
   const m = /\nfunction ptAct\(act, id, b\) \{[\s\S]*?\n\}\n/.exec(read('js', 'pray-topics.js'));
   assert.ok(m, 'ptAct 를 못 찾았다');
   const handled = new Set([...m[0].matchAll(/act === '([a-z-]+)'/g)].map((x) => x[1]));
   assert.deepEqual([...made].sort(), [...handled].sort());
-  assert.equal(made.size, 18);
+  assert.equal(made.size, 21);
 });
 
 test('⑥ js/pray-topics.js — 맨 위 이름은 모두 pt · PT_ · renderPt · app.js · 다른 js 와 안 겹침 · 기기에 글을 남기지 않는다', () => {

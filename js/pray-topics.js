@@ -40,10 +40,12 @@ var PT_ERR = {
   'unchanged': '기도제목이 그대로예요. 기도제목이나 상태가 바뀌면 다시 만들 수 있어요.',
   'limit-day': '오늘은 기도문을 모두 만들었어요. 내일 다시 만들 수 있어요.',
   'ai-failed': '기도문을 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.',
+  'bad-body': '기도문이 너무 짧거나 읽을 수 없는 글자가 있어요. 고쳐서 다시 저장해 주세요.',
+  'no-prayer': '고칠 기도문이 없어요. 목록을 다시 불러올게요.',
   'db': '서버에서 처리하지 못했어요. 잠시 뒤 다시 해 주세요.'
 };
 // 다시 불러와야 하는 오류 — 다른 기기에서 바뀌었거나(not-found · unchanged · limit-day) 횟수를 서버 값으로 다시 보아야 하는 때(ai-failed · no-topics)
-var PT_RELOAD = ['not-found', 'unchanged', 'limit-day', 'ai-failed', 'no-topics'];
+var PT_RELOAD = ['not-found', 'unchanged', 'limit-day', 'ai-failed', 'no-topics', 'no-prayer'];
 // supaCall 이 던진 Error — 응답의 error 글(e.data.error)이 먼저 · 없으면 e.message(= 같은 코드 또는 「HTTP 500」). 통신이 끊기면 ''.
 function ptCode(e) { return e && e.data && typeof e.data.error === 'string' ? e.data.error : ''; }
 // 코드 문자열 또는 Error — 모르는 코드(HTTP 500 · 통신 끊김 포함)는 기본 말
@@ -166,7 +168,7 @@ function ptPrayerHint(p) {
   return '';
 }
 // 안내 한 줄 + (있으면) 기도문 카드 — open 이면 전부 펼치고 아니면 몇 줄만
-function ptPrayerHtml(p, open) {
+function ptPrayerHtml(p, open, editing) {
   var can = !!p && p.canMake === true;
   var out = '<div class="pt-make-row"><div class="pt-make-b"><button type="button" class="pt-btn small gold" id="pt-make" data-act="prayer-make" aria-describedby="pt-hint"' + (can ? '' : ' disabled') + '>📝 기도문 작성</button></div>' +
     '<p class="pt-hint" id="pt-hint">' + ptEsc(ptPrayerHint(p)) + '</p></div>';
@@ -174,14 +176,20 @@ function ptPrayerHtml(p, open) {
   var md = ptDateText(p.madeAt);
   return out + '<div class="pt-prayer">' +
     '<div class="pt-prayer-h"><b>🙏 나의 기도문</b>' + (md ? '<span class="pt-date">' + ptEsc(md) + ' 만듦</span>' : '') + '</div>' +
-    '<p class="pt-prayer-body' + (open ? '' : ' clamp') + '" id="pt-prayer-body">' + ptEsc(p.body) + '</p>' +
+    (editing === true
+      ? '<textarea id="pt-pe" class="pt-field pt-ta-pray" rows="12" maxlength="4000" aria-label="기도문 고치기">\n' + ptEsc(p.body) + '</textarea>' +
+        '<div class="pt-card-b"><button type="button" class="pt-btn small" data-act="prayer-edit-save">저장</button>' +
+        '<button type="button" class="pt-btn ghost small" data-act="prayer-edit-cancel">취소</button></div>' +
+      '</div>'
+      : '<p class="pt-prayer-body' + (open ? '' : ' clamp') + '" id="pt-prayer-body">' + ptEsc(p.body) + '</p>' +
     '<div class="pt-card-b">' +
       '<button type="button" class="pt-btn ghost small" data-act="prayer-toggle" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="pt-prayer-body">' + (open ? '접기' : '펼쳐 읽기') + '</button>' +
       '<button type="button" class="pt-btn ghost small" data-act="prayer-share">📤 글로 보내기</button>' +
       '<button type="button" class="pt-btn ghost small" data-act="prayer-image">🖼️ 그림으로 보내기</button>' +
+      '<button type="button" class="pt-btn ghost small" data-act="prayer-edit">✏️ 고치기</button>' +
       '<button type="button" class="pt-btn ghost small danger" data-act="prayer-delete">기도문 지우기</button>' +
     '</div>' +
-  '</div>';
+  '</div>');
 }
 function ptCardTop(t) {
   var d = ptDateText(t.createdAt);
@@ -270,7 +278,7 @@ function ptFrameHtml() {
 // ── 화면 (여기부터 · 순수 구간 아래) ──
 //   본보기: js/relay.js(화면 번호 rlTick 으로 늦은 응답 막기 · 아래 「첫 화면으로」 .home-fab) · js/duty.js(appConfirm 확인 창).
 //   서버가 변경 액션마다 전체 목록을 돌려준다 — 화면은 받은 목록으로 통째로 다시 그린다(내 쪽 계산을 믿지 않는다).
-var ptState = { topics: [], daily: null, prayer: null, today: '', busy: 0, filter: 'all', modal: null, prayerOpen: true, openerSel: '' };   // busy = 요청 중인 화면 번호(0 = 없음) — 두 번 눌림 · 겹침을 막는다
+var ptState = { topics: [], daily: null, prayer: null, today: '', busy: 0, filter: 'all', modal: null, prayerOpen: true, prayerEdit: false, openerSel: '' };   // busy = 요청 중인 화면 번호(0 = 없음) — 두 번 눌림 · 겹침을 막는다
 var ptTick = 0;   // 화면을 그릴 때마다 올라간다 — 늦게 온 응답이 다른 화면을 덮지 않게
 function ptWrap() { return document.querySelector('.pt-wrap'); }
 function ptOn(id, fn) { var b = document.getElementById(id); if (b) b.addEventListener('click', function (e) { fn(e); }); }
@@ -316,7 +324,7 @@ function ptTake(r) {
 function renderPtHome() {
   var u = loadUser(); if (!u) { renderEntryScreen(); return; }
   var my = ptShell(u);
-  ptState = { topics: [], daily: null, prayer: null, today: '', busy: 0, filter: 'all', modal: null, prayerOpen: true, openerSel: '' };
+  ptState = { topics: [], daily: null, prayer: null, today: '', busy: 0, filter: 'all', modal: null, prayerOpen: true, prayerEdit: false, openerSel: '' };
   if (!window.api || typeof api.ptList !== 'function') { ptFail('앱이 새 판으로 바뀌었어요. 앱을 껐다가 다시 열어 주세요.'); return; }
   api.ptList(u.user_id || '').then(function (r) {
     if (my !== ptTick || !ptWrap()) return;   // 그사이 다른 화면으로 갔다
@@ -345,7 +353,7 @@ function ptDrawTopics() {
   if (!ptWrap()) return;
   var s = ptSplit(ptState.topics, ptState.filter), n = ptSplit(ptState.topics, 'all').praying.length, el;
   el = document.getElementById('pt-head'); if (el) el.innerHTML = ptHeadHtml(n, ptState.prayer);
-  el = document.getElementById('pt-prayer'); if (el) el.innerHTML = ptPrayerHtml(ptState.prayer, ptState.prayerOpen);
+  el = document.getElementById('pt-prayer'); if (el) el.innerHTML = ptPrayerHtml(ptState.prayer, ptState.prayerOpen, ptState.prayerEdit);
   el = document.getElementById('pt-filter'); if (el) el.innerHTML = ptFilterHtml(ptState.topics, ptState.filter);
   el = document.getElementById('pt-list');
   if (el) el.innerHTML = s.praying.length ? s.praying.map(function (t) { return ptCardHtml(t); }).join('')
@@ -468,6 +476,9 @@ function ptAct(act, id, b) {
   if (act === 'daynote-save') { ptSaveDayNote(); return; }
   if (act === 'prayer-make') { ptMakePrayer(); return; }
   if (act === 'prayer-share') { ptSharePrayer(); return; }
+  if (act === 'prayer-edit') { ptState.prayerEdit = true; ptDrawTopics(); ptFocus('pt-pe'); return; }
+  if (act === 'prayer-edit-cancel') { ptState.prayerEdit = false; ptDrawTopics(); return; }
+  if (act === 'prayer-edit-save') { ptSavePrayerEdit(); return; }
   if (act === 'prayer-image') { ptSharePrayerImage(); return; }
   if (act === 'prayer-delete') { ptDeletePrayer(); return; }
   if (act === 'prayer-toggle') { ptState.prayerOpen = !ptState.prayerOpen; ptDrawTopics(); return; }
@@ -569,7 +580,7 @@ function ptMakePrayer() {
   if (p.canMake !== true || ptState.busy) return;
   var go = function () {
     ptCall(function () { return api.ptPrayer(uid, 'make'); }, function () {
-      ptState.prayerOpen = true; ptDrawTopics();
+      ptState.prayerOpen = true; ptState.prayerEdit = false; ptDrawTopics();
       ptSay('기도문을 만들었어요. 🙏');
     }, '기도문을 쓰는 중이에요. 10~20초쯤 걸려요…');
   };
@@ -602,6 +613,13 @@ function ptSharePrayerImage() {
     if (typeof openPtPrayerShare === 'function') openPtPrayerShare(body);
     else appAlert(ptEsc(typeof openPrayShare === 'function' ? '앱이 새 판으로 바뀌었어요. 앱을 껐다가 다시 열어 주세요.' : '보내기 화면을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.'));
   });
+}
+// 기도문 고치기 저장 — 서버가 글을 다듬어(30자 이상 · 4000자까지) 저장한다. AI 를 안 부르고 오늘 횟수도 안 쓴다.
+function ptSavePrayerEdit() {
+  var uid = ptUid(); if (!uid) { ptNoUser(); return; }
+  var el = document.getElementById('pt-pe'), text = el ? String(el.value) : '';
+  if (!text.replace(/\s+/g, '')) { appAlert(ptEsc('기도문을 적어 주세요. 지우려면 「기도문 지우기」를 눌러 주세요.')); ptFocus('pt-pe'); return; }
+  ptCall(function () { return api.ptPrayer(uid, 'edit', text); }, function () { ptState.prayerEdit = false; ptState.prayerOpen = true; ptDrawTopics(); ptSay('기도문을 고쳤어요.'); });
 }
 function ptDeletePrayer() {
   var uid = ptUid(); if (!uid) { ptNoUser(); return; }
