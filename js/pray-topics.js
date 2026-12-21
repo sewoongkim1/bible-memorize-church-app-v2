@@ -175,6 +175,7 @@ function ptPrayerHtml(p, open) {
     '<p class="pt-prayer-body' + (open ? '' : ' clamp') + '" id="pt-prayer-body">' + ptEsc(p.body) + '</p>' +
     '<div class="pt-card-b">' +
       '<button type="button" class="pt-btn ghost small" data-act="prayer-toggle" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="pt-prayer-body">' + (open ? '접기' : '펼쳐 읽기') + '</button>' +
+      '<button type="button" class="pt-btn ghost small" data-act="prayer-share">📤 공유하기</button>' +
       '<button type="button" class="pt-btn ghost small danger" data-act="prayer-delete">기도문 지우기</button>' +
     '</div>' +
   '</div>';
@@ -463,6 +464,7 @@ function ptAct(act, id, b) {
   if (act === 'daynote') { ptOpenDayNote(); return; }
   if (act === 'daynote-save') { ptSaveDayNote(); return; }
   if (act === 'prayer-make') { ptMakePrayer(); return; }
+  if (act === 'prayer-share') { ptSharePrayer(); return; }
   if (act === 'prayer-delete') { ptDeletePrayer(); return; }
   if (act === 'prayer-toggle') { ptState.prayerOpen = !ptState.prayerOpen; ptDrawTopics(); return; }
 }
@@ -569,6 +571,24 @@ function ptMakePrayer() {
   };
   if (p.has === true) appConfirm('새 기도문을 만들면 지금 기도문이 새 글로 바뀌어요.<br>만들까요?', { okText: '만들기' }).then(function (yes) { if (yes) go(); });
   else go();
+}
+// 기도문 공유 — 이 폰 안에서만(서버로 안 보낸다): 폰 공유 창이 있으면 그것으로 · 없으면 복사. 보내는 것은 성도님이 누른 기도문 글뿐이다.
+function ptSharePrayer() {
+  var p = ptState.prayer; if (!p || !p.body) return;
+  var text = String(p.body) + '\n\n— 나의 기도제목 2027 · 고척교회 성경말씀 암송 앱';
+  var copy = function () {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { ptSay('기도문을 복사했어요. 붙여 넣어 보내 주세요.'); }, function () { ptSay('복사하지 못했어요. 기도문을 길게 눌러 복사해 주세요.'); });
+        return;
+      }
+    } catch (x) {}
+    ptSay('복사하지 못했어요. 기도문을 길게 눌러 복사해 주세요.');
+  };
+  if (navigator.share) {
+    try { navigator.share({ text: text }).then(function () {}, function (e) { if (!e || e.name !== 'AbortError') copy(); }); return; } catch (x) {}
+  }
+  copy();
 }
 function ptDeletePrayer() {
   var uid = ptUid(); if (!uid) { ptNoUser(); return; }
