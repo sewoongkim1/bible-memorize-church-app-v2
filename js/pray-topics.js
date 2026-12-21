@@ -634,7 +634,7 @@ function ptMakePrayer() {
 }
 // 기도문 공유 — 이 폰 안에서만(서버로 안 보낸다): 폰 공유 창이 있으면 그것으로 · 없으면 복사. 보내는 것은 성도님이 누른 기도문 글뿐이다.
 // 🔊 기도문 읽어주기 — 한 번 누르면 읽고, 읽는 중에 다시 누르면 멈춘다. 서버를 부르지 않는다(기기 음성).
-var ptReadGen = 0;
+var ptReadGen = 0, ptUtKeep = null;
 function ptReadPrayerStop() {
   if (!ptReading) return;
   ptReading = false; ptReadGen++;
@@ -667,6 +667,7 @@ function ptReadPrayer() {
     ut.lang = 'ko-KR'; if (voice) ut.voice = voice;
     ut.rate = typeof getSpeakRate === 'function' ? getSpeakRate() : 1; ut.volume = typeof getSpeakVol === 'function' ? getSpeakVol() : 1; ut.pitch = 1;
     ut.onstart = function () { started = true; };
+    ptUtKeep = ut;   // 사파리는 변수에 안 담긴 발화를 도중에 치워 버리는 일이 있다
     ut.onend = function () { i++; next(); };
     ut.onerror = function (e) {
       if (gen !== ptReadGen) return;
@@ -674,7 +675,13 @@ function ptReadPrayer() {
       i++; next();
     };
     ss.speak(ut);
+    if (i === 0) setTimeout(function () {   // 3초가 지나도 첫 소리가 시작 안 했으면 상태를 알려 준다(원인 찾기용)
+      if (gen !== ptReadGen || started) return;
+      var n = 0; try { n = ss.getVoices().length; } catch (x) {}
+      ptSay('소리가 시작되지 않았어요(음성 ' + n + '개 · ' + (ss.speaking ? '재생중' : '멈춤') + (ss.paused ? ' · 일시정지' : '') + (voice ? ' · ' + voice.name : ' · 한국어 음성 없음') + ').');
+    }, 3000);
   };
+  try { if (ss.paused) ss.resume(); } catch (x) {}
   next();
   ptDrawTopics();
 }
