@@ -318,7 +318,7 @@ test('⑤ 기도문 — 단추 아래 안내는 서버 이유(reason · left)로
   const closed = c.ptPrayerHtml(p, false), open = c.ptPrayerHtml(p, true);
   assert.ok(!closed.includes('<img') && closed.includes(EVIL_ESC) && closed.includes('2027.01.10 만듦') && closed.includes('🙏 나의 기도문'));
   assert.ok(!/clamp/.test(closed) && !/clamp/.test(open) && !closed.includes('접기') && !closed.includes('펼쳐 읽기'), '접기 · 펼치기는 없다(친구 2026-12-22)');
-  assert.deepEqual([...closed.matchAll(/data-act="([a-z-]+)"/g)].map((m) => m[1]), ['prayer-make', 'prayer-edit', 'prayer-delete', 'prayer-image', 'prayer-share'], '차례: 고치기 · 지우기 · 그림으로 보내기 · 글로 보내기');
+  assert.deepEqual([...closed.matchAll(/data-act="([a-z-]+)"/g)].map((m) => m[1]), ['prayer-make', 'prayer-read', 'prayer-edit', 'prayer-delete', 'prayer-image', 'prayer-share'], '차례: 고치기 · 지우기 · 그림으로 보내기 · 글로 보내기');
   assert.ok(closed.includes('id="pt-hint"'), '안내 줄도 같이 그린다');
   const none = c.ptPrayerHtml(P({ canMake: false, reason: 'no-topics' }), false);
   assert.ok(none.includes('id="pt-hint"') && !none.includes('pt-prayer"'), '기도문이 없으면 안내 한 줄만');
@@ -368,7 +368,7 @@ test('⑤ 틀 — 순서 = 기도한 날 → 알림 → 기도제목 머리 → 
   assert.ok(!f.includes('Anthropic'), '화면 맨 아래 메모에는 AI 서비스 문구를 두지 않는다(친구 2026-12-22 · 개인정보 안내 세 자리가 말한다)');
 });
 
-test('⑤ data-act — 그리는 단추 스무와 ptAct 가 받는 이름이 같다', () => {
+test('⑤ data-act — 그리는 단추 스물하나와 ptAct 가 받는 이름이 같다', () => {
   const c = pt(), made = new Set();
   const grab = (h) => { for (const m of h.matchAll(/data-act="([a-z-]+)"/g)) made.add(m[1]); };
   const t = { id: 'a', title: 't', note: '', category: 'me', status: 'praying', createdAt: '2027-01-03' };
@@ -381,7 +381,7 @@ test('⑤ data-act — 그리는 단추 스무와 ptAct 가 받는 이름이 같
   assert.ok(m, 'ptAct 를 못 찾았다');
   const handled = new Set([...m[0].matchAll(/act === '([a-z-]+)'/g)].map((x) => x[1]));
   assert.deepEqual([...made].sort(), [...handled].sort());
-  assert.equal(made.size, 20);
+  assert.equal(made.size, 21);
 });
 
 test('⑥ js/pray-topics.js — 맨 위 이름은 모두 pt · PT_ · renderPt · app.js · 다른 js 와 안 겹침 · 기기에 글을 남기지 않는다', () => {

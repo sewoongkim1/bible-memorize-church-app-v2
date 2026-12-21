@@ -168,6 +168,7 @@ function ptPrayerHint(p) {
   return '';
 }
 // 안내 한 줄 + (있으면) 기도문 카드 — open 이면 전부 펼치고 아니면 몇 줄만
+var ptReading = false;   // 기도문 읽어주는 중(2026-12-22 친구 「읽어주는 버튼」) — 소리는 app.js 의 speakLong · stopSpeaking 을 쓴다
 function ptPrayerHtml(p, open, editing) {
   var can = !!p && p.canMake === true;
   var out = '<div class="pt-make-row"><div class="pt-make-b"><button type="button" class="pt-btn small gold" id="pt-make" data-act="prayer-make" aria-describedby="pt-hint"' + (can ? '' : ' disabled') + '>📝 기도문 작성</button></div>' +
@@ -183,6 +184,7 @@ function ptPrayerHtml(p, open, editing) {
       '</div>'
       : '<p class="pt-prayer-body" id="pt-prayer-body">' + ptEsc(p.body) + '</p>' +
     '<div class="pt-card-b">' +   // 접기 · 펼치기는 없앴다(2026-12-22 친구 — 늘 펼쳐 보인다) · 차례: 고치기 · 지우기 · 그림으로 보내기 · 글로 보내기
+      '<button type="button" class="pt-btn ghost small" data-act="prayer-read" aria-pressed="' + (ptReading ? 'true' : 'false') + '">' + (ptReading ? '⏹ 멈추기' : '🔊 읽어주기') + '</button>' +
       '<button type="button" class="pt-btn ghost small" data-act="prayer-edit">✏️ 고치기</button>' +
       '<button type="button" class="pt-btn ghost small danger" data-act="prayer-delete">기도문 지우기</button>' +
       '<button type="button" class="pt-btn ghost small" data-act="prayer-image">🖼️ 그림으로 보내기</button>' +
@@ -321,6 +323,7 @@ function ptTake(r) {
 
 // ── 들어오기 ──
 function renderPtHome() {
+  ptReadPrayerStop();
   var u = loadUser(); if (!u) { renderEntryScreen(); return; }
   var my = ptShell(u);
   ptState = { topics: [], daily: null, prayer: null, today: '', busy: 0, filter: 'all', modal: null, prayerOpen: true, prayerEdit: false, openerSel: '' };
@@ -475,7 +478,8 @@ function ptAct(act, id, b) {
   if (act === 'daynote-save') { ptSaveDayNote(); return; }
   if (act === 'prayer-make') { ptMakePrayer(); return; }
   if (act === 'prayer-share') { ptSharePrayer(); return; }
-  if (act === 'prayer-edit') { ptState.prayerEdit = true; ptDrawTopics(); ptFocus('pt-pe'); return; }
+  if (act === 'prayer-read') { ptReadPrayer(); return; }
+  if (act === 'prayer-edit') { ptReadPrayerStop(); ptState.prayerEdit = true; ptDrawTopics(); ptFocus('pt-pe'); return; }
   if (act === 'prayer-edit-cancel') { ptState.prayerEdit = false; ptDrawTopics(); return; }
   if (act === 'prayer-edit-save') { ptSavePrayerEdit(); return; }
   if (act === 'prayer-image') { ptSharePrayerImage(); return; }
@@ -586,6 +590,19 @@ function ptMakePrayer() {
   else go();
 }
 // 기도문 공유 — 이 폰 안에서만(서버로 안 보낸다): 폰 공유 창이 있으면 그것으로 · 없으면 복사. 보내는 것은 성도님이 누른 기도문 글뿐이다.
+// 🔊 기도문 읽어주기 — 한 번 누르면 읽고, 읽는 중에 다시 누르면 멈춘다. 서버를 부르지 않는다(기기 음성).
+function ptReadPrayerStop() {
+  if (!ptReading) return;
+  ptReading = false;
+  try { if (typeof stopSpeaking === 'function') stopSpeaking(); } catch (x) {}
+}
+function ptReadPrayer() {
+  var p = ptState.prayer; if (!p || !p.body) return;
+  if (ptReading) { ptReadPrayerStop(); ptDrawTopics(); return; }
+  if (typeof speakLong !== 'function') { ptSay('읽어주기를 아직 못 불러왔어요. 앱을 껐다가 다시 열어 주세요.'); return; }
+  ptReading = true; ptDrawTopics();
+  speakLong(String(p.body), function () { if (!ptReading) return; ptReading = false; ptDrawTopics(); });
+}
 function ptSharePrayer() {
   var p = ptState.prayer; if (!p || !p.body) return;
   var text = String(p.body) + '\n\n— 나의 기도노트 · 고척교회 성경말씀 암송 앱';
