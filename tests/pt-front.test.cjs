@@ -364,7 +364,7 @@ test('⑤ 틀 — 순서 = 기도한 날 → 알림 → 기도제목 머리 → 
   assert.equal(at.slice().sort((a, b) => a - b).join(), at.join(), '친구가 정한 순서(기도한 날 아래에 기도제목들 · 2026-12-22)');
   assert.ok(f.includes('role="status"') && f.includes('aria-live="polite"'));
   assert.ok(f.includes('이 기록은 나만 볼 수 있어요.'));
-  assert.ok(f.includes('AI 서비스(Anthropic)') && f.includes('이름 · 소속은 보내지 않아요'), '기도문을 만들 때 글이 AI 로 간다는 것을 화면에서도 알린다(개인정보 안내 세 자리와 같은 말)');
+  assert.ok(!f.includes('Anthropic'), '화면 맨 아래 메모에는 AI 서비스 문구를 두지 않는다(친구 2026-12-22 · 개인정보 안내 세 자리가 말한다)');
 });
 
 test('⑤ data-act — 그리는 단추 열여섯과 ptAct 가 받는 이름이 같다', () => {

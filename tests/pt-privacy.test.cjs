@@ -106,7 +106,7 @@ test('④ 도움말(renderHelp 🔒) — 받는 것과 공개 범위 · AI 전�
 
 test('⑤ 화면(js/pray-topics.js)이 하는 말과 방침이 맞는다 — 화면이 AI 로 보내는 것을 알리는 말 · 지움 확인의 말 · 기도문 지우기의 말', () => {
   const src = read('js/pray-topics.js');
-  assert.ok(src.includes('기도문을 만들 때는 기도제목의 분류 · 제목 · 메모 · 감사 메모만 AI 서비스(Anthropic)로 보내져요. 이름 · 소속은 보내지 않아요.'), '화면 아래의 알림 문장이 방침과 다르다');
+  assert.ok(!src.includes('AI 서비스(Anthropic)'), '화면 맨 아래 메모에는 AI 서비스 문구를 두지 않는다(친구 2026-12-22) — 알림은 개인정보 안내 세 자리가 한다');
   assert.ok(src.includes('기도한 날 기록은 그대로예요'), '지움 확인 창에 기도한 날은 남는다는 말이 없다 — 방침 3항과 같아야 한다');
   assert.ok(src.includes('지워도 오늘 만든 횟수는 그대로예요'), '기도문 지우기 확인 창에 횟수는 그대로라는 말이 없다 — 서버(ptPrayer delete)가 횟수를 안 지운다');
   for (const bad of OLD_FALSE) assert.ok(!src.includes(bad), '화면 코드에 사실이 아닌 옛 문구가 남아 있다: ' + bad);

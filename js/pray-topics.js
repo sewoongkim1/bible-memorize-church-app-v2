@@ -260,7 +260,6 @@ function ptFrameHtml() {
     '<div id="pt-done"></div>' +
     '<div id="pt-prayer"></div>' +
     '<p class="pt-note">이 기록은 나만 볼 수 있어요. 다른 성도님이나 목자 · 교회 관리 화면에는 나오지 않아요.</p>' +
-    '<p class="pt-note">기도문을 만들 때는 기도제목의 분류 · 제목 · 메모 · 감사 메모만 AI 서비스(Anthropic)로 보내져요. 이름 · 소속은 보내지 않아요.</p>' +
     '<div id="pt-modal-host"></div>';
 }
 // ── 나의 기도제목 순수 함수 (여기까지) ──
