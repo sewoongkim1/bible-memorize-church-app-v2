@@ -307,7 +307,7 @@ test('⑤ 기도문 — 단추 아래 안내는 서버 이유(reason · left)로
   // 머리 — 「기도 중 N/20」 · [＋ 새 기도제목] · [📝 기도문 작성](만들 수 있을 때만 켜진다)
   const hOff = c.ptPrayerHtml(P({ canMake: false, reason: 'fresh' }), false), hOn = c.ptPrayerHtml(P(), false);
   const hd = c.ptHeadHtml(2, P());
-  assert.ok(hd.includes('기도 중 <span id="pt-n1">2/20</span>') && hd.includes('data-act="add-open"') && !hd.includes('prayer-make'), '머리에는 기도문 단추가 없다(친구 2026-12-22 — 기도문 위로)');
+  assert.ok(hd.includes('기도 중 <span id="pt-n1">2개</span>') && !hd.includes('한도') && c.ptHeadHtml(18, null).includes('(한도 20개)') && hd.includes('data-act="add-open"') && !hd.includes('prayer-make'), '머리에는 기도문 단추가 없다(친구 2026-12-22 — 기도문 위로)');
   assert.ok(hOff.includes('data-act="prayer-make"') && hOff.includes('📝 기도문 작성') && hOff.indexOf('prayer-make') < hOff.indexOf('id="pt-hint"'), '단추가 기도문 영역 맨 위');
   assert.ok(/id="pt-make"[^>]* disabled>/.test(hOff) && !/id="pt-make"[^>]* disabled>/.test(hOn), '버튼은 canMake 일 때만 켜진다');
   assert.ok(/aria-describedby="pt-hint"/.test(hOff), '왜 꺼졌는지는 안내 줄이 읽어 준다');
@@ -491,7 +491,7 @@ test('⑧ renderPtHome — 기도한 날 · 기도제목 머리 · 기도문 안
   E.c.renderPtHome(); await tick();
   assert.ok(E.els['pt-days'].innerHTML.includes('기도한 날 <b>5일</b>') && E.els['pt-days'].innerHTML.includes('class="pt-week"'));
   assert.ok(/pt-d[^"]* today"[^>]*aria-label="오늘 화요일 기록이 없어요"/.test(E.els['pt-days'].innerHTML), '서버가 준 오늘(화요일)이 표시된다');
-  assert.ok(E.els['pt-head'].innerHTML.includes('기도 중 <span id="pt-n1">2/20</span>'));
+  assert.ok(E.els['pt-head'].innerHTML.includes('기도 중 <span id="pt-n1">2개</span>'));
   assert.ok(!/id="pt-make"[^>]* disabled>/.test(E.els['pt-prayer'].innerHTML), '서버가 만들 수 있다고 했으니 켜진다');
   assert.ok(E.els['pt-prayer'].innerHTML.includes('AI 가 기도제목으로 기도문을 만들어 드려요. 오늘 3번 더 만들 수 있어요.'));
   assert.ok(E.els['pt-filter'].innerHTML.includes('data-cat="family"'));
@@ -516,7 +516,7 @@ test('⑧ 분류로 골라 보기 — 눌러 고르면 기도 중 · 응답받�
   click(E, 'filter', '', { 'data-cat': 'family' });
   assert.ok(E.els['pt-list'].innerHTML.includes('data-id="t1"') && !E.els['pt-list'].innerHTML.includes('t2'));
   assert.equal(E.els['pt-done'].innerHTML, '', '직장/학교의 응답받은 기도는 가족 보기에서 빠진다');
-  assert.ok(E.els['pt-head'].innerHTML.includes('2/20'), '머리의 개수는 걸러도 전체 기도 중');
+  assert.ok(E.els['pt-head'].innerHTML.includes('2개'), '머리의 개수는 걸러도 전체 기도 중');
   assert.ok(/pt-fchip on" data-act="filter" data-cat="family"/.test(E.els['pt-filter'].innerHTML));
   click(E, 'filter', '', { 'data-cat': 'work' });
   assert.ok(E.els['pt-list'].innerHTML.includes('이 분류에는 기도 중인 제목이 없어요.') && E.els['pt-done'].innerHTML.includes('취업'));

@@ -9190,3 +9190,5 @@ html[data-fs="xl"] .pt-field { font-size: 20px; }
 .pt-make-b { margin: 14px 0 4px; }
 .pt-m-card { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; max-height: 94dvh; }
 .pt-modal { top: 0; }
+.pt-cap { font-size: .8rem; font-weight: 500; color: #6b7280; }
+.dark .pt-cap { color: #9aa6b8; }

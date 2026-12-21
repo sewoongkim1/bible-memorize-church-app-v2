@@ -148,7 +148,7 @@ function ptDayNoteHtml(daily) {
 }
 // 기도제목 목록 머리 — 「기도 중 N/20」 · [＋ 새 기도제목] · [📝 기도문 작성](서버가 만들 수 있다고 한 때만 켜진다 — prayer.canMake)
 function ptHeadHtml(n, prayer) {
-  return '<h3 class="pt-h3">기도 중 <span id="pt-n1">' + (Number(n) || 0) + '/' + PT_LIMITS.active + '</span></h3>' +
+  return '<h3 class="pt-h3">기도 중 <span id="pt-n1">' + (Number(n) || 0) + '개</span>' + ((Number(n) || 0) >= PT_LIMITS.active - 2 ? ' <span class="pt-cap">(한도 ' + PT_LIMITS.active + '개)</span>' : '') + '</h3>' +
     '<div class="pt-list-b">' +
       '<button type="button" class="pt-btn small" data-act="add-open">＋ 새 기도제목</button>' +
     '</div>';
