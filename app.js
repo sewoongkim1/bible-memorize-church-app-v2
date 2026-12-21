@@ -200,6 +200,7 @@ var LAZY_JS = {
   ministryView: { src: "js/ministry-view.js", fn: "renderMinistryView" },   // 📋 2027년 사역신청 현황(2026-11-30 · 문 ministryViewVisible 은 app.js · 단추를 누를 때 받는다 — 문이 닫혔으면 받지 않는다)
   offeringConsent: { src: "js/offering-consent.js", fn: "openOfferingConsent" },   // 📝 헌금내역조회동의서(2026-12-11 · 문 ocVisibleCached 는 app.js · 명단에 든 소수만 보는 단추라 미리 받지 않고 확인 번호 문을 묻는 동안 받는다)
   relay: { src: "js/relay.js", fn: "renderRelayHome" },   // ✍️ 릴레이 성경쓰기(2026-12-02 · 문 relayVisible 은 app.js · 첫 화면 단추가 보이면 한가할 때 · 누를 때 · 초대 링크로 들어왔을 때 받는다)
+  prayTopics: { src: "js/pray-topics.js", fn: "renderPtHome" },   // 📿 나의 기도제목 2027(2026-12-21 · 문 ptVisible 은 app.js · 첫 화면 「내 기록」의 단추를 누를 때 — 확인 번호 문을 묻는 동안 받는다 · 미리 받지 않는다)
 };
 var _lazyJsP = {};
 function lazyJsTag() {
@@ -395,6 +396,7 @@ function routeAfterLoad() {
   refreshScAgent();   // 💬 에이전트 문(app_config scAgent) — 질문할 때 본다(첫 화면은 그대로라 다시 그리지 않는다)
   refreshMinistryView();   // 📋 2027년 사역신청 현황 문(app_config ministryView2027) — 다음에 첫 화면을 그릴 때 단추가 선다
   refreshRelayOpen();   // ✍️ 릴레이 성경쓰기 문(app_config relayOpen) — 다음에 첫 화면을 그릴 때 단추가 선다 · 받은 뒤 담긴 초대 코드가 있으면 연다
+  refreshPtOpen();   // 📿 나의 기도제목 2027 문(app_config prayerTopicsOpen) — 다음에 첫 화면을 그릴 때 단추가 선다(refreshRelayOpen 바로 뒤 — tests/relay-front.test.cjs 가 붙어 있는 줄을 본다)
   refreshEduOpen();
   refreshDutyOpen();
   refreshSongPublic();
@@ -754,6 +756,28 @@ function relayVisible() {
   const v = relayCached();
   return v === "on" || (v === "test" && ministryTesterCached());
 }
+
+// 📿 나의 기도제목 2027(2026-12-21 · 설계 docs/superpowers/specs/2026-12-21-prayer-topics-2027-design.md) — app_config('prayerTopicsOpen'):
+//   "on" = 모두 · "test" = 🧪 시험 참여자 · 그 밖(빈 값 · 없음 · 문자열 "true" · 모르는 값)은 닫힘. 「모름」(캐시 없음 · 못 받음)도 닫힘 쪽.
+//   막는 것은 서버다(pt* 액션이 같은 문을 보고 closed). 여기는 단추를 숨길 뿐. 화면 코드는 js/pray-topics.js(지연 · LAZY_JS.prayTopics).
+//   ⚠️ 이 화면은 교회 생활 확인 번호(lifeEnter)를 지난다 — 기도제목은 이름으로 남는 개인 글이다(서버도 pin-needed · pin-locked 로 막는다).
+const PT_KEY = "prayerTopicsOpen:v1";
+function ptCached() {
+  try { const v = localStorage.getItem(PT_KEY); return v === "on" || v === "test" ? v : ""; } catch (e) { return ""; }
+}
+function refreshPtOpen() {   // 값은 "on" · "test" 만 담는다(스킬 gated-feature ② — 다른 값을 참으로 읽지 않게)
+  if (!window.api || !api.getConfig) return;
+  const before = ptCached();
+  api.getConfig("prayerTopicsOpen").then((d) => {
+    const v = d && (d.value === "on" || d.value === "test") ? d.value : "";
+    try { localStorage.setItem(PT_KEY, v); } catch (e) {}
+    if (before !== v && document.querySelector(".todo-go")) renderSummary();   // 값이 바뀌었고 첫 화면에 있으면 그 자리에서 다시 그린다(여는 날 앱을 두 번 켜야 단추가 보이면 안 된다)
+  }).catch(() => {});   // 못 받으면 캐시를 그대로 둔다(통신이 잠깐 끊긴 것을 「닫힘」으로 바꾸지 않는다)
+}
+function ptVisible() {
+  const v = ptCached();
+  return v === "on" || (v === "test" && ministryTesterCached());
+}
 // 📝 헌금내역조회동의서(2026-12-11 · 설계 docs/superpowers/specs/2026-12-11-offering-consent-design.md §3-1) — 문은 **서버**가 판정한다
 //   (받는 기간 app_config offeringConsent + 교구 계정 + 명단의 한 줄과 이름·교구·목장이 같음). 첫 화면은 동기 렌더라 사람마다 캐시(oc-show-<user_id> = "1"/"0")를 본다.
 //   ⚠️ "1" 만 참이다(스킬 gated-feature ②). 모르면(캐시 없음 · 서버에 못 물음) 숨긴다 — 못 물었을 때 캐시를 바꾸지 않는다(통신이 끊긴 것을 「명단에서 빠짐」으로 읽지 않게).
@@ -1105,7 +1129,7 @@ const HA_ICON = {
 };
 const HA_GROUPS = [
   { title: "말씀 묵상", ids: ["open-sermon-chat", "open-meditation"] },
-  { title: "내 기록", ids: ["open-event-list", "open-album", "open-ranking"] },
+  { title: "내 기록", ids: ["open-event-list", "open-album", "open-pray-topics", "open-ranking"] },
   { title: "교회 생활", ids: ["open-ministry-history", "open-edu", "open-duty"] },   // 📝 헌금내역조회동의서는 2026-12-11 「새 소식」 맨 위로(HA_NEWS · 친구)
   { title: "함께", ids: ["open-prayer", "open-pilsa", "open-relay"] },   // 💬 게시판은 2026-12-05 「새 소식」 사역신청 현황 아래로(HA_NEWS · 친구) · 💌 축복기도 말씀카드는 2026-11-10 「새 소식」 맨 위로 옮겼다(HA_NEWS · 친구) · ✍️ 릴레이 성경쓰기는 끝에(2026-12-02 · 문 relayVisible — 닫혀 있으면 줄째 없다)
   // 📚 암송 과정 — 「함께」 바로 아래(친구 2026-10-29 · 10-13 에는 「함께」 위였다) · 외우는 것 넷을 이 차례로(쉴만한 물가·내 안에 거하는 말씀·퀴즈는 「함께」에서 옮김).
@@ -1128,6 +1152,7 @@ const HA_ROW_ICON = {
   "open-sermon-chat": "message", "open-meditation": "leaf", "open-navi": "book", "open-event-list": "medal", "open-album": "album", "open-ranking": "trophy",
   "open-ministry": "users", "open-ministry-view": "list", "open-ministry-history": "folder", "open-edu": "cap", "open-duty": "calendar",
   "open-board": "heart", "open-prayer": "house", "open-cards": "mail", "open-psalm": "drop", "open-passages": "scroll", "open-pilsa": "pen", "open-quiz": "target",
+  "open-pray-topics": "bookmark",   // 📿 나의 기도제목 2027(2026-12-21) — 책갈피(HA_ICON.bookmark · 새 그림 경로 없음)
   "open-relay": "keyboard",   // ✍️ 릴레이 성경쓰기(2026-12-02) — 자판(따라 치기) · HA_ICON.keyboard 는 도구 칸 「카드 입력」과 같은 그림
   "open-offering-consent": "pen",   // 📝 헌금내역조회동의서(2026-12-11) — 쓰는 펜(필사 단추와 같은 그림 · 새 경로 없음)
   "open-oc-view": "list",   // 📋 헌금내역조회동의서 현황(2026-12-12) — 목록(사역신청 현황과 같은 그림)
@@ -3150,6 +3175,7 @@ function newestNewFeat() {
     if (k === "duty" && !dutyVisible()) return;           // 🙋 봉사 당번도 같다(FEAT_SINCE.duty 는 개시일에 적는다)
     if (k === "cards" && !cardMoreVisible()) return;     // 💌 말씀카드도 같다(FEAT_SINCE.cards 는 여는 날 적는다)
     if (k === "navi" && !naviVisible()) return;           // 📚 네비게이토도 같다(FEAT_SINCE.navi 는 여는 날 적는다 · k 를 먼저 — tests/ministry-history 의 featCtx 에 naviVisible 이 없다)
+    if (k === "pt" && !ptVisible()) return;   // 📿 나의 기도제목도 같다(FEAT_SINCE.pt 는 여는 날 적는다 · k 를 먼저 — tests/ministry-history 의 featCtx 에 ptVisible 이 없다)
     if (k === "scAgent" && scAgentCached() !== "on") return;   // 🤖 에이전트는 문이 "on" 일 때만 NEW(시험 참여자 기간에는 안 단다 · k 를 먼저 — tests/ministry-history 의 featCtx 에 scAgentCached 가 없다)
     if (!best || kstDayNumber(FEAT_SINCE[k]) > kstDayNumber(FEAT_SINCE[best])) best = k;
   });
@@ -3992,6 +4018,7 @@ function renderSummary() {
           같은 단추가 가을 동행 화면 도장판 아래에 있다(js/events.js #ev-share · shareEvent 는 그대로 쓴다). */""}
     ${eventVisible() ? `<button class="summary-help event-cta" id="open-event-list">🏅 ${boardEsc(eventLabelCached())}${newBadge("stamp")}</button>` : ""}
     <button class="summary-help" id="open-album">📖 나의 말씀 앨범</button>
+    ${ptVisible() ? `<button class="summary-help" id="open-pray-topics">📿 나의 기도제목 2027${newBadge("pt")}</button>` : ""}
     <button class="summary-help" id="open-ranking">🏆 도전 순위 보기</button>
     ${/* 사역현황(2026-10-01 친구 요청) — 사역신청과 사역 이력 확인을 한 묶음으로.
           둘 다 사역신청과 같은 문(ministryVisible — 미리보기·시험 참여자·신청 기간)이라 묶음 제목까지
@@ -4157,6 +4184,15 @@ function renderSummary() {
       });
     });
     lazyJsSoon("relay"); } }   // 단추가 보이면 미리 받아 둔다(한가할 때)
+  { const b = document.getElementById("open-pray-topics"); if (b) b.addEventListener("click", () => {   // 📿 나의 기도제목 2027(2026-12-21 · 문 ptVisible) — 확인 번호 문을 지난다(ptVisible 위 주석)
+    markFeatSeen("pt");
+    logFeature("pray-topics", 1);   // 열기 = item 1(feature_log pray-topics — 값 표는 supabase/feature_log.sql 머리)
+    loadLazyJs("prayTopics").catch(() => {});   // 확인 번호 문을 묻는 동안 화면 코드(js/pray-topics.js)를 함께 받는다
+    lifeEnter(() => withLazyJs("prayTopics", () => {
+      if (typeof renderPtHome === "function") renderPtHome();
+      else appAlert("나의 기도제목 화면을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.");
+    }));
+  }); }
   { const b = document.getElementById("open-duty"); if (b) b.addEventListener("click", () => {
       markFeatSeen("duty");
       loadLazyJs("duty").catch(() => {});   // 아직 못 받았으면 확인 번호 문을 묻는 동안 함께 받는다

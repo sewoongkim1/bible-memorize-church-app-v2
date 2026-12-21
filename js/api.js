@@ -234,6 +234,11 @@ const api = {
   relayWrite: (user_id, group, runId, idx, typed) => supaCall("relayWrite", { user_id, group, runId, idx, typed }),   // typed 는 서버가 견주기만 한다(저장 안 함)
   relayNext: (user_id, group, book) => supaCall("relayNext", { user_id, group, book }),
   relayManage: (user_id, group, op, extra) => supaCall("relayManage", { user_id, group, op, name: extra && extra.name, mid: extra && extra.mid }),   // op rename{name} · kick{mid} · recode · close
+  // 📿 나의 기도제목 2027(2026-12-21 · 문 prayerTopicsOpen · 화면 js/pray-topics.js) — 본인 것만(서버가 user_id 로 가른다) · supaCall 은 응답에 error 가 있으면 Error(코드)로 throw 한다(ptErrMsg)
+  ptList: (user_id) => supaCall("ptList", { user_id }),
+  ptSave: (user_id, op, f) => supaCall("ptSave", { user_id, op, id: f && f.id, title: f && f.title, note: f && f.note, answerNote: f && f.answerNote }),   // op add · edit · answer · reopen — 정해 둔 칸만 싣는다
+  ptDelete: (user_id, id) => supaCall("ptDelete", { user_id, id }),
+  ptDay: (user_id, id, on, note) => supaCall("ptDay", { user_id, id, on: on === true, note }),   // on = 오늘 기도했어요(true) · 지우기(false) — note 를 안 주면 옛 메모를 그대로 두고 "" 이면 메모만 지운다
   // 수료(3단계 · 2026-10-05) — eduCert 는 내 줄·수료·안 취소일 때만 수료증 자료 · eduVerify 는 로그인 없이(cert/ 진위 확인 페이지 · 가린 이름만)
   eduCert: (enrollment_id, user_id) => supaCall("eduCert", { enrollment_id, user_id }),
   eduVerify: (no) => supaCall("eduVerify", { no }),
