@@ -175,7 +175,8 @@ function ptPrayerHtml(p, open) {
     '<p class="pt-prayer-body' + (open ? '' : ' clamp') + '" id="pt-prayer-body">' + ptEsc(p.body) + '</p>' +
     '<div class="pt-card-b">' +
       '<button type="button" class="pt-btn ghost small" data-act="prayer-toggle" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="pt-prayer-body">' + (open ? '접기' : '펼쳐 읽기') + '</button>' +
-      '<button type="button" class="pt-btn ghost small" data-act="prayer-share">📤 공유하기</button>' +
+      '<button type="button" class="pt-btn ghost small" data-act="prayer-share">📤 글로 보내기</button>' +
+      '<button type="button" class="pt-btn ghost small" data-act="prayer-image">🖼️ 그림으로 보내기</button>' +
       '<button type="button" class="pt-btn ghost small danger" data-act="prayer-delete">기도문 지우기</button>' +
     '</div>' +
   '</div>';
@@ -465,6 +466,7 @@ function ptAct(act, id, b) {
   if (act === 'daynote-save') { ptSaveDayNote(); return; }
   if (act === 'prayer-make') { ptMakePrayer(); return; }
   if (act === 'prayer-share') { ptSharePrayer(); return; }
+  if (act === 'prayer-image') { ptSharePrayerImage(); return; }
   if (act === 'prayer-delete') { ptDeletePrayer(); return; }
   if (act === 'prayer-toggle') { ptState.prayerOpen = !ptState.prayerOpen; ptDrawTopics(); return; }
 }
@@ -589,6 +591,15 @@ function ptSharePrayer() {
     try { navigator.share({ text: text }).then(function () {}, function (e) { if (!e || e.name !== 'AbortError') copy(); }); return; } catch (x) {}
   }
   copy();
+}
+// 기도문을 그림에 넣어 보낸다 — 그림 판(js/pray-share.js 의 openPtPrayerShare · 지연 파일)에서 배경을 고른다
+function ptSharePrayerImage() {
+  var p = ptState.prayer; if (!p || !p.body) return;
+  var body = String(p.body);
+  withLazyJs('prayShare', function () {
+    if (typeof openPtPrayerShare === 'function') openPtPrayerShare(body);
+    else appAlert(ptEsc(typeof openPrayShare === 'function' ? '앱이 새 판으로 바뀌었어요. 앱을 껐다가 다시 열어 주세요.' : '보내기 화면을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.'));
+  });
 }
 function ptDeletePrayer() {
   var uid = ptUid(); if (!uid) { ptNoUser(); return; }

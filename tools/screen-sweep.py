@@ -366,6 +366,7 @@ STEPS = [
     ("62-pray-topics-edit", [_PT_LOAD + "renderPtHome();", _PT_EDIT]),   # 첫 카드는 메모가 있어 「자세히 쓰기」가 이미 펴져 있다
     ("63-pray-topics-answered", [_PT_LOAD + "renderPtHome();", _PT_EDIT, clk('[data-act="m-status"][data-status="answered"]')]),
     ("64-pray-topics-delete", [_PT_LOAD + "renderPtHome();", _PT_EDIT, clk('[data-act="m-status"][data-status="delete"]')]),
+    ("65-pray-topics-image", [_PT_LOAD + "renderPtHome();", clk('[data-act="prayer-image"]')]),   # 기도문을 그림에 넣어 보내는 판(배경 고르기)
     ("P1-privacy-page", ["GOTO privacy/"]),
     ("P2-quiz-page", ["GOTO quiz/"]),
     ("P3-guide-page", ["GOTO guide/"]),

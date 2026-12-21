@@ -208,7 +208,8 @@ function pshPlan(styleKey, measure, rowsOf) {
 // 기도문 — 제목 · 말씀 자리 · (장식) · 이름 든 기도문(문장마다) · 맺음말(강조 · 한 줄에 안 들면 가운데에서 둘로)
 function praySharePlan(b, name, styleKey, measure) {
   const nm = prayShareName(name);
-  const chunks = prayChunks(b && b.prayer);   // 끝에 맺음말(PRAY_AMEN)이 붙어 온다
+  const noAmen = !!(b && b.noAmen), chunks = prayChunks(b && b.prayer);   // 끝에 맺음말(PRAY_AMEN)이 붙어 온다 · noAmen = 나의 기도문(AI 가 쓴 글 — 맺음말이 글에 있다)
+  if (noAmen) chunks.pop();
   return pshPlan(styleKey, measure, (size, c) => {
     const st = c.st;
     c.add([{ s: String((b && b.title) || ""), a: false }], Math.round(size * 1.45), 1.3, true, st.ink, 0);
@@ -216,7 +217,7 @@ function praySharePlan(b, name, styleKey, measure) {
     c.body();
     chunks.forEach((t, k) => {
       const gap = k === 0 ? c.ornGap : Math.round(size * 0.5);
-      if (k < chunks.length - 1) { c.add(prayShareRuns(t, nm), size, PSH_LH, false, st.ink, gap); return; }
+      if (noAmen || k < chunks.length - 1) { c.add(prayShareRuns(t, nm), size, PSH_LH, false, st.ink, gap); return; }
       const parts = measure(t, c.font(size, true)) <= st.box.w ? [t] : prayShareHalves(t);   // 맺음말
       parts.forEach((x, j) => c.add([{ s: x, a: true }], size, PSH_LH, false, st.ink, j === 0 ? gap : 0));
     });
@@ -1619,7 +1620,7 @@ function pshBg(ctx, style, img, seed, plan) {
 // 그림에 쓸 글 한 벌 — { plan(배경, measure), text(글꼴 조각을 받을 글자), seed(별 자리), file(파일 이름), alt(미리보기 설명) }
 function prayShareDoc(b, name) {
   const nm = prayShareName(name), no = Number(b && b.no) || 0;
-  return { plan: (style, measure) => praySharePlan(b, nm, style, measure), text: [b.title, b.ref, prayFill(b.prayer, nm), PRAY_AMEN].join(" "),
+  return { plan: (style, measure) => praySharePlan(b, nm, style, measure), text: [b.title, b.ref, prayFill(b.prayer, nm), b.noAmen ? "" : PRAY_AMEN].join(" "),
            seed: no || 1, file: "blessing-" + no + ".jpg", alt: "보낼 그림 — " + String(b.title || "") + " · " + nm };
 }
 function medShareDoc(m) {
@@ -1997,6 +1998,17 @@ function openPrayShare(b, name) {
   pshState.b = b; pshState.med = null; pshState.verse = null; pshState.card = "";   // 🎓 카드 판 표식도 비운다(안 비우면 기도문 판에 카드가 그려진다)
   pshState.name = prayShareName(name);
   pshOpen(PSH_TITLE_PRAY, true, name, "pray");
+}
+// 📿 나의 기도제목 2027 의 「나의 기도문」을 그림으로 보낸다(2026-12-22 친구 「새해카드처럼 이미지를 고르게」) — 이름 칸 없음 · 배경은 기도문 판과 같은 것 ·
+//   이용 기록(feature_log)은 남기지 않는다(기도문 보내기 숫자와 섞이지 않게) · 서버로 아무것도 안 보낸다(그림은 이 폰 안에서 만든다)
+function openPtPrayerShare(body) {
+  const t = String(body == null ? "" : body).replace(/\s*\n+\s*/g, " ").trim();
+  if (!t) return;
+  const b = { no: 0, title: "나의 기도문", ref: "", prayer: t, noAmen: true };
+  if (pshReuse("pray")) { pshState.b = b; pshState.med = null; pshState.verse = null; pshState.card = ""; pshState.noLog = true; pshRedraw(); return; }
+  prayShareClose();
+  pshState.b = b; pshState.med = null; pshState.verse = null; pshState.card = ""; pshState.name = "";
+  pshOpen("🙏 나의 기도문 보내기", false, "", "pray", { noLog: true });
 }
 // 「🌿 오늘의 묵상」 창이 부른다(2026-11-04 친구) — m = { heading, message, question, sermonTitle, verseRef, no(구절), idx(요일) } · 이름 칸 없음
 //   opts.preview = 관리자 묵상 미리보기(?preview=daily → app.js showMeditationModal 의 source "preview")에서 연 판 — 이 판에서 일어난 일은 이용 기록에 남기지 않는다(2026-11-06)
