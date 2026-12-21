@@ -591,17 +591,48 @@ function ptMakePrayer() {
 }
 // 기도문 공유 — 이 폰 안에서만(서버로 안 보낸다): 폰 공유 창이 있으면 그것으로 · 없으면 복사. 보내는 것은 성도님이 누른 기도문 글뿐이다.
 // 🔊 기도문 읽어주기 — 한 번 누르면 읽고, 읽는 중에 다시 누르면 멈춘다. 서버를 부르지 않는다(기기 음성).
+var ptReadGen = 0;
 function ptReadPrayerStop() {
   if (!ptReading) return;
-  ptReading = false;
-  try { if (typeof stopSpeaking === 'function') stopSpeaking(); } catch (x) {}
+  ptReading = false; ptReadGen++;
+  try { window.speechSynthesis.cancel(); } catch (x) {}
+}
+// 아이폰 사파리는 누른 그 순간에 시작한 소리만 내고, 바로 앞의 cancel() 이 첫 소리를 삼키기도 한다 — 읽는 중이 아닐 때는 cancel 없이 한국어 목소리를 골라 바로 시작한다.
+function ptKoVoice() {
+  try {
+    var v = window.speechSynthesis.getVoices() || [];
+    for (var i = 0; i < v.length; i++) if (/^ko/i.test(v[i].lang || '') || /korean/i.test(v[i].name || '')) return v[i];
+  } catch (x) {}
+  return null;
 }
 function ptReadPrayer() {
   var p = ptState.prayer; if (!p || !p.body) return;
   if (ptReading) { ptReadPrayerStop(); ptDrawTopics(); return; }
-  if (typeof speakLong !== 'function') { ptSay('읽어주기를 아직 못 불러왔어요. 앱을 껐다가 다시 열어 주세요.'); return; }
-  ptReading = true; ptDrawTopics();
-  speakLong(String(p.body), function () { if (!ptReading) return; ptReading = false; ptDrawTopics(); });
+  var ss = window.speechSynthesis;
+  if (!ss || typeof SpeechSynthesisUtterance === 'undefined') { appAlert(ptEsc('이 기기에서는 읽어주기를 쓸 수 없어요.')); return; }
+  if (typeof splitForSpeech !== 'function' || typeof ttsSaid !== 'function') { ptSay('읽어주기를 아직 못 불러왔어요. 앱을 껐다가 다시 열어 주세요.'); return; }
+  var parts = splitForSpeech(ttsSaid(String(p.body), 'ko-KR')); if (!parts.length) return;
+  var gen = ++ptReadGen, voice = ptKoVoice(), i = 0, started = false;
+  try { if (ss.speaking || ss.pending) ss.cancel(); } catch (x) {}
+  ptReading = true;
+  var done = function () { if (gen !== ptReadGen) return; ptReading = false; ptDrawTopics(); };
+  var next = function () {
+    if (gen !== ptReadGen) return;
+    if (i >= parts.length) { done(); return; }
+    var ut = new SpeechSynthesisUtterance(parts[i]);
+    ut.lang = 'ko-KR'; if (voice) ut.voice = voice;
+    ut.rate = typeof getSpeakRate === 'function' ? getSpeakRate() : 1; ut.volume = typeof getSpeakVol === 'function' ? getSpeakVol() : 1; ut.pitch = 1;
+    ut.onstart = function () { started = true; };
+    ut.onend = function () { i++; next(); };
+    ut.onerror = function (e) {
+      if (gen !== ptReadGen) return;
+      if (!started && i === 0) { ptReading = false; ptReadGen++; ptDrawTopics(); ptSay('읽어주기를 시작하지 못했어요(' + ((e && e.error) || '알 수 없음') + '). 기기의 한국어 음성을 확인해 주세요.'); return; }
+      i++; next();
+    };
+    ss.speak(ut);
+  };
+  next();
+  ptDrawTopics();
 }
 function ptSharePrayer() {
   var p = ptState.prayer; if (!p || !p.body) return;
