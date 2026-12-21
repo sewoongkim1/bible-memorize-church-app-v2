@@ -46,7 +46,7 @@ test('① 앱 배선 — 지연 파일 · 문 갱신 · 첫 화면 단추 · 「
   const RA = fnSrc('routeAfterLoad');
   assert.match(RA, /refreshRelayOpen\(\);[^\n]*\n\s*refreshPtOpen\(\);/, 'refreshPtOpen 이 refreshRelayOpen 바로 뒤에 없다');
   const RS = fnSrc('renderSummary');
-  assert.match(RS, /id="open-album">[^\n]*\n\s*\$\{ptVisible\(\) \? `<button class="summary-help" id="open-pray-topics">📿 나의 기도제목 2027\$\{newBadge\("pt"\)\}<\/button>` : ""\}\n\s*<button class="summary-help" id="open-ranking">/, '첫 화면 단추가 앨범과 순위 사이에 없다');
+  assert.match(RS, /id="open-album">[^\n]*\n\s*\$\{ptVisible\(\) \? `<button class="summary-help" id="open-pray-topics">📿 나의 기도노트\$\{newBadge\("pt"\)\}<\/button>` : ""\}\n\s*<button class="summary-help" id="open-ranking">/, '첫 화면 단추가 앨범과 순위 사이에 없다');
   assert.match(APP, /\{ title: "매일 기도-묵상", ids: \["open-sermon-chat", "open-meditation"\] \}/, '「매일 기도-묵상」에는 open-pray-topics 가 없다(2026-12-22 「새 소식」 맨 위로 옮김)');
   assert.match(APP, /const HA_NEWS = \["open-pray-topics", /, '「새 소식」 맨 위에 open-pray-topics 가 없다(친구 2026-12-22)');
   assert.match(APP, /\{ title: "내 기록", ids: \["open-event-list", "open-album", "open-ranking"\] \}/, '「내 기록」 묶음이 바뀌었다 — open-pray-topics 는 거기 없어야 한다');
@@ -805,7 +805,7 @@ test('⑰ 기도문 공유 — 폰 공유 창이 있으면 그것으로 · 없�
   E.c.navigator = { share: (d) => { sent.push(d); return Promise.resolve(); } };
   click(E, 'prayer-share'); await tick();
   assert.equal(sent.length, 1);
-  assert.ok(sent[0].text.startsWith('기도문 글') && sent[0].text.includes('나의 기도제목 2027'));
+  assert.ok(sent[0].text.startsWith('기도문 글') && sent[0].text.includes('나의 기도노트'));
   E.c.navigator = { clipboard: { writeText: (t) => { sent.push({ copied: t }); return Promise.resolve(); } } };
   click(E, 'prayer-share'); await tick();
   assert.ok(sent[1].copied.startsWith('기도문 글'), '공유 창이 없으면 복사');

@@ -22,10 +22,10 @@ function fnSlice(src, head) {
   const e = src.indexOf('\nfunction ', s + head.length);
   return src.slice(s, e > s ? e : undefined);
 }
-// 「나의 기도제목」이 처음 나오는 곳부터 그 문장(<li> · <td> · <p> 끝)까지
+// 「나의 기도노트」이 처음 나오는 곳부터 그 문장(<li> · <td> · <p> 끝)까지
 function around(s, from) {
-  const i = s.indexOf('나의 기도제목', from || 0);
-  assert.ok(i >= 0, '「나의 기도제목」을 못 찾았다');
+  const i = s.indexOf('나의 기도노트', from || 0);
+  assert.ok(i >= 0, '「나의 기도노트」을 못 찾았다');
   const ends = ['</li>', '</tr>', '</p>'].map((t) => s.indexOf(t, i)).filter((x) => x > 0);
   return s.slice(i, Math.min.apply(null, ends));
 }
@@ -38,9 +38,9 @@ const places = [['privacy/index.html', privacy], ['app.js renderPrivacyInfo', PI
 // 옛 말 — 기도한 날이 기도제목마다였을 때의 문구. 지금은 거짓이다(기도한 날은 하루 한 줄 · 기도제목을 지워도 남는다)
 const OLD_FALSE = ['기도한 날 기록이 바로 함께 지워', '기도한 날 기록도 함께', '기도한 날 기록과 함께 바로 지워', '기도한 날 기록도 바로 함께'];
 
-test('① 세 자리가 같은 말 — 나의 기도제목 · 기도한 날 · 적으신 본인만 · 지우시면 바로 지워진다 · 기도한 날은 기도제목과 따로 · 옛 거짓 문구가 없다', () => {
+test('① 세 자리가 같은 말 — 나의 기도노트 · 기도한 날 · 적으신 본인만 · 지우시면 바로 지워진다 · 기도한 날은 기도제목과 따로 · 옛 거짓 문구가 없다', () => {
   for (const [where, s] of places) {
-    assert.ok(s.includes('나의 기도제목'), where + ' 에 나의 기도제목 안내가 없다');
+    assert.ok(s.includes('나의 기도노트'), where + ' 에 나의 기도노트 안내가 없다');
     assert.ok(s.includes('기도한 날'), where + ' 에 「오늘 기도했어요」 기록(기도한 날)이 무엇인지 없다');
     assert.ok(s.includes('본인만'), where + ' 에 누가 보는지(본인만)가 없다');
     assert.match(s, /바로 (함께 )?지워/, where + ' 에 지우는 길(지우시면 바로 지워진다)이 없다');
@@ -60,11 +60,11 @@ test('② 공개 방침 — 1항 표 줄 · 2항 AI 서비스 줄 · 열람 기�
   const s6 = privacy.indexOf('<h2 id="children">6. ');
   assert.ok(s1 > 0 && s2 > s1 && s3 > s2 && s4 > s3 && s5 > s4 && s6 > s5, '1~6항 머리를 못 찾았다 — 이 검사가 낡았다');
   const p1 = privacy.slice(s1, s2), p2 = privacy.slice(s2, s3), p3 = privacy.slice(s3, s4), p4 = privacy.slice(s4, s5), p5 = privacy.slice(s5, s6);
-  assert.ok(p1.includes('「나의 기도제목」에 직접 적으실 때만'), '1항 표에 나의 기도제목 줄이 없다');
+  assert.ok(p1.includes('「나의 기도노트」에 직접 적으실 때만'), '1항 표에 나의 기도노트 줄이 없다');
   const row1 = around(p1);
   assert.ok(row1.includes('분류') && row1.includes('기도문'), '1항 표 줄에 분류와 만든 기도문이 없다');
-  assert.match(p1, /알림 열기·게시판·나의 기도제목 등\)/, '1항 열람 기록 줄의 기능 목록에 나의 기도제목이 없다');
-  assert.match(p2, /<tr><td>Anthropic \(Claude\)<\/td><td>[^<]*「나의 기도제목」[^<]*기도문[^<]*<\/td><td>[^<]*기도제목의 분류·제목·메모·감사 메모[^<]*이름·소속은 보내지 않습니다[^<]*<\/td><\/tr>/,
+  assert.match(p1, /알림 열기·게시판·나의 기도노트 등\)/, '1항 열람 기록 줄의 기능 목록에 나의 기도노트이 없다');
+  assert.match(p2, /<tr><td>Anthropic \(Claude\)<\/td><td>[^<]*「나의 기도노트」[^<]*기도문[^<]*<\/td><td>[^<]*기도제목의 분류·제목·메모·감사 메모[^<]*이름·소속은 보내지 않습니다[^<]*<\/td><\/tr>/,
     '2항 AI 서비스(Anthropic) 줄에 기도문을 만들 때 기도제목 글이 간다는 말이 없다');
   const keep = around(p3);
   assert.ok(keep.includes('바로 지워지고') && keep.includes('기도문 지우기') && keep.includes('기도한 날 기록은 기도제목과 따로') && keep.includes('기도제목을 지워도 그대로') && keep.includes('5항'), '3항 보관에 새 사실(기도제목은 바로 · 기도문은 지우기 · 기도한 날은 따로 남음 · 지난 날은 요청)이 없다');
@@ -72,10 +72,10 @@ test('② 공개 방침 — 1항 표 줄 · 2항 AI 서비스 줄 · 열람 기�
   assert.ok(li4.includes('적으신 본인만') && li4.includes('운영진이 보는 화면에도 나오지 않습니다'), '4항에 본인만 · 운영진 화면에도 안 나온다는 말이 없다');
   assert.ok(li4.includes('날과 횟수만'), '4항에 열람 기록에는 여신 날과 횟수만 남는다는 말이 없다 — 내용이 남는다고 읽히면 안 된다');
   assert.ok(li4.includes('「기도문 작성」') && li4.includes('Anthropic'), '4항에 기도문을 만들 때 글이 AI 서비스로 간다는 말이 없다');
-  assert.ok(p5.includes('나의 기도제목(분류·메모 포함) · 기도한 날 기록 · 만든 기도문'), '5항 지워지는 것 목록에 나의 기도제목 · 기도한 날 · 기도문이 없다');
+  assert.ok(p5.includes('나의 기도노트(분류·메모 포함) · 기도한 날 기록 · 만든 기도문'), '5항 지워지는 것 목록에 나의 기도노트 · 기도한 날 · 기도문이 없다');
   const m = privacy.match(/마지막 수정: (\d{4})년 (\d{1,2})월 (\d{1,2})일/);
   assert.ok(m && Number(m[1]) * 10000 + Number(m[2]) * 100 + Number(m[3]) >= 20261222,
-    '나의 기도제목을 넣은 방침의 마지막 수정이 2026년 12월 22일 앞이다: ' + (m && m[0]));
+    '나의 기도노트을 넣은 방침의 마지막 수정이 2026년 12월 22일 앞이다: ' + (m && m[0]));
 });
 
 test('③ 앱 안 안내(renderPrivacyInfo) — 수집 항목 · AI 전달 · 열람 기록 목록 · 이용 목적 · 보관 기간', () => {
@@ -83,10 +83,10 @@ test('③ 앱 안 안내(renderPrivacyInfo) — 수집 항목 · AI 전달 · �
   const collect = PI.slice(h('수집 항목'), h('「오늘의 찬양」과 유튜브'));
   const purpose = PI.slice(h('이용 목적'), h('보관 기간'));
   const keep = PI.slice(h('보관 기간'), h('관리 주체'));
-  assert.ok(around(collect).includes('「오늘 기도했어요」를 누른 날짜와 한 줄 메모') && around(collect).includes('분류') && around(collect).includes('기도문'), '수집 항목에 나의 기도제목이 모으는 것(분류 · 날짜와 한 줄 메모 · 기도문)이 없다');
-  assert.match(collect, /<li>「나의 기도제목」에서 <b>「기도문 작성」<\/b>을 누르실 때[^\n]*분류·제목·메모·감사 메모[^\n]*Anthropic[^\n]*이름·교구·목장 같은 계정 정보는 보내지 않아요/, '수집 항목에 기도문을 만들 때 글이 AI(Anthropic)로 간다는 말이 없다');
-  assert.match(collect, /게시판·나의 기도제목 등\)을 어느 날 몇 번 여셨는지/, '열람 기록 목록에 나의 기도제목이 없다');
-  assert.ok(purpose.includes('「나의 기도제목」') && purpose.includes('기도문'), '이용 목적에 나의 기도제목과 기도문이 없다');
+  assert.ok(around(collect).includes('「오늘 기도했어요」를 누른 날짜와 한 줄 메모') && around(collect).includes('분류') && around(collect).includes('기도문'), '수집 항목에 나의 기도노트이 모으는 것(분류 · 날짜와 한 줄 메모 · 기도문)이 없다');
+  assert.match(collect, /<li>「나의 기도노트」에서 <b>「기도문 작성」<\/b>을 누르실 때[^\n]*분류·제목·메모·감사 메모[^\n]*Anthropic[^\n]*이름·교구·목장 같은 계정 정보는 보내지 않아요/, '수집 항목에 기도문을 만들 때 글이 AI(Anthropic)로 간다는 말이 없다');
+  assert.match(collect, /게시판·나의 기도노트 등\)을 어느 날 몇 번 여셨는지/, '열람 기록 목록에 나의 기도노트이 없다');
+  assert.ok(purpose.includes('「나의 기도노트」') && purpose.includes('기도문'), '이용 목적에 나의 기도노트과 기도문이 없다');
   const k = around(keep);
   assert.ok(k.includes('바로 지워지고') && k.includes('기도문 지우기') && k.includes('기도제목과 따로'), '보관 기간에 새 사실(기도제목은 바로 지워짐 · 기도문 지우기 · 기도한 날은 따로)이 없다');
 });
@@ -95,13 +95,13 @@ test('④ 도움말(renderHelp 🔒) — 받는 것과 공개 범위 · AI 전�
   const sec = HELP.slice(HELP.indexOf('<h3>🔒 개인정보 안내</h3>'));
   assert.ok(sec.length > 100, '🔒 개인정보 안내 절을 못 찾았다 — 이 검사가 낡았다');
   const got = around(sec);
-  assert.ok(got.includes('「오늘 기도했어요」를 누른 날짜와 한 줄 메모') && got.includes('적으신 본인만') && got.includes('분류') && got.includes('기도문'), '도움말 수집 항목에 나의 기도제목(분류 · 기도문)이 없다');
-  assert.ok(!/연락|휴대폰/.test(got.split('<b>사역 신청을 할 때는')[0]), '나의 기도제목 문장에 연락처·휴대폰 말이 섞였다 — 이 기능은 번호를 받지 않는다');
+  assert.ok(got.includes('「오늘 기도했어요」를 누른 날짜와 한 줄 메모') && got.includes('적으신 본인만') && got.includes('분류') && got.includes('기도문'), '도움말 수집 항목에 나의 기도노트(분류 · 기도문)이 없다');
+  assert.ok(!/연락|휴대폰/.test(got.split('<b>사역 신청을 할 때는')[0]), '나의 기도노트 문장에 연락처·휴대폰 말이 섞였다 — 이 기능은 번호를 받지 않는다');
   const use = sec.slice(sec.indexOf('<b>저장·용도</b>'));
   const useLi = use.slice(0, use.indexOf('</li>'));
   assert.ok(useLi.includes('「기도문 작성」을 누르시면') && useLi.includes('분류·제목·메모·감사 메모') && useLi.includes('Anthropic') && useLi.includes('이름·소속은 보내지 않아요'), '도움말 저장·용도에 기도문을 만들 때 글이 AI(Anthropic)로 간다는 말이 없다');
   const open = sec.slice(sec.indexOf('<b>공개 범위</b>'));
-  assert.ok(open.slice(0, open.indexOf('</li>')).includes('나의 기도제목</b>은 적으신 본인만 봐요'), '공개 범위에 나의 기도제목은 본인만이라는 말이 없다');
+  assert.ok(open.slice(0, open.indexOf('</li>')).includes('나의 기도노트</b>은 적으신 본인만 봐요'), '공개 범위에 나의 기도노트은 본인만이라는 말이 없다');
 });
 
 test('⑤ 화면(js/pray-topics.js)이 하는 말과 방침이 맞는다 — 화면이 AI 로 보내는 것을 알리는 말 · 지움 확인의 말 · 기도문 지우기의 말', () => {

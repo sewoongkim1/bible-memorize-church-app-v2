@@ -261,7 +261,7 @@ function ptModalHtml(m) {
 }
 // 화면 틀 — 맨 위 「기도한 날」 · 한 줄 알림 · 기도제목 머리 · 분류 고르기 · 기도 중 목록 · 응답받은 기도 · 기도문(2026-12-22 친구 — 기도제목 아래 · 「기도문 작성」 단추는 기도문 위) · 「나만 볼 수 있어요」 · 팝업 자리
 function ptFrameHtml() {
-  return '<h2 class="pt-h">📿 나의 기도제목 2027</h2>' +
+  return '<h2 class="pt-h">📿 나의 기도노트</h2>' +
     '<div class="pt-days" id="pt-days"></div>' +
     '<p class="pt-say" id="pt-say" role="status" aria-live="polite"></p>' +
     '<div class="pt-list-h" id="pt-head"></div>' +
@@ -295,7 +295,7 @@ function ptShell(u) {
 }
 function ptFail(text) {
   var w = ptWrap(); if (!w) return;
-  w.innerHTML = '<h2 class="pt-h">📿 나의 기도제목 2027</h2><p class="pt-empty">' + ptEsc(text) + '</p>' +
+  w.innerHTML = '<h2 class="pt-h">📿 나의 기도노트</h2><p class="pt-empty">' + ptEsc(text) + '</p>' +
     '<button type="button" class="pt-btn big ghost" id="pt-retry">다시 열기</button>';
   ptOn('pt-retry', function () { renderPtHome(); });
 }
@@ -588,7 +588,7 @@ function ptMakePrayer() {
 // 기도문 공유 — 이 폰 안에서만(서버로 안 보낸다): 폰 공유 창이 있으면 그것으로 · 없으면 복사. 보내는 것은 성도님이 누른 기도문 글뿐이다.
 function ptSharePrayer() {
   var p = ptState.prayer; if (!p || !p.body) return;
-  var text = String(p.body) + '\n\n— 나의 기도제목 2027 · 고척교회 성경말씀 암송 앱';
+  var text = String(p.body) + '\n\n— 나의 기도노트 · 고척교회 성경말씀 암송 앱';
   var copy = function () {
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
