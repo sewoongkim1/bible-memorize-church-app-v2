@@ -184,11 +184,11 @@ function ptPrayerHtml(p, open, editing) {
       '</div>'
       : '<p class="pt-prayer-body" id="pt-prayer-body">' + ptEsc(p.body) + '</p>' +
     '<div class="pt-card-b">' +   // 접기 · 펼치기는 없앴다(2026-12-22 친구 — 늘 펼쳐 보인다) · 차례: 고치기 · 지우기 · 그림으로 보내기 · 글로 보내기
-      '<button type="button" class="pt-btn ghost small" data-act="prayer-read" aria-pressed="' + (ptReading ? 'true' : 'false') + '">' + (ptReading ? '⏹ 멈추기' : '🔊 읽어주기') + '</button>' +
       '<button type="button" class="pt-btn ghost small" data-act="prayer-edit">✏️ 고치기</button>' +
       '<button type="button" class="pt-btn ghost small danger" data-act="prayer-delete">기도문 지우기</button>' +
       '<button type="button" class="pt-btn ghost small" data-act="prayer-image">🖼️ 그림으로 보내기</button>' +
       '<button type="button" class="pt-btn ghost small" data-act="prayer-share">📤 글로 보내기</button>' +
+      '<button type="button" class="pt-btn ghost small" data-act="prayer-read" aria-pressed="' + (ptReading ? 'true' : 'false') + '">' + (ptReading ? '⏹ 멈추기' : '🔊 읽어주기') + '</button>' +
     '</div>' +
   '</div>');
 }

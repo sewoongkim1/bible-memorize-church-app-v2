@@ -318,7 +318,7 @@ test('⑤ 기도문 — 단추 아래 안내는 서버 이유(reason · left)로
   const closed = c.ptPrayerHtml(p, false), open = c.ptPrayerHtml(p, true);
   assert.ok(!closed.includes('<img') && closed.includes(EVIL_ESC) && closed.includes('2027.01.10 만듦') && closed.includes('🙏 나의 기도문'));
   assert.ok(!/clamp/.test(closed) && !/clamp/.test(open) && !closed.includes('접기') && !closed.includes('펼쳐 읽기'), '접기 · 펼치기는 없다(친구 2026-12-22)');
-  assert.deepEqual([...closed.matchAll(/data-act="([a-z-]+)"/g)].map((m) => m[1]), ['prayer-make', 'prayer-read', 'prayer-edit', 'prayer-delete', 'prayer-image', 'prayer-share'], '차례: 고치기 · 지우기 · 그림으로 보내기 · 글로 보내기');
+  assert.deepEqual([...closed.matchAll(/data-act="([a-z-]+)"/g)].map((m) => m[1]), ['prayer-make', 'prayer-edit', 'prayer-delete', 'prayer-image', 'prayer-share', 'prayer-read'], '차례: 고치기 · 지우기 · 그림으로 보내기 · 글로 보내기');
   assert.ok(closed.includes('id="pt-hint"'), '안내 줄도 같이 그린다');
   const none = c.ptPrayerHtml(P({ canMake: false, reason: 'no-topics' }), false);
   assert.ok(none.includes('id="pt-hint"') && !none.includes('pt-prayer"'), '기도문이 없으면 안내 한 줄만');
