@@ -181,14 +181,14 @@ function ptPrayerHtml(p, open) {
 }
 function ptCardTop(t) {
   var d = ptDateText(t.createdAt);
-  return '<div class="pt-card-top">' + ptChipHtml(t.category) + (d ? '<span class="pt-date">입력한 날 ' + ptEsc(d) + '</span>' : '') + '</div>';
+  return '<div class="pt-card-top">' + ptChipHtml(t.category) + (d ? '<span class="pt-date">' + ptEsc(d) + '</span>' : '') +
+    '<button type="button" class="pt-edit" data-act="edit" aria-label="고치기" title="고치기">✏️</button></div>';
 }
-// 기도 중 카드 — 분류 · 입력한 날 · 제목(3줄) · 메모 · [고치기](상태 바꾸기 · 지우기는 팝업 안에서)
+// 기도 중 카드 — 분류 · 날짜 · ✏️ 고치기 아이콘(윗줄 오른쪽 · 2026-12-22 친구) · 제목(3줄) · 메모 · (상태 바꾸기 · 지우기는 팝업 안에서)
 function ptCardHtml(t) {
   return '<div class="pt-card" data-id="' + ptEsc(t.id) + '">' + ptCardTop(t) +
     '<div class="pt-title">' + ptEsc(t.title) + '</div>' +
     (t.note ? '<p class="pt-memo">' + ptEsc(t.note) + '</p>' : '') +
-    '<div class="pt-card-b end"><button type="button" class="pt-btn ghost small" data-act="edit">고치기</button></div>' +
   '</div>';
 }
 // 응답받은 기도 카드 — 분류 · 입력한 날 · 제목 · 메모 · 응답받은 날 · 감사 메모 · [고치기]
@@ -199,7 +199,6 @@ function ptAnsweredHtml(t) {
     (t.note ? '<p class="pt-memo">' + ptEsc(t.note) + '</p>' : '') +
     '<div class="pt-meta">🙌 ' + (d ? ptEsc(d) + ' ' : '') + '응답받았어요</div>' +
     (t.answerNote ? '<p class="pt-anote">' + ptEsc(t.answerNote) + '</p>' : '') +
-    '<div class="pt-card-b end"><button type="button" class="pt-btn ghost small" data-act="edit">고치기</button></div>' +
   '</div>';
 }
 // 팝업 — m = { mode: 'add' | 'edit', title, note, category, status: 'praying' | 'answered' | 'delete', origStatus, answerNote, noteOpen }

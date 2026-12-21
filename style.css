@@ -9192,3 +9192,5 @@ html[data-fs="xl"] .pt-field { font-size: 20px; }
 .pt-modal { top: 0; }
 .pt-cap { font-size: .8rem; font-weight: 500; color: #6b7280; }
 .dark .pt-cap { color: #9aa6b8; }
+.pt-edit { margin-left: auto; width: 32px; height: 32px; padding: 0; border: 1px solid #d9dde5; border-radius: 50%; background: transparent; font-size: .9rem; line-height: 1; cursor: pointer; }
+.dark .pt-edit { border-color: #3a4558; }

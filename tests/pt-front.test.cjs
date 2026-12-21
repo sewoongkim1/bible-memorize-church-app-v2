@@ -283,14 +283,14 @@ test('⑤ 기도제목 카드 · 응답받은 카드 — 분류 · 입력한 날
   const card = c.ptCardHtml(t);
   assert.ok(!card.includes('<img'), '서버 글자가 그대로 들어갔다');
   assert.ok((card.split(EVIL_ESC).length - 1) >= 2, '제목 · 메모가 막혀 들어간다');
-  assert.ok(card.includes('data-id="i&quot;d"') && card.includes('pt-chip pt-c-family') && card.includes('입력한 날 2027.01.03') && card.includes('\n둘째 줄'), '분류 · 입력한 날 · 줄바꿈');
+  assert.ok(card.includes('data-id="i&quot;d"') && card.includes('pt-chip pt-c-family') && card.includes('2027.01.03') && card.includes('\n둘째 줄'), '분류 · 입력한 날 · 줄바꿈');
   assert.deepEqual([...card.matchAll(/data-act="([a-z-]+)"/g)].map((m) => m[1]), ['edit']);
   const bad = c.ptCardHtml({ id: 'x', title: 't' });
   assert.ok(!/undefined|NaN|null/.test(bad) && bad.includes('나의 기도') && !bad.includes('입력한 날'), '꼴이 틀린 줄에도 낱말이 새지 않는다');
   const a = Object.assign({}, t, { status: 'answered', answeredAt: '2027-02-03', answerNote: EVIL });
   const ans = c.ptAnsweredHtml(a);
   assert.ok(!ans.includes('<img') && (ans.split(EVIL_ESC).length - 1) >= 3, '제목 · 메모 · 감사 메모');
-  assert.ok(ans.includes('입력한 날 2027.01.03') && ans.includes('🙌 2027.02.03 응답받았어요'), '입력한 날과 응답받은 날을 둘 다 보인다(친구 2026-12-22)');
+  assert.ok(ans.includes('2027.01.03') && ans.includes('🙌 2027.02.03 응답받았어요'), '입력한 날과 응답받은 날을 둘 다 보인다(친구 2026-12-22)');
   assert.ok(c.ptAnsweredHtml(Object.assign({}, a, { answeredAt: null })).includes('🙌 응답받았어요'), '날짜가 없어도 말이 된다');
   assert.deepEqual([...ans.matchAll(/data-act="([a-z-]+)"/g)].map((m) => m[1]), ['edit']);
 });
@@ -497,8 +497,8 @@ test('⑧ renderPtHome — 기도한 날 · 기도제목 머리 · 기도문 안
   assert.ok(E.els['pt-filter'].innerHTML.includes('data-cat="family"'));
   const list = E.els['pt-list'].innerHTML;
   assert.ok(list.includes('data-id="t1"') && list.includes('&lt;건강&gt;') && !list.includes('<건강>') && list.indexOf('t1') < list.indexOf('t2'), '서버 차례 그대로');
-  assert.ok(list.includes('입력한 날 2027.01.03') && !list.includes('취업'));
-  assert.ok(E.els['pt-done'].innerHTML.includes('취업') && E.els['pt-done'].innerHTML.includes('🙌 2027.01.04 응답받았어요') && E.els['pt-done'].innerHTML.includes('입력한 날 2026.12.20'));
+  assert.ok(list.includes('2027.01.03') && !list.includes('취업'));
+  assert.ok(E.els['pt-done'].innerHTML.includes('취업') && E.els['pt-done'].innerHTML.includes('🙌 2027.01.04 응답받았어요') && E.els['pt-done'].innerHTML.includes('2026.12.20'));
   assert.equal(typeof E.wrap.onclick, 'function');
   assert.equal(typeof E.wrap.onkeydown, 'function');
   const N = ptEnv(); N.c.loadUser = () => null;
