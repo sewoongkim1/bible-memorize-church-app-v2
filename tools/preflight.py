@@ -266,13 +266,29 @@ else:
     ok("화면 %d개의 src·href 가 모두 사이트 목록(%d개) 안" % (len(_pages), len(_site)))
 
 # ── CLAUDE.md 길이 ─────────────────────────────────────────────────
-# 매 세션이 통째로 읽는 지도라 짧게 둔다(2026-12-16). 넘으면 자세한 것을 docs/notes/ 로 옮긴다.
+# 매 세션이 통째로 읽는 지도라 짧게 둔다(2026-12-16 상한 18000 · 2026-12-22 표를 docs/notes/README.md 로 옮기며 8000).
+# 넘으면 자세한 것을 docs/notes/ 로 옮긴다 — 색인은 docs/notes/README.md, 할 일은 docs/backlog.md 6장.
 print("\n[길이] CLAUDE.md 상한")
 _cm = len(read("CLAUDE.md"))
-if _cm > 18000:
-    bad("CLAUDE.md 가 %d자 — 18000자를 넘었다. 설명은 docs/notes/, 할 일은 docs/backlog.md 6장으로 옮길 것" % _cm)
+if _cm > 8000:
+    bad("CLAUDE.md 가 %d자 — 8000자를 넘었다. 설명은 docs/notes/(색인은 docs/notes/README.md), 할 일은 docs/backlog.md 6장으로 옮길 것" % _cm)
 else:
-    ok("CLAUDE.md %d자 (상한 18000)" % _cm)
+    ok("CLAUDE.md %d자 (상한 8000)" % _cm)
+
+# ── 노트 색인 ──────────────────────────────────────────────────────
+# 「어디에 무엇이 적혀 있나」 표를 CLAUDE.md 에서 docs/notes/README.md 로 옮겼다(2026-12-22).
+# 새 노트가 그 표에 빠지면 아무도 못 찾으니, 노트마다 표에 한 줄이 있는지 본다.
+print("\n[색인] docs/notes/README.md")
+if not os.path.exists(os.path.join(ROOT, "docs", "notes", "README.md")):
+    bad("docs/notes/README.md 가 없다 — 노트 색인이다(옛 표는 커밋 04d5709 의 CLAUDE.md 에 있다)")
+else:
+    _idx = read("docs/notes/README.md")
+    _notes = sorted(os.path.basename(p) for p in glob.glob(os.path.join(ROOT, "docs", "notes", "*.md")))
+    _lost = [n for n in _notes if n != "README.md" and ("docs/notes/" + n) not in _idx]
+    if _lost:
+        bad("docs/notes/README.md 표에 없는 노트 %d개 — 맞는 갈래에 한 줄(무엇을 손댈 때 | 읽을 것)을 더할 것: %s" % (len(_lost), ", ".join(_lost)))
+    else:
+        ok("노트 %d개가 모두 docs/notes/README.md 표에 있다" % (len(_notes) - 1))
 
 # ── 결과 ────────────────────────────────────────────────────────────
 print()
