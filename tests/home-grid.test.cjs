@@ -167,18 +167,52 @@ test('haCompactTop — 두 번 불려도 두 단추 상자는 하나 · 없는 �
   assert.doesNotThrow(() => r.ctx.haCompactTop({ querySelector: () => null }), '이번 주 말씀이 없는 날 · 인사가 없는 화면');
 });
 
-test('CSS — 윗부분 줄이기: 알약 상자 걷기 · 두 단추 한 줄은 폭 351px↑ · 글씨 기본에서만 · 「아직 안 함」 빼기 · 구절 표기 옆으로 · 띠는 첫 화면에서만', () => {
+test('CSS — 윗부분 줄이기: 알약 상자 걷기 · 두 단추는 폭 300px↑ 에서 글씨 크기와 상관없이 한 줄 · 「아직 안 함」 · 「마음에 둠」 빼기 · 구절 표기 옆으로 · 띠는 첫 화면에서만', () => {
   const a = CSS.indexOf('/* 윗부분 줄이기(2026-12-22'), b = CSS.indexOf('/* ── 새해 첫 화면 격자 끝', a);
   assert.ok(a >= 0 && b > a, '윗부분 줄이기 CSS 덩이를 못 찾았다');
   const blk = CSS.slice(a, b);
   assert.match(blk, /\.home-a\.ha-grid \.summary-headrow > #user-info \{[^}]*background: transparent/, '알약을 감싼 크림 상자는 걷는다(밝은 · 어두운 모드 모두 — id 규칙이 .dark .user-info 를 이긴다)');
-  assert.match(blk, /\.home-a\.ha-grid \.ha-cta2 \{ display: contents; \}/, '기본은 상자 없이 풀린다 = 옛 위아래(좁은 폰 · 글씨 크게)');
-  const m = /@media \(min-width: 351px\) \{([\s\S]*?)\n\}/.exec(blk);
-  assert.ok(m, '두 단추 한 줄은 폭 351px 이상에서만');
-  assert.match(m[1], /html:not\(\[data-fs\]\) \.home-a\.ha-grid \.ha-cta2 \{ display: grid;/, '「크게 · 아주 크게」를 쓰는 분은 한 줄로 두지 않는다');
-  for (const one of [...m[1].matchAll(/(^|\n)\s*([^\n{}]+)\{/g)].flatMap((x) => x[2].split(',').map((y) => y.trim()))) assert.match(one, /^html:not\(\[data-fs\]\) \.home-a\.ha-grid /, 'media 안의 규칙은 모두 글씨 기본 + .ha-grid 아래: ' + one);
+  assert.match(blk, /\.home-a\.ha-grid \.ha-cta2 \{ display: contents; \}/, '300px 미만은 상자 없이 풀린다 = 옛 위아래');
+  const m = /@media \(min-width: 300px\) \{([\s\S]*?)\n\}/.exec(blk);
+  assert.ok(m, '두 단추 한 줄은 폭 300px 이상에서');
+  assert.match(m[1], /\.home-a\.ha-grid \.ha-cta2 \{ display: grid;/, '두 단추를 한 줄(grid)에');
+  assert.ok(!/data-fs/.test(blk.slice(blk.indexOf('/* 두 단추'), blk.indexOf('/* 이번 주 말씀 — '))), '⚠️ 글씨 크기 설정(data-fs)으로 갈라 위아래로 되돌리지 않는다 — 친구 「같은 줄에 나오게」(2026-12-22)');
+  for (const one of [...m[1].matchAll(/(^|\n)\s*([^\n{}]+)\{/g)].flatMap((x) => x[2].split(',').map((y) => y.trim()))) assert.match(one, /^\.home-a\.ha-grid /, 'media 안의 규칙은 모두 .ha-grid 아래: ' + one);
+  assert.match(blk, /\.home-a\.ha-grid \.weekly-card \.heart-ribbon \{ display: none; \}/, '「👑 마음에 둠」 리본은 뺀다(친구 「한 줄을 차지해요」)');
   assert.match(blk, /\.home-a\.ha-grid \.weekly-state \{ display: none; \}/, '「아직 안 함」 알약은 뺀다(친구)');
   assert.match(blk, /\.home-a\.ha-grid \.weekly-title\.is-ref \{ display: none; \}/, '구절 이름이 제목 자리를 채운 줄은 구절 표기와 겹쳐 뺀다');
   assert.match(blk, /\.home-a\.ha-grid \.weekly-kicks \.ha-wref \{/, '구절 표기가 「이번 주 말씀」 옆에 놓인다');
   assert.match(blk, /body:has\(\.summary-screen\.ha-grid\) \.page-header/, '맨 위 띠는 첫 화면(.ha-grid)일 때만 얇게');
+});
+
+// ── 「말씀 암송」 둘째 줄 줄이기(fitTodoSub) — 두 단추 한 줄(.ha-cta2 grid)이면 12px 까지만, 그래도 넘치면 두 줄로 ──
+function runFit({ grid, clientWidth, chars }) {
+  const a = APP.indexOf('function fitTodoSub() {'), b = APP.indexOf('\n}\n', a) + 3;
+  assert.ok(a >= 0 && b > a, 'fitTodoSub 를 못 찾았다');
+  const el = {
+    style: { fontSize: '', whiteSpace: '' }, clientWidth,
+    get scrollWidth() { if (this.style.whiteSpace === 'normal') return this.clientWidth; return Math.round(chars * (parseFloat(this.style.fontSize) || 14)); },
+    closest: (sel) => (grid !== undefined && sel === '.ha-cta2' ? { _d: grid } : null),
+  };
+  const ctx = vm.createContext({ document: { querySelector: () => el }, getComputedStyle: (x) => (x === el ? { fontSize: el.style.fontSize || '14px' } : { display: x._d }), parseFloat });
+  vm.runInContext(APP.slice(a, b) + '\n;this.fitTodoSub = fitTodoSub;', ctx);
+  ctx.fitTodoSub();
+  return el.style;
+}
+
+test('fitTodoSub — 두 단추 한 줄이면 12px 까지만 줄이고, 그래도 넘치면 10px 로 깎지 않고 원래 크기로 두 줄로 꺾는다', () => {
+  const fit = runFit({ grid: 'grid', clientWidth: 139, chars: 10 });
+  assert.equal(fit.fontSize, '13.5px', '한 줄에 들어갈 만큼만 줄인다');
+  assert.equal(fit.whiteSpace, '');
+  const wrap = runFit({ grid: 'grid', clientWidth: 90, chars: 10 });
+  assert.equal(wrap.whiteSpace, 'normal', '12px 로도 안 들어가면 두 줄로');
+  assert.equal(wrap.fontSize, '', '글씨는 원래 크기로(10px 까지 깎지 않는다)');
+});
+
+test('fitTodoSub — 옛 위아래(격자 아님 · .ha-cta2 가 풀린 좁은 폰)는 예전 그대로 10px 까지 줄이고 꺾지 않는다', () => {
+  for (const grid of [undefined, 'contents']) {
+    const s = runFit({ grid, clientWidth: 90, chars: 10 });
+    assert.equal(s.fontSize, '10px', '꼭 한 줄 — 10px 까지');
+    assert.equal(s.whiteSpace, '', '꺾지 않는다(친구 2026-10-12)');
+  }
 });

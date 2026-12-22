@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261222ak";
+const APP_BUILD = "20261222al";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -4381,11 +4381,18 @@ function fitTodoSub() {
   const el = document.querySelector("#go-list .todo-sub");
   if (!el) return;
   el.style.fontSize = "";
+  el.style.whiteSpace = "";
   let fs = parseFloat(getComputedStyle(el).fontSize) || 14;
-  for (let i = 0; i < 24 && el.scrollWidth > el.clientWidth + 0.5 && fs > 10; i++) {
+  // 새해 격자 — 두 단추를 한 줄에 둔 칸(.ha-cta2 · display: grid)은 폭이 반쯤이라 12px 까지만 줄이고,
+  //   그래도 넘치면(좁은 폰 · 글씨 크게) 10px 로 깎지 않고 원래 크기로 두 줄로 꺾는다(친구 2026-12-22 「같은 줄에」).
+  const box = el.closest(".ha-cta2");
+  const two = !!box && getComputedStyle(box).display === "grid";
+  const floor = two ? 12 : 10;
+  for (let i = 0; i < 24 && el.scrollWidth > el.clientWidth + 0.5 && fs > floor; i++) {
     fs -= 0.5;
     el.style.fontSize = fs + "px";
   }
+  if (two && el.scrollWidth > el.clientWidth + 0.5) { el.style.fontSize = ""; el.style.whiteSpace = "normal"; }
 }
 let _fitTodoSubT = 0;
 window.addEventListener("resize", () => { clearTimeout(_fitTodoSubT); _fitTodoSubT = setTimeout(fitTodoSub, 120); });

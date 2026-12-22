@@ -9334,21 +9334,26 @@ body:has(.summary-screen.ha-grid) .logo-wrap img { width: 28px; }
 .home-a.ha-grid .summary-headrow > #user-info { flex: 0 0 100%; margin: 7px 0 0; padding: 0; background: transparent; text-align: left; }
 .home-a.ha-grid .user-info .today-strip { padding: 3px 12px; }
 .home-a.ha-grid .today-count, .home-a.ha-grid .today-word { font-size: .85rem; }
-/* 두 단추 — 말씀 암송(넓게) · 말씀 도전을 한 줄에. 좁은 폰(≤350px)과 글씨 크게 · 아주 크게는 옛 위아래 그대로(.ha-cta2 가 상자 없이 풀린다) — 나란히 두면 글자가 너무 작아진다. */
+/* 두 단추 — 말씀 암송(넓게) · 말씀 도전을 **늘 한 줄에**(친구 2026-12-22 「같은 줄에 나오게」). 폭 300px 이상이면 글씨 크기 설정과 상관없이. 좁거나 글씨가 크면 「말씀 암송」 둘째 줄(.todo-sub)은 app.js fitTodoSub 가 12px 까지 줄이고, 그래도 넘치면 원래 크기로 두 줄로 꺾는다(10px 로 깎지 않는다). 300px 미만은 상자 없이 풀려 옛 위아래. */
 .home-a.ha-grid .ha-cta2 { display: contents; }
-@media (min-width: 351px) {
-  html:not([data-fs]) .home-a.ha-grid .ha-cta2 { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; margin: 0 0 12px; }
-  html:not([data-fs]) .home-a.ha-grid .ha-cta2 > .summary-actions { display: contents; }
-  html:not([data-fs]) .home-a.ha-grid .ha-cta2 .todo-go, html:not([data-fs]) .home-a.ha-grid .ha-cta2 .summary-go { margin: 0; min-height: 62px; padding: 10px 12px; gap: 8px; border-radius: 14px; width: auto; }
-  html:not([data-fs]) .home-a.ha-grid .ha-cta2 .go-chev { display: none; }
-  html:not([data-fs]) .home-a.ha-grid .ha-cta2 .ha-big-ic { width: 24px; height: 24px; }
-  html:not([data-fs]) .home-a.ha-grid .ha-cta2 #go-challenge .ha-big-ic { width: 22px; height: 22px; }
-  html:not([data-fs]) .home-a.ha-grid .ha-cta2 .todo-tx, html:not([data-fs]) .home-a.ha-grid .ha-cta2 .act-tx { font-size: 1.05rem; }
-  html:not([data-fs]) .home-a.ha-grid .ha-cta2 .todo-ic, html:not([data-fs]) .home-a.ha-grid .ha-cta2 .act-ic { margin: 0; }
+@media (min-width: 300px) {
+  .home-a.ha-grid .ha-cta2 { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; margin: 0 0 12px; }
+  .home-a.ha-grid .ha-cta2 > .summary-actions { display: contents; }
+  .home-a.ha-grid .ha-cta2 .todo-go, .home-a.ha-grid .ha-cta2 .summary-go { margin: 0; min-height: 62px; padding: 10px 12px; gap: 8px; border-radius: 14px; width: auto; }
+  .home-a.ha-grid .ha-cta2 .go-chev { display: none; }
+  .home-a.ha-grid .ha-cta2 .ha-big-ic { width: 24px; height: 24px; }
+  .home-a.ha-grid .ha-cta2 #go-challenge .ha-big-ic { width: 22px; height: 22px; }
+  .home-a.ha-grid .ha-cta2 .todo-tx, .home-a.ha-grid .ha-cta2 .act-tx { font-size: 1.05rem; }
+  /* 폭이 모자라 꺾일 때는 낱말 사이에서만(「마쳤어요」 · 「말씀 / 도전」) — 글자 한가운데서 끊지 않는다 */
+  .home-a.ha-grid .ha-cta2 .todo-sub { word-break: keep-all; }
+  .home-a.ha-grid .ha-cta2 .act-tx { white-space: normal; word-break: keep-all; line-height: 1.2; }
+  .home-a.ha-grid .ha-cta2 .todo-ic, .home-a.ha-grid .ha-cta2 .act-ic { margin: 0; }
 }
 /* 이번 주 말씀 — 「아직 안 함」(진행 알약)은 뺀다(친구) · 구절 표기는 「이번 주 말씀」 바로 옆(haCompactTop) · 설교 제목이 없어 구절 이름이 그 자리를 채운 줄(.is-ref)은 겹쳐서 뺀다. */
 .home-a.ha-grid .weekly-topline { margin-bottom: 4px; }
 .home-a.ha-grid .weekly-state { display: none; }
+/* 「👑 마음에 둠」 리본도 뺀다(친구 2026-12-22 「한 줄을 차지해요」) — 마음에 둔 구절은 단추가 「복습」으로 바뀌어 알 수 있다. */
+.home-a.ha-grid .weekly-card .heart-ribbon { display: none; }
 .home-a.ha-grid .weekly-kicks { gap: 8px; }
 .home-a.ha-grid .weekly-kicks .ha-wref { margin: 0; font-size: .9rem; white-space: nowrap; }
 .home-a.ha-grid .weekly-title.is-ref { display: none; }
