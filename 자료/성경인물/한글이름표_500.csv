@@ -1,0 +1,501 @@
+﻿순번,theographic_id,영어이름,한글이름(개역개정),성별,나오는 구절 수,본문 확인율,검토
+1,jesus_905,Jesus,예수,남,1831,0.51,손으로 정함
+2,israel_682,Israel,야곱,남,1009,0.33,손으로 정함
+3,david_994,David,다윗,남,896,0.98,확인
+4,moses_2108,Moses,모세,남,774,1.0,확인
+5,aaron_1,Aaron,아론,남,331,0.99,확인
+6,abraham_58,Abraham,아브라함,남,277,0.8,확인
+7,solomon_2762,Solomon,솔로몬,남,273,0.97,확인
+8,saul_2478,Saul,사울,남,265,0.99,확인
+9,judah_1751,Judah,유다,남,245,1.0,확인
+10,joseph_1710,Joseph,요셉,남,199,0.97,확인
+11,joshua_1727,Joshua,여호수아,남,189,0.96,확인
+12,paul_2479,Paul,바울,남,179,0.88,확인
+13,peter_2745,Simon,베드로,남,178,0.85,확인
+14,ephraim_1206,Ephraim,에브라임,남,160,1.0,확인
+15,benjamin_463,Benjamin,베냐민,남,157,0.99,확인
+16,esau_1216,Esau,에서,남,151,0.66,손으로 정함
+17,moab_2103,Moab,모압,남,149,1.0,확인
+18,pharaoh_2331,Pharaoh,바로,남,135,1.0,확인
+19,jeremiah_853,Jeremiah,예레미야,남,124,0.99,확인
+20,isaac_616,Isaac,이삭,남,123,1.0,확인
+21,samuel_2469,Samuel,사무엘,남,122,1.0,확인
+22,joab_1617,Joab,요압,남,119,0.99,확인
+23,hezekiah_1512,Hezekiah,히스기야,남,116,0.99,확인
+24,manasseh_1928,Manasseh,므낫세,남,109,1.0,확인
+25,elijah_1131,Elijah,엘리야,남,92,0.99,확인
+26,absalom_59,Absalom,압살롬,남,91,0.98,확인
+27,john_1676,John,요한,남,89,0.99,확인
+28,nebuchadnezzar_2167,Nebuchadnezzar,느부갓네살,남,88,1.0,확인
+29,canaan_914,Canaan,가나안,남,84,0.99,확인
+30,jonathan_1692,Jonathan,요나단,남,83,0.98,확인
+31,jeroboam_872,Jeroboam,여로보암,남,81,0.98,확인
+32,ahab_113,Ahab,아합,남,80,0.97,확인
+33,daniel_975,Daniel,다니엘,남,72,0.96,확인
+34,reuben_2429,Reuben,르우벤,남,70,1.0,확인
+35,jehoshaphat_808,Jehoshaphat,여호사밧,남,69,1.0,확인
+36,levi_1820,Levi,레위,남,64,1.0,확인
+37,dan_973,Dan,단,남,63,1.0,확인
+38,pharaoh_2329,Pharaoh,바로,남,63,0.95,확인
+39,eleazar_1062,Eleazar,엘르아살,남,61,1.0,확인
+40,balaam_593,Balaam,발람,남,59,0.98,확인
+41,gad_1262,Gad,갓,남,55,0.98,확인
+42,satan_2476,Satan,사탄,남,55,0.87,확인
+43,pilate_2365,Pontius,빌라도,남,54,1.0,확인
+44,abner_57,Abner,아브넬,남,53,1.0,확인
+45,asa_318,Asa,아사,남,53,0.98,확인
+46,elisha_1153,Elisha,엘리사,남,53,1.0,확인
+47,isaiah_617,Isaiah,이사야,남,53,1.0,확인
+48,job_1639,Job,욥,남,53,1.0,확인
+49,baal_573,Baal,바알,남,52,0.98,확인
+50,zedekiah_1950,Zedekiah,시드기야,남,52,0.96,확인
+51,mordecai_2107,Mordecai,모르드개,남,50,1.0,확인
+52,gideon_1314,Gideon,기드온,남,49,0.8,확인
+53,josiah_1730,Josiah,요시야,남,49,1.0,확인
+54,naphtali_2149,Naphtali,납달리,남,49,1.0,확인
+55,sarah_2473,Sarah,사라,여,48,0.75,손으로 정함
+56,jehu_817,Jehu,예후,남,47,0.98,확인
+57,noah_2210,Noah,노아,남,47,0.96,확인
+58,esther_1343,Esther,에스더,여,46,1.0,확인
+59,laban_1803,Laban,라반,남,46,1.0,확인
+60,zebulun_3002,Zebulun,스불론,남,46,1.0,확인
+61,haman_1360,Haman,하만,남,45,0.89,확인
+62,rachel_2386,Rachel,라헬,여,45,1.0,확인
+63,jesse_903,Jesse,이새,남,44,0.98,확인
+64,asher_337,Asher,아셀,남,43,1.0,확인
+65,rehoboam_2412,Rehoboam,르호보암,남,42,1.0,확인
+66,balak_387,Balak,발락,남,41,1.0,확인
+67,simeon_2741,Simeon,시므온,남,40,1.0,확인
+68,zadok_2973,Zadok,사독,남,40,0.97,확인
+69,ahasuerus_117,Ahasuerus,아하수에로,남,39,0.69,손으로 정함
+70,issachar_645,Issachar,잇사갈,남,38,1.0,확인
+71,merari_2004,Merari,므라리,남,38,1.0,확인
+72,midian_2075,Midian,미디안,남,38,1.0,확인
+73,samson_2468,Samson,삼손,남,38,0.97,확인
+74,ahaz_118,Ahaz,아하스,남,37,1.0,확인
+75,jehoiakim_1085,Jehoiakim,여호야김,남,37,1.0,확인
+76,abimelech_41,Abimelech,아비멜렉,남,36,1.0,확인
+77,john_1677,John,요한,남,35,0.97,확인
+78,amaziah_214,Amaziah,아마샤,남,34,1.0,확인
+79,lot_1830,Lot,롯,남,34,1.0,확인
+80,sihon_2739,Sihon,시혼,남,34,1.0,확인
+81,uzziah_375,Uzziah,웃시야,남,33,0.73,손으로 정함
+82,asaph_330,Asaph,아삽,남,32,0.69,손으로 정함
+83,leah_1813,Leah,레아,여,32,1.0,확인
+84,caleb_537,Caleb,갈렙,남,30,1.0,확인
+85,eli_1072,Eli,엘리,남,30,1.0,확인
+86,nun_2214,Nun,눈,남,30,1.0,확인
+87,abiathar_20,Abiathar,아비아달,남,29,0.97,확인
+88,barnabas_1722,Barnabas,바나바,남,29,0.96,확인
+89,kohath_1790,Kohath,그핫,남,29,0.55,손으로 정함
+90,nathan_2153,Nathan,나단,남,29,0.97,확인
+91,rebekah_2401,Rebekah,리브가,여,29,1.0,확인
+92,zerubbabel_3054,Zerubbabel,스룹바벨,남,27,0.85,확인
+93,adam_78,Adam,아담,남,26,0.85,확인
+94,ahaziah_121,Ahaziah,아하시야,남,26,0.88,확인
+95,baasha_589,Baasha,바아사,남,26,1.0,확인
+96,gedaliah_1287,Gedaliah,그다랴,남,26,0.85,확인
+97,jehoiada_793,Jehoiada,여호야다,남,26,0.96,확인
+98,jephthah_839,Jephthah,입다,남,26,0.96,확인
+99,korah_1795,Korah,고라,남,26,0.81,확인
+100,gershon_1305,Gershon,게르손,남,25,0.96,확인
+101,nebat_2165,Nebat,느밧,남,25,1.0,확인
+102,zeruiah_3055,Zeruiah,스루야,여,25,1.0,확인
+103,abishai_50,Abishai,아비새,남,24,0.96,확인
+104,adonijah_97,Adonijah,아도니야,남,24,1.0,확인
+105,boaz_519,Boaz,보아스,남,24,1.0,확인
+106,jonah_1689,Jonah,요나,남,24,1.0,확인
+107,manasseh_1930,Manasseh,므낫세,남,24,1.0,확인
+108,timotheus_2863,Timotheus,디모데,남,24,1.0,확인
+109,abimelech_40,Abimelech,아비멜렉,남,23,0.96,확인
+110,benaiah_439,Benaiah,브나야,남,23,1.0,확인
+111,herod_1505,Herod Antipas,헤롯,남,23,1.0,확인
+112,hiram_1532,Hiram,히람,남,23,0.61,손으로 정함
+113,joash_1633,Joash,요아스,남,23,1.0,확인
+114,judas_1760,Judas,가룟 유다,남,23,1.0,확인
+115,nehemiah_2172,Nehemiah,느헤미야,남,23,0.22,검토 필요
+116,shaphan_2550,Shaphan,사반,남,23,1.0,확인
+117,amalek_197,Amalek,아말렉,남,22,1.0,확인
+118,ezra_1245,Ezra,에스라,남,22,1.0,확인
+119,og_2238,Og,옥,남,22,1.0,확인
+120,uriah_2898,Uriah,우리아,남,22,0.91,확인
+121,amnon_232,Amnon,암논,남,21,1.0,확인
+122,baruch_410,Baruch,바룩,남,21,1.0,확인
+123,hazael_1463,Hazael,하사엘,남,21,1.0,확인
+124,ishmael_631,Ishmael,이스마엘,남,21,1.0,확인
+125,jehoiachin_791,Jehoiachin,여호야긴,남,21,0.43,손으로 정함
+126,jehoiada_792,Jehoiada,여호야다,남,21,1.0,확인
+127,joshua_893,Joshua,여호수아,남,21,0.52,손으로 정함
+128,mary_1938,Mary,마리아,여,21,0.95,확인
+129,abijah_38,Abijah,아비야,남,20,0.8,확인
+130,achish_66,Achish,아기스,남,20,1.0,확인
+131,ahikam_141,Ahikam,아히감,남,20,1.0,확인
+132,hilkiah_1524,Hilkiah,힐기야,남,20,1.0,확인
+133,ithamar_649,Ithamar,이다말,남,20,1.0,확인
+134,jezebel_1605,Jezebel,이세벨,여,20,1.0,확인
+135,jotham_1735,Jotham,요담,남,20,0.95,확인
+136,naomi_2147,Naomi,나오미,여,20,1.0,확인
+137,cyrus_968,Cyrus,고레스,남,19,1.0,확인
+138,joash_1632,Joash,요아스,남,19,1.0,확인
+139,joram_804,Joram,요람,남,19,0.79,손으로 정함
+140,ben-hadad_452,Ben-hadad,벤하닷,남,18,1.0,확인
+141,hadarezer_1340,Hadarezer,하닷에셀,남,18,1.0,확인
+142,ishmael_630,Ishmael,이스마엘,남,18,1.0,확인
+143,james_717,James,야고보,남,18,1.0,확인
+144,meshach_2092,Meshach,메삭,남,18,0.78,손으로 정함
+145,micaiah_2054,Micaiah,미가야,남,18,1.0,확인
+146,nabal_2126,Nabal,나발,남,18,1.0,확인
+147,naboth_2127,Naboth,나봇,남,18,1.0,확인
+148,shadrach_1398,Shadrach,사드락,남,18,0.78,손으로 정함
+149,ahithophel_162,Ahithophel,아히도벨,남,17,1.0,확인
+150,machir_1877,Machir,마길,남,17,1.0,확인
+151,micah_2049,Micah,미가,남,17,1.0,확인
+152,ornan_289,Ornan,오르난,남,17,0.59,손으로 정함
+153,shem_2613,Shem,셈,남,17,0.94,확인
+154,silas_2740,Silas,실라,남,17,0.71,손으로 정함
+155,sisera_2757,Sisera,시스라,남,17,1.0,확인
+156,cain_533,Cain,가인,남,16,1.0,확인
+157,darius_978,Darius,다리오,남,16,1.0,확인
+158,jehoram_803,Jehoram,여호람,남,16,0.81,확인
+159,jethro_2431,Jethro,이드로,남,16,0.56,손으로 정함
+160,michal_2073,Michal,미갈,여,16,1.0,확인
+161,nethaniah_2198,Nethaniah,느다냐,남,16,0.88,확인
+162,philip_2347,Philip,빌립,남,16,0.94,확인
+163,phinehas_2349,Phinehas,비느하스,남,16,1.0,확인
+164,rabshakeh_2384,Rabshakeh,랍사게,남,16,1.0,확인
+165,amon_236,Amon,아몬,남,15,0.93,확인
+166,athaliah_359,Athaliah,아달랴,여,15,1.0,확인
+167,james_719,James,야고보,남,15,1.0,확인
+168,jephunneh_840,Jephunneh,여분네,남,15,1.0,확인
+169,johanan_1666,Johanan,요하난,남,15,1.0,확인
+170,joseph_1715,Joseph,요셉,남,15,0.87,확인
+171,nebuzar-adan_2169,Nebuzar-adan,느부사라단,남,15,0.93,확인
+172,pharaoh_2336,Pharaoh,바로,남,15,1.0,확인
+173,pharez_2338,Pharez,베레스,남,15,1.0,확인
+174,philip_2344,Philip,빌립,남,15,1.0,확인
+175,shechem_2588,Shechem,세겜,남,15,0.93,확인
+176,shimei_2684,Shimei,시므이,남,15,1.0,확인
+177,abigail_26,Abigail,아비가일,여,14,1.0,확인
+178,asahel_320,Asahel,아사헬,남,14,1.0,확인
+179,ham_1359,Ham,함,남,14,1.0,확인
+180,jehoahaz_784,Jehoahaz,여호아하스,남,14,0.93,확인
+181,jeroboam_873,Jeroboam,여로보암,남,14,1.0,확인
+182,kareah_919,Kareah,가레아,남,14,1.0,확인
+183,manoah_1933,Manoah,마노아,남,14,0.93,확인
+184,mary_1943,Mary,마리아,여,14,1.0,확인
+185,mephibosheth_1999,Mephibosheth,므비보셋,남,14,0.86,확인
+186,ner_2181,Ner,넬,남,14,1.0,확인
+187,sennacherib_2489,Sennacherib,산헤립,남,14,0.93,확인
+188,ahimaaz_144,Ahimaaz,아히마아스,남,13,1.0,확인
+189,amoz_240,Amoz,아모스,남,13,1.0,확인
+190,barak_401,Barak,바락,남,13,1.0,확인
+191,gad_1263,Gad,갓,남,13,1.0,확인
+192,hamor_1365,Hamor,하몰,남,13,1.0,확인
+193,hezron_1520,Hezron,헤스론,남,13,1.0,확인
+194,hushai_1577,Hushai,후새,남,13,1.0,확인
+195,jeduthun_1224,Jeduthun,여두둔,남,13,0.69,손으로 정함
+196,kish_1784,Kish,기스,남,13,1.0,확인
+197,omri_2243,Omri,오므리,남,13,1.0,확인
+198,remaliah_2420,Remaliah,르말,남,13,1.0,확인
+199,ruth_2450,Ruth,룻,여,13,1.0,확인
+200,tamar_2822,Tamar,다말,여,13,1.0,확인
+201,ziba_3060,Ziba,시바,남,13,1.0,확인
+202,abihu_33,Abihu,아비후,남,12,1.0,확인
+203,agrippa_111,Agrippa,아그립바,남,12,1.0,확인
+204,andrew_264,Andrew,안드레,남,12,1.0,확인
+205,eber_1030,Eber,에벨,남,12,0.83,확인
+206,gehazi_1293,Gehazi,게하시,남,12,0.83,확인
+207,hagar_1348,Hagar,하갈,여,12,1.0,확인
+208,heman_1490,Heman,헤만,남,12,1.0,확인
+209,heth_1510,Heth,헷,남,12,1.0,확인
+210,hur_1571,Hur,훌,남,12,1.0,확인
+211,josedech_815,Josedech,여호사닥,남,12,0.67,손으로 정함
+212,martha_1937,Martha,마르다,여,12,1.0,확인
+213,miriam_2087,Miriam,미리암,여,12,1.0,확인
+214,nadab_2128,Nadab,나답,남,12,1.0,확인
+215,portius_2367,Portius,베스도,남,12,1.0,확인
+216,thomas_2851,Thomas,도마,남,12,0.92,확인
+217,titus_2869,Titus,디도,남,12,1.0,확인
+218,tobiah_2872,Tobiah,도비야,남,12,1.0,확인
+219,zerah_2984,Zerah,세라,남,12,1.0,확인
+220,ahijah_135,Ahijah,아히야,남,11,1.0,확인
+221,ahimelech_126,Ahimelech,아히멜렉,남,11,0.82,확인
+222,amasa_207,Amasa,아마사,남,11,1.0,확인
+223,amminadab_228,Amminadab,암미나답,남,11,0.82,확인
+224,amram_242,Amram,아므람,남,11,1.0,확인
+225,bathsheba_416,Bathsheba,밧세바,여,11,0.91,확인
+226,gilead_1317,Gilead,길르앗,남,11,1.0,확인
+227,haggai_1349,Haggai,학개,남,11,1.0,확인
+228,hannah_1400,Hannah,한나,여,11,1.0,확인
+229,ish-bosheth_622,Ish-bosheth,이스보셋,남,11,1.0,확인
+230,japheth_726,Japheth,야벳,남,11,1.0,확인
+231,lazarus_1812,Lazarus,나사로,남,11,1.0,확인
+232,mary_1939,Mary,마리아,여,11,1.0,확인
+233,melchisedec_1991,Melchisedec,멜기세덱,남,11,0.91,확인
+234,naaman_2122,Naaman,나아만,남,11,1.0,확인
+235,nahshon_2144,Nahshon,나손,남,11,1.0,확인
+236,pekah_2299,Pekah,베가,남,11,1.0,확인
+237,shealtiel_2456,Shealtiel,스알디엘,남,11,1.0,확인
+238,uzziel_2929,Uzziel,웃시엘,남,11,1.0,확인
+239,zebedee_2998,Zebedee,세베대,남,11,1.0,확인
+240,apollos_276,Apollos,아볼로,남,10,1.0,확인
+241,arphaxad_312,Arphaxad,아르박삿,남,10,0.8,확인
+242,artaxerxes_314,Artaxerxes,아닥사스다,남,10,1.0,확인
+243,barabbas_399,Barabbas,바라바,남,10,1.0,확인
+244,bilhah_502,Bilhah,빌하,여,10,1.0,확인
+245,cornelius_956,Cornelius,고넬료,남,10,0.9,확인
+246,elkanah_1168,Elkanah,엘가나,남,10,1.0,확인
+247,enoch_1192,Enoch,에녹,남,10,0.8,확인
+248,ephron_1208,Ephron,에브론,남,10,1.0,확인
+249,herod_1504,Herod,헤롯,남,10,1.0,확인
+250,izhar_658,Izhar,이스할,남,10,0.9,확인
+251,kedar_1769,Kedar,게달,남,10,1.0,확인
+252,mark_1679,John,마가,남,10,0.8,확인
+253,nahor_2143,Nahor,나홀,남,10,1.0,확인
+254,neriah_2186,Neriah,네리야,남,10,1.0,확인
+255,sanballat_2470,Sanballat,산발랏,남,10,1.0,확인
+256,seth_2504,Seth,셋,남,10,0.8,확인
+257,terah_2841,Terah,데라,남,10,1.0,확인
+258,vashti_2937,Vashti,와스디,여,10,1.0,확인
+259,abel_13,Abel,아벨,남,9,1.0,확인
+260,beor_466,Beor,브올,남,9,1.0,확인
+261,bethuel_487,Bethuel,브두엘,남,9,1.0,확인
+262,caiaphas_532,Caiaphas,가야바,남,9,1.0,확인
+263,deborah_997,Deborah,드보라,여,9,1.0,확인
+264,eliakim_1084,Eliakim,셉나,남,9,0.89,확인
+265,gaal_1259,Gaal,가알,남,9,1.0,확인
+266,jonadab_799,Jonadab,요나답,남,9,0.78,손으로 정함
+267,laadan_1823,Laadan,라단,남,9,0.44,손으로 정함
+268,pharaoh_2332,Pharaoh,바로,남,9,1.0,확인
+269,rezin_2435,Rezin,르신,남,9,1.0,확인
+270,zacharias_2971,Zacharias,사가랴,남,9,1.0,확인
+271,zalmunna_2983,Zalmunna,살문나,남,9,1.0,확인
+272,zebah_2997,Zebah,살문나,남,9,1.0,확인
+273,zelophehad_3035,Zelophehad,슬로브핫,남,9,1.0,확인
+274,abiram_47,Abiram,아비람,남,8,1.0,확인
+275,anak_252,Anak,아낙,남,8,1.0,확인
+276,belshazzar_437,Belshazzar,벨사살,남,8,1.0,확인
+277,bezaleel_490,Bezaleel,브살렐,남,8,1.0,확인
+278,bichri_493,Bichri,비그리,남,8,0.88,확인
+279,chemosh_931,Chemosh,그모스,남,8,1.0,확인
+280,darius_980,Darius,다리오,남,8,1.0,확인
+281,dathan_982,Dathan,다단,남,8,1.0,확인
+282,dinah_1012,Dinah,디나,여,8,1.0,확인
+283,ehud_1039,Ehud,에훗,남,8,1.0,확인
+284,eliphaz_1144,Eliphaz,엘리바스,남,8,1.0,확인
+285,elisabeth_1152,Elisabeth,엘리사벳,여,8,1.0,확인
+286,enos_1193,Enos,에노스,남,8,0.75,손으로 정함
+287,felix_1257,Felix,벨릭스,남,8,1.0,확인
+288,gog_1326,Gog,곡,남,8,1.0,확인
+289,hananiah_1395,Hananiah,하나냐,남,8,1.0,확인
+290,hanun_1404,Hanun,하눈,남,8,1.0,확인
+291,hebron_1475,Hebron,헤브론,남,8,1.0,확인
+292,hoshea_1559,Hoshea,호세아,남,8,1.0,확인
+293,jehoahaz_2516,Jehoahaz,여호아하스,남,8,0.75,손으로 정함
+294,jeshua_895,Jeshua,예수아,남,8,1.0,확인
+295,joash_1630,Joash,요아스,남,8,1.0,확인
+296,kadmiel_1767,Kadmiel,갓미엘,남,8,1.0,확인
+297,maachah_1841,Maachah,마아가,여,8,0.88,확인
+298,mahli_1889,Mahli,마흘리,남,8,0.5,손으로 정함
+299,mary_1940,Mary,마리아,여,8,1.0,확인
+300,matthew_1971,Matthew,마태,남,8,0.62,손으로 정함
+301,menahem_1996,Menahem,므나헴,남,8,0.88,확인
+302,micah_2055,Micah,미가,남,8,1.0,확인
+303,molech_2104,Molech,몰렉,남,8,0.75,손으로 정함
+304,mushi_2116,Mushi,무시,남,8,1.0,확인
+305,peleg_2308,Peleg,벨렉,남,8,0.88,확인
+306,pharaoh-nechoh_2337,Pharaoh-nechoh,바로 느고,남,8,1.0,확인
+307,salah_2455,Salah,셀라,남,8,0.75,손으로 정함
+308,sheba_2570,Sheba,세바,남,8,0.88,확인
+309,shebna_2577,Shebna,셉나,남,8,1.0,확인
+310,shelah_2593,Shelah,셀라,남,8,1.0,확인
+311,tubal_2883,Tubal,두발,남,8,1.0,확인
+312,uzzah_2916,Uzzah,웃사,남,8,1.0,확인
+313,zimri_3088,Zimri,시므리,남,8,0.88,확인
+314,achan_61,Achan,아간,남,7,0.86,확인
+315,ahaziah_120,Ahaziah,아하시야,남,7,1.0,확인
+316,amos_238,Amos,아모스,남,7,1.0,확인
+317,barzillai_411,Barzillai,바르실래,남,7,1.0,확인
+318,bela_436,Bela,벨라,남,7,1.0,확인
+319,cainan_534,Cainan,게난,남,7,0.57,손으로 정함
+320,caleb_538,Caleb,갈렙,남,7,0.71,손으로 정함
+321,dagon_969,Dagon,다곤,남,7,1.0,확인
+322,elihu_1130,Elihu,엘리후,남,7,0.86,확인
+323,jared_730,Jared,야렛,남,7,0.71,손으로 정함
+324,javan_744,Javan,야완,남,7,1.0,확인
+325,jonadab_1688,Jonadab,요나답,남,7,0.57,손으로 정함
+326,lamech_1809,Lamech,라멕,남,7,0.71,손으로 정함
+327,mahalaleel_1885,Mahalaleel,마할랄렐,남,7,0.71,손으로 정함
+328,meshech_2012,Meshech,메섹,남,7,1.0,확인
+329,methuselah_2042,Methuselah,므두셀라,남,7,0.71,손으로 정함
+330,nahor_2142,Nahor,나홀,남,7,0.86,확인
+331,rahab_2388,Rahab,라합,여,7,1.0,확인
+332,rechab_2403,Rechab,레갑,남,7,1.0,확인
+333,shimei_2699,Shimei,시므이,남,7,1.0,확인
+334,stephen_2802,Stephen,스데반,남,7,1.0,확인
+335,tamar_2821,Tamar,다말,여,7,1.0,확인
+336,zechariah_3004,Zechariah,스가랴,남,7,1.0,확인
+337,zilpah_3081,Zilpah,실바,여,7,1.0,확인
+338,zippor_3094,Zippor,십볼,남,7,1.0,확인
+339,adah_414,Adah,아다,여,6,0.83,확인
+340,ahimelech_149,Ahimelech,아히멜렉,남,6,0.83,확인
+341,ahinoam_153,Ahinoam,아히노암,여,6,1.0,확인
+342,ammihud_223,Ammihud,암미훗,남,6,1.0,확인
+343,aquila_279,Aquila,아굴라,남,6,1.0,확인
+344,bashemath_1887,Bashemath,바스맛,여,6,0.83,확인
+345,cush_962,Cush,구스,남,6,1.0,확인
+346,delilah_1005,Delilah,들릴라,여,6,1.0,확인
+347,ebed-melech_1029,Ebed-melech,에벳멜렉,남,6,1.0,확인
+348,eliab_1073,Eliab,엘리압,남,6,1.0,확인
+349,elimelech_1134,Elimelech,엘리멜렉,남,6,1.0,확인
+350,eliphaz_1145,Eliphaz,엘리바스,남,6,1.0,확인
+351,elishama_1155,Elishama,암미훗,남,6,1.0,확인
+352,er_1209,Er,에르,남,6,0.33,손으로 정함
+353,goliath_1327,Goliath,골리앗,남,6,1.0,확인
+354,heber_1469,Heber,헤벨,남,6,0.67,손으로 정함
+355,herod_1506,Herod Agrippa I,헤롯,남,6,1.0,확인
+356,ittai_656,Ittai,잇대,남,6,1.0,확인
+357,jabin_677,Jabin,야빈,남,6,1.0,확인
+358,jael_689,Jael,야엘,여,6,1.0,확인
+359,jerahmeel_843,Jerahmeel,여라므엘,남,6,1.0,확인
+360,joah_1621,Joah,요아,남,6,1.0,확인
+361,joktan_1686,Joktan,욕단,남,6,1.0,확인
+362,jonathan_1693,Jonathan,요나단,남,6,1.0,확인
+363,joseph_1716,Joseph,요셉,남,6,1.0,확인
+364,meraioth_2003,Meraioth,므라욧,남,6,1.0,확인
+365,meremoth_2006,Meremoth,므레못,남,6,0.83,확인
+366,milcah_2082,Milcah,나홀,여,6,1.0,확인
+367,nathanael_2158,Nathanael,나다나엘,남,6,1.0,확인
+368,obadiah_2215,Obadiah,오바댜,남,6,1.0,확인
+369,obed_2228,Obed,오벳,남,6,1.0,확인
+370,onan_2250,Onan,오난,남,6,1.0,확인
+371,othniel_2259,Othniel,옷니엘,남,6,1.0,확인
+372,phinehas_2350,Phinehas,비느하스,남,6,1.0,확인
+373,priscilla_2370,Priscilla,브리스길라,여,6,0.5,손으로 정함
+374,ram_2391,Ram,람,남,6,0.83,확인
+375,reu_2428,Reu,르우,남,6,0.83,확인
+376,reuel_2430,Reuel,르우엘,남,6,1.0,확인
+377,salmon_2463,Salmon,살몬,남,6,0.83,확인
+378,serug_2503,Serug,스룩,남,6,0.83,확인
+379,shishak_2712,Shishak,시삭,남,6,1.0,확인
+380,tilgath-pilneser_2376,Tilgath-pilneser,디글랏빌레셀,남,6,0.33,손으로 정함
+381,zechariah_3016,Zechariah,스가랴,남,6,1.0,확인
+382,zephaniah_3039,Zephaniah,스바냐,남,6,1.0,확인
+383,simon_2751,Simon,시몬,남,6,0.5,손으로 정함
+384,abidan_22,Abidan,기드오니,남,5,1.0,확인
+385,abiel_23,Abiel,아비엘,남,5,0.4,손으로 정함
+386,abinadab_641,Abinadab,아비나답,남,5,0.8,확인
+387,abishag_49,Abishag,아비삭,여,5,1.0,확인
+388,adoniram_102,Adoniram,아도니람,남,5,0.4,손으로 정함
+389,agag_109,Agag,아각,남,5,1.0,확인
+390,ahiezer_131,Ahiezer,아히에셀,남,5,1.0,확인
+391,ahilud_142,Ahilud,아힐룻,남,5,1.0,확인
+392,ahira_157,Ahira,아히라,남,5,1.0,확인
+393,ahitub_163,Ahitub,아히둡,남,5,1.0,확인
+394,ahitub_164,Ahitub,아히둡,남,5,1.0,확인
+395,aholiab_170,Aholiab,오홀리압,남,5,1.0,확인
+396,aholibah_171,Aholibah,오홀리바,여,5,1.0,확인
+397,aholibamah_1761,Aholibamah,오홀리바마,여,5,0.8,확인
+398,akkub_181,Akkub,악굽,남,5,1.0,확인
+399,ammishaddai_230,Ammishaddai,암미삿대,남,5,1.0,확인
+400,anah_248,Anah,아나,남,5,1.0,확인
+401,ananias_259,Ananias,아나니아,남,5,1.0,확인
+402,aristarchus_306,Aristarchus,아리스다고,남,5,1.0,확인
+403,asshur_349,Asshur,앗수르,남,5,1.0,확인
+404,azariah_545,Azariah,아사랴,남,5,1.0,확인
+405,benaiah_442,Benaiah,브나야,남,5,1.0,확인
+406,beriah_478,Beriah,브리아,남,5,1.0,확인
+407,bildad_499,Bildad,빌닷,남,5,1.0,확인
+408,chedorlaomer_926,Chedorlaomer,그돌라오멜,남,5,1.0,확인
+409,cushi_964,Cushi,구시,남,5,0.0,검토 필요
+410,diana_1008,Diana,아데미,여,5,1.0,확인
+411,dishan_1015,Dishan,디산,남,5,1.0,확인
+412,ebed_1027,Ebed,에벳,남,5,1.0,확인
+413,ebiasaph_19,Ebiasaph,에비아삽,남,5,0.6,손으로 정함
+414,elam_1052,Elam,엘람,남,5,1.0,확인
+415,eliab_1074,Eliab,엘리압,남,5,1.0,확인
+416,eliab_1075,Eliab,엘리압,남,5,1.0,확인
+417,eliasaph_1091,Eliasaph,엘리아삽,남,5,1.0,확인
+418,elizaphan_1189,Elizaphan,엘리사반,남,5,0.6,손으로 정함
+419,elizur_1166,Elizur,엘리술,남,5,1.0,확인
+420,enan_1190,Enan,에난,남,5,1.0,확인
+421,ezer_1238,Ezer,에셀,남,5,1.0,확인
+422,gamaliel_1276,Gamaliel,가말리엘,남,5,1.0,확인
+423,gershom_1302,Gershom,게르솜,남,5,1.0,확인
+424,gideoni_1315,Gideoni,기드오니,남,5,1.0,확인
+425,gomer_1328,Gomer,고멜,남,5,1.0,확인
+426,hadad_1339,Hadad,하닷,남,5,1.0,확인
+427,haggith_1353,Haggith,학깃,여,5,1.0,확인
+428,hammedatha_1362,Hammedatha,함므다다,남,5,1.0,확인
+429,hanani_1379,Hanani,하나니,남,5,1.0,확인
+430,haran_1407,Haran,하란,남,5,1.0,확인
+431,harim_1416,Harim,하림,남,5,1.0,확인
+432,helon_1486,Helon,헬론,남,5,1.0,확인
+433,hepher_1496,Hepher,헤벨,남,5,1.0,확인
+434,hezron_1519,Hezron,헤스론,남,5,1.0,확인
+435,hilkiah_1523,Hilkiah,힐기야,남,5,1.0,확인
+436,hiram_1533,Hiram,부삽,남,5,0.8,확인
+437,hophni_1550,Hophni,홉니,남,5,1.0,확인
+438,immer_599,Immer,임멜,남,5,1.0,확인
+439,james_718,James,야고보,남,5,1.0,확인
+440,jason_742,Jason,야손,남,5,1.0,확인
+441,jehu_816,Jehu,예후,남,5,1.0,확인
+442,joses_1721,Joses,요세,남,5,0.4,손으로 정함
+443,kenaz_1778,Kenaz,그나스,남,5,1.0,확인
+444,lebbaeus_1815,Lebbaeus,다대오,남,5,0.4,손으로 정함
+445,lotan_1831,Lotan,로단,남,5,1.0,확인
+446,magog_1882,Magog,마곡,남,5,1.0,확인
+447,mattithiah_1974,Mattithiah,맛디디야,남,5,0.8,확인
+448,meshelemiah_2013,Meshelemiah,므셀레먀,남,5,0.8,확인
+449,michael_2068,Michael,미가엘,남,5,1.0,확인
+450,nathan_2152,Nathan,나단,남,5,1.0,확인
+451,nebajoth_2164,Nebajoth,느바욧,남,5,1.0,확인
+452,nethaneel_2188,Nethaneel,느다넬,남,5,1.0,확인
+453,nicodemus_2204,Nicodemus,니고데모,남,5,1.0,확인
+454,nimshi_2207,Nimshi,님시,남,5,1.0,확인
+455,ocran_2235,Ocran,오그란,남,5,1.0,확인
+456,pagiel_2264,Pagiel,바기엘,남,5,1.0,확인
+457,pallu_2325,Pallu,발루,남,5,1.0,확인
+458,pashur_2283,Pashur,바스훌,남,5,1.0,확인
+459,pedahzur_2291,Pedahzur,브다술,남,5,1.0,확인
+460,pharaoh_2330,Pharaoh,바로,남,5,1.0,확인
+461,pharaoh_2333,Pharaoh,바로,남,5,1.0,확인
+462,rehum_2413,Rehum,르훔,남,5,0.4,손으로 정함
+463,seraiah_2494,Seraiah,스라야,남,5,1.0,확인
+464,shallum_2519,Shallum,살룸,남,5,0.6,손으로 정함
+465,shallum_2520,Shallum,살룸,남,5,1.0,확인
+466,shammah_2700,Shammah,삼마,남,5,0.4,손으로 정함
+467,shedeur_2591,Shedeur,스데울,남,5,1.0,확인
+468,shelumiel_2612,Shelumiel,슬루미엘,남,5,1.0,확인
+469,shemaiah_2619,Shemaiah,스마야,남,5,1.0,확인
+470,sherebiah_2667,Sherebiah,세레뱌,남,5,1.0,확인
+471,shobal_2719,Shobal,소발,남,5,1.0,확인
+472,sibbechai_2737,Sibbechai,십브개,남,5,0.8,확인
+473,talmon_2820,Talmon,악굽,남,5,1.0,확인
+474,tirzah_2868,Tirzah,디르사,여,5,1.0,확인
+475,tychicus_2885,Tychicus,두기고,남,5,1.0,확인
+476,uri_2895,Uri,우리,남,5,1.0,확인
+477,urijah_2903,Urijah,우리야,남,5,1.0,확인
+478,zebul_3001,Zebul,스불,남,5,1.0,확인
+479,zedekiah_3029,Zedekiah,시드기야,남,5,1.0,확인
+480,zerahiah_3047,Zerahiah,스라히야,남,5,0.6,손으로 정함
+481,zibeon_3062,Zibeon,시브온,남,5,1.0,확인
+482,zuar_3107,Zuar,수알,남,5,1.0,확인
+483,zurishaddai_3113,Zurishaddai,수리삿대,남,5,1.0,확인
+484,abiezer_763,Abiezer,아비에셀,남,4,0.75,손으로 정함
+485,abinadab_43,Abinadab,아비나답,남,4,1.0,확인
+486,abinoam_46,Abinoam,아비노암,남,4,1.0,확인
+487,abishua_51,Abishua,아비수아,남,4,1.0,확인
+488,achsah_68,Achsah,악사,여,4,1.0,확인
+489,ahaz_119,Ahaz,아하스,남,4,1.0,확인
+490,ahijah_136,Ahijah,아히야,남,4,1.0,확인
+491,aholah_169,Aholah,오홀라,여,4,1.0,확인
+492,aiah_177,Aiah,아야,남,4,1.0,확인
+493,alphaeus_192,Alphaeus,알패오,남,4,1.0,확인
+494,annas_269,Annas,안나스,남,4,1.0,확인
+495,arioch_304,Arioch,아리옥,남,4,1.0,확인
+496,azariah_379,Azariah,아사랴,남,4,1.0,확인
+497,azel_551,Azel,아셀,남,4,1.0,확인
+498,baal-hanan_576,Baal-hanan,바알하난,남,4,1.0,확인
+499,baal-zebub_579,Baal-zebub,바알세붑,남,4,1.0,확인
+500,baanah_582,Baanah,바아나,남,4,1.0,확인
