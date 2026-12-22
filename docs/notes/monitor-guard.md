@@ -67,3 +67,11 @@ GitHub 은 **공개 저장소에 60일 동안 커밋이 없으면 예약 워크�
 ## CLAUDE.md 에서 옮김 (2026-12-16)
 
 - **감시의 감시**(2026-10-12 운영 — GitHub 60일 멈춤 대비: Supabase 크론 `monitor-watch` 12:00 KST → 멈추면 메일 · 흔적 `app_config` `monitorRun`/`monitorWatchRun` 이 서로를 본다) · 매일 점검에 교회 어드민 화면·함수
+
+## CLAUDE.md 에서 옮김 (2026-12-22 · 지도 줄이기)
+
+> CLAUDE.md 를 줄이면서 덜어 낸 절의 **원문**이다 — 글자는 한 글자도 안 고쳤고 절 제목만 한 단계 낮췄다(`##` → `###`). CLAUDE.md 에는 ⚠️ 규칙만 줄여 남겼다. 줄이기 전 판은 커밋 `04d5709`.
+
+### 모니터링
+
+`.github/workflows/monitor.yml` — 매일 07:12 KST monitor 액션 점검, 문제 시 텔레그램 경보. weekly_test/force_alert 수동 실행 입력 있음(diag_send 는 2026-10-13 뺌). 관리자 암호가 아니라 점검 전용 키 `MONITOR_KEY` 로 부른다(`docs/notes/backend-api.md` 「기계 호출자」). push_log 기록.

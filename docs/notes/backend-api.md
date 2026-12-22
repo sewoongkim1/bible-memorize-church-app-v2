@@ -120,3 +120,15 @@ python tools/deploy-fn.py api --prod --dry-run       #    검사만, 배포 명�
 - 🔑 **크론 여섯 관리자 암호 걷기** — ✅ api 운영 반영 · 관문 통과(10/13 00:3x — 내부 키 길 리포트 누적 255 = 암호 길 · 머리 없음/틀린 키 unauthorized) · ✅ **1단계 daily-push-5 적용(10/13 00:4x · jobid 8 · 나머지 다섯은 옛 명령)** → ✅ **10/13 05:00 첫 실행 확인 끝**(succeeded · new_cmd · Vault 읽음 · push_log daily 05:00:02 total 0 — 어제 옛 길과 같은 꼴 · 응답 200 ok true) → ✅ **2단계 6 · 7 · 8 · 리포트 적용(10/13 09:50 · 점검만 통과 → 적용 · ② jobid 7·9·10·11 has_pw false · reads_vault true · cron_last_run 그대로)** → 10/14 08:05 뒤 push_log daily 넷 · 07:12 텔레그램 조용 → 10/16(금) 08:10 리포트 메일 → 주일 말씀(10/18 08:05 뒤) → 10/25 확인 → 실행 기록 가리기 → `ADMIN_SECRET` 교체(친구). 사본은 이름 박은 바꾸기로(v_url · v_only · v_apply 세 줄만 — diff 로 확인). 차례 · 확인 질의는 `supabase/push_report_cron.sql` 머리. ✅ 신고 숨기기 · 저녁 알림의 안쪽 부름은 10/13 고쳤다(`docs/notes/backend-api.md` 머리) · ✅ **기계 호출자(MCP · 매일 점검 · 설교 파이프라인)는 10/13 전용 키·내부 키로 뗐다 · 찬양 함수 암호 길 닫음** — 교체 날 볼 곳은 `docs/notes/backend-api.md` 「기계 호출자」 끝
 
 - 2026-12-22: `ptDay` 는 `month:"YYYY-MM"` 이면 읽기 전용으로 `{ok, month, days:[일]}` · 새 관리자 액션 `ptUsage`(`INTERNAL_ADMIN_OK` · 이름·소속·개수만, 글 안 읽음 · `docs/notes/prayer-topics.md`).
+
+## CLAUDE.md 에서 옮김 (2026-12-22 · 지도 줄이기)
+
+> CLAUDE.md 를 줄이면서 덜어 낸 절의 **원문**이다 — 글자는 한 글자도 안 고쳤고 절 제목만 한 단계 낮췄다(`##` → `###`). CLAUDE.md 에는 ⚠️ 규칙만 줄여 남겼다. 줄이기 전 판은 커밋 `04d5709`.
+
+### 백엔드 (Supabase 통합 프로젝트 `xnomlgydifiqiybervtf`)
+
+성경암송·찬양·말씀 3앱이 공유하는 프로젝트. 이 앱은 Edge Function **`api`** 사용.
+- 배포: `python tools/deploy-fn.py api --prod`(속은 `supabase functions deploy api --no-verify-jwt --project-ref xnomlgydifiqiybervtf` — 직접 부르지 말 것 · 아래 「개발 · 배포」 · 스킬 `fn-deploy`)
+- **액션·테이블·시크릿 목록은 `docs/notes/backend-api.md`** — 원본은 `supabase/functions/api/index.ts` 의 `switch` 와 `supabase/schema.sql` 이다. 적어 둔 목록은 금세 낡으니 **다르면 코드가 맞다.**
+- ⚠️ **순위·`mydays` 는 `challenge_log` 가 아니라 집계표 `daily_activity` 를 읽는다**(`daily-activity.sql` · 2,903ms → 516ms). 로그에 넣고 지우는 것은 트리거가 맞춰 주지만, **집계를 안 거치는 질의를 새로 짜면 숫자가 조용히 갈린다.** `monitor` 가 매일 `v2_activity_drift()` 로 대조한다.
+- ⚠️ **크론 여섯(아침 알림 넷 · 주일 말씀 · 주간 리포트)은 2026-10-12 부터 단계로 Vault 내부 키로 옮긴다**(`supabase/push_report_cron.sql` · api `INTERNAL_CRON_OK` · `cronOnly` — 내부 키 길은 본문을 크론의 꼴로 다시 만든다). **옛 크론 SQL 넷은 되살리지 말 것**(관리자 암호가 크론 명령에 다시 들어간다). 읽을 것 `docs/notes/backend-api.md`
