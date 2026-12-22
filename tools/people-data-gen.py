@@ -21,6 +21,10 @@ def main():
     names = {}
     for r in csv.DictReader(open(a.names, encoding="utf-8-sig")):
         names[r["theographic_id"]] = r
+    extra = os.path.join(os.path.dirname(a.names), "한글이름표_추가_족보.csv")   # 예수님·다윗 족보에 빠진 열 분(2026-12-22)
+    if os.path.exists(extra):
+        for r in csv.DictReader(open(extra, encoding="utf-8-sig")):
+            names[r["theographic_id"]] = {"theographic_id": r["theographic_id"], "영어이름": r["영어이름"], "한글이름(개역개정)": r["한글이름(개역개정)"]}
     people = json.load(open(a.people, encoding="utf-8")); verses = json.load(open(a.verses, encoding="utf-8"))
     vcode = {v["id"]: int(v["fields"]["verseID"]) for v in verses}
     pm = {p["id"]: p["fields"] for p in people}

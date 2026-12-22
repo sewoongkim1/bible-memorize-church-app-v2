@@ -9384,3 +9384,23 @@ html[data-fs="xl"] .pp-name { font-size: 1.28rem; }
 .dark .pp-name, .dark .pp-back, .dark .pp-chip, .dark .pp-book-n { color: #cdd9f2; }
 .dark .pp-meta, .dark .pp-sub, .dark .pp-rel-l, .dark .pp-credit { color: #aeb8c8; }
 .dark .pp-book { border-color: #2f394b; }
+
+/* ── 🧑‍🤝‍🧑 성경 인물 찾기 — 족보(2026-12-22) ── */
+.pp-tree-go { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; }
+.pp-tree-go .pp-sub { width: 100%; margin: 0 2px 2px; }
+.pp-chip-g { background: #f5efdc; }
+.pp-chain { list-style: none; margin: 8px 0; padding: 0; counter-reset: pp; }
+.pp-chain li { counter-increment: pp; display: flex; align-items: center; gap: 10px; padding: 6px 0 6px 4px; border-left: 3px solid #e3d9b8; margin-left: 10px; }
+.pp-chain li::before { content: counter(pp); flex: none; min-width: 1.8em; text-align: right; font-size: .8rem; color: #6b7280; margin-left: -34px; background: var(--bg, #faf7ef); padding-right: 6px; }
+.pp-chain li.pp-me { border-left-color: var(--gold); }
+.pp-chain li.pp-me .pp-chip { background: #fbf2d2; font-weight: 800; }
+.pp-en { font-size: .85rem; color: #6b7280; }
+.pp-ind { margin-left: 14px; padding-left: 10px; border-left: 2px solid #e3d9b8; }
+.pp-dn > summary { cursor: pointer; padding: 8px 2px; font-weight: 800; color: var(--navy); min-height: 40px; }
+.pp-leaf { padding: 4px 0; }
+.pp-more { color: #6b7280; font-size: .85rem; font-weight: 400; }
+.dark .pp-chip-g, .dark .pp-chain li.pp-me .pp-chip { background: #2b3446; }
+.dark .pp-dn > summary { color: #cdd9f2; }
+.dark .pp-chain li, .dark .pp-ind { border-left-color: #3a4558; }
+.dark .pp-chain li::before { background: #121826; }
+.dark .pp-en, .dark .pp-more, .dark .pp-chain li::before { color: #aeb8c8; }
