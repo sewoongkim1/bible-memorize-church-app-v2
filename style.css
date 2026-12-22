@@ -9265,8 +9265,8 @@ html[data-fs="xl"] .pt-field { font-size: 20px; }
 .pt-make-row .pt-hint { margin: 0; font-size: .8rem; line-height: 1.35; flex: 1 1 auto; }
 .pt-ta-pray { width: 100%; box-sizing: border-box; min-height: 14em; line-height: 1.6; margin: 8px 0; }
 /* 새해 첫 화면 격자(2026-12-22 · app.js HOME_GRID · 시안 B 앱 아이콘 격자) — 같은 단추(.ha-row)를 4열 칸으로. 이 덩이는 모두 .ha-grid 아래라 HOME_GRID=false 면 하나도 안 걸린다. */
-/* 묶음 칩 — 화면에서만 거른다(app.js haApplyGrid). 가로로 밀어 볼 수 있다. */
-.home-a.ha-grid .ha-chips { display: flex; gap: 8px; margin: 0 -4px; padding: 2px 4px 14px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+/* 묶음 칩 — 화면에서만 거른다(app.js haApplyGrid). 가로로 밀어 볼 수 있다. ⚠️ 2026-12-22 친구 「여길 숨겨봐」 — 줄은 감춘다(코드는 그대로 · 거르기 없이 모든 묶음이 늘 보인다). 되살리려면 아래 display 를 flex 로. */
+.home-a.ha-grid .ha-chips { display: none; gap: 8px; margin: 0 -4px; padding: 2px 4px 14px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .home-a.ha-grid .ha-chips::-webkit-scrollbar { display: none; }
 .home-a.ha-grid .ha-chip { flex: none; min-height: 38px; padding: 0 15px; border: 0; border-radius: 999px; background: #fff; color: #1a3a6b; font-family: inherit; font-size: .88rem; font-weight: 700; box-shadow: 0 1px 4px rgba(26, 58, 107, .16); cursor: pointer; }
 .home-a.ha-grid .ha-chip.on { background: #1a3a6b; color: #fff; }

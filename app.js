@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261222ai";
+const APP_BUILD = "20261222aj";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -948,7 +948,7 @@ const HOME_OLD_KEY = "home-old-view";  // 기본이 "a" 일 때 이 기기만 �
 // 새해 첫 화면 — 앱 아이콘 격자(2026-12-22 친구 「홈을 최신 트렌드로」 · 시안 B). 같은 단추(.ha-row)를 CSS 가 4열 칸으로 보이게 하고 JS 는 짧은 이름 · 묶음 칩만 더한다.
 //   ⚠️ 롤백: HOME_GRID 를 false 로 → python tools/bump.py → 푸시. 한 기기만: ?home=grid(격자) · ?home=list(옛 한 줄 메뉴) — HOME_GRID_KEY 표식이 스위치보다 앞선다.
 //   읽을 것 docs/superpowers/specs/2026-12-22-newyear-home-splash-design.md · docs/notes/home-screen.md 끝
-const HOME_GRID = false;   // 2026-12-22 꺼 둔 채 올렸다(친구 「1번」) — 친구 폰에서 ?home=grid 로 보고 괜찮다 하면 true 로 → bump → 푸시. 지금은 ?home=grid 로 연 기기에서만 격자.
+const HOME_GRID = true;   // 2026-12-22 모두에게 켰다(친구 「격자 켜 주세요」) — 12/22 낮에 꺼 둔 채 올렸다가(v3.825~828) 같은 날 켬. 옛 한 줄 메뉴로 되돌리려면 false → bump → 푸시, 한 기기만은 ?home=list.
 const HOME_GRID_KEY = "home-grid:v1";
 function homeGridOn() {
   try { const v = localStorage.getItem(HOME_GRID_KEY); if (v === "1") return true; if (v === "0") return false; } catch (e) {}
@@ -1241,6 +1241,7 @@ function haCompactTop(card) {
 }
 // 새해 격자(HOME_GRID) — applyHomeA 가 단추를 옮겨 담은 뒤 부른다. 클래스 하나(.ha-grid)로 CSS 가 4열 칸으로 바꾸고,
 //   짧은 이름 · 묶음 칩(화면에서만 거름 — 서버·저장 없음)만 더한다. 단추 id · 연결 · 배지 · 문은 그대로.
+//   ⚠️ 칩 줄은 2026-12-22 친구 「여길 숨겨봐」로 CSS 가 감춘다(만들기만 한다 · 되살리려면 style.css .ha-chips 의 display). 칩 선택은 저장하지 않는다 — 저장하면 줄이 숨은 채 거른 상태로 갇힌다.
 function haApplyGrid(card) {
   const root = card.closest(".summary-screen") || card;
   root.classList.add("ha-grid");

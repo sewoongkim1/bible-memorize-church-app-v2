@@ -4,6 +4,7 @@
 //
 // 격자는 새로 그리지 않는다 — applyHomeA 가 옮겨 담은 단추(.ha-row)를 CSS 가 4열 칸으로 보이게 하고,
 // JS 는 ① 짧은 이름 표(HA_SHORT) ② 묶음 칩(화면에서만 거름) 둘만 더한다. 스위치를 끄면 옛 한 줄 메뉴 그대로.
+// (칩 줄은 2026-12-22 친구 「여길 숨겨봐」로 CSS 가 감춘다 — 만드는 코드는 남았다)
 // 읽을 것: docs/superpowers/specs/2026-12-22-newyear-home-splash-design.md · docs/notes/home-screen.md
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,7 +23,7 @@ const shortTable = () => {
 };
 
 test('스위치 — HOME_GRID 는 켜짐 · homeGridOn 이 이 기기 표식(?home=grid · ?home=list)을 먼저 본다', () => {
-  assert.match(APP, /^const HOME_GRID = (true|false);/m, 'HOME_GRID 스위치가 없다');   // 2026-12-22: 처음엔 false 로 올렸다 — 모두에게 열 때 true
+  assert.match(APP, /^const HOME_GRID = (true|false);/m, 'HOME_GRID 스위치가 없다');   // 2026-12-22: 낮에 false 로 올렸다가(v3.825~828) 친구 「격자 켜 주세요」로 같은 날 true
   const f = slice('function homeGridOn() {', '\n}\n');
   assert.match(f, /HOME_GRID_KEY/);
   assert.match(f, /return HOME_GRID;/, '표식이 없으면 스위치 값을 따른다');
@@ -102,6 +103,12 @@ test('haApplyGrid — 묶음 칩: 전체 + 묶음마다 하나 · 누르면 그 
   assert.ok(g.chips[2].classList.contains('on') && !g.chips[0].classList.contains('on'), '눌린 칩만 켜진다');
   g.click('all');
   assert.deepEqual(g.groups.map((x) => x.hidden), [false, false], '전체로 돌아오면 모두 보인다');
+});
+
+test('CSS — 묶음 칩 줄은 감춘다(2026-12-22 친구 「여길 숨겨봐」) · 칩 선택은 저장하지 않는다(감춘 채 거른 상태로 갇힐 길이 없다)', () => {
+  assert.match(CSS, /\.home-a\.ha-grid \.ha-chips \{ display: none;/, '칩 줄이 다시 보인다 — 일부러 되살린 거라면 이 검사도 함께 고칠 것');
+  const f = slice('function haApplyGrid(card) {', '\n}\n');
+  assert.ok(!/localStorage|sessionStorage/.test(f), '칩 선택을 저장하면, 줄을 감춘 지금 거른 채로 갇힌다(풀 칩이 안 보인다)');
 });
 
 test('CSS — 격자 규칙은 .ha-grid 아래에만 걸리고(끄면 안 걸린다) 어두운 모드 짝이 있다', () => {
