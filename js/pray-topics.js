@@ -657,7 +657,9 @@ function ptKoVoice() {
   for (var i = 0; i < v.length; i++) if (want && v[i].voiceURI === want) return v[i];
   return v.length ? v[0] : null;
 }
+var PT_VOICE_PICK_ON = false;   // 2026-12-22 친구 「다른 나라 음성도 보여서 숨겨 주세요」 — 켜려면 true
 function ptVoiceBtn() {
+  if (!PT_VOICE_PICK_ON) return '';
   var v = ptKoVoices(); if (v.length < 2) return '';
   var cur = ptKoVoice();
   return '<button type="button" class="pt-btn ghost small" data-act="prayer-voice" title="읽어주는 목소리 바꾸기">🎙 ' + ptEsc(cur ? cur.name.replace(/\s*\(.*\)\s*$/, '') : '목소리') + '</button>';
