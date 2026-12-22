@@ -176,6 +176,7 @@ function json(obj: unknown, status = 200) {
 //   내부 키 = service_role 는 이미 DB 전권이라 추가 노출은 없지만, 화이트리스트로 명확히 제한한다.
 const INTERNAL_ADMIN_OK = new Set([
   "stats", "participants", "verses", "blessingUsage", "ranking",
+  "ptUsage",   // 📿 나의 기도노트 사용현황(2026-12-22 · 누가 · 글은 안 읽는다) — 읽기만 · 교회 어드민 📊 성경암송 통계 여섯째 탭(역할 memorizeadmin)
   "featureUsage",   // 📤 보내기 · 💬 게시판 이용(누가 · 2026-11-06) — 읽기만 · 교회 어드민 📊 성경암송 통계 다섯째 탭(역할 memorizeadmin)
   "boardList", "boardModerate", "boardReply", "boardPost",
   "boardUpload",   // 📢 공지 사진(2026-10-31) — 관리자면 하루 장수를 세지 않는다 · 글에 안 붙은 사진은 하루 뒤 치운다(boardSweepUploads)
@@ -607,6 +608,7 @@ Deno.serve(async (req) => {
       case "getBlessings":        return json(await getBlessings());
       case "blessingLog":         return json(await blessingLog(body));
       case "featureLog":          return json(await featureLog(body));
+      case "ptUsage":             return json(await ptUsage(body));   // 관리자 — 📿 나의 기도노트 사용현황(2026-12-22 · 숫자와 이름만 · 기도제목 글은 읽지 않는다)
       case "featureUsage":        return json(await featureUsage(body));   // 관리자 — 보내기 · 게시판 이용(누가 · 2026-11-06 · 교회 어드민 📊 통계 탭)
       case "getPassages":         return json(await getPassages());
       case "savePassage":         return json(await savePassage(body));
@@ -2085,6 +2087,78 @@ async function featureUsage(b) {
     .map((p) => ({ gubun: p.gubun, sosok: p.sosok, sebu: p.sebu, name: p.name, boardDays: p.days.size,
       boardCount: p.boardCount, open: p.open, kakao: p.kakao, sheet: p.sheet, save: p.save, last: p.last }));
   return { ok: true, summary: { board: { people: boardPeople.size, count: boardCount }, share: { people: sharePeople.size, count: shareCount } }, byKind, byUser };
+}
+// ---------- ptUsage: 📿 나의 기도노트 사용현황(누가) — 관리자 전용(2026-12-22 친구 「이름 목록까지」) ----------
+//   교회 어드민 📊 성경암송 통계 「📿 기도노트」 탭이 내부 키로 부른다(INTERNAL_ADMIN_OK · 역할 memorizeadmin).
+//   ⚠️ **기도제목 글(title · note · answer_note)과 기도문 글(body)은 읽지 않는다** — select 에 그 칸이 없다. 읽는 것은 분류 · 상태 · 날짜 · 사람뿐.
+//   ⚠️ 응답에 user_id 를 싣지 않는다 · 만 14세 미만(needsGuardian) 줄과 사람을 알 수 없는 줄은 뺀다(featureUsage 와 같다).
+//   ⚠️ 쪽 넘기기는 날짜(또는 기본 키) 차례로 — featureUsage 머리 주석과 같은 까닭. 표가 없는 DB 에서는 빈 결과.
+//   기간 from/to 는 「기도한 날」에만 건다(기도제목 수 · 기도문은 지금 있는 만큼 — 기간과 상관없다).
+async function ptUsage(b) {
+  const err = adminError(b); if (err) return { ok: false, error: err };
+  const ymdOk = (v) => {
+    if (!v) return true;
+    const s = String(v);
+    if (!WIDGET_YMD_RE.test(s)) return false;
+    const t = Date.parse(s + "T00:00:00Z");
+    return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === s;
+  };
+  if (!ymdOk(b.from) || !ymdOk(b.to)) return { ok: false, error: "bad-args" };
+  const EMPTY = { ok: true, summary: { topicPeople: 0, activeTopics: 0, answeredTopics: 0, dayPeople: 0, dayCount: 0, prayerPeople: 0, aiToday: 0 }, byCategory: [], byDay: [], byUser: [] };
+  const who = "users(type,gu,mok,bu,grade,name)";
+  let topics, days, texts;
+  try {
+    topics = await fetchAllRows(() => db.from("prayer_topics").select("id, user_id, category, status, " + who).order("id"));
+    days = await fetchAllRows(() => {
+      let q = db.from("prayer_checkins").select("user_id, day, " + who);
+      if (b.from) q = q.gte("day", String(b.from));
+      if (b.to)   q = q.lte("day", String(b.to));
+      return q.order("day").order("user_id");
+    });
+    texts = await fetchAllRows(() => db.from("prayer_texts").select("user_id, made_at, made_day, day_count, " + who).order("user_id"));
+  } catch (e) {
+    if (/does not exist|schema cache/i.test(String((e && e.message) || ""))) return EMPTY;
+    throw e;
+  }
+  const people = new Map();
+  const person = (id, u) => {
+    let pe = people.get(id);
+    if (!pe) { pe = { gubun: u.type || "", sosok: u.gu || u.bu || "", sebu: u.mok || u.grade || "", name: u.name || "", active: 0, answered: 0, days: 0, last: "", prayer: false }; people.set(id, pe); }
+    return pe;
+  };
+  const cats = new Map(), perDay = new Map();
+  let activeTopics = 0, answeredTopics = 0, dayCount = 0, aiToday = 0;
+  const topicPeople = new Set(), dayPeople = new Set(), prayerPeople = new Set();
+  for (const t of topics) {
+    const u = t.users; if (!u || needsGuardian(u)) continue;
+    const pe = person(t.user_id, u);
+    topicPeople.add(t.user_id);
+    if (t.status === "answered") { pe.answered++; answeredTopics++; } else { pe.active++; activeTopics++; }
+    const c = String(t.category || "me"); cats.set(c, (cats.get(c) || 0) + 1);
+  }
+  for (const d of days) {
+    const u = d.users; if (!u || needsGuardian(u)) continue;
+    const pe = person(d.user_id, u), day = String(d.day || "");
+    dayPeople.add(d.user_id); dayCount++; pe.days++;
+    if (day > pe.last) pe.last = day;
+    perDay.set(day, (perDay.get(day) || 0) + 1);
+  }
+  const today = kstDay(new Date().toISOString());
+  for (const x of texts) {
+    const u = x.users; if (!u || needsGuardian(u) || !x.made_at) continue;   // made_at 이 있으면 만든 적이 있다(지워도 남는다)
+    person(x.user_id, u).prayer = true; prayerPeople.add(x.user_id);
+    if (String(x.made_day || "") === today) aiToday += Number(x.day_count) || 0;
+  }
+  const byUser = [...people.values()]
+    .sort((x, y) => y.days - x.days || (y.active + y.answered) - (x.active + x.answered) || (x.last < y.last ? 1 : x.last > y.last ? -1 : 0))
+    .map((p) => ({ gubun: p.gubun, sosok: p.sosok, sebu: p.sebu, name: p.name, active: p.active, answered: p.answered, days: p.days, last: p.last, prayer: p.prayer }));
+  return {
+    ok: true,
+    summary: { topicPeople: topicPeople.size, activeTopics, answeredTopics, dayPeople: dayPeople.size, dayCount, prayerPeople: prayerPeople.size, aiToday },
+    byCategory: [...cats.entries()].map(([category, count]) => ({ category, count })),
+    byDay: [...perDay.entries()].sort((x, y) => (x[0] < y[0] ? -1 : 1)).map(([day, people]) => ({ day, people })),
+    byUser,
+  };
 }
 // ── 열람 기록 — vm 시험 구간 (여기까지) ──
 

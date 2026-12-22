@@ -70,6 +70,7 @@ test('② 공개 방침 — 1항 표 줄 · 2항 AI 서비스 줄 · 열람 기�
   assert.ok(keep.includes('바로 지워지고') && keep.includes('기도문 지우기') && keep.includes('기도한 날 기록은 기도제목과 따로') && keep.includes('기도제목을 지워도 그대로') && keep.includes('5항'), '3항 보관에 새 사실(기도제목은 바로 · 기도문은 지우기 · 기도한 날은 따로 남음 · 지난 날은 요청)이 없다');
   const li4 = around(p4);
   assert.ok(li4.includes('적으신 본인만') && li4.includes('운영진이 보는 화면에도 나오지 않습니다'), '4항에 본인만 · 운영진 화면에도 안 나온다는 말이 없다');
+  assert.ok(li4.includes('누가 쓰시는지') && li4.includes('적으신 글은 볼 수 없습니다'), '4항에 운영진이 이름 목록을 본다는 말(글은 못 본다)이 없다');
   assert.ok(li4.includes('날과 횟수만'), '4항에 열람 기록에는 여신 날과 횟수만 남는다는 말이 없다 — 내용이 남는다고 읽히면 안 된다');
   assert.ok(li4.includes('「기도문 작성」') && li4.includes('Anthropic'), '4항에 기도문을 만들 때 글이 AI 서비스로 간다는 말이 없다');
   assert.ok(p5.includes('나의 기도노트(분류·메모 포함) · 기도한 날 기록 · 만든 기도문'), '5항 지워지는 것 목록에 나의 기도노트 · 기도한 날 · 기도문이 없다');
