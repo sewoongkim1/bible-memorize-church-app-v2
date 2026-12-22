@@ -195,6 +195,7 @@
 - [ ] 🏛️ **관리 기능 → 교회 어드민**(⚠️ 앱 관리자 화면에 새 기능 금지). 남은 것: 설교·연상 그림 실전 뒤 admin-stats·설교 관리 걷기 · 이벤트 자격 인정(나중에). → `docs/notes/admin-migration.md`
 - [ ] 🔑 **크론 여섯 암호 걷기** — 1·2단계 적용(10/13). 남은 것: 실행 확인 → 실행 기록 가리기 → `ADMIN_SECRET` 교체(친구). 차례는 `supabase/push_report_cron.sql` 머리. → `docs/notes/backend-api.md`
 - [ ] 🔐 **보안 남은 것** — 로그인 횟수 제한(⏸) · `user_id` 액션 51개 · 검토 113건(`lifePin` 은 10/27 켬). → `docs/notes/security-check.md`
+- [ ] 🛡️ **가드 훅 저장소 등록(12/22 올림)** — 남은 것: ① 메인 폴더(`c:/Projects/bible-memorize-church-app-v2`)는 pull 전에 커밋 안 된 옛 `.claude/settings.json` 을 옆으로 치우기(허용 4줄은 `settings.local.json` 으로) ② 새 작업 폴더 세션에서 금지된 명령이 막히는지 한 번 보기. → `docs/notes/dev-deploy.md` 「가드 훅」
 - [ ] 🙋 **봉사 당번** — 문 닫힘(🧪). 다음: 역할·시험 → 공개(시험 줄 먼저 빼기) · ⏰ 공휴일 표 2027-06 대조. → `docs/notes/duty-roster.md`
 - [ ] 🎓 **교육신청** — 10/27 열림(닫기 `eduOpen` false). 남은 것: 「교육」 역할 · 출석부(2027-01). → `docs/notes/education.md`
 - [ ] 🍂 **가을 말씀암송 동행** — 12/06 마감(최종 81명). 남은 것: `index.html` OG 셋 되돌리기 · 회차 닫기. → `docs/notes/bible-events-admin.md`
