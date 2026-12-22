@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261222aj";
+const APP_BUILD = "20261222ak";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -948,7 +948,7 @@ const HOME_OLD_KEY = "home-old-view";  // 기본이 "a" 일 때 이 기기만 �
 // 새해 첫 화면 — 앱 아이콘 격자(2026-12-22 친구 「홈을 최신 트렌드로」 · 시안 B). 같은 단추(.ha-row)를 CSS 가 4열 칸으로 보이게 하고 JS 는 짧은 이름 · 묶음 칩만 더한다.
 //   ⚠️ 롤백: HOME_GRID 를 false 로 → python tools/bump.py → 푸시. 한 기기만: ?home=grid(격자) · ?home=list(옛 한 줄 메뉴) — HOME_GRID_KEY 표식이 스위치보다 앞선다.
 //   읽을 것 docs/superpowers/specs/2026-12-22-newyear-home-splash-design.md · docs/notes/home-screen.md 끝
-const HOME_GRID = true;   // 2026-12-22 모두에게 켰다(친구 「격자 켜 주세요」) — 12/22 낮에 꺼 둔 채 올렸다가(v3.825~828) 같은 날 켬. 옛 한 줄 메뉴로 되돌리려면 false → bump → 푸시, 한 기기만은 ?home=list.
+const HOME_GRID = false;   // 2026-12-22 꺼 둔다 — 친구 「안 보이게 하고 1월 1일 오픈 준비하는 걸로 했는데」. 켜는 날(2027-01-01) true 로 → bump → 푸시(docs/notes/home-screen.md 「2027-01-01 에 켤 때 할 일」). 그 전에 한 기기만 보려면 ?home=grid.
 const HOME_GRID_KEY = "home-grid:v1";
 function homeGridOn() {
   try { const v = localStorage.getItem(HOME_GRID_KEY); if (v === "1") return true; if (v === "0") return false; } catch (e) {}

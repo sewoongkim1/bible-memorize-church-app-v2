@@ -22,8 +22,8 @@ const shortTable = () => {
   return Object.fromEntries([...m[1].matchAll(/"([^"]+)":\s*"([^"]+)"/g)].map((x) => [x[1], x[2]]));
 };
 
-test('스위치 — HOME_GRID 는 켜짐 · homeGridOn 이 이 기기 표식(?home=grid · ?home=list)을 먼저 본다', () => {
-  assert.match(APP, /^const HOME_GRID = (true|false);/m, 'HOME_GRID 스위치가 없다');   // 2026-12-22: 낮에 false 로 올렸다가(v3.825~828) 친구 「격자 켜 주세요」로 같은 날 true
+test('스위치 — HOME_GRID 스위치가 있고 homeGridOn 이 이 기기 표식(?home=grid · ?home=list)을 먼저 본다', () => {
+  assert.match(APP, /^const HOME_GRID = (true|false);/m, 'HOME_GRID 스위치가 없다');   // 2026-12-22: false 로 올렸다 — 친구 「안 보이게 하고 1월 1일 오픈」: 켜는 날(2027-01-01) true
   const f = slice('function homeGridOn() {', '\n}\n');
   assert.match(f, /HOME_GRID_KEY/);
   assert.match(f, /return HOME_GRID;/, '표식이 없으면 스위치 값을 따른다');
