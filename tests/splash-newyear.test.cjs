@@ -1,0 +1,119 @@
+// 새해 스플래시 두 판(② 빛 · ③ 크림 · 2026-12-22 친구 「스플래시도 변경 · 두 판 다 · 2027 표어와 말씀」) — preflight 가 건다
+//
+//   node --test tests/splash-newyear.test.cjs
+//
+// 스플래시는 app.js 보다 먼저 떠야 해서 index.html 인라인 스크립트가 #splash 에 판 클래스(ny-a · ny-b)와 문구를 칠한다.
+//   · 문구·기간은 한 곳(NEWYEAR_COPY) — 표어·말씀은 친구가 알려 주면 그 줄만 바꾼다.
+//   · 기간(from~until)이 아니면 아무것도 안 붙는다 = 옛 스플래시 그대로(자동 복귀). ?splash=a|b|off 로 이 기기만 미리 보기(기간 앞에서도 · until 뒤에는 안 보인다).
+// 읽을 것: docs/superpowers/specs/2026-12-22-newyear-home-splash-design.md
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const HTML = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').replace(/\r\n/g, '\n');
+const CSS = fs.readFileSync(path.join(__dirname, '..', 'style.css'), 'utf8').replace(/\r\n/g, '\n');
+const between = (a, b) => { const i = HTML.indexOf(a), j = HTML.indexOf(b, i + a.length); assert.ok(i >= 0 && j > i, a + ' 를 못 찾았다 — 이 검사가 낡았다'); return HTML.slice(i + a.length, j); };
+const CONFIG = between('/* ny-config:begin */', '/* ny-config:end */');
+const RUN = between('/* ny-run:begin */', '/* ny-run:end */');
+
+// 가짜 화면 — #splash 와 그 안의 .ny-year · .ny-motto · .ny-verse · .ny-ref
+function world({ date = '2027-01-10', search = '', stored = null, cfg = {}, throwLS = false } = {}) {
+  const kids = {};
+  for (const k of ['.ny-year', '.ny-motto', '.ny-verse', '.ny-ref']) kids[k] = { textContent: '', hidden: true };
+  const cls = new Set();
+  const splash = {
+    get className() { return [...cls].join(' '); },
+    set className(v) { cls.clear(); String(v).split(/\s+/).filter(Boolean).forEach((c) => cls.add(c)); },
+    classList: { add: (c) => cls.add(c), contains: (c) => cls.has(c) },
+    querySelector: (sel) => kids[sel] || null,
+  };
+  const store = {};
+  if (stored) store['splash-ny:v1'] = stored;
+  const [Y, M, D] = date.split('-').map(Number);
+  class FakeDate extends Date { constructor(...a) { super(...(a.length ? a : [Y, M - 1, D, 12, 0, 0])); } }
+  const ctx = vm.createContext({
+    window: {}, Date: FakeDate,
+    document: { getElementById: (id) => (id === 'splash' ? splash : null) },
+    location: { search },
+    localStorage: throwLS
+      ? { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } }
+      : { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
+  });
+  vm.runInContext(CONFIG, ctx);
+  Object.assign(ctx.window.NEWYEAR_COPY, cfg);
+  vm.runInContext(RUN, ctx);
+  return { cls: [...cls].sort(), kids, store, c: ctx.window.NEWYEAR_COPY };
+}
+
+test('NEWYEAR_COPY — 켜짐 · 기간(from~until)이 날짜 꼴 · 표어와 말씀 칸이 있다', () => {
+  const w = world();
+  assert.equal(w.c.on, true);
+  assert.match(w.c.from, /^\d{4}-\d{2}-\d{2}$/); assert.match(w.c.until, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(w.c.from < w.c.until, '시작이 끝보다 앞');
+  for (const k of ['year', 'motto', 'verse', 'ref']) assert.equal(typeof w.c[k], 'string', k + ' 칸');
+  assert.ok(w.c.motto.length > 0 && w.c.verse.length > 0, '표어 · 말씀은 비어 있지 않다(임시 문구라도)');
+});
+
+test('기간 안 — 기본은 ② 빛(ny-a) · 연도 · 표어 · 말씀 · 구절이 칠해진다', () => {
+  const w = world({ date: '2027-01-10' });
+  assert.deepEqual(w.cls, ['ny-a', 'ny-has-verse']);
+  assert.equal(w.kids['.ny-year'].textContent, w.c.year); assert.equal(w.kids['.ny-year'].hidden, false);
+  assert.equal(w.kids['.ny-motto'].textContent, w.c.motto); assert.equal(w.kids['.ny-motto'].hidden, false);
+  assert.equal(w.kids['.ny-verse'].textContent, w.c.verse);
+  assert.equal(w.kids['.ny-ref'].textContent, w.c.ref);
+});
+
+test('기간 앞 · 뒤 — 아무것도 안 붙는다(옛 스플래시 그대로 · 자동 복귀)', () => {
+  const c = world().c;
+  assert.deepEqual(world({ date: '2026-12-31' }).cls, [], 'from 하루 전');
+  assert.deepEqual(world({ date: c.from }).cls, ['ny-a', 'ny-has-verse'], 'from 당일부터');
+  assert.deepEqual(world({ date: c.until }).cls, ['ny-a', 'ny-has-verse'], 'until 당일까지');
+  assert.deepEqual(world({ date: '2027-03-01' }).cls, [], 'until 지난 뒤');
+  assert.equal(world({ date: '2027-03-01' }).kids['.ny-year'].hidden, true, '칸도 숨은 채');
+});
+
+test('스위치 on:false — 기간 안이어도 안 붙는다', () => {
+  assert.deepEqual(world({ cfg: { on: false } }).cls, []);
+});
+
+test('?splash=b — ③ 크림으로 보고 이 기기에 기억 · 기간 앞에서도 미리 볼 수 있다', () => {
+  const w = world({ date: '2026-12-23', search: '?splash=b' });
+  assert.deepEqual(w.cls, ['ny-b', 'ny-has-verse']);
+  assert.equal(w.store['splash-ny:v1'], 'b');
+  const w2 = world({ date: '2027-01-10', stored: 'b' });   // 주소 없이 다시 열어도
+  assert.deepEqual(w2.cls, ['ny-b', 'ny-has-verse']);
+});
+
+test('?splash=a · off — a 는 ②, off 는 끄기(기억) · until 이 지나면 미리 보기 표식이 있어도 안 보인다', () => {
+  assert.deepEqual(world({ search: '?x=1&splash=a' }).cls, ['ny-a', 'ny-has-verse']);
+  const off = world({ search: '?splash=off' });
+  assert.deepEqual(off.cls, []); assert.equal(off.store['splash-ny:v1'], 'off');
+  assert.deepEqual(world({ date: '2027-01-10', stored: 'off' }).cls, []);
+  assert.deepEqual(world({ date: '2027-03-01', stored: 'b' }).cls, [], 'until 뒤에는 표식이 있어도 옛 스플래시');
+});
+
+test('말씀이 비어 있으면 옛 말씀(.splash-sub)을 그대로 둔다 · 저장소가 막혀도 죽지 않는다', () => {
+  const w = world({ cfg: { verse: '', ref: '' } });
+  assert.deepEqual(w.cls, ['ny-a'], 'ny-has-verse 가 없어야 옛 말씀이 안 숨는다');
+  assert.equal(w.kids['.ny-verse'].hidden, true);
+  assert.deepEqual(world({ throwLS: true }).cls, ['ny-a', 'ny-has-verse']);
+});
+
+test('index.html — 칸 넷(.ny-year · .ny-motto · .ny-verse · .ny-ref)이 처음에는 hidden · 옛 요소와 판 표식(splash-ver)은 그대로', () => {
+  const sp = between('<div id="splash">', '</div>\n  <script>');
+  for (const c of ['ny-year', 'ny-motto', 'ny-verse', 'ny-ref']) assert.match(sp, new RegExp('class="' + c + '" hidden'), c + ' 칸');
+  for (const c of ['splash-inner', 'splash-title', 'splash-sub', 'splash-ver', 'splash-denom']) assert.ok(sp.includes(c), c + ' 가 남아 있어야 한다(옛 스플래시 · bump.py · 아이폰 앱)');
+  assert.match(sp, /id="splash-logo"/);
+  assert.match(HTML, /class="splash-ver">v\d+\.\d{3}</, 'bump.py 가 읽는 꼴');
+  assert.ok(HTML.indexOf('window.__splashStart') > 0, '최소 노출 시간 장치는 그대로');
+});
+
+test('CSS — 두 판 규칙은 #splash.ny-a / .ny-b 아래에만 걸린다(클래스가 없으면 옛 스플래시) · 움직임 줄이기 존중', () => {
+  const a = CSS.indexOf('/* 새해 스플래시('), b = CSS.indexOf('/* ── 새해 스플래시 끝', a);
+  assert.ok(a >= 0 && b > a, '새해 스플래시 CSS 덩이(시작 · 끝 표시)를 못 찾았다');
+  const blk = CSS.slice(a, b);
+  const sels = [...blk.matchAll(/(^|\n)([^\n{}@/][^{}]*)\{/g)].map((m) => m[2].trim());
+  assert.ok(sels.length >= 14, '규칙을 못 읽었다');
+  for (const s of sels) for (const one of s.split(',').map((x) => x.trim())) assert.match(one, /#splash\.ny-[ab]|\.ny-(year|motto|verse|ref)|\.ny-has-verse/, '덩이의 규칙은 새해 클래스 아래여야 한다: ' + one);
+  assert.match(blk, /prefers-reduced-motion/, '움직임 줄이기(reduced-motion) 규칙');
+  assert.match(blk, /@keyframes nyGlow/);
+});

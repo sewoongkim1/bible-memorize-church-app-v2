@@ -75,7 +75,12 @@
   <!-- 앱 시작 스플래시 화면 -->
   <div id="splash">
     <div class="splash-inner">
+      <!-- 새해 스플래시(2026-12-22) — 아래 NEWYEAR_COPY 기간에만 채워지고 보인다(hidden). 기간 밖이면 옛 스플래시 그대로. -->
+      <div class="ny-year" hidden></div>
       <img id="splash-logo" src="img/logo-gocheok.png" alt="고척교회" />
+      <div class="ny-motto" hidden></div>
+      <div class="ny-verse" hidden></div>
+      <div class="ny-ref" hidden></div>
       <div class="splash-title">오직 성경, 말씀이 답이다!</div>
       <div class="splash-sub">주의 말씀은 내 발에 등이요<br>내 길에 빛이니이다</div>
       <div class="splash-ver">v3.824</div>
@@ -83,6 +88,33 @@
     </div>
   </div>
   <script>
+    /* ny-config:begin */
+    // 새해 스플래시(2026-12-22 친구 「스플래시도 변경 · 두 판 다 · 2027 표어와 말씀」 — 시안 ② 빛 · ③ 크림)
+    //   ⚠️ motto · verse · ref 는 임시 문구 — 친구가 2027 표어와 말씀을 알려 주면 이 줄만 바꾼다. from~until(기기의 날짜) 밖이면 옛 스플래시로 저절로 돌아간다.
+    //   끄기: on 을 false 로 → python tools/bump.py → 푸시. 이 기기만 미리 보기: ?splash=a(② 빛 · 기본) · ?splash=b(③ 크림) · ?splash=off(끄기) — 기간 앞에서도 보이고 until 뒤에는 안 보인다.
+    window.NEWYEAR_COPY = { on: true, from: "2027-01-01", until: "2027-02-28", year: "2027", motto: "새해에도 말씀과 함께", verse: "주의 말씀은 내 발에 등이요\n내 길에 빛이니이다", ref: "시편 119:105" };
+    /* ny-config:end */
+    /* ny-run:begin */
+    (function () {
+      try {
+        var c = window.NEWYEAR_COPY, s = document.getElementById("splash");
+        if (!c || !c.on || !s) return;
+        var d = new Date(), p2 = function (n) { return (n < 10 ? "0" : "") + n; };
+        var ymd = d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
+        if (ymd > c.until) return;
+        var pick = "", m = /[?&]splash=(a|b|off)(?:&|$)/.exec(location.search);
+        if (m) { pick = m[1]; try { localStorage.setItem("splash-ny:v1", pick); } catch (e) {} }
+        else { try { pick = localStorage.getItem("splash-ny:v1") || ""; } catch (e) {} }
+        if (pick !== "a" && pick !== "b" && pick !== "off") pick = "";
+        if (pick === "off") return;
+        if (!pick && ymd < c.from) return;
+        s.className += (s.className ? " " : "") + "ny-" + (pick === "b" ? "b" : "a");
+        var set = function (sel, txt) { var el = s.querySelector(sel); if (!el) return; el.textContent = txt || ""; el.hidden = !txt; };
+        set(".ny-year", c.year); set(".ny-motto", c.motto); set(".ny-verse", c.verse); set(".ny-ref", c.ref);
+        if (c.verse) s.className += " ny-has-verse";
+      } catch (e) {}
+    })();
+    /* ny-run:end */
     window.__splashStart = Date.now(); // 스플래시 최소 노출 시간 계산용
     // 스플래시 숨기기 — 보통은 app.js가 준비를 마치고 부른다.
     window.hideSplash = function () {

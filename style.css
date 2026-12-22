@@ -2760,6 +2760,50 @@ body.native-app-hide-ref .word-input { scroll-margin-top: 90px; }
   background:rgba(255,255,255,.85); border-radius:12px; padding:8px 12px;
   backdrop-filter:blur(2px); box-shadow:0 2px 12px rgba(0,0,0,.12); }
 .splash-ver{ color:rgba(255,255,255,.6); font-size:.78rem; margin-top:10px; letter-spacing:.5px; }
+/* 새해 스플래시(2026-12-22 · index.html NEWYEAR_COPY) — #splash 에 ny-a(빛) · ny-b(크림)가 붙었을 때만 걸린다. 클래스가 없으면(기간 밖 · 끔) 위의 옛 스플래시 그대로. */
+#splash.ny-a, #splash.ny-b { overflow: hidden; }
+#splash.ny-a .splash-inner, #splash.ny-b .splash-inner { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 420px; }
+/* 판 ② 빛 — 짙은 남색에서 위로 금빛이 번진다 */
+#splash.ny-a { background: linear-gradient(180deg, #060f26 0%, #11306a 52%, #21509a 100%); }
+#splash.ny-a::before { content: ""; position: absolute; top: -70px; left: 50%; width: 380px; height: 380px; margin-left: -190px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 196, 82, .62), rgba(255, 196, 82, 0) 66%); mix-blend-mode: screen; pointer-events: none; animation: nyGlow 3.2s ease-in-out infinite alternate; }
+/* 판 ③ 크림 — 금색 큰 연도 */
+#splash.ny-b { background: #fdf8f0; }
+/* 차례(order) — ② 로고 · 연도 · 표어 · 말씀 · 구절 · 구호 / ③ 연도 · 로고 · … */
+#splash.ny-a #splash-logo { order: 1; width: 96px; margin-bottom: 20px; }
+#splash.ny-b #splash-logo { order: 2; width: 84px; margin-bottom: 22px; background: #fff; box-shadow: 0 6px 18px rgba(26, 58, 107, .16); }
+#splash.ny-a .ny-year { order: 2; }
+#splash.ny-b .ny-year { order: 1; }
+#splash.ny-a .ny-motto, #splash.ny-b .ny-motto { order: 3; }
+#splash.ny-a .ny-verse, #splash.ny-b .ny-verse { order: 4; }
+#splash.ny-a .ny-ref, #splash.ny-b .ny-ref { order: 5; }
+#splash.ny-a .splash-title, #splash.ny-b .splash-title { order: 6; margin-top: 26px; font-size: .88rem; opacity: .78; }
+#splash.ny-a .splash-sub, #splash.ny-b .splash-sub { order: 7; }
+#splash.ny-a .splash-ver, #splash.ny-b .splash-ver { order: 8; }
+#splash.ny-a .splash-denom, #splash.ny-b .splash-denom { order: 9; margin-top: 26px; }
+#splash.ny-has-verse .splash-sub { display: none; }
+.ny-year { font-family: "Nanum Myeongjo", serif; font-weight: 800; letter-spacing: 4px; line-height: 1; }
+#splash.ny-a .ny-year { margin-bottom: 14px; font-size: 2.7rem; color: #e8cd78; text-shadow: 0 2px 14px rgba(0, 0, 0, .3); }
+#splash.ny-b .ny-year { margin-bottom: 22px; font-size: 4.4rem; color: #c8a84b; }
+.ny-motto { font-family: "Nanum Myeongjo", serif; font-weight: 800; font-size: 1.28rem; line-height: 1.4; padding: 0 12px; margin-bottom: 12px; word-break: keep-all; }
+.ny-verse { font-size: .98rem; line-height: 1.7; max-width: 300px; white-space: pre-line; word-break: keep-all; }
+.ny-ref { margin-top: 8px; font-size: .84rem; font-weight: 700; letter-spacing: .5px; }
+#splash.ny-a .ny-motto { color: #fff; }
+#splash.ny-a .ny-verse { color: rgba(255, 255, 255, .88); }
+#splash.ny-a .ny-ref { color: #e8cd78; }
+#splash.ny-b .ny-motto { color: #1a3a6b; }
+#splash.ny-b .ny-verse { color: #3d4b68; }
+#splash.ny-b .ny-ref { color: #a88a2e; }
+#splash.ny-b .splash-title { color: #1a3a6b; }
+#splash.ny-b .splash-ver { color: rgba(26, 58, 107, .5); }
+/* 들어올 때 차례로 떠오름 */
+#splash.ny-a .ny-year, #splash.ny-b .ny-year, #splash.ny-a .ny-motto, #splash.ny-b .ny-motto, #splash.ny-a .ny-verse, #splash.ny-b .ny-verse, #splash.ny-a .ny-ref, #splash.ny-b .ny-ref { animation: nyUp .8s ease both; }
+#splash.ny-a .ny-motto, #splash.ny-b .ny-motto { animation-delay: .2s; }
+#splash.ny-a .ny-verse, #splash.ny-b .ny-verse { animation-delay: .4s; }
+#splash.ny-a .ny-ref, #splash.ny-b .ny-ref { animation-delay: .55s; }
+@keyframes nyUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes nyGlow { from { opacity: .55; transform: scale(.95); } to { opacity: 1; transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { #splash.ny-a::before, #splash.ny-a .ny-year, #splash.ny-b .ny-year, #splash.ny-a .ny-motto, #splash.ny-b .ny-motto, #splash.ny-a .ny-verse, #splash.ny-b .ny-verse, #splash.ny-a .ny-ref, #splash.ny-b .ny-ref { animation: none; } }
+/* ── 새해 스플래시 끝 ── */
 .app-status{ font-size:.78rem; color:var(--gray); text-align:center; margin:2px 0 8px; }
 .dark .app-status{ color:#aeb8c8; }
 .btn-sub{ display:block; font-size:.82rem; font-weight:600; opacity:.8; margin-top:2px; }
