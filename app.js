@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261222ag";
+const APP_BUILD = "20261222ah";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -7519,9 +7519,9 @@ function showStageDoneModal(verse, stage, wasFirst) {
   const doneN = doneVerseCount();
   const invite = stage >= 3 && doneN >= 3 && todayChallengeCount() === 0;
 
-  // 🔔 다 외운 순간에 한 번 권한다(2026-12-22) — 문 PUSH_ASK_ON=false 면 옛 모습. 이미 켰거나 알림이 안 되는 창이면 canAskPush 가 거른다.
+  // 🔔 다 외운 뒤 「다음」을 누르면 알림 안내 창을 한 번 띄운다(2026-12-22) — 문 PUSH_ASK_ON=false 면 옛 모습.
+  //   이미 켰거나 알림이 안 되는 창이면 canAskPush 가 거른다(js/push.js).
   const askPush = PUSH_ASK_ON && stage >= 3 && typeof canAskPush === "function" && canAskPush();
-  if (askPush) notePushAsk(true);
   const wrap = document.createElement("div");
   wrap.className = "cheer-overlay stage-done";
   wrap.innerHTML = `
@@ -7531,8 +7531,6 @@ function showStageDoneModal(verse, stage, wasFirst) {
       <button class="cheer-ok" id="sd-main">${mainLabel}</button>
       ${invite ? `<button class="sd-challenge" id="sd-challenge">🔥 외운 ${doneN}구절로 도전해 보기
         <span>외운 구절이 하나씩 무작위로 나와요</span></button>` : ""}
-      ${askPush ? `<button class="sd-push" id="sd-push">🔔 내일 아침 말씀 알림 받기
-        <span>매일 아침 오늘의 묵상을 보내 드려요 · 언제든 끌 수 있어요</span></button>` : ""}
       <div class="sd-sub">
         <button class="sd-btn" id="sd-again">${stage < 3 ? "이 단계 다시" : "다시 암송"}</button>
         <button class="sd-btn" id="sd-list">목록으로</button>
@@ -7561,7 +7559,14 @@ function showStageDoneModal(verse, stage, wasFirst) {
     : next ? () => startTest(next)
     : first ? () => startTest(first)
     : renderVerseList;
-  const main = () => go(mainFn);
+  // 🔔 완료 창을 먼저 닫고 안내 창을 띄운다 — 창이 열린 채 다른 창이 뜨면 이 창의 Enter 가로채기가 둘 다 닫아 버린다(위 ⚠️). 끝나면 가려던 곳으로.
+  const main = askPush ? () => go(async () => {
+    notePushAsk(true);
+    let ok = false;
+    try { ok = await enablePush(); } catch (e) {}
+    if (!ok) notePushAsk(false);   // 「나중에」·거절 — 14일 쉰다
+    mainFn();
+  }) : () => go(mainFn);
   const onKey = (e) => {
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
     if (e.key !== "Enter" && e.key !== " ") return;
@@ -7581,14 +7586,6 @@ function showStageDoneModal(verse, stage, wasFirst) {
   document.getElementById("sd-list").addEventListener("click", () => go(renderVerseList));
   const chBtn = document.getElementById("sd-challenge");
   if (chBtn) chBtn.addEventListener("click", () => go(startChallenge));
-  // 🔔 창을 먼저 닫고 알림 켜기로 간다 — 창이 열린 채 다른 창이 뜨면 이 창의 Enter 가로채기가 둘 다 닫아 버린다(위 ⚠️). 끝나면 가려던 곳(다음 말씀)으로.
-  const pushBtn = document.getElementById("sd-push");
-  if (pushBtn) pushBtn.addEventListener("click", () => go(async () => {
-    let ok = false;
-    try { ok = await enablePush(); } catch (e) {}
-    if (!ok) notePushAsk(false);   // 「나중에」·거절 — 14일 쉰다
-    mainFn();
-  }));
   wrap.addEventListener("click", (e) => { if (e.target === wrap) close(); });
   setupHeartCheck(verse, "-m", true);
   const focus = () => { try { mainBtn.focus({ preventScroll: true }); } catch (e) { mainBtn.focus(); } };
