@@ -115,3 +115,63 @@ test('CSS — 격자 규칙은 .ha-grid 아래에만 걸리고(끄면 안 걸린
   assert.match(blk, /\.dark \.home-a\.ha-grid \.ha-chip/, '어두운 모드 짝(.ha-chip)');
   assert.match(blk, /\.dark \.home-a\.ha-grid \.weekly-card/, '어두운 모드 짝(.weekly-card)');
 });
+
+// ── 윗부분 줄이기(2026-12-22 친구 「B안」 · 「이번 주 말씀 옆에 구절, 아직 안 함은 빼고」) ──
+test('haApplyGrid — 윗부분 줄이기(haCompactTop)를 묶음이 하나뿐이어도 늘 부른다', () => {
+  const f = slice('function haApplyGrid(card) {', '\n}\n');
+  assert.match(f, /haCompactTop\(card\);/);
+  assert.ok(f.indexOf('haCompactTop(card)') < f.indexOf('if (groups.length < 2) return;'), '칩이 안 만들어지는 경우에도 윗부분은 줄인다');
+  assert.ok(!/test-ref-sticky/.test(slice('function haCompactTop(card) {', '\n}\n')), '⚠️ 구절 띠(.test-ref-sticky)에는 아무것도 넣지 않는다(아이폰 앱이 읽는다)');
+});
+
+function runCompact({ sermon, preWrapped } = {}) {
+  const a = APP.indexOf('function haCompactTop(card) {'), b = APP.indexOf('\n}\n', a) + 3;
+  assert.ok(a >= 0 && b > a, 'haCompactTop 을 못 찾았다');
+  const ops = [];
+  const mkSet = () => ({ s: new Set(), add(c) { this.s.add(c); }, contains(c) { return this.s.has(c); } });
+  const el = (name) => ({ name, classList: mkSet(), className: '' });
+  const head = Object.assign(el('head'), { appendChild(x) { ops.push(['head.appendChild', x.name]); } });
+  const ui = el('ui'), sub = el('sub'), wref = el('wref'), title = el('title');
+  const go = Object.assign(el('go'), { before(x) { ops.push(['go.before', x.className]); } });
+  const kicker = Object.assign(el('kicker'), { after(x) { ops.push(['kicker.after', x.name]); } });
+  const document = { createElement() { return Object.assign(el('pair'), { append(...xs) { ops.push(['pair.append', xs.map((x) => x.name).join('+')]); } }); } };
+  const map = { ':scope > .summary-headrow': head, ':scope > #user-info': ui, ':scope > #go-list': go, ':scope > .summary-actions.sub-actions': sub, '.weekly-kicker': kicker, '.ha-wref': wref, '.weekly-title': title };
+  const card = { querySelector: (sel) => (sel === ':scope > .ha-cta2' ? (preWrapped ? {} : null) : map[sel] || null) };
+  const ctx = vm.createContext({ document, getWeeklyVerseInfo: () => ({ verse: { sermonTitle: sermon } }) });
+  vm.runInContext(APP.slice(a, b) + '\n;this.haCompactTop = haCompactTop;', ctx);
+  ctx.haCompactTop(card);
+  return { ops, title, ctx };
+}
+
+test('haCompactTop — 알약을 인사 줄로 · 두 단추를 한 상자에 · 구절 표기를 「이번 주 말씀」 바로 옆으로(노드만 옮긴다)', () => {
+  const r = runCompact({ sermon: '대림절의 믿음' });
+  assert.deepEqual(r.ops, [['head.appendChild', 'ui'], ['go.before', 'ha-cta2'], ['pair.append', 'go+sub'], ['kicker.after', 'wref']]);
+  assert.ok(!r.title.classList.contains('is-ref'), '설교 제목이 있으면 제목 줄은 그대로');
+});
+
+test('haCompactTop — 설교 제목이 없어 구절 이름이 제목 자리를 채운 줄은 .is-ref(겹쳐서 CSS 가 뺀다)', () => {
+  assert.ok(runCompact({ sermon: '' }).title.classList.contains('is-ref'));
+  assert.ok(runCompact({ sermon: undefined }).title.classList.contains('is-ref'));
+});
+
+test('haCompactTop — 두 번 불려도 두 단추 상자는 하나 · 없는 것이 있어도 던지지 않는다', () => {
+  const r = runCompact({ sermon: 'x', preWrapped: true });
+  assert.ok(!r.ops.some((o) => o[0] === 'go.before' || o[0] === 'pair.append'), '이미 상자가 있으면 다시 싸지 않는다');
+  assert.doesNotThrow(() => r.ctx.haCompactTop({ querySelector: () => null }), '이번 주 말씀이 없는 날 · 인사가 없는 화면');
+});
+
+test('CSS — 윗부분 줄이기: 알약 상자 걷기 · 두 단추 한 줄은 폭 351px↑ · 글씨 기본에서만 · 「아직 안 함」 빼기 · 구절 표기 옆으로 · 띠는 첫 화면에서만', () => {
+  const a = CSS.indexOf('/* 윗부분 줄이기(2026-12-22'), b = CSS.indexOf('/* ── 새해 첫 화면 격자 끝', a);
+  assert.ok(a >= 0 && b > a, '윗부분 줄이기 CSS 덩이를 못 찾았다');
+  const blk = CSS.slice(a, b);
+  assert.match(blk, /\.home-a\.ha-grid \.summary-headrow > #user-info \{[^}]*background: transparent/, '알약을 감싼 크림 상자는 걷는다(밝은 · 어두운 모드 모두 — id 규칙이 .dark .user-info 를 이긴다)');
+  assert.match(blk, /\.home-a\.ha-grid \.ha-cta2 \{ display: contents; \}/, '기본은 상자 없이 풀린다 = 옛 위아래(좁은 폰 · 글씨 크게)');
+  const m = /@media \(min-width: 351px\) \{([\s\S]*?)\n\}/.exec(blk);
+  assert.ok(m, '두 단추 한 줄은 폭 351px 이상에서만');
+  assert.match(m[1], /html:not\(\[data-fs\]\) \.home-a\.ha-grid \.ha-cta2 \{ display: grid;/, '「크게 · 아주 크게」를 쓰는 분은 한 줄로 두지 않는다');
+  for (const one of [...m[1].matchAll(/(^|\n)\s*([^\n{}]+)\{/g)].flatMap((x) => x[2].split(',').map((y) => y.trim()))) assert.match(one, /^html:not\(\[data-fs\]\) \.home-a\.ha-grid /, 'media 안의 규칙은 모두 글씨 기본 + .ha-grid 아래: ' + one);
+  assert.match(blk, /\.home-a\.ha-grid \.weekly-state \{ display: none; \}/, '「아직 안 함」 알약은 뺀다(친구)');
+  assert.match(blk, /\.home-a\.ha-grid \.weekly-title\.is-ref \{ display: none; \}/, '구절 이름이 제목 자리를 채운 줄은 구절 표기와 겹쳐 뺀다');
+  assert.match(blk, /\.home-a\.ha-grid \.weekly-kicks \.ha-wref \{/, '구절 표기가 「이번 주 말씀」 옆에 놓인다');
+  assert.match(blk, /body:has\(\.summary-screen\.ha-grid\) \.page-header/, '맨 위 띠는 첫 화면(.ha-grid)일 때만 얇게');
+});

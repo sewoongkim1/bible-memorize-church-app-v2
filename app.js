@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261222ah";
+const APP_BUILD = "20261222ai";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -1208,15 +1208,43 @@ const HA_SHORT = {
   "open-sermon-chat": "내게 주시는 말씀", "open-meditation": "매일 묵상",
   "open-album": "말씀 앨범", "open-ranking": "도전 순위",
   "open-ministry-history": "사역 확인", "open-edu": "교육 신청", "open-duty": "봉사 당번",
-  "open-prayer": "축복 기도문", "open-pilsa": "필사 노트", "open-relay": "릴레이 쓰기",
+  "open-prayer": "축복 기도문", "open-pilsa": "필사 노트", "open-relay": "릴레이 쓰기", "open-people": "인물 찾기",
   "open-psalm": "쉴만한 물가", "open-passages": "거하는 말씀", "open-navi": "주제별 암송", "open-quiz": "암송 퀴즈",
   "open-praise": "찬양", "open-sermon-archive": "설교", "open-youtube": "유튜브",
 };
+// 윗부분 줄이기(2026-12-22 친구 「B안」 · 「이번 주 말씀 옆에 구절, 아직 안 함은 빼고」) — 격자일 때만(haApplyGrid 가 부른다).
+//   노드를 옮길 뿐 글 · id · 연결은 그대로다. 크기는 CSS(.ha-grid 아래) — 좁은 폰(≤350px) · 글씨 크게는 두 단추를 옛 위아래로 되돌린다.
+//   ① 오늘 알약(#user-info)을 인사 줄 아래로 — applyTodayStrip 이 id 로 찾아 다시 쓰므로 옮겨도 계속 갱신된다(크림 상자는 CSS 가 걷는다)
+//   ② 「말씀 암송」 · 「말씀 도전」을 한 줄에(.ha-cta2 — 상자는 한 번만 · 둘째 단추 상자는 CSS 가 풀어 같은 줄에 둔다)
+//   ③ 이번 주 말씀의 구절 표기(.ha-wref)를 「이번 주 말씀」 바로 옆으로 — 줄 하나를 아낀다. 「아직 안 함」 알약은 CSS 가 뺀다(친구)
+//      설교 제목이 없어 구절 이름이 제목 자리를 채운 줄(.weekly-title)은 구절 표기와 겹치니 .is-ref 로 표시해 CSS 가 뺀다.
+function haCompactTop(card) {
+  const head = card.querySelector(":scope > .summary-headrow");
+  const ui = card.querySelector(":scope > #user-info");
+  if (head && ui) head.appendChild(ui);
+  const go = card.querySelector(":scope > #go-list");
+  const sub = card.querySelector(":scope > .summary-actions.sub-actions");
+  if (go && sub && !card.querySelector(":scope > .ha-cta2")) {
+    const pair = document.createElement("div");
+    pair.className = "ha-cta2";
+    go.before(pair);
+    pair.append(go, sub);
+  }
+  const kicker = card.querySelector(".weekly-kicker");
+  const wref = card.querySelector(".ha-wref");
+  if (kicker && wref) kicker.after(wref);
+  const title = card.querySelector(".weekly-title");
+  if (title) {
+    const wi = typeof getWeeklyVerseInfo === "function" ? getWeeklyVerseInfo() : null;
+    if (!(wi && wi.verse && wi.verse.sermonTitle)) title.classList.add("is-ref");
+  }
+}
 // 새해 격자(HOME_GRID) — applyHomeA 가 단추를 옮겨 담은 뒤 부른다. 클래스 하나(.ha-grid)로 CSS 가 4열 칸으로 바꾸고,
 //   짧은 이름 · 묶음 칩(화면에서만 거름 — 서버·저장 없음)만 더한다. 단추 id · 연결 · 배지 · 문은 그대로.
 function haApplyGrid(card) {
   const root = card.closest(".summary-screen") || card;
   root.classList.add("ha-grid");
+  haCompactTop(card);   // 윗부분 줄이기(2026-12-22 친구 「B안」) — 아래 칩 · 이름 바꾸기와 상관없이 늘
   card.querySelectorAll(".ha-row").forEach((b) => {
     const lab = b.querySelector(".ha-label");
     if (!lab) return;
