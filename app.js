@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261222ad";
+const APP_BUILD = "20261222ae";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -7395,6 +7395,7 @@ const FIRST_DONE_HTML = `
 //   · Enter·스페이스 = 기본 단추(1·2단계는 '다음 단계', 3단계는 '다음 말씀')
 //   · Escape·바깥 탭 = 그냥 닫기 — 뒤 화면이 그대로라 마음에 둠·말씀 나누기를 계속 쓸 수 있다
 //   · 3단계에는 '마음에 둠'을 창 안에 둔다. 밖에 두면 Enter 한 번에 지나쳐 버린다.
+const PUSH_ASK_ON = true;   // 🔔 다 외운 창의 알림 권유 — false 로 한 줄 되돌림(js/push.js canAskPush)
 function showStageDoneModal(verse, stage, wasFirst) {
   const idx = verses.findIndex((v) => v.no === verse.no);
   // ⚠️ 번호순 +1 이 아니라 **아직 안 외운 것 중 가장 최근**을 고른다.
@@ -7436,6 +7437,9 @@ function showStageDoneModal(verse, stage, wasFirst) {
   const doneN = doneVerseCount();
   const invite = stage >= 3 && doneN >= 3 && todayChallengeCount() === 0;
 
+  // 🔔 다 외운 순간에 한 번 권한다(2026-12-22) — 문 PUSH_ASK_ON=false 면 옛 모습. 이미 켰거나 알림이 안 되는 창이면 canAskPush 가 거른다.
+  const askPush = PUSH_ASK_ON && stage >= 3 && typeof canAskPush === "function" && canAskPush();
+  if (askPush) notePushAsk(true);
   const wrap = document.createElement("div");
   wrap.className = "cheer-overlay stage-done";
   wrap.innerHTML = `
@@ -7445,6 +7449,8 @@ function showStageDoneModal(verse, stage, wasFirst) {
       <button class="cheer-ok" id="sd-main">${mainLabel}</button>
       ${invite ? `<button class="sd-challenge" id="sd-challenge">🔥 외운 ${doneN}구절로 도전해 보기
         <span>외운 구절이 하나씩 무작위로 나와요</span></button>` : ""}
+      ${askPush ? `<button class="sd-push" id="sd-push">🔔 내일 아침 말씀 알림 받기
+        <span>매일 아침 오늘의 묵상을 보내 드려요 · 언제든 끌 수 있어요</span></button>` : ""}
       <div class="sd-sub">
         <button class="sd-btn" id="sd-again">${stage < 3 ? "이 단계 다시" : "다시 암송"}</button>
         <button class="sd-btn" id="sd-list">목록으로</button>
@@ -7468,11 +7474,12 @@ function showStageDoneModal(verse, stage, wasFirst) {
   // 크롬은 더 관대해 문제없이 보였다). 오버레이가 반투명(rgba(...,.45))이라 뒤 화면이
   // 지연 없이 바뀌어도 티가 안 난다.
   const go = (fn) => { close(); if (fn) fn(); };
-  const main = () => go(stage < 3
+  const mainFn = stage < 3
     ? () => renderTestScreen(verse, stage + 1)
     : next ? () => startTest(next)
     : first ? () => startTest(first)
-    : renderVerseList);
+    : renderVerseList;
+  const main = () => go(mainFn);
   const onKey = (e) => {
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
     if (e.key !== "Enter" && e.key !== " ") return;
@@ -7492,6 +7499,14 @@ function showStageDoneModal(verse, stage, wasFirst) {
   document.getElementById("sd-list").addEventListener("click", () => go(renderVerseList));
   const chBtn = document.getElementById("sd-challenge");
   if (chBtn) chBtn.addEventListener("click", () => go(startChallenge));
+  // 🔔 창을 먼저 닫고 알림 켜기로 간다 — 창이 열린 채 다른 창이 뜨면 이 창의 Enter 가로채기가 둘 다 닫아 버린다(위 ⚠️). 끝나면 가려던 곳(다음 말씀)으로.
+  const pushBtn = document.getElementById("sd-push");
+  if (pushBtn) pushBtn.addEventListener("click", () => go(async () => {
+    let ok = false;
+    try { ok = await enablePush(); } catch (e) {}
+    if (!ok) notePushAsk(false);   // 「나중에」·거절 — 14일 쉰다
+    mainFn();
+  }));
   wrap.addEventListener("click", (e) => { if (e.target === wrap) close(); });
   setupHeartCheck(verse, "-m", true);
   const focus = () => { try { mainBtn.focus({ preventScroll: true }); } catch (e) { mainBtn.focus(); } };

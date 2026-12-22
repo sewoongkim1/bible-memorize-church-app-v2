@@ -4122,6 +4122,17 @@ body.ab-playing .verse-grid { padding-bottom: 200px; }
 }
 .dark .stage-done .sd-challenge { background: #2a2415; border-color: #6d5a22; color: #e6d49a; }
 .dark .stage-done .sd-challenge:hover { background: #342c19; }
+/* 🔔 알림 권유(2026-12-22) — 앱 안의 다른 기능 = 연한 남색(새 색을 늘리지 않는다) */
+.stage-done .sd-push {
+  display: block; width: 100%; margin-top: 8px;
+  padding: 11px 14px; border-radius: 12px;
+  border: 1.5px solid #c9d4ee; background: #eef2fb; color: #1f3a6e;
+  font-family: inherit; font-size: 1rem; font-weight: 800; line-height: 1.35; cursor: pointer;
+}
+.stage-done .sd-push:hover { background: #e2e9f8; }
+.stage-done .sd-push span { display: block; margin-top: 3px; font-size: 0.82rem; font-weight: 500; opacity: 0.85; }
+.dark .stage-done .sd-push { background: #1c2233; border-color: #34456b; color: #cfe0ff; }
+.dark .stage-done .sd-push:hover { background: #26303f; }
 
 /* ── 색은 위계다 (2026-09-02) ───────────────────────────────────
    전에는 단추마다 제 색이 있어 첫 화면에 12가지가 넘었다(보라·청록·초록·금·갈금…).

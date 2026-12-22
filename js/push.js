@@ -294,8 +294,8 @@ async function enablePush(again) {
   if (Notification.permission === "denied") { showPushHelp(null, "denied"); return false; }
   // 처음 묻기 전 한 장 — 다음 창에서 「허용」을 눌러야 한다는 것을 먼저 말씀드린다(「차단」을 잘못 누르시면 되돌리기가 어렵다)
   if (Notification.permission === "default" && again !== true) {
-    const go = await appModal({ title: "🔔 매일 말씀 알림",
-      msg: `매일 오전 <b>${getPushHour()}시</b>에 이번 주 말씀을 보내 드려요.<br>곧 뜨는 창에서 <b>「허용」</b>을 눌러 주세요.`,
+    const go = await appModal({ title: "🔔 매일 아침 말씀 알림",
+      msg: `매일 아침 <b>${getPushHour()}시</b>에 오늘의 묵상(말씀 한 구절)을 보내 드려요.<br>언제든 ⚙️ 설정에서 끄실 수 있어요.<br><br>곧 뜨는 창에서 <b>「허용」</b>을 눌러 주세요.`,
       okText: "알림 켜기", cancelText: "나중에" });
     if (!go) return false;
   }
@@ -348,6 +348,32 @@ async function enablePush(again) {
   }
 }
 window.enablePush = enablePush;
+
+// 다 외운 순간(3단계 완료 창)에 알림을 권해도 되는 기기인가 — 이미 켰거나 · 막혔거나 · 알림이 안 되는 창이면 권하지 않는다(잔소리 방지).
+//   네 번 보여 드려도 안 누르시거나 「나중에」를 고르시면 14일 쉰다. 문 PUSH_ASK_ON(app.js) 한 줄로 되돌린다.
+const PUSH_ASK_SNOOZE = "push-ask-snooze", PUSH_ASK_COUNT = "push-ask-count";
+function canAskPush() {
+  try {
+    if (localStorage.getItem(PUSH_OWNER_KEY)) return false;   // 이 기기에서 켠 적이 있다
+    const until = Number(localStorage.getItem(PUSH_ASK_SNOOZE) || 0);
+    if (until && Date.now() < until) return false;
+    if (Number(localStorage.getItem(PUSH_ASK_COUNT) || 0) >= 4) return false;
+    const env = pushEnv();
+    if (env === "ios-app" || env === "ios-browser" || env === "kakao" || env === "inapp") return false;
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !window.Notification) return false;
+    if (Notification.permission !== "default") return false;   // granted 면 이미 켠 것 · denied 면 창이 안 뜬다
+    const u = (typeof loadUser === "function") ? loadUser() : null;
+    return !!(u && u.user_id);
+  } catch (e) { return false; }
+}
+function notePushAsk(shown) {
+  try {
+    if (shown) localStorage.setItem(PUSH_ASK_COUNT, String(Number(localStorage.getItem(PUSH_ASK_COUNT) || 0) + 1));
+    else localStorage.setItem(PUSH_ASK_SNOOZE, String(Date.now() + 14 * 864e5));
+  } catch (e) {}
+}
+window.canAskPush = canAskPush;
+window.notePushAsk = notePushAsk;
 
 // 알림 끄기(구독 해제) — 로컬 구독 취소 + 서버 삭제
 // silent=true — "내 정보 지우기"처럼 다른 안내가 이어질 때 알림창 없이 조용히 해제
