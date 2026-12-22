@@ -207,7 +207,7 @@ function ptPrayerHtml(p, open, editing) {
       '<button type="button" class="pt-btn ghost small danger" data-act="prayer-delete">기도문 지우기</button>' +
       '<button type="button" class="pt-btn ghost small" data-act="prayer-image">🖼️ 그림으로 보내기</button>' +
       '<button type="button" class="pt-btn ghost small" data-act="prayer-share">📤 글로 보내기</button>' +
-      '<button type="button" class="pt-btn ghost small" data-act="prayer-read" aria-pressed="' + (ptReading ? 'true' : 'false') + '">' + (ptReading ? '⏹ 멈추기' : '🔊 읽어주기') + '</button>' +
+      '<button type="button" class="pt-btn ghost small" data-act="prayer-read" aria-pressed="' + (ptReading ? 'true' : 'false') + '">' + (ptReading ? '⏹ 멈추기' : '🔊 읽어주기') + '</button>' + (typeof ptVoiceBtn === 'function' ? ptVoiceBtn() : '') +
     '</div>' +
   '</div>');
 }
@@ -498,6 +498,7 @@ function ptAct(act, id, b) {
   if (act === 'prayer-make') { ptMakePrayer(); return; }
   if (act === 'prayer-share') { ptSharePrayer(); return; }
   if (act === 'prayer-read') { ptReadPrayer(); return; }
+  if (act === 'prayer-voice') { ptNextVoice(); return; }
   if (act === 'cal') { if (ptState.cal) { ptCalClose(); } else { var t0 = String(ptState.today || ''); ptCalGo(t0.slice(0, 7)); } return; }
   if (act === 'cal-prev' || act === 'cal-next') { ptCalStep(act === 'cal-next' ? 1 : -1); return; }
   if (act === 'cal-close') { ptCalClose(); return; }
@@ -641,12 +642,36 @@ function ptReadPrayerStop() {
   try { window.speechSynthesis.cancel(); } catch (x) {}
 }
 // 아이폰 사파리는 누른 그 순간에 시작한 소리만 내고, 바로 앞의 cancel() 이 첫 소리를 삼키기도 한다 — 읽는 중이 아닐 때는 cancel 없이 한국어 목소리를 골라 바로 시작한다.
-function ptKoVoice() {
+function ptKoVoices() {
+  var out = [];
   try {
     var v = window.speechSynthesis.getVoices() || [];
-    for (var i = 0; i < v.length; i++) if (/^ko/i.test(v[i].lang || '') || /korean/i.test(v[i].name || '')) return v[i];
+    for (var i = 0; i < v.length; i++) if (/^ko/i.test(v[i].lang || '') || /korean/i.test(v[i].name || '')) out.push(v[i]);
   } catch (x) {}
-  return null;
+  return out;
+}
+// 목소리 고르기 — 한국어 음성이 둘 이상일 때만 단추가 보인다(하나뿐이면 감춘다 · 2026-12-22 친구). 고른 음성은 이 기기에만 기억한다.
+function ptKoVoice() {
+  var v = ptKoVoices(), want = '';
+  try { want = localStorage.getItem('pt-voice') || ''; } catch (x) {}
+  for (var i = 0; i < v.length; i++) if (want && v[i].voiceURI === want) return v[i];
+  return v.length ? v[0] : null;
+}
+function ptVoiceBtn() {
+  var v = ptKoVoices(); if (v.length < 2) return '';
+  var cur = ptKoVoice();
+  return '<button type="button" class="pt-btn ghost small" data-act="prayer-voice" title="읽어주는 목소리 바꾸기">🎙 ' + ptEsc(cur ? cur.name.replace(/\s*\(.*\)\s*$/, '') : '목소리') + '</button>';
+}
+function ptNextVoice() {
+  var v = ptKoVoices(); if (v.length < 2) return;
+  var cur = ptKoVoice(), k = 0;
+  for (var i = 0; i < v.length; i++) if (cur && v[i].voiceURI === cur.voiceURI) k = i;
+  var nx = v[(k + 1) % v.length];
+  try { localStorage.setItem('pt-voice', nx.voiceURI); } catch (x) {}
+  var was = ptReading;
+  if (was) ptReadPrayerStop();
+  ptDrawTopics();
+  if (was) ptReadPrayer(); else ptSay('목소리를 「' + nx.name.replace(/\s*\(.*\)\s*$/, '') + '」로 바꿨어요. 🔊 읽어주기를 눌러 보세요.');
 }
 function ptReadPrayer() {
   var p = ptState.prayer; if (!p || !p.body) return;
