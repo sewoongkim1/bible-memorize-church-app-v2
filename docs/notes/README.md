@@ -51,7 +51,7 @@
 | 연상 그림(담당자 ③ · Gemini · DB 그림이 옛 파일보다 앞섬) | `docs/notes/verse-image-staff.md` |
 | 측정(카드 쓰임·전환율·열람 기록) · **보내기 · 게시판 이용 기록(2026-11-06 · feature_log 값 다섯 · 어린 부서 제외 · 교회 어드민 📊 통계 탭)** | `docs/notes/metrics.md` · `docs/superpowers/specs/2026-11-06-share-board-usage-log-design.md` |
 | **서버 · 보안 · 운영 · 도구 · 인쇄물** | |
-| 개발·배포 체크리스트 · 폴더(`자료/`)·사이트 목록 · 첫 실행 속도(글꼴 CSS) · 여러 세션 동시에 · 저장소 협업 · 판 번호·캐시태그 사연 | `docs/notes/dev-deploy.md` |
+| 개발·배포 체크리스트 · 폴더(`자료/`)·사이트 목록 · 첫 실행 속도(글꼴 CSS) · 여러 세션 동시에 · 저장소 협업 · 가드 훅(`.claude/settings.json`) · 판 번호·캐시태그 사연 | `docs/notes/dev-deploy.md` |
 | 액션·테이블·시크릿 목록 | `docs/notes/backend-api.md` |
 | 보안 점검(매주 자동 · 매달 손으로 — `tools/security-check.py` · 결과는 **저장소 밖** `C:\Projects\보안점검`) | `docs/notes/security-check.md` |
 | 백업(`tools/backup-db.py --prod` → 저장소 밖 `C:\Projects\백업` · 작업 스케줄러 `gocheok-weekly-backup`) | `docs/notes/backup.md` |

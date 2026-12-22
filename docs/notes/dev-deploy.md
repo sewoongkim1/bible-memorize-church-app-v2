@@ -69,6 +69,16 @@ curl -s "https://gocheok.onlybible.kr/app.js?v=$V" | grep -o 'APP_BUILD = "[0-9a
 `uichan8`(김의찬)을 **쓰기 협업자**로 초대했다. 함께 main은 **PR로만** 고치도록 보호를 걸었다 — 직접 푸시하면 gocheok.onlybible.kr에 곳바로 배포되는 저장소라 눈을 한 번은 거쳐야 한다. **관리자(sewoongkim1)는 그대로 푸시한다**(`enforce_admins: false`) — `python tools/bump.py` → 푸시 → 배포 흐름은 달라지지 않는다. main 강제 푸시·삭제는 둘 다 막았다.
 ⚠️ **main 보호는 시크릿을 지키지 못한다.** 저장소 시크릿(`ADMIN_SECRET`·`TELEGRAM_*`)은 **어느 가지의 워크플로에서든** 읽힌다 — 협업자가 새 가지에 워크플로 하나를 올리면 그만이다. 그리고 `ADMIN_SECRET`은 세 앱이 함께 쓰는 관리자 비번이다. 막으려면 시크릿을 **Environment로 옮기고 배포 브랜치를 main으로 제한**해야 한다(승인 절차 없이도 다른 가지에서는 안 읽힌다).
 
+## 가드 훅 — `.claude/settings.json` (2026-12-22 저장소에 올림)
+
+Claude 가 실수하기 쉬운 두 가지를 **사람이 잊어도 막는다**(PreToolUse 훅 · 2026-10-12 만듦 · 스크립트는 `.claude/hooks/guard-bash.py`).
+- 막는 것: ① `supabase functions deploy` 직접 호출(→ `python tools/deploy-fn.py <함수> --dev|--prod`) ② 변경을 통째로 담는 `git add` 꼴 `-A`·`--all`·`.`(→ 고친 파일 경로를 하나씩). 둘 다 위 「여러 세션이 같은 저장소에서 동시에 일한다」 사고에서 나왔다.
+- 등록은 이 저장소의 `.claude/settings.json` 한 곳이고 **훅만** 든다. 경로는 `$CLAUDE_PROJECT_DIR` 기준, 도구는 `Bash|PowerShell` 만, 끝에 `|| exit 0`(훅이 고장 나도 일을 막지 않는다 — 스크립트 방침과 같다). 전에는 메인 폴더에만 있던 커밋 안 된 파일이라, 작업 폴더(worktree)에서 시작한 세션에는 가드가 없었다.
+- ⚠️ **이 파일에 절대 경로(`c:\Projects\…`)를 넣지 말 것.** python 이 스크립트를 못 찾으면 종료코드 **2** 로 끝나고, 훅에서 2 는 「막기」다 — 다른 PC·폴더에서 모든 도구 호출이 막힌다(2026-12-22 직접 재 봄). `|| exit 0` 도 지우지 말 것.
+- ⚠️ **개인 허용 규칙(`permissions.allow` — 예 `Bash(supabase db query:*)` 는 운영 DB 질의까지 묻지 않고 통과)은 이 파일에 넣지 말고** `.claude/settings.local.json`(커밋 안 됨)에 둔다. 이 저장소는 공개고, 올리면 협업자·모든 세션이 같이 받는다.
+- 이 PC 의 메인 폴더에는 커밋 안 된 옛 `.claude/settings.json`(절대 경로 훅 + 개인 허용 4줄)이 있었다. 이 파일이 main 에 올라온 뒤 메인 폴더에서 pull 하려면 **그 파일을 먼저 옆으로 치운다**(안 치우면 「untracked working tree files would be overwritten」 로 pull 이 멈춘다). 허용 4줄은 `settings.local.json` 으로 옮기면 유지된다.
+- 시험: 훅은 **세션을 시작할 때** 읽는다 — 새 작업 폴더 세션에서 금지된 명령(`git add -A`)을 시켜 「git add 는 고친 파일 경로를 하나씩…」 으로 막히는지 본다. 안 막히면 `$CLAUDE_PROJECT_DIR` 이 안 풀린 것(훅은 조용히 건너뛴다).
+
 ## CLAUDE.md 에서 옮김 (2026-12-22)
 
 > CLAUDE.md 「스택 · 도메인」 의 「배포 규칙」 아래에 있던 네 줄을 옮겨 온 원문이다(2026-12-22 · 지도를 가볍게 하려고 — 글자는 한 글자도 안 고쳤고 들여쓰기만 풀었다). CLAUDE.md 에는 「판 번호는 소수점 3자리」 한 줄과 이 자리로 오는 길만 남겼다.
