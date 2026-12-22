@@ -932,7 +932,7 @@ const HOME_OLD_KEY = "home-old-view";  // 기본이 "a" 일 때 이 기기만 �
 // 새해 첫 화면 — 앱 아이콘 격자(2026-12-22 친구 「홈을 최신 트렌드로」 · 시안 B). 같은 단추(.ha-row)를 CSS 가 4열 칸으로 보이게 하고 JS 는 짧은 이름 · 묶음 칩만 더한다.
 //   ⚠️ 롤백: HOME_GRID 를 false 로 → python tools/bump.py → 푸시. 한 기기만: ?home=grid(격자) · ?home=list(옛 한 줄 메뉴) — HOME_GRID_KEY 표식이 스위치보다 앞선다.
 //   읽을 것 docs/superpowers/specs/2026-12-22-newyear-home-splash-design.md · docs/notes/home-screen.md 끝
-const HOME_GRID = true;
+const HOME_GRID = false;   // 2026-12-22 꺼 둔 채 올렸다(친구 「1번」) — 친구 폰에서 ?home=grid 로 보고 괜찮다 하면 true 로 → bump → 푸시. 지금은 ?home=grid 로 연 기기에서만 격자.
 const HOME_GRID_KEY = "home-grid:v1";
 function homeGridOn() {
   try { const v = localStorage.getItem(HOME_GRID_KEY); if (v === "1") return true; if (v === "0") return false; } catch (e) {}

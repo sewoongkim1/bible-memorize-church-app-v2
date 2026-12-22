@@ -22,7 +22,7 @@ const shortTable = () => {
 };
 
 test('스위치 — HOME_GRID 는 켜짐 · homeGridOn 이 이 기기 표식(?home=grid · ?home=list)을 먼저 본다', () => {
-  assert.match(APP, /^const HOME_GRID = true;/m, 'HOME_GRID 스위치가 없거나 꺼져 있다');
+  assert.match(APP, /^const HOME_GRID = (true|false);/m, 'HOME_GRID 스위치가 없다');   // 2026-12-22: 처음엔 false 로 올렸다 — 모두에게 열 때 true
   const f = slice('function homeGridOn() {', '\n}\n');
   assert.match(f, /HOME_GRID_KEY/);
   assert.match(f, /return HOME_GRID;/, '표식이 없으면 스위치 값을 따른다');
