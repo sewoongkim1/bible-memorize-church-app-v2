@@ -21,7 +21,7 @@ NEW 배지는 `FEAT_SINCE.pt`(여는 날 한 줄 — 개발 날짜를 적지 않
 | `supabase/member_merge.sql` | 합치기 블록(옮기기 · 허용 목록 둘 · 기록 수 · 쓰기 연결 트리거) — 기도제목 번호가 그대로라 충돌 없이 남는 계정으로 옮긴다(같은 제목은 합치지 않는다 · 합친 뒤 활성이 20 을 넘어도 그대로 두고 새 글만 막는다) |
 | `supabase/functions/api/pray-topics.ts` | 순수 규칙(`ptGate` · `ptTitle` · `ptNote` · `ptRow` · `ptHash` · `PT_CATEGORIES` · `PT_LIMITS`) + `ptAction`(index.ts 의 case 다섯 `ptList`·`ptSave`·`ptDelete`·`ptDay`·`ptPrayer` 가 부른다 · 도우미 `PT_DEPS` · AI 는 `ptAiPrayer`·모델 `PRAYER_MODEL` 기본 `claude-sonnet-5`) |
 | `js/pray-topics.js`(지연 · `LAZY_JS.prayTopics`) | 순수 함수(`ptEsc` · `ptWeekLabels` · `ptSummary` …) + 화면(목록 · 추가 · 오늘 기도했어요 · 응답 · 고치기 · 지우기) |
-| `app.js` | 문(`PT_KEY` · `ptCached` · `refreshPtOpen` · `ptVisible`) · 첫 화면 「매일 기도-묵상」 묶음 맨 아래 단추 `#open-pray-topics`(2026-12-22 친구 — 처음엔 「내 기록」 앨범 아래였다) · 누름(`lifeEnter` 확인 번호 문을 지난다) |
+| `app.js` | 문(`PT_KEY` · `ptCached` · `refreshPtOpen` · `ptVisible`) · 첫 화면 「매일 기도-묵상」 묶음 **맨 앞** 단추 `#open-pray-topics`(2026-12-22 친구 「매일 기도-묵상에 기도노트 옮겨주세요 · 첫번째로」 — 같은 날 「내 기록」 앨범 아래 → 묶음 맨 아래 → 「새 소식」 맨 위를 거쳤다 · 자리는 `HA_GROUPS` 첫 묶음) · 누름(`lifeEnter` 확인 번호 문을 지난다) |
 | `style.css` 끝 `/* ── 📿 나의 기도제목 2027 ── */` | `.pt-*` + `.dark` 짝 + 큰 글씨 |
 | 시험 | `tests/pt-sql.test.cjs` · `pt-api.test.cjs` · `pt-front.test.cjs` · `pt-privacy.test.cjs`(preflight · 방침 세 자리를 올릴 때 생긴다) · `pt-smoke.sh [dev\|prod]`(읽기 전용) · `supabase/tests/prayer_rules.dev.sql` · `member_merge_prayer.dev.sql` · 화면 점검 단계 `59-pray-topics` ~ `64-pray-topics-delete`(기도문 · 추가 · 고치기 · 응답 · 지우기 팝업) |
 

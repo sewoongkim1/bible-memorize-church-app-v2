@@ -216,3 +216,46 @@ test('fitTodoSub — 옛 위아래(격자 아님 · .ha-cta2 가 풀린 좁은 �
     assert.equal(s.whiteSpace, '', '꺾지 않는다(친구 2026-10-12)');
   }
 });
+
+// ── 이 기기 표식(?home=grid · ?home=list · ?home=reset) — 2026-12-22 친구 「?home=grid → 원래로 돌아가려면」 ──
+//   ?home=list 는 「옛 화면으로 고정」이라 켜는 날(HOME_GRID = true)에도 그 폰만 옛 화면에 남는다 — 고정을 푸는 길이 ?home=reset 이다.
+function runHomeParam(search, stored, homeGrid) {
+  const a = APP.indexOf('function homeGridOn() {'), b = APP.indexOf('function homeBPreview()', a);
+  assert.ok(a >= 0 && b > a, 'homeGridOn · readHomePreviewParam 을 못 찾았다');
+  const store = new Map(Object.entries(stored || {})), hist = [];
+  const ctx = vm.createContext({
+    URL, location: { href: 'https://gocheok.onlybible.kr/' + search },
+    localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) },
+    history: { replaceState: (s, t, u) => hist.push(u) },
+    HOME_GRID: homeGrid, HOME_GRID_KEY: 'home-grid:v1', HOME_A_KEY: 'home-a-preview', HOME_B_KEY: 'home-b-preview', HOME_OLD_KEY: 'home-old-view', HOME_LAYOUT: 'a',
+  });
+  vm.runInContext(APP.slice(a, b) + '\n;this.homeGridOn = homeGridOn; this.readHomePreviewParam = readHomePreviewParam;', ctx);
+  ctx.readHomePreviewParam();
+  return { store, hist, on: ctx.homeGridOn() };
+}
+
+test('?home=grid · ?home=list — 이 기기를 격자 · 옛 화면으로 고정한다(스위치보다 앞선다) · 주소에서 home 만 걷는다', () => {
+  const g = runHomeParam('?home=grid&v=1', {}, false);
+  assert.equal(g.store.get('home-grid:v1'), '1'); assert.equal(g.on, true, '스위치가 꺼져 있어도 이 기기는 격자');
+  assert.deepEqual(g.hist, ['/?v=1']);
+  const l = runHomeParam('?home=list', {}, true);
+  assert.equal(l.store.get('home-grid:v1'), '0'); assert.equal(l.on, false, '스위치가 켜져 있어도 이 기기는 옛 화면(고정)');
+  assert.deepEqual(l.hist, ['/']);
+});
+
+test('?home=reset — 이 기기의 격자 고정(표식)만 지운다 · 지우면 다시 스위치를 따른다 · 다른 첫 화면 표식은 건드리지 않는다', () => {
+  assert.match(slice('function readHomePreviewParam() {', '\n}\n'), /h === "reset"/, '?home=reset 을 받는다');
+  for (const mark of ['1', '0']) {
+    for (const sw of [false, true]) {
+      const x = runHomeParam('?home=reset&v=12', { 'home-grid:v1': mark, 'home-old-view': '1' }, sw);
+      assert.equal(x.store.has('home-grid:v1'), false, '표식 ' + mark + ' 를 지운다');
+      assert.equal(x.on, sw, '지운 뒤에는 스위치(' + sw + ')를 따른다 — 1월 1일에 켜면 이 폰도 새 화면');
+      assert.equal(x.store.get('home-old-view'), '1', '다른 첫 화면 표식(?home=old)은 건드리지 않는다');
+      assert.deepEqual(x.hist, ['/?v=12'], '주소에서 home 만 걷고 나머지는 둔다');
+    }
+  }
+  const none = runHomeParam('?home=reset', {}, false);   // 표식이 없던 폰도 탈 없이
+  assert.equal(none.on, false); assert.deepEqual(none.hist, ['/']);
+  const plain = runHomeParam('', { 'home-grid:v1': '0' }, true);   // 주소에 home 이 없으면 아무것도 안 바꾼다
+  assert.equal(plain.store.get('home-grid:v1'), '0'); assert.deepEqual(plain.hist, []);
+});

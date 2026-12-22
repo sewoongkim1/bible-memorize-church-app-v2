@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261222al";
+const APP_BUILD = "20261222am";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -201,7 +201,7 @@ var LAZY_JS = {
   offeringConsent: { src: "js/offering-consent.js", fn: "openOfferingConsent" },   // 📝 헌금내역조회동의서(2026-12-11 · 문 ocVisibleCached 는 app.js · 명단에 든 소수만 보는 단추라 미리 받지 않고 확인 번호 문을 묻는 동안 받는다)
   relay: { src: "js/relay.js", fn: "renderRelayHome" },   // ✍️ 릴레이 성경쓰기(2026-12-02 · 문 relayVisible 은 app.js · 첫 화면 단추가 보이면 한가할 때 · 누를 때 · 초대 링크로 들어왔을 때 받는다)
   people: { src: "js/bible-people.js", fn: "renderPeopleHome" },   // 🧑‍🤝‍🧑 성경 인물 찾기(2026-12-22 · 문 peopleVisible 은 app.js · 시험 참여자만 · 서버를 안 부른다 — 누를 때 받는다)
-  prayTopics: { src: "js/pray-topics.js", fn: "renderPtHome" },   // 📿 나의 기도제목 2027(2026-12-21 · 문 ptVisible 은 app.js · 첫 화면 「내 기록」의 단추를 누를 때 — 확인 번호 문을 묻는 동안 받는다 · 미리 받지 않는다)
+  prayTopics: { src: "js/pray-topics.js", fn: "renderPtHome" },   // 📿 나의 기도제목 2027(2026-12-21 · 문 ptVisible 은 app.js · 첫 화면 「매일 기도-묵상」의 단추를 누를 때 — 확인 번호 문을 묻는 동안 받는다 · 미리 받지 않는다)
 };
 var _lazyJsP = {};
 function lazyJsTag() {
@@ -946,9 +946,9 @@ const HOME_B_KEY = "home-b-preview";
 const HOME_A_KEY = "home-a-preview";   // 기본이 "old" 일 때(롤백 뒤)만 쓰는 A안 미리보기 표식(?home=a)
 const HOME_OLD_KEY = "home-old-view";  // 기본이 "a" 일 때 이 기기만 옛 첫 화면(?home=old)
 // 새해 첫 화면 — 앱 아이콘 격자(2026-12-22 친구 「홈을 최신 트렌드로」 · 시안 B). 같은 단추(.ha-row)를 CSS 가 4열 칸으로 보이게 하고 JS 는 짧은 이름 · 묶음 칩만 더한다.
-//   ⚠️ 롤백: HOME_GRID 를 false 로 → python tools/bump.py → 푸시. 한 기기만: ?home=grid(격자) · ?home=list(옛 한 줄 메뉴) — HOME_GRID_KEY 표식이 스위치보다 앞선다.
+//   ⚠️ 롤백: HOME_GRID 를 false 로 → python tools/bump.py → 푸시. 한 기기만: ?home=grid(격자) · ?home=list(옛 한 줄 메뉴 — 고정) · ?home=reset(고정 풀기 — 스위치를 따른다) — HOME_GRID_KEY 표식이 스위치보다 앞선다.
 //   읽을 것 docs/superpowers/specs/2026-12-22-newyear-home-splash-design.md · docs/notes/home-screen.md 끝
-const HOME_GRID = false;   // 2026-12-22 꺼 둔다 — 친구 「안 보이게 하고 1월 1일 오픈 준비하는 걸로 했는데」. 켜는 날(2027-01-01) true 로 → bump → 푸시(docs/notes/home-screen.md 「2027-01-01 에 켤 때 할 일」). 그 전에 한 기기만 보려면 ?home=grid.
+const HOME_GRID = false;   // 2026-12-22 꺼 둔다 — 친구 「안 보이게 하고 1월 1일 오픈 준비하는 걸로 했는데」. 켜는 날(2027-01-01) true 로 → bump → 푸시(docs/notes/home-screen.md 「2027-01-01 에 켤 때 할 일」). 그 전에 한 기기만 보려면 ?home=grid(되돌리기 ?home=reset).
 const HOME_GRID_KEY = "home-grid:v1";
 function homeGridOn() {
   try { const v = localStorage.getItem(HOME_GRID_KEY); if (v === "1") return true; if (v === "0") return false; } catch (e) {}
@@ -960,6 +960,12 @@ function readHomePreviewParam() {
     const h = url.searchParams.get("home");
     if (h === "grid" || h === "list") {   // 격자 미리보기(2026-12-22) — 다른 표식은 건드리지 않는다
       localStorage.setItem(HOME_GRID_KEY, h === "grid" ? "1" : "0");
+      url.searchParams.delete("home");
+      history.replaceState(null, "", url.pathname + url.search + url.hash);
+      return;
+    }
+    if (h === "reset") {   // 이 기기의 격자 고정 풀기(2026-12-22 친구 「?home=grid → 원래로 돌아가려면」) — 표식을 지우면 homeGridOn 이 다시 스위치(HOME_GRID)를 따른다(지금은 옛 화면 · 켜는 날부터 새 화면). ?home=list 는 「옛 화면으로 고정」이라 켜는 날에도 옛 화면에 남는다. 다른 표식은 건드리지 않는다
+      localStorage.removeItem(HOME_GRID_KEY);
       url.searchParams.delete("home");
       history.replaceState(null, "", url.pathname + url.search + url.hash);
       return;
@@ -1159,8 +1165,10 @@ const HA_ICON = {
   mail: "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3 7l9 6 9-6",   // 💌 말씀카드(「함께」 · 2026-11-07)
 };
 const HA_GROUPS = [
-  // 2026-12-22 친구 「메뉴 변경: 말씀 묵상 → 매일 기도-묵상 · 나의 기도제목을 그 아래에」 — 묶음 이름만 바꿨다(안 단추 id · 문은 그대로) · 📿 나의 기도제목은 「내 기록」에서 이 묶음 맨 아래로 옮겼다(문 ptVisible — 닫혀 있으면 줄째 없다).
-  { title: "매일 기도-묵상", ids: ["open-sermon-chat", "open-meditation"] },   // 📿 나의 기도제목 2027 은 2026-12-22 「새 소식」 맨 위로(HA_NEWS · 친구)
+  // 2026-12-22 친구 「메뉴 변경: 말씀 묵상 → 매일 기도-묵상」 — 묶음 이름만 바꿨다(안 단추 id · 문은 그대로).
+  //   📿 나의 기도제목 2027(기도노트)은 「내 기록」 → 「새 소식」 맨 위를 거쳐, 같은 날 친구 「매일 기도-묵상에 기도노트 옮겨주세요 · 첫번째로」 로 이 묶음 맨 앞에 둔다(문 ptVisible — 닫혀 있으면 줄째 없다).
+  //   옛 목록(A)과 새 격자는 이 묶음을 함께 쓴다 — 여기서 옮기면 지금 모두에게 보이는 첫 화면이 바뀐다.
+  { title: "매일 기도-묵상", ids: ["open-pray-topics", "open-sermon-chat", "open-meditation"] },
   { title: "내 기록", ids: ["open-event-list", "open-album", "open-ranking"] },
   { title: "교회 생활", ids: ["open-ministry-history", "open-edu", "open-duty"] },   // 📝 헌금내역조회동의서는 2026-12-11 「새 소식」 맨 위로(HA_NEWS · 친구)
   { title: "함께", ids: ["open-prayer", "open-pilsa", "open-relay", "open-people"] },   // 💬 게시판은 2026-12-05 「새 소식」 사역신청 현황 아래로(HA_NEWS · 친구) · 💌 축복기도 말씀카드는 2026-11-10 「새 소식」 맨 위로 옮겼다(HA_NEWS · 친구) · ✍️ 릴레이 성경쓰기는 끝에(2026-12-02 · 문 relayVisible — 닫혀 있으면 줄째 없다)
@@ -1174,9 +1182,10 @@ const HA_GROUPS = [
 //   (2026-11-06~12 한 주간 💬 게시판을 맨 위에 두던 날짜 장치는 2026-12-05 걷었다 — 게시판이 늘 「새 소식」에 있다)
 // 🤝 2027년 사역신청(2026-11-29 친구 「교회 생활 → 새 소식 맨 위로」) — 단추는 하나(문 ministryVisible 그대로 · 기간 밖엔 줄째 없다 · NEW 배지도 따라간다)
 // 💬 문의·응원·기도(2026-12-05 친구 「응원·기도·공감 → 문의·응원·기도로 바꿔 2027년 사역신청 현황 아래로」 · 정정 공지 #72 답글을 받는 곳) — 단추는 하나(「새글 N」 배지도 따라간다)
+// (📿 나의 기도노트는 2026-12-22 잠깐 「새 소식」 맨 위에 있었다 — 같은 날 「매일 기도-묵상」 맨 앞으로 옮겼다: HA_GROUPS 첫 묶음)
 // 📝 헌금내역조회동의서(2026-12-11 친구 「첫화면 헌금내역조회동의서를 새소식 제일 위로」) — 단추는 하나(문 ocVisibleCached — 명단에 든 분 · 받는 기간에만 · 아니면 줄째 없다)
 // 📋 헌금내역조회동의서 현황(2026-12-12) — 동의서 바로 아래(문 ocViewCached — 선거관리위원회가 정한 볼 분만 · 아니면 줄째 없다)
-const HA_NEWS = ["open-pray-topics", "open-offering-consent", "open-oc-view", "open-ministry", "open-ministry-view", "open-board", "open-cards"];
+const HA_NEWS = ["open-offering-consent", "open-oc-view", "open-ministry", "open-ministry-view", "open-board", "open-cards"];
 function haGroupsFor() {
   return [{ title: "새 소식", ids: HA_NEWS }].concat(HA_GROUPS);
 }
