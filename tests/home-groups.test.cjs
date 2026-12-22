@@ -53,14 +53,14 @@ test('A안 묶음 차례 — 「암송 과정」은 「함께」 바로 아래(�
   assert.deepEqual(groups.map((g) => g.title), ['매일 기도-묵상', '내 기록', '교회 생활', '함께', '암송 과정', '교회 사이트']);   // 첫 묶음은 2026-12-22 「말씀 묵상」 → 「매일 기도-묵상」(친구)
   assert.deepEqual(groups.find((g) => g.title === '매일 기도-묵상').ids, ['open-pray-topics', 'open-sermon-chat', 'open-meditation']);   // 📿 기도노트가 맨 앞(친구 2026-12-22 「매일 기도-묵상에 기도노트 옮겨주세요 · 첫번째로」 — 「새 소식」 맨 위에서 옮김)
   assert.deepEqual(groups.find((g) => g.title === '암송 과정').ids, ['open-psalm', 'open-passages', 'open-navi', 'open-quiz']);
-  assert.deepEqual(groups.find((g) => g.title === '함께').ids, ['open-prayer', 'open-pilsa', 'open-relay', 'open-people']);   // 💌 축복기도 말씀카드는 2026-11-10 · 💬 게시판은 2026-12-05 「새 소식」으로(HA_NEWS)
+  assert.deepEqual(groups.find((g) => g.title === '함께').ids, ['open-cards', 'open-prayer', 'open-pilsa', 'open-relay', 'open-people']);   // 💌 축복기도 말씀카드가 맨 앞(친구 2026-12-22 「새소식에서 → 함께, 첫메뉴로」 · 2026-11-10~12-22 는 「새 소식」 맨 위) · 💬 게시판은 2026-12-05 「새 소식」으로(HA_NEWS)
   // 교회 사이트 — 찬양 · 말씀 아카이브 아래 고척교회 유튜브(친구 2026-10-13)
   assert.deepEqual(groups.find((g) => g.title === '교회 사이트').ids, ['open-praise', 'open-sermon-archive', 'open-youtube']);
   assert.ok(APP.includes('window.open("https://www.youtube.com/@GocheokCh", "_blank", "noopener")'), '고척교회 유튜브 주소');
 });
 
 test('💬 문의·응원·기도(친구 2026-12-05) — 「새 소식」 2027년 사역신청 현황 바로 아래 · 「함께」에는 없다 · 설명서 자리 말', () => {
-  assert.deepEqual(newsIds, ['open-offering-consent', 'open-oc-view', 'open-ministry', 'open-ministry-view', 'open-board', 'open-cards'], '「새 소식」 차례 — 📝 헌금내역조회동의서(2026-12-11 · 명단에 든 분만) · 📋 그 현황(2026-12-12 · 볼 분만) · 🤝 사역신청 · 현황 · 💬 게시판 · 💌 카드');
+  assert.deepEqual(newsIds, ['open-offering-consent', 'open-oc-view', 'open-ministry', 'open-ministry-view', 'open-board'], '「새 소식」 차례 — 📝 헌금내역조회동의서(2026-12-11 · 명단에 든 분만) · 📋 그 현황(2026-12-12 · 볼 분만) · 🤝 사역신청 · 현황 · 💬 게시판(💌 카드는 2026-12-22 「함께」 맨 앞으로 옮겼다)');
   assert.ok(RS.includes('<button class="summary-help" id="open-board">💬 문의·응원·기도</button>'), '첫 화면 단추 이름이 「💬 문의·응원·기도」가 아니다');
   assert.ok(!/BOARD_TOP_UNTIL|boardTopOn/.test(APP), '걷은 한 주간 장치(BOARD_TOP_UNTIL · boardTopOn)가 남았다');
   // 이름은 한 가지로(2026-12-05 친구 「네」) — 게시판 제목 · 규칙 첫 줄 · 설명서 장(과 묶음 이름) · 개인정보 방침 두 곳. 옛 이름은 주석에만 남는다.
@@ -112,19 +112,21 @@ test('🎓 수험생 응원기도카드(친구 2026-11-07 · 2026-11-10 첫 화�
   }
 });
 
-test('💌 축복기도 말씀카드(친구 2026-11-07 「늘 쓰는 축하, 위로만 먼저」 · 11-09 「기도 말씀카드」 · 11-10 「축복기도 말씀카드」로 이름 · 🎓 자리로) — A안 「새 소식」 맨 위 · 옛 첫 화면 「함께」 맨 위 · 문(🧪 시험 참여자 먼저) 안에만 · 지연 모듈 · 옛 pray-share.js 면 껐다 켜기 · 설명서 두 걸음', () => {
+test('💌 축복기도 말씀카드(친구 2026-11-07 「늘 쓰는 축하, 위로만 먼저」 · 11-09 「기도 말씀카드」 · 11-10 「축복기도 말씀카드」로 이름 · 🎓 자리로) — A안 · 옛 첫 화면 모두 「함께」 맨 위(2026-12-22 친구 · A안은 전에 「새 소식」 맨 위) · 문(🧪 시험 참여자 먼저) 안에만 · 지연 모듈 · 옛 pray-share.js 면 껐다 켜기 · 설명서 두 걸음', () => {
   assert.match(APP, /const CARD_MORE_OPEN = true;/, '2026-11-08 모두에게(닫으려면 false 한 줄 + bump)');
   assert.match(APP, /function cardMoreVisible\(\) \{ return CARD_MORE_OPEN \|\| \(typeof ministryTesterCached === "function" && ministryTesterCached\(\)\); \}/);
   assert.match(RS, /<div class="grp-title">함께<\/div>\n\s*\$\{\/\*[^\n]*\n[^\n]*\*\/""\}\n\s*\$\{cardMoreVisible\(\) \? `<button class="summary-help" id="open-cards">💌 축복기도 말씀카드\$\{newBadge\("cards"\)\}<\/button>` : ""\}\n\s*<button class="summary-help" id="open-board">/, '옛 첫 화면 — 「함께」 맨 위(🎓 가 있던 자리 · 게시판 위) · 문 안에만 그린다');
-  assert.deepEqual(newsIds, ['open-offering-consent', 'open-oc-view', 'open-ministry', 'open-ministry-view', 'open-board', 'open-cards'], 'A안 — 「새 소식」 맨 위는 📝 헌금내역조회동의서(2026-12-11 · 명단에 든 분께만 보인다) · 📋 그 현황(2026-12-12 · 볼 분께만) · 그 아래 🤝 사역신청(2026-11-29) · 현황 · 💬 문의·응원·기도(2026-12-05) · 그 아래 💌 카드');
-  assert.ok(!groups.some((g) => g.ids.includes('open-cards')), 'A안 — 「함께」 같은 다른 묶음에 두 번 들어 있다');
+  assert.deepEqual(newsIds, ['open-offering-consent', 'open-oc-view', 'open-ministry', 'open-ministry-view', 'open-board'], 'A안 — 「새 소식」 맨 위는 📝 헌금내역조회동의서(2026-12-11 · 명단에 든 분께만 보인다) · 📋 그 현황(2026-12-12 · 볼 분께만) · 그 아래 🤝 사역신청(2026-11-29) · 현황 · 💬 문의·응원·기도(2026-12-05) — 💌 카드는 2026-12-22 「함께」 맨 앞으로 옮겼다');
+  assert.equal(groups.filter((g) => g.ids.includes('open-cards')).length, 1, 'A안 — 💌 가 묶음 하나에만 있어야 한다(두 번 들면 앞 묶음이 빈 줄로 남는다)');
+  assert.equal(groups.find((g) => g.title === '함께').ids[0], 'open-cards', 'A안 — 「함께」 맨 앞(친구 2026-12-22 「첫메뉴로」)');
+  assert.ok(!newsIds.includes('open-cards'), 'A안 — 「새 소식」에는 없다(2026-12-22 「함께」로 옮김)');
   assert.equal(RS.split('id="open-cards"').length - 1, 1, '옛 첫 화면에 💌 단추가 두 번 있다');
   assert.match(APP, /"open-cards": "mail"/); assert.match(APP, /\n  mail: "M[^"]+",/, '편지 아이콘');
   assert.match(APP, /const b = document\.getElementById\("open-cards"\);[^\n]*\n\s*if \(b\) b\.addEventListener\("click", \(\) => \{ markFeatSeen\("cards"\); scRemoveBadge\("open-cards"\); withLazyJs\("prayShare", \(\) => \{\n\s*if \(cardTopicsVisible\(\) && typeof openCardTopics === "function"\) \{\n\s*openCardTopics\(cardSuneungOn\(\), cardSeasonsCached\(\)\);\n\s*refreshCardSeasons\([^\n]*\n\s*\} else if \(typeof openCardPick === "function"\) openCardPick\(cardSuneungOn\(\)\);\n\s*else appAlert\(typeof openPrayShare === "function" \? "앱이 새 판으로 바뀌었어요\. 앱을 껐다가 다시 열어 주세요\." : /,
     '단추 — js/pray-share.js 를 받아 주제 고르기(문 안 · 2026-11-10) 아니면 openCardPick(수험생은 기간 안에만 맨 앞) · 옛 파일이면 껐다 켜기 안내');
   const a = APP.indexOf('icon: "🙏", title: "가정 축복 기도문"'), man = APP.slice(a, APP.indexOf('tip:', a));
   assert.ok(a > 0 && /get steps\(\) \{/.test(man), '설명서 — 문 · 기간은 펼 때 본다(getter)');
-  assert.ok(man.includes('const cardOld = cardMoreVisible() && !cardTopicsVisible(), cardTopics = cardMoreVisible() && cardTopicsVisible();') && man.includes('const cardAt = HOME_LAYOUT === "a" ? "첫 화면 <b>「새 소식」</b> 맨 위" : "첫 화면 <b>「함께」</b> 맨 위";'), '설명서 — 💌 지금 판 | 주제 고르기(2026-11-10) · 자리는 첫 화면 꼴로');
+  assert.ok(man.includes('const cardOld = cardMoreVisible() && !cardTopicsVisible(), cardTopics = cardMoreVisible() && cardTopicsVisible();') && man.includes('const cardAt = "첫 화면 <b>「함께」</b> 맨 위";'), '설명서 — 💌 지금 판 | 주제 고르기(2026-11-10) · 자리는 첫 화면 꼴로');
   assert.ok(man.includes('...(cardOld ? [cardAt + "의 <b>💌 축복기도 말씀카드</b>에서 생일 · 결혼기념일 · 새 출발 · 위로 · 병문안 카드를 이름을 넣어 <b>그림 한 장</b>으로 보낼 수 있어요."] : []),'), '설명서 「가정 축복 기도문」 장 — 💌 걸음(문 안에만 · 지금 판)');
   assert.ok(man.includes('...(cardTopics ? [cardAt + "의 <b>💌 축복기도 말씀카드</b>에서 보낼 카드(생일 · 위로 · 병문안 …)를 고른 뒤, 말씀과 배경을 골라 이름을 넣은 <b>그림 한 장</b>으로 보낼 수 있어요. 성탄처럼 때가 있는 카드는 그 기간에만 맨 위 <b>「지금 이때」</b>에 나와요."] : []),'), '설명서 — 주제 고르기 한 걸음(문 안 · 철마다 카드는 「그 기간에만」이라 날마다 참)');
   assert.ok(man.includes('...(cardOld && cardSuneungOn() ? ["수능을 앞둔 학생에게는 <b>💌 축복기도 말씀카드</b> 맨 위 카드 고르기의 <b>🎓 수험생</b>으로, 이름을 넣은 응원 기도를 <b>그림 한 장</b>으로 보낼 수 있어요(12월 11일까지)."] : []),'), '설명서 — 🎓 는 💌 판 안에서(둘 다 참일 때만)');

@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261222am";
+const APP_BUILD = "20261222an";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -1171,13 +1171,13 @@ const HA_GROUPS = [
   { title: "매일 기도-묵상", ids: ["open-pray-topics", "open-sermon-chat", "open-meditation"] },
   { title: "내 기록", ids: ["open-event-list", "open-album", "open-ranking"] },
   { title: "교회 생활", ids: ["open-ministry-history", "open-edu", "open-duty"] },   // 📝 헌금내역조회동의서는 2026-12-11 「새 소식」 맨 위로(HA_NEWS · 친구)
-  { title: "함께", ids: ["open-prayer", "open-pilsa", "open-relay", "open-people"] },   // 💬 게시판은 2026-12-05 「새 소식」 사역신청 현황 아래로(HA_NEWS · 친구) · 💌 축복기도 말씀카드는 2026-11-10 「새 소식」 맨 위로 옮겼다(HA_NEWS · 친구) · ✍️ 릴레이 성경쓰기는 끝에(2026-12-02 · 문 relayVisible — 닫혀 있으면 줄째 없다)
+  { title: "함께", ids: ["open-cards", "open-prayer", "open-pilsa", "open-relay", "open-people"] },   // 💌 축복기도 말씀카드는 2026-12-22 「새 소식」에서 이 묶음 맨 앞으로(친구 「축복기도 말씀카드 메뉴이동 새소식에서 → 함께, 첫메뉴로」 · 2026-11-10 에는 「새 소식」 맨 위였다 · 문 cardMoreVisible — 닫혀 있으면 줄째 없다) · 💬 게시판은 2026-12-05 「새 소식」 사역신청 현황 아래로(HA_NEWS · 친구) · ✍️ 릴레이 성경쓰기는 끝에(2026-12-02 · 문 relayVisible — 닫혀 있으면 줄째 없다)
   // 📚 암송 과정 — 「함께」 바로 아래(친구 2026-10-29 · 10-13 에는 「함께」 위였다) · 외우는 것 넷을 이 차례로(쉴만한 물가·내 안에 거하는 말씀·퀴즈는 「함께」에서 옮김).
   //   단추마다 문이 따로라(psalmVisible · passagesVisible · naviVisible) 닫힌 단추는 줄째 빠진다 · 설명서의 자리 말(MANUAL)도 이 묶음을 가리킨다.
   { title: "암송 과정", ids: ["open-psalm", "open-passages", "open-navi", "open-quiz"] },
   { title: "교회 사이트", note: "앱 밖으로 나가요", ext: true, ids: ["open-praise", "open-sermon-archive", "open-youtube"] },
 ];
-// 「새 소식」 맨 위 줄 — 💌 축복기도 말씀카드(2026-11-10 친구 「수험생 응원기도카드 자리로 · 수험생 단추는 없애기」 · 문 cardMoreVisible).
+// 💌 축복기도 말씀카드는 2026-11-10 이 묶음 맨 위(친구 「수험생 응원기도카드 자리로 · 수험생 단추는 없애기」)였다가, 2026-12-22 「함께」 맨 앞으로 옮겼다(친구 — HA_GROUPS · 문 cardMoreVisible 그대로).
 //   🎓 수험생 카드는 따로 단추 없이 💌 판 맨 위 카드 고르기에서 고른다(12/11 까지 맨 앞 · cardSuneungOn). 단추가 하나도 없으면 묶음째 없다(applyHomeA 가 단추 없는 묶음을 건너뛴다).
 //   (2026-11-06~12 한 주간 💬 게시판을 맨 위에 두던 날짜 장치는 2026-12-05 걷었다 — 게시판이 늘 「새 소식」에 있다)
 // 🤝 2027년 사역신청(2026-11-29 친구 「교회 생활 → 새 소식 맨 위로」) — 단추는 하나(문 ministryVisible 그대로 · 기간 밖엔 줄째 없다 · NEW 배지도 따라간다)
@@ -1185,7 +1185,7 @@ const HA_GROUPS = [
 // (📿 나의 기도노트는 2026-12-22 잠깐 「새 소식」 맨 위에 있었다 — 같은 날 「매일 기도-묵상」 맨 앞으로 옮겼다: HA_GROUPS 첫 묶음)
 // 📝 헌금내역조회동의서(2026-12-11 친구 「첫화면 헌금내역조회동의서를 새소식 제일 위로」) — 단추는 하나(문 ocVisibleCached — 명단에 든 분 · 받는 기간에만 · 아니면 줄째 없다)
 // 📋 헌금내역조회동의서 현황(2026-12-12) — 동의서 바로 아래(문 ocViewCached — 선거관리위원회가 정한 볼 분만 · 아니면 줄째 없다)
-const HA_NEWS = ["open-offering-consent", "open-oc-view", "open-ministry", "open-ministry-view", "open-board", "open-cards"];
+const HA_NEWS = ["open-offering-consent", "open-oc-view", "open-ministry", "open-ministry-view", "open-board"];
 function haGroupsFor() {
   return [{ title: "새 소식", ids: HA_NEWS }].concat(HA_GROUPS);
 }
@@ -4161,7 +4161,7 @@ function renderSummary() {
     <button class="summary-help" id="open-navi">📚 주제별 성경암송${newBadge("navi")}</button>` : ""}
     <div class="grp-title">함께</div>
     ${/* 💌 축복기도 말씀카드(2026-11-07 · 11-10 친구 — 🎓 수험생 응원기도카드 자리로 옮기고 🎓 단추는 걷음) — 문(cardMoreVisible · 🧪 시험 참여자 먼저) 안에만.
-          판은 js/pray-share.js openCardPick(맨 위에서 카드 고르기 · 🎓 수험생은 12/11 까지 맨 앞). A안은 「새 소식」 맨 위로 옮겨 담는다(HA_NEWS) */""}
+          판은 js/pray-share.js openCardPick(맨 위에서 카드 고르기 · 🎓 수험생은 12/11 까지 맨 앞). A안은 「함께」 맨 앞으로 옮겨 담는다(HA_GROUPS) */""}
     ${cardMoreVisible() ? `<button class="summary-help" id="open-cards">💌 축복기도 말씀카드${newBadge("cards")}</button>` : ""}
     <button class="summary-help" id="open-board">💬 문의·응원·기도</button>
     ${/* 2026-09-25 순서 바꿈(친구 요청) — 가정 축복 기도문이 쉴만한 물가보다 위. */""}
@@ -4628,7 +4628,7 @@ function cardSuneungSeason() {
   return c && typeof c === "object" && ymd.test(String(c.from)) && ymd.test(String(c.to)) && c.from <= c.to ? { from: c.from, to: c.to } : CARD_SUNEUNG_SEASON;
 }
 function cardSuneungOn() { const w = cardSuneungSeason(), t = todayYmd(); return cardShareVisible() && w.from <= t && t <= w.to; }
-// 💌 축복기도 말씀카드(2026-11-07 친구 「늘 쓰는 축하, 위로만 먼저」 — 생일 · 결혼기념일 · 새 출발 · 위로 · 병문안 · 날짜를 타지 않는다) — 첫 화면 「새 소식」 맨 위 한 줄(2026-11-10 · 처음엔 「함께」 가정 축복 기도문 아래) ·
+// 💌 축복기도 말씀카드(2026-11-07 친구 「늘 쓰는 축하, 위로만 먼저」 — 생일 · 결혼기념일 · 새 출발 · 위로 · 병문안 · 날짜를 타지 않는다) — 첫 화면 「함께」 맨 앞 한 줄(2026-12-22 친구 · 2026-11-10 에는 「새 소식」 맨 위 · 처음엔 「함께」 가정 축복 기도문 아래) ·
 //   판 맨 위에서 카드를 고른다(js/pray-share.js openCardPick · 🎓 수험생 카드는 cardSuneungOn() 일 때만 맨 앞) · 설명서 「가정 축복 기도문」 장에 한 걸음.
 //   ⚠️ 이름은 옛 파일에 없던 것(CDN 옛 파일과 「이미 선언됨」 — prayer-book.md) · 모두에게 열 때는 true 한 줄 + bump(게시판 공지 = 문 열기).
 const CARD_MORE_OPEN = true;   // 2026-11-08 모두에게 열었다(친구 「모두 오픈해주세요」 · 11-07 은 🧪 시험 참여자 먼저) · 닫으려면 false 한 줄 + bump
@@ -11271,14 +11271,14 @@ const MANUAL = [
     art: '<div class="mn-row"><span class="mn-btn mn-btn-on">🔊 들려주기</span><span class="mn-btn">🙍 이름</span></div>',
     get steps() {   // 문 · 기간은 설명서를 펼 때 본다(🎓 cardSuneungOn · 💌 cardMoreVisible · cardTopicsVisible — 앱을 켠 뒤 🧪 시험 참여자가 되거나 12/11 이 지나도 맞게)
       const cardOld = cardMoreVisible() && !cardTopicsVisible(), cardTopics = cardMoreVisible() && cardTopicsVisible();   // 💌 지금 판(카드 고르기 칸) | 주제 고르기(2026-11-10 · 🧪 먼저)
-      const cardAt = HOME_LAYOUT === "a" ? "첫 화면 <b>「새 소식」</b> 맨 위" : "첫 화면 <b>「함께」</b> 맨 위";
+      const cardAt = "첫 화면 <b>「함께」</b> 맨 위";   // 2026-12-22 친구 「함께 · 첫메뉴로」 — A안도 옛 첫 화면도 같은 자리(전에는 A안만 「새 소식」)
       return [
       "첫 화면 <b>「함께」</b>에서 <b>🙏 가정 축복 기도문</b>을 누르세요.",
       "<b>오늘의 기도문</b> 한 편이 <b>내 이름</b>을 넣어 나와요.",
       "<b>🔊 들려주기</b>를 누르면 소리 내어 읽어 드려요.",
       "가족을 위해 기도하시려면 이름이 적힌 <b>🙍</b> 단추를 눌러 이름을 바꾸세요.",
       "기도문 아래 금색 <b>카톡·문자로 보내기</b>를 누르면, 이름을 넣은 기도문을 <b>그림 한 장</b>으로 카카오톡이나 문자로 보낼 수 있어요.",
-      // 💌 축복기도 말씀카드가 보이는 동안만(cardMoreVisible — 🧪 시험 참여자 먼저 · 모두에게 열면 그대로) · 자리는 첫 화면 꼴로(A안 「새 소식」 맨 위 · 옛 첫 화면 「함께」 맨 위)
+      // 💌 축복기도 말씀카드가 보이는 동안만(cardMoreVisible — 🧪 시험 참여자 먼저 · 모두에게 열면 그대로) · 자리는 두 첫 화면 꼴 모두 「함께」 맨 위(2026-12-22 · 전에는 A안만 「새 소식」 맨 위)
       ...(cardOld ? [cardAt + "의 <b>💌 축복기도 말씀카드</b>에서 생일 · 결혼기념일 · 새 출발 · 위로 · 병문안 카드를 이름을 넣어 <b>그림 한 장</b>으로 보낼 수 있어요."] : []),
       // 💌 주제 고르기 — 카드를 고른 뒤 말씀 · 배경(성탄 · 새해 · 수험생처럼 때가 있는 카드는 그 기간에만 「지금 이때」에 — 날마다 참이게 「그 기간에만」으로 쓴다)
       ...(cardTopics ? [cardAt + "의 <b>💌 축복기도 말씀카드</b>에서 보낼 카드(생일 · 위로 · 병문안 …)를 고른 뒤, 말씀과 배경을 골라 이름을 넣은 <b>그림 한 장</b>으로 보낼 수 있어요. 성탄처럼 때가 있는 카드는 그 기간에만 맨 위 <b>「지금 이때」</b>에 나와요."] : []),
