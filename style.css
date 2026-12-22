@@ -9330,3 +9330,28 @@ html[data-fs="xl"] .home-a.ha-grid .ha-card > button.ha-row { font-size: .95rem;
 .dark .home-a.ha-grid .weekly-actions .weekly-secondary { background: transparent; border-color: rgba(255, 255, 255, .5); color: #f1eee7; }
 .dark .home-a.ha-grid .weekly-share { background: rgba(255, 255, 255, .08); border-color: rgba(243, 220, 154, .55); color: #f3dc9a; }
 /* ── 새해 첫 화면 격자 끝 ── */
+
+
+/* ── 🧑‍🤝‍🧑 성경 인물 찾기(2026-12-22 · js/bible-people.js) — 머리(.nv-head · .nv-title · .nv-lead)는 주제별 성경암송 것을 그대로 쓴다 ── */
+.pp-screen { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+.pp-q { width: 100%; box-sizing: border-box; padding: 12px 14px; font-size: 1.05rem; border: 1px solid #d9dde5; border-radius: 12px; background: #fff; color: inherit; margin: 0 0 12px; }
+.pp-list { display: flex; flex-direction: column; gap: 8px; }
+.pp-row { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; text-align: left; padding: 12px 14px; border: 1px solid #e7e2d5; border-radius: 12px; background: #fff; color: inherit; font: inherit; cursor: pointer; min-height: 48px; }
+.pp-name { font-size: 1.1rem; font-weight: 800; color: var(--navy); }
+.pp-meta { font-size: .88rem; line-height: 1.45; color: #5b6270; }
+.pp-sub { margin: 14px 2px 6px; font-size: .95rem; font-weight: 800; color: #5b6270; }
+.pp-back { border: 0; background: transparent; color: var(--navy); font: inherit; font-weight: 700; padding: 8px 2px; cursor: pointer; }
+.pp-rel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
+.pp-rel-l { flex: none; min-width: 3.6em; font-size: .9rem; font-weight: 800; color: #5b6270; }
+.pp-chip { padding: 8px 12px; border: 1px solid #d9dde5; border-radius: 999px; background: #fff; color: var(--navy); font: inherit; font-size: .95rem; cursor: pointer; min-height: 40px; }
+.pp-book { display: flex; gap: 10px; padding: 8px 2px; border-bottom: 1px solid #eee9db; line-height: 1.6; }
+.pp-book-n { flex: none; min-width: 2.6em; font-weight: 800; color: var(--navy); }
+.pp-refs { word-break: keep-all; }
+.pp-credit { margin: 18px 2px 0; font-size: .8rem; line-height: 1.5; color: #6b7280; }
+html[data-fs="lg"] .pp-meta, html[data-fs="lg"] .pp-credit { font-size: .95rem; }
+html[data-fs="xl"] .pp-meta, html[data-fs="xl"] .pp-credit { font-size: 1.04rem; }
+html[data-fs="xl"] .pp-name { font-size: 1.28rem; }
+.dark .pp-q, .dark .pp-row, .dark .pp-chip { background: #1f2735; border-color: #3a4558; color: #e8ecf4; }
+.dark .pp-name, .dark .pp-back, .dark .pp-chip, .dark .pp-book-n { color: #cdd9f2; }
+.dark .pp-meta, .dark .pp-sub, .dark .pp-rel-l, .dark .pp-credit { color: #aeb8c8; }
+.dark .pp-book { border-color: #2f394b; }

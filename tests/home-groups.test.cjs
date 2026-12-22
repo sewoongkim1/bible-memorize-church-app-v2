@@ -52,7 +52,7 @@ test('A안 묶음표 — 템플릿의 묶음 단추가 모두 정확히 한 번�
 test('A안 묶음 차례 — 「암송 과정」은 「함께」 바로 아래(친구 2026-10-29) · 쉴만한 물가 · 내 안에 거하는 말씀 · 네비게이토 · 퀴즈(친구 2026-10-13)', () => {
   assert.deepEqual(groups.map((g) => g.title), ['매일 기도-묵상', '내 기록', '교회 생활', '함께', '암송 과정', '교회 사이트']);   // 첫 묶음은 2026-12-22 「말씀 묵상」 → 「매일 기도-묵상」(친구)
   assert.deepEqual(groups.find((g) => g.title === '암송 과정').ids, ['open-psalm', 'open-passages', 'open-navi', 'open-quiz']);
-  assert.deepEqual(groups.find((g) => g.title === '함께').ids, ['open-prayer', 'open-pilsa', 'open-relay']);   // 💌 축복기도 말씀카드는 2026-11-10 · 💬 게시판은 2026-12-05 「새 소식」으로(HA_NEWS)
+  assert.deepEqual(groups.find((g) => g.title === '함께').ids, ['open-prayer', 'open-pilsa', 'open-relay', 'open-people']);   // 💌 축복기도 말씀카드는 2026-11-10 · 💬 게시판은 2026-12-05 「새 소식」으로(HA_NEWS)
   // 교회 사이트 — 찬양 · 말씀 아카이브 아래 고척교회 유튜브(친구 2026-10-13)
   assert.deepEqual(groups.find((g) => g.title === '교회 사이트').ids, ['open-praise', 'open-sermon-archive', 'open-youtube']);
   assert.ok(APP.includes('window.open("https://www.youtube.com/@GocheokCh", "_blank", "noopener")'), '고척교회 유튜브 주소');

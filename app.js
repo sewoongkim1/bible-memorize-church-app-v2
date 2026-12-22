@@ -200,6 +200,7 @@ var LAZY_JS = {
   ministryView: { src: "js/ministry-view.js", fn: "renderMinistryView" },   // 📋 2027년 사역신청 현황(2026-11-30 · 문 ministryViewVisible 은 app.js · 단추를 누를 때 받는다 — 문이 닫혔으면 받지 않는다)
   offeringConsent: { src: "js/offering-consent.js", fn: "openOfferingConsent" },   // 📝 헌금내역조회동의서(2026-12-11 · 문 ocVisibleCached 는 app.js · 명단에 든 소수만 보는 단추라 미리 받지 않고 확인 번호 문을 묻는 동안 받는다)
   relay: { src: "js/relay.js", fn: "renderRelayHome" },   // ✍️ 릴레이 성경쓰기(2026-12-02 · 문 relayVisible 은 app.js · 첫 화면 단추가 보이면 한가할 때 · 누를 때 · 초대 링크로 들어왔을 때 받는다)
+  people: { src: "js/bible-people.js", fn: "renderPeopleHome" },   // 🧑‍🤝‍🧑 성경 인물 찾기(2026-12-22 · 문 peopleVisible 은 app.js · 시험 참여자만 · 서버를 안 부른다 — 누를 때 받는다)
   prayTopics: { src: "js/pray-topics.js", fn: "renderPtHome" },   // 📿 나의 기도제목 2027(2026-12-21 · 문 ptVisible 은 app.js · 첫 화면 「내 기록」의 단추를 누를 때 — 확인 번호 문을 묻는 동안 받는다 · 미리 받지 않는다)
 };
 var _lazyJsP = {};
@@ -385,6 +386,7 @@ function routeAfterLoad() {
   readHomePreviewParam();   // ?home=old · ?home=b · ?home=off(· 롤백 뒤 ?home=a) — 이 기기에만(HOME_LAYOUT 위 주석)
   readAlbumPreviewParam();  // ?album=a · ?album=off — 나의 말씀 앨범 A안 미리보기(ALBUM_LAYOUT 위 주석)
   readMemoPreviewParam();   // ?memo=a|b|c · ?memo=off — 암송 화면 시안 미리보기(MEMO_KEY 위 주석)
+  _peoplePreview = getPeoplePreview();
   _naviPreview = getNaviPreview();   // ?navi=1 — 아래 passages·psalm 미리보기가 주소의 ? 뒤를 통째로 지우므로 그보다 먼저
   _scAgentPreview = getScAgentPreview();   // ?scagent=1 — 💬 에이전트 미리보기(이 기기만 · 아래 passages·psalm 미리보기가 주소를 지우므로 그보다 먼저)
   _passagesPreview = getPassagesPreview();
@@ -653,6 +655,20 @@ function psalmVisible() { return _psalmPreview || psalmPublicCached(); }
 //   「모름」(캐시 없음 · 받기 실패)은 숨긴다. 2026-10-13 열었다(친구) — 값이 바뀌면 refreshNaviOpen 이 첫 화면을 그 자리에서 다시 그려,
 //   연 날 앱을 한 번 더 켜지 않아도 보인다(psalm·edu 는 다음 실행부터). 여는 날 한 일은 docs/notes/navigators.md 「여는 날」.
 let _naviPreview = false;
+// 🧑‍🤝‍🧑 성경 인물 찾기(2026-12-22) — 문: 코드 상수 PEOPLE_LIVE(여는 날 true · bump · 푸시) 또는 🧪 시험 참여자 · 미리보기 ?people=1. 서버·DB 가 없는 화면이라 서버 문은 없다.
+//   ⚠️ 연 뒤 걷기: 개인정보 방침은 바꿀 것이 없다(새로 모으는 것 없음). 출처 문구(CC BY-SA)는 화면 아래에 늘 둔다.
+const PEOPLE_LIVE = false;
+let _peoplePreview = false;
+function getPeoplePreview() {
+  try {
+    const url = new URL(location.href);
+    if (url.searchParams.get("people") !== "1") return false;
+    url.searchParams.delete("people");
+    history.replaceState(null, "", url.pathname + url.search + url.hash);
+    return true;
+  } catch (e) { return false; }
+}
+function peopleVisible() { return _peoplePreview || PEOPLE_LIVE || ministryTesterCached(); }
 function getNaviPreview() {   // ?navi=1 — 그 칸만 지운다(다른 칸 ?v= 등은 그대로 · readHomePreviewParam 과 같은 꼴)
   try {
     const url = new URL(location.href);
@@ -1147,7 +1163,7 @@ const HA_GROUPS = [
   { title: "매일 기도-묵상", ids: ["open-sermon-chat", "open-meditation"] },   // 📿 나의 기도제목 2027 은 2026-12-22 「새 소식」 맨 위로(HA_NEWS · 친구)
   { title: "내 기록", ids: ["open-event-list", "open-album", "open-ranking"] },
   { title: "교회 생활", ids: ["open-ministry-history", "open-edu", "open-duty"] },   // 📝 헌금내역조회동의서는 2026-12-11 「새 소식」 맨 위로(HA_NEWS · 친구)
-  { title: "함께", ids: ["open-prayer", "open-pilsa", "open-relay"] },   // 💬 게시판은 2026-12-05 「새 소식」 사역신청 현황 아래로(HA_NEWS · 친구) · 💌 축복기도 말씀카드는 2026-11-10 「새 소식」 맨 위로 옮겼다(HA_NEWS · 친구) · ✍️ 릴레이 성경쓰기는 끝에(2026-12-02 · 문 relayVisible — 닫혀 있으면 줄째 없다)
+  { title: "함께", ids: ["open-prayer", "open-pilsa", "open-relay", "open-people"] },   // 💬 게시판은 2026-12-05 「새 소식」 사역신청 현황 아래로(HA_NEWS · 친구) · 💌 축복기도 말씀카드는 2026-11-10 「새 소식」 맨 위로 옮겼다(HA_NEWS · 친구) · ✍️ 릴레이 성경쓰기는 끝에(2026-12-02 · 문 relayVisible — 닫혀 있으면 줄째 없다)
   // 📚 암송 과정 — 「함께」 바로 아래(친구 2026-10-29 · 10-13 에는 「함께」 위였다) · 외우는 것 넷을 이 차례로(쉴만한 물가·내 안에 거하는 말씀·퀴즈는 「함께」에서 옮김).
   //   단추마다 문이 따로라(psalmVisible · passagesVisible · naviVisible) 닫힌 단추는 줄째 빠진다 · 설명서의 자리 말(MANUAL)도 이 묶음을 가리킨다.
   { title: "암송 과정", ids: ["open-psalm", "open-passages", "open-navi", "open-quiz"] },
@@ -1169,6 +1185,7 @@ const HA_ROW_ICON = {
   "open-ministry": "users", "open-ministry-view": "list", "open-ministry-history": "folder", "open-edu": "cap", "open-duty": "calendar",
   "open-board": "heart", "open-prayer": "house", "open-cards": "mail", "open-psalm": "drop", "open-passages": "scroll", "open-pilsa": "pen", "open-quiz": "target",
   "open-pray-topics": "bookmark",   // 📿 나의 기도제목 2027(2026-12-21) — 책갈피(HA_ICON.bookmark · 새 그림 경로 없음)
+  "open-people": "book",   // 🧑‍🤝‍🧑 성경 인물 찾기(2026-12-22) — HA_ICON.book
   "open-relay": "keyboard",   // ✍️ 릴레이 성경쓰기(2026-12-02) — 자판(따라 치기) · HA_ICON.keyboard 는 도구 칸 「카드 입력」과 같은 그림
   "open-offering-consent": "pen",   // 📝 헌금내역조회동의서(2026-12-11) — 쓰는 펜(필사 단추와 같은 그림 · 새 경로 없음)
   "open-oc-view": "list",   // 📋 헌금내역조회동의서 현황(2026-12-12) — 목록(사역신청 현황과 같은 그림)
@@ -4137,6 +4154,7 @@ function renderSummary() {
     <div id="more-box" hidden>
       <button class="summary-help" id="open-pilsa">✍️ 성경필사 노트 신청</button>
       ${relayVisible() ? '<button class="summary-help" id="open-relay">✍️ 릴레이 성경쓰기</button>' : ""}
+      ${peopleVisible() ? '<button class="summary-help" id="open-people">🧑‍🤝‍🧑 성경 인물 찾기</button>' : ""}
       <button class="summary-help" id="open-quiz">🎯 성경말씀 암송 퀴즈</button>
       <button class="summary-help" id="open-praise">🎵 찬양 아카이브 <span class="ext-mark">↗</span></button>
       <button class="summary-help" id="open-sermon-archive">📺 말씀 아카이브 <span class="ext-mark">↗</span></button>
@@ -4233,6 +4251,14 @@ function renderSummary() {
       }));
     });
     lazyJsSoon("ministryView"); } }   // 단추가 보이면 미리 받아 둔다(한가할 때)
+  { const b = document.getElementById("open-people"); if (b) {   // 🧑‍🤝‍🧑 성경 인물 찾기(2026-12-22 · 문 peopleVisible) — 서버를 안 부르니 기록도 없다
+    b.addEventListener("click", () => {
+      withLazyJs("people", () => {
+        if (typeof renderPeopleHome === "function") renderPeopleHome();
+        else appAlert("성경 인물 화면을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.");
+      });
+    });
+    lazyJsSoon("people"); } }
   { const b = document.getElementById("open-relay"); if (b) {   // ✍️ 릴레이 성경쓰기(2026-12-02 · 문 relayVisible) — 확인 번호 문은 걸지 않는다(relayVisible 위 주석)
     b.addEventListener("click", () => {
       logFeature("relay", 1);   // 열기 = item 1(feature_log relay — 값 표는 supabase/feature_log.sql 머리)
