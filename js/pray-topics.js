@@ -190,7 +190,7 @@ function ptPrayerHint(p) {
 var ptReading = false;   // 기도문 읽어주는 중(2026-12-22 친구 「읽어주는 버튼」) — 소리는 app.js 의 speakLong · stopSpeaking 을 쓴다
 function ptPrayerHtml(p, open, editing) {
   var can = !!p && p.canMake === true;
-  var out = '<div class="pt-make-row"><div class="pt-make-b"><button type="button" class="pt-btn small gold" id="pt-make" data-act="prayer-make" aria-describedby="pt-hint"' + (can ? '' : ' disabled') + '>📝 기도문 작성</button></div>' +
+  var out = '<div class="pt-make-row"><div class="pt-make-b"><button type="button" class="pt-btn small" id="pt-make" data-act="prayer-make" aria-describedby="pt-hint"' + (can ? '' : ' disabled') + '>📝 기도문 작성</button></div>' +
     '<p class="pt-hint" id="pt-hint">' + ptEsc(ptPrayerHint(p)) + '</p></div>';
   if (!p || p.has !== true || !p.body) return out;
   var md = ptDateText(p.madeAt);

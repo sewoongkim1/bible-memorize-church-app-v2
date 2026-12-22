@@ -411,7 +411,7 @@ test('⑦ style.css — 📿 구간 · 필수 선택자 · 새 글자색마다 .
   const e = CSS.indexOf('/* ── 📿 나의 기도제목 2027 (끝) ── */', a);
   assert.ok(e > a, '구간 끝 표지가 없다');
   const sec = CSS.slice(a, e);
-  for (const s of ['.pt-wrap', '.pt-h ', '.pt-days', '.pt-days-h', '.pt-say', '.pt-field', '.pt-ta3', '.pt-btn', '.pt-btn.gold', '.pt-card', '.pt-card-top', '.pt-title', '.pt-memo', '.pt-meta', '.pt-date', '.pt-chip', '.pt-week', '.pt-d ', '.pt-d.future', '.pt-d.today', '.pt-inline', '.pt-tnote', '.pt-anote',
+  for (const s of ['.pt-wrap', '.pt-h ', '.pt-days', '.pt-days-h', '.pt-say', '.pt-field', '.pt-ta3', '.pt-btn', '.pt-card', '.pt-card-top', '.pt-title', '.pt-memo', '.pt-meta', '.pt-date', '.pt-chip', '.pt-week', '.pt-d ', '.pt-d.future', '.pt-d.today', '.pt-inline', '.pt-tnote', '.pt-anote',
     '.pt-list-h', '.pt-hint', '.pt-prayer', '.pt-prayer-body.clamp', '.pt-filter', '.pt-fchip', '.pt-modal', '.pt-m-card', '.pt-cat ', '.pt-seg', '.pt-seg-b', '.pt-m-warn']) assert.ok(sec.includes(s), s + ' 규칙이 없다');
   for (const k of ['church', 'family', 'friend', 'work', 'etc']) assert.ok(sec.includes('.pt-chip.pt-c-' + k + ' {') && sec.includes('.dark .pt-chip.pt-c-' + k + ' {'), k + ' 칩 색(밝은 · 어두운)');
   // 글자색을 쓴 규칙마다 같은 선택자의 .dark 규칙이 있어야 한다(토큰 색은 어두운 모드에서 안 바뀐다 — CLAUDE.md 프론트 체크리스트)

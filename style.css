@@ -9102,7 +9102,6 @@ html[data-fs="xl"] .oc-v-head, html[data-fs="xl"] .oc-v-sub, html[data-fs="xl"] 
 .pt-btn.small { min-height: 38px; padding: 6px 10px; font-size: .88rem; }
 .pt-btn.danger { border-color: #c0392b; color: #c0392b; }
 .pt-btn.danger-fill { background: #c0392b; border-color: #c0392b; color: #fff; }   /* 팝업의 「지우기」 */
-.pt-btn.gold { background: #8a6410; border-color: #8a6410; color: #fff; }   /* 📝 기도문 작성 */
 .pt-btn.pt-day.on { background: #2f6b4f; border-color: #2f6b4f; color: #fff; }
 .pt-btn:disabled { opacity: .45; cursor: default; }
 
@@ -9209,7 +9208,6 @@ html[data-fs="xl"] .pt-field { font-size: 20px; }
 .dark .pt-btn.ghost { background: #151d2b; border-color: #46587c; color: #8fb3e6; }
 .dark .pt-btn.danger { border-color: #a8504a; color: #ff8a80; }
 .dark .pt-btn.danger-fill { background: #b53a30; border-color: #b53a30; color: #fff; }
-.dark .pt-btn.gold { background: #b88a22; border-color: #b88a22; color: #1a1406; }
 .dark .pt-btn.pt-day.on { background: #2f7a55; border-color: #2f7a55; color: #fff; }
 .dark .pt-d.on i { background: #3f9b6c; border-color: #3f9b6c; }
 .dark .pt-prayer { background: #2b2616; border-color: #8a6a20; }
