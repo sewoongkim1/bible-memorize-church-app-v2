@@ -23,7 +23,7 @@
 | 📚 네비게이토 — 화면 이름 **「주제별 성경암송」**(`js/navi.js` · 10/13 열림) · ⚠️ 구절 번호 판정 둘(`isPsalmNo`·`isNonWeeklyNo`) · 진도 언어 `nvLang` 을 꼭 넘긴다 | `docs/notes/navigators.md` |
 | 매일 묵상 · **📤 보내기**(`MED_SHARE_OPEN`) · 🌿 날마다 배경(`MED_BG_OPEN` · 글자는 그림에 안 넣는다) | `docs/notes/meditation.md` · `docs/notes/prayer-book.md` 끝 「🌿 오늘의 묵상도 보내기」 |
 | 가정 축복 기도문 · **📤 보내기**(`PRAY_SHARE_OPEN` · ⚠️ 옛 이름 `PRAY_SHARE_PUBLIC` 금지 · 공유는 미리 만든 Blob 으로) | `docs/notes/prayer-book.md` 끝 「2026-11 보내기」 |
-| 첫 화면·묶음·색·아래 고정 단추 · 「새 소식」(`HA_NEWS`) · 「이번 주 말씀」 보내기(`VERSE_SHARE_OPEN` · 카카오 SDK) · 「💬 나눔」 · 게시판 이름 「문의·응원·기도」 | `docs/notes/home-screen.md` 끝 「나눔」 · `docs/notes/prayer-book.md` 끝 「📖 이번 주 말씀도 보내기」 |
+| 첫 화면·묶음·색·아래 고정 단추 · 🎆 **새해 격자(`HOME_GRID` · 12/22 꺼 둔 채 올림 · `?home=grid`) · 새해 스플래시(`NEWYEAR_COPY` · 임시 문구)** — `docs/notes/home-screen.md` 끝 · 「새 소식」(`HA_NEWS`) · 「이번 주 말씀」 보내기(`VERSE_SHARE_OPEN` · 카카오 SDK) · 「💬 나눔」 · 게시판 이름 「문의·응원·기도」 | `docs/notes/home-screen.md` 끝 「나눔」 · `docs/notes/prayer-book.md` 끝 「📖 이번 주 말씀도 보내기」 |
 | 🎓 💌 **말씀카드**(수험생 · 기념일 · 철 카드 — 문 `CARD_SHARE_OPEN`·`CARD_MORE_OPEN`·`CARD_TOPICS_OPEN` · 기간 `cardSeasons` · ⚠️ `// ⟪card-data⟫` 는 통째로 갈아 끼운다) | `docs/notes/occasion-card.md` |
 | ✍️ **릴레이 성경쓰기**(문 `relayOpen` · ⚠️ 절 고르기는 SQL `relay_claim` · 본문 SQL 커밋 금지 · 따라 치기에 `readOnly` 금지) | `docs/notes/relay.md` |
 | 📿 **나의 기도제목 2027**(문 `prayerTopicsOpen` · 본인만 · ⚠️ 응답에 `user_id` 금지 · 변경 액션도 전체 목록을 돌려줌 · 지우면 정말 지움 — 방침이 그 말에 기댐) | `docs/notes/prayer-topics.md` |

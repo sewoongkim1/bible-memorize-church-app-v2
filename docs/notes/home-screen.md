@@ -164,3 +164,16 @@
 ## CLAUDE.md 에서 옮김 (2026-12-16)
 
 - 첫 화면·묶음·색·아래 고정 단추 · **📤 「이번 주 말씀」 오른쪽 위 보내기 아이콘**(2026-11-05 · **2026-11-06 모두에게 열림 v3.719** · 문 `VERSE_SHARE_OPEN` · 말씀 액자 다섯 · **「카카오톡으로 보내기」 = 카카오 SDK 한 통에 그림 + 「말씀 외워 보기」 단추**(키 `js/config.js` `PROD.KAKAO` · 개인정보 세 자리에 카카오 줄 · 카드 단추는 `routeKakaoCard` — 아이폰 설치 안내 · 안드로이드 깔린 앱 · 카톡 창 닫기) · ⚠️ 액자 가운데는 그림자 빼고 테두리로 잰다) · **💬 「문의·응원·기도」(옛 이름 응원·기도·공감) — 「새 소식」 2027년 사역신청 현황 아래(2026-12-05 친구 · `HA_NEWS` · 한 주간 장치 `BOARD_TOP_UNTIL` 걷음 · 같은 날 게시판 제목·이용 규칙 첫 줄·설명서 장·개인정보 방침 두 곳도 새 이름 · 이용 규칙 판 `BOARD_RULES_VER` 는 그대로)** · **💬 「나눔」 단추(2026-12-03 v3.764 · 암송·설교·요약·나눔 두 글자 한 줄 넷 · 요약 화면 맺음말 아래 질문 셋 = 아카이브 `questions` 그대로 · 질문 있는 설교에만)**
+
+## 2026-12-22 새해 첫 화면 — 앱 아이콘 격자(`HOME_GRID`) · 새해 스플래시(`NEWYEAR_COPY`)
+
+친구 「새해를 맞이하여 홈을 한 줄 메뉴가 아닌 최신 트렌드로 · 스플래시도 변경」. 설계 `docs/superpowers/specs/2026-12-22-newyear-home-splash-design.md` · 계획 `docs/superpowers/plans/2026-12-22-newyear-home-splash.md` · 시안은 브라우저 동반 화면에서 골랐다(홈 B 아이콘 격자 · 스플래시 ② 빛 + ③ 크림).
+
+- **격자는 새로 그리지 않는다.** `applyHomeA` 가 옮겨 담은 `.ha-row` 를 CSS(`.home-a.ha-grid` — `style.css` 끝 「새해 첫 화면 격자」 덩이)가 4열 칸으로 보이게 하고, JS(`haApplyGrid`)는 ① 짧은 이름 표 `HA_SHORT` ② 묶음 칩(`.ha-chips` — 화면에서만 거른다)만 더한다. 단추 id · 연결 · 배지(NEW · 새글) · 문(게이트) · 닫힌 단추 줄째 빠짐은 그대로.
+- **스위치:** `app.js` `HOME_GRID`(**2026-12-22 `false` 로 올렸다** — 친구 폰에서 `gocheok.onlybible.kr/?home=grid` 로 본 뒤 괜찮다 하면 `true` + bump + 푸시). 한 기기만: `?home=grid`(격자) · `?home=list`(옛 한 줄 메뉴) — `HOME_GRID_KEY` 표식이 스위치보다 앞선다. ⚠️ 옛 `?home=b`(B안 미리보기)와 이름이 다르다.
+- **묶음 단추를 더하면 `HA_SHORT` 에도 한 줄**(`tests/home-grid.test.cjs` 가 빠짐을 잡는다). 예외는 `open-event-list`(이름이 날마다 바뀐다 — `eventLabelCached`). 칸 이름은 2~9자 · 전체 이름은 `aria-label`/`title` 에.
+- **히어로:** 격자일 때만 「이번 주 말씀」 카드(`.weekly-card`)가 남색 그라데이션 + 금색 암송 단추. 상태 알약은 흰 테두리를 둘러 남색 바탕에서 보인다. ⚠️ 구절 띠(`.test-ref-sticky`)에는 손대지 않았다.
+- **큰 글씨:** `html[data-fs="xl"]` · 폭 340px 이하는 3열.
+- **스플래시:** `index.html` 인라인 스크립트의 `window.NEWYEAR_COPY`(`on` · `from` · `until` · `year` · `motto` · `verse` · `ref`) 한 곳. `from`~`until`(기기 날짜 · 지금 2027-01-01~2027-02-28) 밖이면 클래스가 안 붙어 **옛 스플래시 그대로**(자동 복귀). `#splash.ny-a`(② 빛 · 기본) · `.ny-b`(③ 크림). 이 기기만 미리 보기 `?splash=a|b|off`(기간 앞에서도 보인다 · until 뒤에는 안 보인다 · `splash-ny:v1`). **⚠️ `motto` · `verse` · `ref` 는 임시 문구**(표어 「새해에도 말씀과 함께」 + 시편 119:105) — 친구가 2027 표어 · 말씀을 알려 주면 이 줄만 바꾼다. `SPLASH_MIN_MS` · `.splash-ver`(bump.py) · `#splash-logo` · `.splash-denom` 은 그대로 둔다.
+- 시험: `tests/home-grid.test.cjs`(스위치 · 짧은 이름 빠짐 · 가짜 화면으로 이름 바꾸기·칩 거르기 · CSS 가 `.ha-grid` 아래에만 걸리는지) · `tests/splash-newyear.test.cjs`(가짜 날짜로 기간 앞·안·뒤 · 미리 보기 · 저장소 막힘). 눈으로는 스킬 `screen-check` 꼴로 헤드리스 크롬(밝은 · 어두운 · 320px 아주 큰 글씨)을 봤다.
+- 남은 것: 친구 폰 실기기 확인 → `HOME_GRID = true` · 2027 표어 · 말씀 · 스플래시 시작일(`from`) 정하기. 햄버거 · 아래 탭바는 일부러 안 했다(메뉴가 홈에 다 보인다).
