@@ -9231,3 +9231,58 @@ html[data-fs="xl"] .pt-field { font-size: 20px; }
 .pt-make-row .pt-make-b { margin: 0; flex: 0 0 auto; }
 .pt-make-row .pt-hint { margin: 0; font-size: .8rem; line-height: 1.35; flex: 1 1 auto; }
 .pt-ta-pray { width: 100%; box-sizing: border-box; min-height: 14em; line-height: 1.6; margin: 8px 0; }
+/* 새해 첫 화면 격자(2026-12-22 · app.js HOME_GRID · 시안 B 앱 아이콘 격자) — 같은 단추(.ha-row)를 4열 칸으로. 이 덩이는 모두 .ha-grid 아래라 HOME_GRID=false 면 하나도 안 걸린다. */
+/* 묶음 칩 — 화면에서만 거른다(app.js haApplyGrid). 가로로 밀어 볼 수 있다. */
+.home-a.ha-grid .ha-chips { display: flex; gap: 8px; margin: 0 -4px; padding: 2px 4px 14px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.home-a.ha-grid .ha-chips::-webkit-scrollbar { display: none; }
+.home-a.ha-grid .ha-chip { flex: none; min-height: 38px; padding: 0 15px; border: 0; border-radius: 999px; background: #fff; color: #1a3a6b; font-family: inherit; font-size: .88rem; font-weight: 700; box-shadow: 0 1px 4px rgba(26, 58, 107, .16); cursor: pointer; }
+.home-a.ha-grid .ha-chip.on { background: #1a3a6b; color: #fff; }
+.home-a.ha-grid .ha-group[hidden] { display: none; }
+.home-a.ha-grid .ha-groups { gap: 16px; }
+/* 칸 — 둥근 아이콘 위 · 이름 아래. 배지(NEW · 새글)는 아이콘 오른쪽 위 모서리에 걸친다. */
+.home-a.ha-grid .ha-card { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 2px; padding: 18px 6px 14px; border-radius: 20px; overflow: visible; }
+.home-a.ha-grid .ha-card > button.ha-row { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 7px; width: auto; min-width: 0; min-height: 0; padding: 0 2px; border: 0; border-radius: 12px; background: transparent; font-size: .76rem; font-weight: 700; line-height: 1.25; text-align: center; }
+.home-a.ha-grid .ha-card > button.ha-row:hover { background: transparent; }
+.home-a.ha-grid .ha-card > button.ha-row:active .ha-ic { transform: scale(.94); }
+.home-a.ha-grid .ha-ic { width: 54px; height: 54px; border-radius: 17px; box-shadow: 0 3px 9px rgba(26, 58, 107, .16); transition: transform .12s; }
+.home-a.ha-grid .ha-ic svg { width: 26px; height: 26px; }
+.home-a.ha-grid .ha-main { display: block; flex: none; width: 100%; }
+.home-a.ha-grid .ha-label { display: block; word-break: keep-all; overflow-wrap: anywhere; }
+.home-a.ha-grid .ha-trail { display: none; }
+.home-a.ha-grid .ha-sub { position: absolute; top: -5px; right: calc(50% - 35px); display: flex; flex-wrap: nowrap; gap: 3px; }
+.home-a.ha-grid #open-event-list .ha-sub { position: static; justify-content: center; margin-top: 3px; }
+@media (max-width: 340px) { .home-a.ha-grid .ha-card { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+html[data-fs="lg"] .home-a.ha-grid .ha-card > button.ha-row { font-size: .84rem; }
+html[data-fs="xl"] .home-a.ha-grid .ha-card { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html[data-fs="xl"] .home-a.ha-grid .ha-card > button.ha-row { font-size: .95rem; }
+/* 이번 주 말씀 — 격자일 때는 남색 히어로 카드(금색 단추). 상태 알약은 제 색 위에 흰 테두리를 둘러 남색 바탕에서도 보이게. */
+.home-a.ha-grid .weekly-card { background: linear-gradient(135deg, #1a3a6b 0%, #2f5aa8 100%); border: 0; border-radius: 22px; padding: 20px 18px 18px; box-shadow: 0 8px 20px rgba(26, 58, 107, .28); }
+.home-a.ha-grid .weekly-kicker { background: rgba(255, 255, 255, .18); color: #fff; }
+.home-a.ha-grid .weekly-title { color: rgba(255, 255, 255, .82); }
+.home-a.ha-grid .weekly-text { color: #fff; font-size: 1.28rem; }
+.home-a.ha-grid .weekly-inref { color: #f3dc9a; }
+.home-a.ha-grid .ha-wref { color: #f3dc9a; }
+.home-a.ha-grid .weekly-state { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .55); }
+.home-a.ha-grid .weekly-actions .weekly-primary { background: #c8a84b; border-color: #c8a84b; color: #1a2540; }
+.home-a.ha-grid .weekly-actions .weekly-primary:hover { background: #d6b95c; border-color: #d6b95c; }
+.home-a.ha-grid .weekly-actions .weekly-secondary { background: transparent; border-color: rgba(255, 255, 255, .55); color: #fff; }
+.home-a.ha-grid .weekly-actions .weekly-secondary:hover { background: rgba(255, 255, 255, .14); }
+.home-a.ha-grid .weekly-share { background: rgba(255, 255, 255, .1); border-color: rgba(243, 220, 154, .65); color: #f3dc9a; }
+.home-a.ha-grid .weekly-share:hover { background: rgba(255, 255, 255, .18); }
+/* 어두운 모드 짝 */
+.dark .home-a.ha-grid .ha-chip { background: #212938; color: #f1eee7; box-shadow: none; }
+.dark .home-a.ha-grid .ha-chip.on { background: #c8a84b; color: #0d1b3e; }
+.dark .home-a.ha-grid .ha-card { background: #212938; border-color: #313a4a; }
+.dark .home-a.ha-grid .ha-card > button.ha-row { background: transparent; color: #f1eee7; }
+.dark .home-a.ha-grid .ha-card > button.ha-row:hover { background: transparent; }
+.dark .home-a.ha-grid .ha-ic { box-shadow: none; }
+.dark .home-a.ha-grid .weekly-card { background: linear-gradient(135deg, #17294d 0%, #264a86 100%); border: 0; box-shadow: none; }
+.dark .home-a.ha-grid .weekly-kicker { background: rgba(255, 255, 255, .16); color: #f1eee7; }
+.dark .home-a.ha-grid .weekly-title { color: rgba(241, 238, 231, .82); }
+.dark .home-a.ha-grid .weekly-text { color: #f1eee7; }
+.dark .home-a.ha-grid .weekly-inref { color: #f3dc9a; }
+.dark .home-a.ha-grid .ha-wref { color: #f3dc9a; }
+.dark .home-a.ha-grid .weekly-actions .weekly-primary { background: #c8a84b; border-color: #c8a84b; color: #1a2540; }
+.dark .home-a.ha-grid .weekly-actions .weekly-secondary { background: transparent; border-color: rgba(255, 255, 255, .5); color: #f1eee7; }
+.dark .home-a.ha-grid .weekly-share { background: rgba(255, 255, 255, .08); border-color: rgba(243, 220, 154, .55); color: #f3dc9a; }
+/* ── 새해 첫 화면 격자 끝 ── */

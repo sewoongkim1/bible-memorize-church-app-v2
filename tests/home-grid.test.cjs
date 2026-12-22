@@ -1,0 +1,117 @@
+// 새해 첫 화면 격자(HOME_GRID · 2026-12-22 친구 「홈 디자인을 최신 트렌드로」 · 시안 B 앱 아이콘 격자) — preflight 가 건다
+//
+//   node --test tests/home-grid.test.cjs
+//
+// 격자는 새로 그리지 않는다 — applyHomeA 가 옮겨 담은 단추(.ha-row)를 CSS 가 4열 칸으로 보이게 하고,
+// JS 는 ① 짧은 이름 표(HA_SHORT) ② 묶음 칩(화면에서만 거름) 둘만 더한다. 스위치를 끄면 옛 한 줄 메뉴 그대로.
+// 읽을 것: docs/superpowers/specs/2026-12-22-newyear-home-splash-design.md · docs/notes/home-screen.md
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const APP = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8').replace(/\r\n/g, '\n');
+const CSS = fs.readFileSync(path.join(__dirname, '..', 'style.css'), 'utf8').replace(/\r\n/g, '\n');
+const slice = (a, b) => { const i = APP.indexOf(a), j = APP.indexOf(b, i + a.length); assert.ok(i >= 0 && j > i, a + ' 를 못 찾았다 — 이 검사가 낡았다'); return APP.slice(i, j); };
+
+const haIds = [...new Set([
+  ...slice('const HA_NEWS = [', '];').matchAll(/"(open-[^"]+)"/g),
+  ...slice('const HA_GROUPS = [', '\n];').matchAll(/"(open-[^"]+)"/g),
+].map((x) => x[1]))];
+const shortTable = () => {
+  const m = /const HA_SHORT = \{([\s\S]*?)\n\};/.exec(APP); assert.ok(m, 'HA_SHORT 를 못 찾았다');
+  return Object.fromEntries([...m[1].matchAll(/"([^"]+)":\s*"([^"]+)"/g)].map((x) => [x[1], x[2]]));
+};
+
+test('스위치 — HOME_GRID 는 켜짐 · homeGridOn 이 이 기기 표식(?home=grid · ?home=list)을 먼저 본다', () => {
+  assert.match(APP, /^const HOME_GRID = true;/m, 'HOME_GRID 스위치가 없거나 꺼져 있다');
+  const f = slice('function homeGridOn() {', '\n}\n');
+  assert.match(f, /HOME_GRID_KEY/);
+  assert.match(f, /return HOME_GRID;/, '표식이 없으면 스위치 값을 따른다');
+  const r = slice('function readHomePreviewParam() {', '\n}\n');
+  assert.match(r, /h === "grid" \|\| h === "list"/, '?home=grid · ?home=list 를 받는다');
+});
+
+test('HA_SHORT — 묶음의 모든 단추(날마다 이름이 바뀌는 이벤트 줄만 빼고)에 짧은 이름(2~9자)이 있다', () => {
+  const short = shortTable();
+  assert.ok(haIds.length >= 24, '묶음 단추 id 를 못 읽었다 — 이 검사가 낡았다: ' + haIds.length);
+  for (const id of haIds) {
+    if (id === 'open-event-list') { assert.equal(short[id], undefined, '이벤트 줄 이름은 날마다 바뀌어(eventLabelCached) 건드리지 않는다'); continue; }
+    assert.ok(short[id], id + ' 의 짧은 이름이 없다');
+    const n = [...short[id]].length;
+    assert.ok(n >= 2 && n <= 9, id + ' 이름 길이 ' + n + ' — 칸이 좁아 두 줄까지만');
+  }
+  for (const id of Object.keys(short)) assert.ok(haIds.includes(id), id + ' 는 HA_NEWS · HA_GROUPS 에 없는 id (오타?)');
+});
+
+test('applyHomeA — 격자가 켜져 있을 때만 haApplyGrid 를 부른다(끄면 옛 한 줄 메뉴 그대로)', () => {
+  const f = slice('function applyHomeA() {', '\n}\n');
+  assert.match(f, /if \(homeGridOn\(\)\) haApplyGrid\(card\);/);
+  assert.ok(f.indexOf('haApplyGrid(card)') < f.indexOf('if (HOME_LAYOUT === "a") return;'), '미리보기 줄 return 보다 먼저 불러야 모두의 화면에서 걸린다');
+});
+
+// ── haApplyGrid 를 가짜 화면으로 돌려 본다(이름 바꾸기 · 칩 만들기 · 거르기) ──
+function runGrid() {
+  const a = APP.indexOf('const HA_SHORT = {'), b = APP.indexOf('\n}\n', APP.indexOf('function haApplyGrid(card) {')) + 3;
+  assert.ok(a >= 0 && b > a, 'HA_SHORT · haApplyGrid 를 못 찾았다');
+  const mkSet = () => ({ s: new Set(), add(c) { this.s.add(c); }, toggle(c, on) { if (on) this.s.add(c); else this.s.delete(c); }, contains(c) { return this.s.has(c); } });
+  const row = (id, text) => { const lab = { textContent: text }; return { id, lab, attrs: {}, title: '', setAttribute(k, v) { this.attrs[k] = v; }, querySelector(sel) { return sel === '.ha-label' ? lab : null; } }; };
+  const rows = [row('open-pray-topics', '나의 기도노트'), row('open-offering-consent', '헌금내역조회동의서'), row('open-event-list', '가을 말씀암송 동행')];
+  const groups = ['새 소식', '내 기록'].map((t) => ({ hidden: false, querySelector() { return { textContent: t }; } }));
+  const root = { classList: mkSet() };
+  const zone = { inserted: null, insertBefore(bar, ref) { this.inserted = [bar, ref]; } };
+  const marker = {};
+  const card = {
+    closest: () => root,
+    querySelectorAll: (sel) => (sel === '.ha-row' ? rows : sel === '.ha-group' ? groups : []),
+    querySelector: (sel) => (sel === '.ha-zone' ? zone : sel === '.ha-groups' ? marker : null),
+  };
+  let handler = null; const chips = [];
+  const bar = {
+    className: '', _h: '',
+    set innerHTML(h) {
+      this._h = h; chips.length = 0;
+      for (const m of h.matchAll(/<button type="button" class="ha-chip( on)?" data-chip="([^"]+)">([^<]*)<\/button>/g)) chips.push({ key: m[2], text: m[3], classList: mkSet(), dataset: { chip: m[2] }, closest() { return this; } });
+    },
+    get innerHTML() { return this._h; },
+    addEventListener(t, f) { if (t === 'click') handler = f; },
+    querySelectorAll: () => chips,
+  };
+  const ctx = vm.createContext({ document: { createElement: () => bar } });
+  vm.runInContext(APP.slice(a, b) + '\n;this.haApplyGrid = haApplyGrid;', ctx);
+  ctx.haApplyGrid(card);
+  return { root, rows, groups, zone, marker, bar, chips, click: (k) => handler({ target: chips.find((c) => c.key === k) }) };
+}
+
+test('haApplyGrid — 격자 클래스 · 짧은 이름 · 전체 이름 보존 · 이벤트 줄은 그대로', () => {
+  const g = runGrid();
+  assert.ok(g.root.classList.contains('ha-grid'), 'ha-grid 클래스');
+  assert.equal(g.rows[0].lab.textContent, '기도노트');
+  assert.equal(g.rows[0].attrs['aria-label'], '나의 기도노트', '전체 이름은 aria-label 에');
+  assert.equal(g.rows[0].title, '나의 기도노트', '전체 이름은 title 에');
+  assert.equal(g.rows[1].lab.textContent, '헌금동의서');
+  assert.equal(g.rows[2].lab.textContent, '가을 말씀암송 동행', '이벤트 줄은 날마다 이름이 바뀌어 그대로');
+});
+
+test('haApplyGrid — 묶음 칩: 전체 + 묶음마다 하나 · 누르면 그 묶음만 보이고 전체는 다시 모두', () => {
+  const g = runGrid();
+  assert.deepEqual(g.chips.map((c) => c.text), ['전체', '새 소식', '내 기록']);
+  assert.ok(/class="ha-chip on" data-chip="all"/.test(g.bar.innerHTML), '전체가 처음에 켜져 있다');
+  assert.equal(g.zone.inserted[0], g.bar, '칩 줄은 묶음 바로 위(.ha-zone 안)');
+  assert.equal(g.zone.inserted[1], g.marker);
+  g.click('1');
+  assert.deepEqual(g.groups.map((x) => x.hidden), [true, false], '「내 기록」만');
+  assert.ok(g.chips[2].classList.contains('on') && !g.chips[0].classList.contains('on'), '눌린 칩만 켜진다');
+  g.click('all');
+  assert.deepEqual(g.groups.map((x) => x.hidden), [false, false], '전체로 돌아오면 모두 보인다');
+});
+
+test('CSS — 격자 규칙은 .ha-grid 아래에만 걸리고(끄면 안 걸린다) 어두운 모드 짝이 있다', () => {
+  const a = CSS.indexOf('/* 새해 첫 화면 격자('), b = CSS.indexOf('/* ── 새해 첫 화면 격자 끝', a);
+  assert.ok(a >= 0 && b > a, '격자 CSS 덩이(시작 · 끝 표시)를 못 찾았다');
+  const blk = CSS.slice(a, b);
+  const sels = [...blk.matchAll(/(^|\n)([^\n{}@/][^{}]*)\{/g)].map((m) => m[2].trim()).filter((s) => !/^(from|to|\d+%)/.test(s));
+  assert.ok(sels.length >= 12, '규칙을 못 읽었다');
+  for (const s of sels) for (const one of s.split(',').map((x) => x.trim())) assert.match(one, /\.ha-grid/, '격자 덩이의 규칙은 모두 .ha-grid 아래여야 한다: ' + one);
+  assert.match(blk, /\.dark \.home-a\.ha-grid \.ha-card/, '어두운 모드 짝(.ha-card)');
+  assert.match(blk, /\.dark \.home-a\.ha-grid \.ha-chip/, '어두운 모드 짝(.ha-chip)');
+  assert.match(blk, /\.dark \.home-a\.ha-grid \.weekly-card/, '어두운 모드 짝(.weekly-card)');
+});

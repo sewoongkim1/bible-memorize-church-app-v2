@@ -929,10 +929,25 @@ const HOME_LAYOUT = "a";
 const HOME_B_KEY = "home-b-preview";
 const HOME_A_KEY = "home-a-preview";   // 기본이 "old" 일 때(롤백 뒤)만 쓰는 A안 미리보기 표식(?home=a)
 const HOME_OLD_KEY = "home-old-view";  // 기본이 "a" 일 때 이 기기만 옛 첫 화면(?home=old)
+// 새해 첫 화면 — 앱 아이콘 격자(2026-12-22 친구 「홈을 최신 트렌드로」 · 시안 B). 같은 단추(.ha-row)를 CSS 가 4열 칸으로 보이게 하고 JS 는 짧은 이름 · 묶음 칩만 더한다.
+//   ⚠️ 롤백: HOME_GRID 를 false 로 → python tools/bump.py → 푸시. 한 기기만: ?home=grid(격자) · ?home=list(옛 한 줄 메뉴) — HOME_GRID_KEY 표식이 스위치보다 앞선다.
+//   읽을 것 docs/superpowers/specs/2026-12-22-newyear-home-splash-design.md · docs/notes/home-screen.md 끝
+const HOME_GRID = true;
+const HOME_GRID_KEY = "home-grid:v1";
+function homeGridOn() {
+  try { const v = localStorage.getItem(HOME_GRID_KEY); if (v === "1") return true; if (v === "0") return false; } catch (e) {}
+  return HOME_GRID;
+}
 function readHomePreviewParam() {
   try {
     const url = new URL(location.href);
     const h = url.searchParams.get("home");
+    if (h === "grid" || h === "list") {   // 격자 미리보기(2026-12-22) — 다른 표식은 건드리지 않는다
+      localStorage.setItem(HOME_GRID_KEY, h === "grid" ? "1" : "0");
+      url.searchParams.delete("home");
+      history.replaceState(null, "", url.pathname + url.search + url.hash);
+      return;
+    }
     if (h !== "a" && h !== "b" && h !== "old" && h !== "off" && h !== "0") return;
     [HOME_A_KEY, HOME_B_KEY, HOME_OLD_KEY].forEach((k) => localStorage.removeItem(k));   // 표식은 늘 하나만
     if (h === "a" && HOME_LAYOUT !== "a") localStorage.setItem(HOME_A_KEY, "1");
@@ -1168,6 +1183,46 @@ function haSvg(name, cls) {
 //   (처음엔 배지를 이름과 나란히 두어 320px 「가을 말씀암송 동행」이 한 글자씩 꺾였다 — 2026-10-13 확인)
 //   새글·진행 알약은 나중에 단추 끝에 붙으므로(applyStampPill · 새글 수) 지켜보다가 .ha-sub 로 옮긴다.
 const HA_BADGE = ".new-badge, .board-new, .ev-pill";
+// 격자 칸 이름(2026-12-22) — 칸이 좁아(한 줄 6자쯤) 2~8자. 전체 이름은 aria-label · title 에 그대로 둔다.
+//   ⚠️ open-event-list 는 일부러 뺀다 — 이름이 날마다 바뀐다(eventLabelCached). 묶음 단추가 늘면 여기에도 한 줄(tests/home-grid.test.cjs 가 빠짐을 잡는다).
+const HA_SHORT = {
+  "open-pray-topics": "기도노트", "open-offering-consent": "헌금동의서", "open-oc-view": "동의서 현황",
+  "open-ministry": "사역신청", "open-ministry-view": "사역 현황", "open-board": "문의·응원·기도", "open-cards": "말씀카드",
+  "open-sermon-chat": "내게 주시는 말씀", "open-meditation": "매일 묵상",
+  "open-album": "말씀 앨범", "open-ranking": "도전 순위",
+  "open-ministry-history": "사역 확인", "open-edu": "교육 신청", "open-duty": "봉사 당번",
+  "open-prayer": "축복 기도문", "open-pilsa": "필사 노트", "open-relay": "릴레이 쓰기",
+  "open-psalm": "쉴만한 물가", "open-passages": "거하는 말씀", "open-navi": "주제별 암송", "open-quiz": "암송 퀴즈",
+  "open-praise": "찬양", "open-sermon-archive": "설교", "open-youtube": "유튜브",
+};
+// 새해 격자(HOME_GRID) — applyHomeA 가 단추를 옮겨 담은 뒤 부른다. 클래스 하나(.ha-grid)로 CSS 가 4열 칸으로 바꾸고,
+//   짧은 이름 · 묶음 칩(화면에서만 거름 — 서버·저장 없음)만 더한다. 단추 id · 연결 · 배지 · 문은 그대로.
+function haApplyGrid(card) {
+  const root = card.closest(".summary-screen") || card;
+  root.classList.add("ha-grid");
+  card.querySelectorAll(".ha-row").forEach((b) => {
+    const lab = b.querySelector(".ha-label");
+    if (!lab) return;
+    const full = lab.textContent.trim();
+    b.setAttribute("aria-label", full);
+    b.title = full;
+    if (HA_SHORT[b.id]) lab.textContent = HA_SHORT[b.id];
+  });
+  const groups = Array.from(card.querySelectorAll(".ha-group"));
+  if (groups.length < 2) return;
+  const bar = document.createElement("div");
+  bar.className = "ha-chips";
+  const chip = (key, text) => `<button type="button" class="ha-chip${key === "all" ? " on" : ""}" data-chip="${key}">${text}</button>`;
+  bar.innerHTML = chip("all", "전체") + groups.map((g, i) => chip(String(i), g.querySelector(".ha-group-title span").textContent)).join("");
+  bar.addEventListener("click", (e) => {
+    const c = e.target.closest(".ha-chip");
+    if (!c) return;
+    bar.querySelectorAll(".ha-chip").forEach((x) => x.classList.toggle("on", x === c));
+    const k = c.dataset.chip;
+    groups.forEach((g, i) => { g.hidden = !(k === "all" || String(i) === k); });
+  });
+  card.querySelector(".ha-zone").insertBefore(bar, card.querySelector(".ha-groups"));
+}
 function haRow(b, ext) {
   if (b.classList.contains("ha-row")) return;
   b.classList.add("ha-row");
@@ -1309,6 +1364,7 @@ function applyHomeA() {
       }
     });
   }
+  if (homeGridOn()) haApplyGrid(card);   // 새해 격자(2026-12-22) — 아래 미리보기 줄 return 보다 먼저(모두의 화면에서 걸리게)
   if (HOME_LAYOUT === "a") return;   // 모두의 첫 화면(2026-10-13~) — 미리보기 표시 줄은 달지 않는다
   const bar = document.createElement("div");
   bar.className = "hb-bar ha-bar";
