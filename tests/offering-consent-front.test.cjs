@@ -529,18 +529,19 @@ test('⑤-9 직분(2026-12-12 친구 「성도, 집사, 권사, 안수집사」 
     { name: '라마바', gu: '소망', mok: '2', state: 'app', day: '2026-12-11' },
     { name: '마바사', gu: '은혜', mok: '7', state: 'app', day: '2026-12-11', pos: '장로' },
   ];
-  assert.deepEqual(J(c.OC_VIEW_POS), ['성도', '집사', '권사', '안수집사']);
-  assert.deepEqual(J(c.ocViewPosCounts(PR)), { '성도': 0, '집사': 2, '권사': 0, '안수집사': 1 });
+  assert.deepEqual(J(c.OC_VIEW_POS), ['장로', '집사', '권사', '안수집사']);
+  assert.deepEqual(J(c.ocViewPosCounts(PR)), { '장로': 1, '집사': 2, '권사': 0, '안수집사': 1 });
   const names = (st) => J(c.ocViewPick(PR, st)).map((r) => r.name);
   assert.deepEqual(names({ pos: '집사' }), ['가나다', '나다라']);
   assert.deepEqual(names({ pos: '안수집사' }), ['홍길동'], '집사와 안수집사는 다르다');
   assert.deepEqual(names({ pos: '권사' }), []);
   assert.equal(names({ pos: 'all' }).length, 6); assert.equal(names({}).length, 6, '기본 = 직분 전체');
-  assert.deepEqual(names({ pos: '장로' }), names({}), '넷 밖의 값으로는 거르지 않는다(칩은 넷뿐)');
+  assert.deepEqual(names({ pos: '장로' }), ['마바사'], '장로 칩(12-22 「성도를 장로로」)');
+  assert.deepEqual(names({ pos: '성도' }), names({}), '넷 밖의 값으로는 거르지 않는다(칩은 넷뿐 — 성도 칩은 뺐다)');
   assert.deepEqual(names({ pos: '집사', agree: 'none' }), ['나다라'], '동의 여부와 함께 건다');
   const h = c.ocViewHtml(PR, { agree: 'all', q: '', sort: 'name', pos: '집사' });
   const t = txt(h);
-  for (const w of ['직분', '성도 0', '집사 2', '권사 0', '안수집사 1']) assert.ok(t.includes(w), w + ' 가 없다');
+  for (const w of ['직분', '장로 1', '집사 2', '권사 0', '안수집사 1']) assert.ok(t.includes(w), w + ' 가 없다');
   assert.ok(h.includes('aria-label="직분"') && h.includes('data-pos="all"') && h.includes('data-pos="안수집사"'));
   assert.ok(/class="oc-v-chip on"[^>]*data-pos="집사"/.test(h), '고른 직분 표시');
   assert.ok(/class="oc-v-chip on"[^>]*data-pos="all"/.test(c.ocViewHtml(PR, {})), '기본 = 전체');
