@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261222an";
+const APP_BUILD = "20261222ao";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -946,13 +946,22 @@ const HOME_B_KEY = "home-b-preview";
 const HOME_A_KEY = "home-a-preview";   // 기본이 "old" 일 때(롤백 뒤)만 쓰는 A안 미리보기 표식(?home=a)
 const HOME_OLD_KEY = "home-old-view";  // 기본이 "a" 일 때 이 기기만 옛 첫 화면(?home=old)
 // 새해 첫 화면 — 앱 아이콘 격자(2026-12-22 친구 「홈을 최신 트렌드로」 · 시안 B). 같은 단추(.ha-row)를 CSS 가 4열 칸으로 보이게 하고 JS 는 짧은 이름 · 묶음 칩만 더한다.
-//   ⚠️ 롤백: HOME_GRID 를 false 로 → python tools/bump.py → 푸시. 한 기기만: ?home=grid(격자) · ?home=list(옛 한 줄 메뉴 — 고정) · ?home=reset(고정 풀기 — 스위치를 따른다) — HOME_GRID_KEY 표식이 스위치보다 앞선다.
+//   ⚠️ 켜는 방식(2026-12-22 친구 「1월 1일 오픈」 · 「네」 — 날짜가 되면 저절로): HOME_GRID_FROM — 기기의 날짜가 이날 이상이면 모두에게 열린다(새해 스플래시 index.html NEWYEAR_COPY.from 과 같은 날 · 같은 비교).
+//     HOME_GRID 는 날짜와 상관없이 켜는 스위치(true) — 지금은 false 로 두고 날짜 문이 연다.
+//   ⚠️ 롤백(닫기): HOME_GRID_FROM 을 "" 로 + HOME_GRID 를 false 로 → python tools/bump.py → 푸시. 한 기기만: ?home=grid(격자) · ?home=list(옛 한 줄 메뉴 — 고정) · ?home=reset(고정 풀기 — 스위치 · 날짜를 따른다) — HOME_GRID_KEY 표식이 스위치 · 날짜보다 앞선다.
+//   ⚠️ 안내 페이지 guide/index.html 의 ② 첫 화면 걸음도 같은 규칙(표식 → 날짜)으로 새 모습이 된다 — HOME_GRID · HOME_GRID_FROM 을 바꾸면 그 파일의 같은 이름 상수도 함께(tests/home-grid.test.cjs 가 같은지 본다).
 //   읽을 것 docs/superpowers/specs/2026-12-22-newyear-home-splash-design.md · docs/notes/home-screen.md 끝
-const HOME_GRID = false;   // 2026-12-22 꺼 둔다 — 친구 「안 보이게 하고 1월 1일 오픈 준비하는 걸로 했는데」. 켜는 날(2027-01-01) true 로 → bump → 푸시(docs/notes/home-screen.md 「2027-01-01 에 켤 때 할 일」). 그 전에 한 기기만 보려면 ?home=grid(되돌리기 ?home=reset).
+const HOME_GRID = false;   // true = 날짜와 상관없이 켠다. 지금은 false — 날짜 문(HOME_GRID_FROM)이 연다.
+const HOME_GRID_FROM = "2027-01-01";   // 새해 첫날 — 기기의 날짜(YYYY-MM-DD)가 이날 이상이면 새 홈(격자)이 저절로 열린다. ""(빈 값)이면 날짜 문 없음. 그 전에 한 기기만 보려면 ?home=grid(되돌리기 ?home=reset).
 const HOME_GRID_KEY = "home-grid:v1";
+function homeGridFromReached() {   // 새해 스플래시(index.html ny-run)와 같은 비교 — 기기의 날짜(로컬)를 YYYY-MM-DD 글자로 견준다
+  if (!HOME_GRID_FROM) return false;
+  const d = new Date(), p2 = (n) => (n < 10 ? "0" : "") + n;
+  return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) >= HOME_GRID_FROM;
+}
 function homeGridOn() {
   try { const v = localStorage.getItem(HOME_GRID_KEY); if (v === "1") return true; if (v === "0") return false; } catch (e) {}
-  return HOME_GRID;
+  return HOME_GRID || homeGridFromReached();
 }
 function readHomePreviewParam() {
   try {
@@ -964,7 +973,7 @@ function readHomePreviewParam() {
       history.replaceState(null, "", url.pathname + url.search + url.hash);
       return;
     }
-    if (h === "reset") {   // 이 기기의 격자 고정 풀기(2026-12-22 친구 「?home=grid → 원래로 돌아가려면」) — 표식을 지우면 homeGridOn 이 다시 스위치(HOME_GRID)를 따른다(지금은 옛 화면 · 켜는 날부터 새 화면). ?home=list 는 「옛 화면으로 고정」이라 켜는 날에도 옛 화면에 남는다. 다른 표식은 건드리지 않는다
+    if (h === "reset") {   // 이 기기의 격자 고정 풀기(2026-12-22 친구 「?home=grid → 원래로 돌아가려면」) — 표식을 지우면 homeGridOn 이 다시 스위치 · 날짜(HOME_GRID · HOME_GRID_FROM)를 따른다(지금은 옛 화면 · 켜는 날부터 새 화면). ?home=list 는 「옛 화면으로 고정」이라 켜는 날에도 옛 화면에 남는다. 다른 표식은 건드리지 않는다
       localStorage.removeItem(HOME_GRID_KEY);
       url.searchParams.delete("home");
       history.replaceState(null, "", url.pathname + url.search + url.hash);

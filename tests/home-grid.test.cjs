@@ -22,11 +22,12 @@ const shortTable = () => {
   return Object.fromEntries([...m[1].matchAll(/"([^"]+)":\s*"([^"]+)"/g)].map((x) => [x[1], x[2]]));
 };
 
-test('스위치 — HOME_GRID 스위치가 있고 homeGridOn 이 이 기기 표식(?home=grid · ?home=list)을 먼저 본다', () => {
-  assert.match(APP, /^const HOME_GRID = (true|false);/m, 'HOME_GRID 스위치가 없다');   // 2026-12-22: false 로 올렸다 — 친구 「안 보이게 하고 1월 1일 오픈」: 켜는 날(2027-01-01) true
+test('스위치 — HOME_GRID 스위치 · 날짜 문(HOME_GRID_FROM)이 있고 homeGridOn 이 이 기기 표식(?home=grid · ?home=list)을 먼저 본다', () => {
+  assert.match(APP, /^const HOME_GRID = (true|false);/m, 'HOME_GRID 스위치가 없다');   // 2026-12-22: false — 날짜 문(HOME_GRID_FROM = 2027-01-01)이 저절로 연다(친구 「1월 1일 오픈」 · 「네」)
+  assert.match(APP, /^const HOME_GRID_FROM = "(\d{4}-\d{2}-\d{2})?";/m, 'HOME_GRID_FROM 날짜 문이 없다(YYYY-MM-DD 또는 빈 값)');
   const f = slice('function homeGridOn() {', '\n}\n');
   assert.match(f, /HOME_GRID_KEY/);
-  assert.match(f, /return HOME_GRID;/, '표식이 없으면 스위치 값을 따른다');
+  assert.match(f, /return HOME_GRID \|\| homeGridFromReached\(\);/, '표식이 없으면 스위치 · 날짜를 따른다');
   const r = slice('function readHomePreviewParam() {', '\n}\n');
   assert.match(r, /h === "grid" \|\| h === "list"/, '?home=grid · ?home=list 를 받는다');
 });
@@ -219,16 +220,20 @@ test('fitTodoSub — 옛 위아래(격자 아님 · .ha-cta2 가 풀린 좁은 �
 
 // ── 이 기기 표식(?home=grid · ?home=list · ?home=reset) — 2026-12-22 친구 「?home=grid → 원래로 돌아가려면」 ──
 //   ?home=list 는 「옛 화면으로 고정」이라 켜는 날(HOME_GRID = true)에도 그 폰만 옛 화면에 남는다 — 고정을 푸는 길이 ?home=reset 이다.
-function runHomeParam(search, stored, homeGrid) {
-  const a = APP.indexOf('function homeGridOn() {'), b = APP.indexOf('function homeBPreview()', a);
-  assert.ok(a >= 0 && b > a, 'homeGridOn · readHomePreviewParam 을 못 찾았다');
+//   opts.from = 날짜 문(HOME_GRID_FROM · 기본 "" = 날짜 문 없음 — 표식 · 스위치만 보는 시험) · opts.now = 가짜 오늘(로컬 시각 'YYYY-MM-DDTHH:MM:SS')
+const fakeDate = (iso) => class extends Date { constructor(...a) { if (a.length) super(...a); else super(iso); } };
+function runHomeParam(search, stored, homeGrid, opts = {}) {
+  const a = APP.indexOf('function homeGridFromReached() {'), b = APP.indexOf('function homeBPreview()', a);
+  assert.ok(a >= 0 && b > a, 'homeGridFromReached · homeGridOn · readHomePreviewParam 을 못 찾았다');
   const store = new Map(Object.entries(stored || {})), hist = [];
-  const ctx = vm.createContext({
+  const sandbox = {
     URL, location: { href: 'https://gocheok.onlybible.kr/' + search },
     localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) },
     history: { replaceState: (s, t, u) => hist.push(u) },
-    HOME_GRID: homeGrid, HOME_GRID_KEY: 'home-grid:v1', HOME_A_KEY: 'home-a-preview', HOME_B_KEY: 'home-b-preview', HOME_OLD_KEY: 'home-old-view', HOME_LAYOUT: 'a',
-  });
+    HOME_GRID: homeGrid, HOME_GRID_FROM: opts.from || '', HOME_GRID_KEY: 'home-grid:v1', HOME_A_KEY: 'home-a-preview', HOME_B_KEY: 'home-b-preview', HOME_OLD_KEY: 'home-old-view', HOME_LAYOUT: 'a',
+  };
+  if (opts.now) sandbox.Date = fakeDate(opts.now);
+  const ctx = vm.createContext(sandbox);
   vm.runInContext(APP.slice(a, b) + '\n;this.homeGridOn = homeGridOn; this.readHomePreviewParam = readHomePreviewParam;', ctx);
   ctx.readHomePreviewParam();
   return { store, hist, on: ctx.homeGridOn() };
@@ -258,4 +263,72 @@ test('?home=reset — 이 기기의 격자 고정(표식)만 지운다 · 지우
   assert.equal(none.on, false); assert.deepEqual(none.hist, ['/']);
   const plain = runHomeParam('', { 'home-grid:v1': '0' }, true);   // 주소에 home 이 없으면 아무것도 안 바꾼다
   assert.equal(plain.store.get('home-grid:v1'), '0'); assert.deepEqual(plain.hist, []);
+});
+
+// ── 날짜 문(HOME_GRID_FROM) — 새 홈이 2027-01-01 에 저절로 열린다(친구 2026-12-22 「1월 1일 오픈」 · 날짜 문 「네」) ──
+const gate = (now, mark, o = {}) => runHomeParam('', mark === undefined ? {} : { 'home-grid:v1': mark }, o.sw === true, { from: o.from === undefined ? '2027-01-01' : o.from, now }).on;
+
+test('날짜 문 — 2026-12-31 밤까지는 옛 목록 · 2027-01-01 0시부터 새 홈(표식이 없는 기기 — 성도님 폰)', () => {
+  assert.equal(gate('2026-12-22T14:00:00'), false, '오늘(12/22)은 옛 목록');
+  assert.equal(gate('2026-12-31T23:59:59'), false, '12/31 밤까지');
+  assert.equal(gate('2027-01-01T00:00:00'), true, '1/1 0시부터');
+  assert.equal(gate('2027-01-01T09:00:00'), true);
+  assert.equal(gate('2027-03-15T09:00:00'), true, '그 뒤로도 계속(끝나는 날 없음 — 새해 스플래시는 2/28 까지지만 새 홈은 계속)');
+});
+
+test('날짜 문 — 이 기기 표식이 날짜보다 앞선다(?home=list 는 새해에도 옛 목록 · ?home=grid 는 열리기 전에도 새 홈)', () => {
+  assert.equal(gate('2027-02-01T09:00:00', '0'), false, '옛 화면으로 고정한 폰은 새해에도 그대로');
+  assert.equal(gate('2026-12-22T14:00:00', '1'), true, '미리 보기 폰은 열리기 전에도 새 홈');
+  assert.equal(gate('2027-02-01T09:00:00', '1'), true);
+});
+
+test('날짜 문 — ?home=reset 으로 고정을 풀면 날짜를 따른다(열리기 전엔 옛 목록 · 열린 뒤엔 새 홈)', () => {
+  const before = runHomeParam('?home=reset', { 'home-grid:v1': '1' }, false, { from: '2027-01-01', now: '2026-12-22T14:00:00' });
+  assert.equal(before.on, false, '열리기 전 — 새 홈으로 고정했던 폰도 옛 목록으로');
+  const after = runHomeParam('?home=reset', { 'home-grid:v1': '0' }, false, { from: '2027-01-01', now: '2027-01-02T09:00:00' });
+  assert.equal(after.on, true, '?home=list 로 고정했던 폰도 reset 하면 새해에는 새 홈');
+  assert.equal(after.store.has('home-grid:v1'), false);
+});
+
+test('날짜 문 — HOME_GRID_FROM 을 비우면 날짜 문이 없다(롤백) · HOME_GRID true 는 날짜와 상관없이 켠다', () => {
+  assert.equal(gate('2027-06-01T09:00:00', undefined, { from: '' }), false, '날짜 문을 비우면 새해가 지나도 옛 목록');
+  assert.equal(gate('2026-12-22T14:00:00', undefined, { from: '', sw: true }), true, '스위치 true 는 날짜와 상관없이');
+});
+
+test('날짜 문 — 새해 스플래시와 같은 날 함께 열린다(NEWYEAR_COPY.from === HOME_GRID_FROM · 친구 2026-12-22 「1월 1일」)', () => {
+  const idx = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const sp = /window\.NEWYEAR_COPY = \{[^}]*?from: "(\d{4}-\d{2}-\d{2})"/.exec(idx);
+  const gm = /^const HOME_GRID_FROM = "(\d{4}-\d{2}-\d{2})";/m.exec(APP);
+  assert.ok(sp && gm, 'NEWYEAR_COPY.from · HOME_GRID_FROM 을 못 읽었다 — 이 검사가 낡았다');
+  assert.equal(gm[1], sp[1], '새 홈이 열리는 날과 새해 스플래시 시작일이 다르다 — 둘은 같은 날 함께 열기로 했다(바꾸려면 친구 확인 · 이 시험과 안내 페이지도)');
+  assert.equal(gm[1], '2027-01-01');
+});
+
+test('안내 페이지(guide/index.html) ② 첫 화면 — 앱과 같은 규칙(표식 → 날짜)으로 새 홈 모습이 된다 · 상수가 앱과 같다 · 사진이 있다', () => {
+  const G = fs.readFileSync(path.join(__dirname, '..', 'guide', 'index.html'), 'utf8').replace(/\r\n/g, '\n');
+  const gFrom = /^var HOME_GRID_FROM = "([^"]*)";/m.exec(G), gSw = /^var HOME_GRID = (true|false);/m.exec(G);
+  const aFrom = /^const HOME_GRID_FROM = "([^"]*)";/m.exec(APP), aSw = /^const HOME_GRID = (true|false);/m.exec(APP);
+  assert.ok(gFrom && gSw && aFrom && aSw, '상수를 못 읽었다 — 이 검사가 낡았다');
+  assert.equal(gFrom[1], aFrom[1], '안내 페이지 HOME_GRID_FROM 이 앱과 다르다 — 앱 화면과 안내가 어긋난다');
+  assert.equal(gSw[1], aSw[1], '안내 페이지 HOME_GRID 가 앱과 다르다');
+  const gi = G.indexOf('function guideHomeGridOn() {'), gj = G.indexOf('\n}\n', gi) + 3;
+  assert.ok(gi >= 0 && gj > gi, '안내 페이지의 guideHomeGridOn 을 못 찾았다');
+  const guideSrc = G.slice(gi, gj);
+  // 같은 규칙인지 — 날짜 · 표식 · 스위치 여러 경우에 앱과 안내 페이지가 같은 답을 내야 한다
+  for (const now of ['2026-12-22T14:00:00', '2026-12-31T23:59:59', '2027-01-01T00:00:00', '2027-05-05T09:00:00']) {
+    for (const mark of [undefined, '0', '1']) {
+      for (const sw of [false, true]) {
+        for (const from of ['2027-01-01', '']) {
+          const store = new Map(mark === undefined ? [] : [['home-grid:v1', mark]]);
+          const ctx = vm.createContext({ Date: fakeDate(now), HOME_GRID: sw, HOME_GRID_FROM: from, localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null) } });
+          vm.runInContext(guideSrc + '\n;this.on = guideHomeGridOn();', ctx);
+          const app = runHomeParam('', mark === undefined ? {} : { 'home-grid:v1': mark }, sw, { from, now }).on;
+          assert.equal(ctx.on, app, '앱과 안내 페이지의 답이 다르다 — now=' + now + ' mark=' + mark + ' sw=' + sw + ' from=' + from);
+        }
+      }
+    }
+  }
+  assert.match(G, /if \(guideHomeGridOn\(\)\) STEPS\[1\] = \{ img:"shots\/home-grid\.png"/, '② 걸음(STEPS[1])을 새 홈 모습으로 바꾸는 줄이 없다');
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'guide', 'shots', 'home-grid.png')), 'guide/shots/home-grid.png 사진이 없다');
+  assert.ok(!/바로 밑/.test(G.slice(G.indexOf('if (guideHomeGridOn())'), G.indexOf('var i = (function')) ), '새 홈 모습의 글에 「바로 밑」(옛 위아래 단추 말)이 남았다');
 });

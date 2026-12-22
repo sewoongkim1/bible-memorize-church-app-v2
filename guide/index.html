@@ -214,6 +214,23 @@ var STEPS = [
     tip:"이 「따라 하기」 화면은 즐겨찾기 해 두시면 언제든 다시 보실 수 있어요." }
 ];
 
+// ② 첫 화면 — 새 홈(앱 아이콘 격자)이 열린 기기는 그 모습으로 바꾼다(2026-12-22 친구 「1월 1일 오픈」). 앱 app.js 의 homeGridOn 과 같은 규칙
+//   (이 기기 표식 home-grid:v1 → HOME_GRID → HOME_GRID_FROM 날짜 — 같은 출처라 localStorage 를 같이 본다)이라 앱과 안내가 어긋나지 않는다.
+//   ⚠️ 아래 두 상수는 app.js 와 같아야 한다(tests/home-grid.test.cjs 가 본다). 사진 shots/home-grid.png 는 새 홈이 달라지면 다시 찍는다(docs/notes/home-screen.md).
+var HOME_GRID = false;
+var HOME_GRID_FROM = "2027-01-01";
+function guideHomeGridOn() {
+  try { var v = localStorage.getItem("home-grid:v1"); if (v === "1") return true; if (v === "0") return false; } catch (e) {}
+  if (HOME_GRID) return true;
+  if (!HOME_GRID_FROM) return false;
+  var d = new Date(), p2 = function (n) { return (n < 10 ? "0" : "") + n; };
+  return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) >= HOME_GRID_FROM;
+}
+if (guideHomeGridOn()) STEPS[1] = { img:"shots/home-grid.png", t:"② 첫 화면", tap:{x:44,y:21},
+    s:"여기서 모든 것이 시작돼요.",
+    say:"내 이름과 <b>오늘 몇 번</b> 했는지가 위에 보여요. 그 아래 두 단추 가운데 <b>남색 단추</b>가 「말씀 암송」, <b>금색 단추</b>가 「말씀 도전」입니다.",
+    tip:"두 단추는 늘 같은 자리에 있어요." };
+
 // ?s=4 처럼 걸음을 바로 열 수 있다 — 로비에서 「④번 보세요」 하고 짚어 주기 쉽게.
 var i = (function(){
   var n = parseInt(new URLSearchParams(location.search).get("s"), 10);
