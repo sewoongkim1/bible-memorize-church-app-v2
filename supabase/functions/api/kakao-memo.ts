@@ -894,9 +894,9 @@ export async function kmDaily(b, deps) {
     await pool(ids.map((id) => ({ uid: id, row: rows[id] || null, user: users[id] || null })));
     if (ids.length < KM_BATCH) break;
   }
-  if (!cleared && stop !== "breaker") {                    // 창(처음 10명)을 다 채우지 못한 회차 — 차단기는 판정하지 않으니 잡아 둔 끊김을 모두 표시한다
-    const h = held.splice(0);
-    for (const y of h) await markBroken(y);
+  if (!cleared && stop !== "breaker") {                    // 창 판정이 아직 안 끝난 회차(10명 미만 · 또는 시스템 오류로 멈춰 판정을 건너뛴 회차) — 끝에서 한 번 판정한다
+    if (kinds.length && kmBreaker(kinds)) { stop = stop || "breaker"; c.breaker = 1; held.splice(0); }   // 10명 이상이고 처음 10명 가운데 5명 이상 끊김이면 표시하지 않는다
+    else { const h = held.splice(0); for (const y of h) await markBroken(y); }
   }
   if (stop === "breaker") c.state = "breaker";
   else if (stop === "system") c.state = "system";

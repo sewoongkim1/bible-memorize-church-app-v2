@@ -324,6 +324,13 @@ test('⑧ 차단기 — 처리한 분이 10명 이상이고 처음 10명 가운�
   assert.equal(r.state, 'ran');
   assert.equal(note(r, 'breaker'), '');
   assert.equal(st.tables.kakao_memo_links.filter((x) => x.broken_at).length, 5, '10명이 안 되면 판정하지 않고 다섯 모두 끊김 표시');
+  // 시스템 오류로 창 판정이 건너뛰어진 회차 — 처리한 분이 10명이 넘고 처음 10명 가운데 5명이 끊김이면 끝에서 차단기
+  const mix = { refresh: (rt) => { const n = Number(rt.slice(3)); return n <= 5 ? { status: 400, body: { error: 'invalid_grant', error_code: 'KOE322' } } : n === 6 ? { status: 401, body: { error: 'invalid_client', error_code: 'KOE010' } } : { status: 200, body: { access_token: 'at_' + rt } }; } };
+  st = mkSt({ kakao: mix }); await people(st, 12);
+  r = J(await daily(st));
+  assert.equal(r.state, 'system');
+  assert.equal(note(r, 'breaker'), '1');
+  assert.ok(st.tables.kakao_memo_links.every((x) => x.broken_at === null), '시스템 오류로 멈춰도 끝 판정에서 차단기가 걸리면 끊김 표시 없음');
 });
 
 test('⑨ 시간 한도 — 한 분을 시작하기 전마다 본다 · 시작 못 한 분은 remaining(잡힌 채 · 다음 회차)', async () => {
