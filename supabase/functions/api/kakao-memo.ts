@@ -343,4 +343,51 @@ export function kmDayBg(day) {
   if (p[i] === q[at(q.length, day - 1)]) i = at(p.length, i - 1);
   return p[i];
 }
+// ── 매일 감시(monitor · 07:12) — 순수 판정 · index.ts monitor 가 부른다(T14) ──
+//   v = { gate, readError, links, rows } — gate: 문이 열렸나(true 만 열림) · readError: 연결 수나 push_log 를 못 읽었나 ·
+//   links: 보낼 수 있는 연결 수(토큰 있음 · 끊김 아님 · test 면 명단 안) · rows: 오늘(KST) kakao-daily 줄 { sent, failed, total, note, sent_at } 시각 오름차순.
+//   → 경보 글들([] = 조용) · 건수 · 코드만(이름 · 계정 번호 없음).
+//   ⚠️ 연결이 한 명도 없으면 조용하다 — 문을 연 첫날 · 크론을 걸기 전 · 아무도 안 켰을 때 헛경보가 없게(dutyRemindProblems 의 「흔적이 생긴 뒤부터」 꼴).
+export function kmMonitorProblems(v) {
+  const o = v && typeof v === "object" ? v : {};
+  if (o.gate !== true) return [];
+  if (o.readError) return ["💬 카톡 묵상 — 연결 · 회차 기록을 읽지 못했습니다(kakao_memo_links · push_log) — 표가 있는지 · api 로그를 확인하세요"];
+  const links = Math.floor(Number(o.links));
+  if (!(links > 0)) return [];
+  const rows = Array.isArray(o.rows) ? o.rows.filter((r) => r && typeof r === "object") : [];
+  if (!rows.length) return ["💬 카톡 묵상 — 오늘 새벽 회차 기록이 없습니다(보낼 연결 " + links + "명) — 크론(kakao-memo-5 · kakao-memo-5b)과 Vault 키(edu_remind_service_key)를 확인하세요"];
+  const num = (x) => { const n = Math.floor(Number(x)); return isFinite(n) && n > 0 ? n : 0; };
+  const noteOf = (r) => (typeof r.note === "string" ? r.note : "");
+  const sys = [], stuck = [];
+  let breaker = false, sentLive = 0, totalLive = 0, total = 0, broken = 0;
+  for (const r of rows) {
+    const nt = noteOf(r), state = kmNoteGet(nt, "state"), s = kmNoteGet(nt, "system");
+    if (s && sys.indexOf(s) < 0) sys.push(s);
+    if (state === "breaker" || kmNoteGet(nt, "breaker") === "1") breaker = true;
+    if ((state === "no-key" || state === "tester-read-fail") && stuck.indexOf(state) < 0) stuck.push(state);
+    if (state !== "not-ready") { sentLive += num(r.sent); totalLive += num(r.total); }
+    total += num(r.total);
+    broken += num(kmNoteGet(nt, "broken"));
+  }
+  const out = [];
+  // system: 칸에는 회차를 멈춘 코드와, kmRunNote 가 붙인 other{코드}(그 밖 코드 하나가 잡은 수의 절반을 넘음 · 회차는 끝까지 돌았다)가 함께 온다 — 글을 가른다
+  const hard = sys.filter((c) => c.indexOf("other") !== 0), many = sys.filter((c) => c.indexOf("other") === 0);
+  if (hard.length) {
+    // 살필 곳을 코드에 맞춘다 — door-read · med · claim · read · sent-write · throw 는 DB · 코드 쪽(카카오 콘솔을 볼 일이 아니다) · 그 밖(KOE… · refresh-… · send-5 · decrypt)은 카카오 콘솔 · api 시크릿
+    const dbStops = ["door-read", "med", "claim", "read", "sent-write", "throw"];
+    const where = [];
+    if (hard.some((c) => dbStops.indexOf(c) < 0)) where.push("카카오 콘솔 · api 시크릿");
+    if (hard.some((c) => dbStops.indexOf(c) >= 0)) where.push("DB · api 로그");
+    out.push("💬 카톡 묵상 — 시스템 오류로 회차가 멈췄습니다(코드 " + hard.join(", ") + ") — 살필 곳: " + where.join(" / ") + "(토큰은 그대로 있습니다)");
+  }
+  if (many.length) out.push("💬 카톡 묵상 — 같은 카카오 오류가 잡은 수의 절반을 넘었습니다(코드 " + many.join(", ") + ") — 카드 템플릿(kmFeedTemplate) · 그림 주소 · api 로그를 확인하세요(회차는 끝까지 돌았습니다)");
+  if (breaker) out.push("💬 카톡 묵상 — 처음 10명 가운데 5명 이상이 끊김으로 나와 회차를 멈췄습니다(차단기) — 카카오 쪽에서 바뀐 것이 있는지 확인하세요");
+  for (const st of stuck) out.push("💬 카톡 묵상 — 오늘 회차가 " + st + " 로 끝났습니다(보낼 연결 " + links + "명) — " + (st === "no-key" ? "api 시크릿(KAKAO_MEMO_*)" : "시험 참여자 명단(ministryTesters)") + "을 확인하세요");
+  if (sentLive === 0 && totalLive > 0) out.push("💬 카톡 묵상 — 오늘 보낸 것이 0건입니다(잡은 " + totalLive + "명)");
+  const rem = num(kmNoteGet(noteOf(rows[rows.length - 1]), "remaining"));
+  if (rem > 0) out.push("💬 카톡 묵상 — 시간 한도로 " + rem + "명이 남은 채 마지막 회차가 끝났습니다 — 회차를 손으로 한 번 더 부르세요(docs/notes/kakao-memo.md)");
+  if (broken >= Math.max(3, total * 0.3)) out.push("💬 카톡 묵상 — 오늘 끊김 " + broken + "건(잡은 " + total + "명) — 동의 철회가 몰렸거나 카카오 쪽 변화일 수 있습니다");
+  return out;
+}
+
 // ── 카톡 묵상 — 순수 함수 (여기까지) ──

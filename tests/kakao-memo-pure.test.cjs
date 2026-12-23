@@ -369,4 +369,62 @@ test('⑤ note — 키 열 그대로 · 있을 때만 system · breaker · other
   assert.ok(!odd.includes('<'));
 });
 
+// ── ⑥ 감시 판정 · ⑦ 이름표(T9) ──
+const ROW = (nums, c) => ({ sent: 0, failed: 0, total: 0, sent_at: '2026-12-24T20:00:05Z', ...nums, note: P.kmRunNote({ ...(c || {}), total: (nums && nums.total) || 0 }) });
+const MON = (o) => J(P.kmMonitorProblems(o));
+const has = (list, word) => list.some((s) => s.includes(word));
+
+test('⑥ kmMonitorProblems — 닫힘 · 연결 0 은 조용 · 읽기 오류는 하나 · 모두 정상이면 []', () => {
+  assert.deepEqual(MON({ gate: false, readError: true, links: 5, rows: [] }), [], '닫힘이면 아무것도 안 본다');
+  assert.deepEqual(MON({ gate: 'on', links: 5, rows: [] }), [], 'gate 는 true 만 열림');
+  assert.deepEqual(MON(null), []);
+  assert.equal(MON({ gate: true, readError: true, links: 0, rows: [] }).length, 1, '읽기 오류는 경보 하나');
+  assert.deepEqual(MON({ gate: true, links: 0, rows: [] }), [], '보낼 연결이 없으면 조용(문을 연 첫날 · 크론 전 헛경보 없음)');
+  const ok = [ROW({ sent: 18, total: 20 }, { run: 'a', broken: 1, temp: 1 }), ROW({ sent: 2, total: 2 }, { run: 'b' })];
+  assert.deepEqual(MON({ gate: true, links: 22, rows: ok }), [], '정상');
+  assert.deepEqual(MON({ gate: true, links: 3, rows: [ROW({}, { state: 'not-ready' }), ROW({}, { run: 'b', state: 'not-ready' })] }), [], '묵상 준비 중인 날은 조용');
+});
+
+test('⑥ kmMonitorProblems — 규칙 하나씩 · 건수만', () => {
+  const one = (rows, links) => MON({ gate: true, links: links == null ? 5 : links, rows });
+  const none = one([]);
+  assert.equal(none.length, 1);
+  assert.ok(has(none, '기록이 없습니다'));
+  const sys = one([ROW({ total: 20 }, { state: 'system', system: 'KOE010' })]);
+  assert.ok(has(sys, 'KOE010'), 'system: 있음');
+  assert.ok(has(sys, '카카오 콘솔') && !has(sys, 'DB'), '카카오 쪽 코드(KOE010)는 카카오 콘솔 · api 시크릿을 보라고');
+  const dbw = one([ROW({ sent: 1, total: 1 }, { state: 'system', system: 'sent-write' })]);
+  assert.ok(has(dbw, 'DB') && !has(dbw, '카카오 콘솔'), 'DB 쓰기 장애(sent-write)는 카카오 콘솔이 아니라 DB · api 로그를 보라고');
+  const oth = one([ROW({ sent: 4, total: 10 }, { other: 6, othercode: { '-2': 6 } })]);
+  assert.ok(has(oth, '절반') && !has(oth, '멈췄습니다'), '그 밖 코드가 절반을 넘은 회차는 「멈췄다」가 아니다 — 끝까지 돌았다');
+  const z = one([ROW({ total: 3 }, { temp: 3 })]);
+  assert.equal(z.length, 1);
+  assert.ok(has(z, '0건'), '보낸 수 0 · 잡은 수 > 0');
+  assert.deepEqual(one([ROW({ total: 0 }, { state: 'not-ready' }), ROW({ sent: 4, total: 4 }, { run: 'b' })]), [], 'not-ready 줄은 보낸 수 0 규칙에서 뺀다');
+  const rem = one([ROW({ sent: 10, total: 20 }, { remaining: 10 }), ROW({ sent: 5, total: 5 }, { run: 'b', remaining: 3 })]);
+  assert.equal(rem.length, 1);
+  assert.ok(has(rem, '3명'), '마지막 줄 remaining > 0');
+  assert.deepEqual(one([ROW({ sent: 10, total: 20 }, { remaining: 10 }), ROW({ sent: 10, total: 10 }, { run: 'b' })]), [], '앞 회차가 남겨도 뒤 회차가 다 했으면 조용');
+  assert.equal(one([ROW({ sent: 14, total: 20 }, { broken: 6 })]).length, 1, '20명 중 끊김 6 = 30% → 경보');
+  assert.deepEqual(one([ROW({ sent: 15, total: 20 }, { broken: 5 })]), [], '20명 중 5 → 조용');
+  assert.equal(one([ROW({ sent: 2, total: 5 }, { broken: 3 })]).length, 1, '5명 중 3 — 최소 3');
+  assert.deepEqual(one([ROW({ sent: 3, total: 5 }, { broken: 2 })]), [], '5명 중 2 → 조용');
+  assert.equal(one([ROW({ sent: 7, total: 8 }, { broken: 1 }), ROW({ sent: 0, total: 2 }, { run: 'b', broken: 2 })]).length, 1, '두 줄을 합쳐 10명 중 3');
+  assert.ok(has(one([ROW({ total: 10 }, { state: 'breaker', breaker: true })]), '차단기'), '차단기로 멈춘 회차');
+  assert.ok(has(one([ROW({}, { state: 'no-key' })]), 'no-key'), '시크릿이 빠진 회차');
+  assert.ok(has(one([ROW({}, { state: 'tester-read-fail' })]), 'tester-read-fail'), '시험 참여자 명단을 못 읽은 회차');
+  for (const s of [...none, ...sys, ...oth, ...z, ...rem]) {
+    assert.ok(s.startsWith('💬 카톡 묵상 —'), s);
+    assert.ok(!/[0-9a-f]{8}-[0-9a-f]{4}/.test(s), '경보 글에 계정 번호 꼴: ' + s);
+  }
+});
+
+test('⑦ 이름표 — 구역 B 가 내놓는 이름이 순수 구간에 모두 export 돼 있다(T10~T14 가 기댄다)', () => {
+  const want = ['KM_CONFIG_KEY', 'KM_BATCH', 'KM_CONCURRENCY', 'KM_FETCH_TIMEOUT_MS', 'KM_RUN_BUDGET_MS', 'KM_DESC_MAX', 'KM_STATE_TTL_MS', 'KM_BREAKER', 'KM_ENVS',
+    'KM_SITE', 'KM_KAUTH', 'KM_KAPI', 'KM_IMG', 'KM_BG', 'KM_BG_OPEN', 'kmGate', 'kmDoor', 'kmEnv', 'kmConf', 'kmB64', 'kmUnB64', 'kmB64u', 'kmUnB64u', 'kmDeriveKey',
+    'kmSealState', 'kmOpenState', 'kmSealToken', 'kmOpenToken', 'kmAuthUrl', 'kmRevokeForm', 'kmYmdDay', 'kmDayBg', 'kmDesc', 'kmFeedTemplate', 'kmWelcomeTemplate',
+    'kmClassifyRefresh', 'kmClassifySend', 'kmBreaker', 'kmRunNote', 'kmNoteGet', 'kmMonitorProblems'];
+  for (const n of want) assert.ok(NAMES.includes(n), n + ' 가 순수 구간에 export 돼 있지 않다');
+});
+
 // ── (다음 Task 의 시험은 이 줄 위에 덧붙인다) ──
