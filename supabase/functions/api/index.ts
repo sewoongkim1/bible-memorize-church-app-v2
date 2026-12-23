@@ -1841,6 +1841,39 @@ async function monitor(b: any) {
     if (v && typeof v.at === "string") monitorWatch = { at: v.at, state: String(v.state ?? ""), ...(v.mailed ? { mailed: String(v.mailed) } : {}) };
   } catch (_) { /* 점검 생략 */ }
 
+  // 💬 카톡으로 묵상 받기(2026-12-24 · kakao-memo.ts · docs/notes/kakao-memo.md) — 문을 먼저 본다(닫힘 · 못 읽음이면 건너뜀 — 코드만 먼저 나가도 조용).
+  //   열려 있으면 보낼 수 있는 연결(토큰 있음 · 끊김 아님 · "test" 면 시험 참여자만)을 세고, 오늘(KST)의 kakao-daily 줄들을 모아 kmMonitorProblems 로 판정한다.
+  //   ⚠️ mode 는 "kakao-daily" — 위 3) 의 "daily" 점검(가장 늦은 줄 하나)과 섞지 않는다. 회차가 05:00 · 05:20 이라 06:00 KST 뒤에만 본다(이른 부름의 헛경보 막기).
+  //   반환 kakaoMemo 는 건수만(user_id · 토큰 · 카카오 회원번호 없음).
+  let kakaoMemo: any = null;
+  if (kstHM >= 6 * 60) {
+    const km: any = { gate: false, readError: false, links: 0, rows: [] };
+    let door = "";
+    try {
+      const { data: kc, error: kcErr } = await db.from("app_config").select("value").eq("key", KM_CONFIG_KEY).maybeSingle();
+      const kv = kcErr ? null : kc?.value;
+      door = kv === "on" || kv === "test" ? kv : "";
+      km.gate = door !== "";
+      if (door === "on") {
+        const { count, error } = await db.from("kakao_memo_links").select("user_id", { count: "exact", head: true }).is("broken_at", null);
+        if (error) km.readError = true; else km.links = count ?? 0;
+      } else if (door === "test") {
+        const ids = [...(await ministryTesterIds())];
+        if (ids.length) {
+          const { data: lk, error } = await db.from("kakao_memo_links").select("user_id").is("broken_at", null).in("user_id", ids);
+          if (error) km.readError = true; else km.links = (lk ?? []).length;
+        }
+      }
+      if (km.gate && !km.readError && km.links > 0) {
+        const { data: kr, error } = await db.from("push_log").select("sent,failed,total,note,sent_at")
+          .eq("mode", "kakao-daily").gte("sent_at", kstMidnightUtc.toISOString()).order("sent_at", { ascending: true });
+        if (error) km.readError = true; else km.rows = kr ?? [];
+      }
+    } catch (_) { km.readError = km.gate; }
+    for (const p of kmMonitorProblems(km)) problems.push(p);
+    kakaoMemo = { gate: door || "closed", links: km.links, runs: km.rows.length, sent: km.rows.reduce((a: number, r: any) => a + (Number(r.sent) || 0), 0), ...(km.readError ? { readError: true } : {}) };
+  }
+
   return {
     ok: problems.length === 0,
     serverTimeKST: kstNow.toISOString().replace("T", " ").slice(0, 16) + " KST",
@@ -1854,6 +1887,7 @@ async function monitor(b: any) {
     songToday,
     dutyRemind,
     monitorWatch,
+    kakaoMemo,
     problems,
   };
 }

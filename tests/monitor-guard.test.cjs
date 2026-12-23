@@ -94,3 +94,24 @@ test('monitor.yml — src "gha" 로 부른다 · 교회 어드민은 공개로�
   const ca = y.slice(y.indexOf('ca_check() {'), y.indexOf('# 3) '));
   assert.equal(/ADMIN_SECRET|MONITOR_KEY|TG_TOKEN|apikey|Authorization|x-internal-key|x-machine-key/.test(ca), false, '교회 어드민 점검에는 키를 싣지 않는다');
 });
+
+test('💬 카톡 묵상 — monitor 가 문 → 보낼 수 있는 연결 → 오늘 kakao-daily 줄들 → kmMonitorProblems(06:00 KST 뒤 · 건수만)', () => {
+  const mon = fn('monitor');
+  const at = mon.indexOf('kmMonitorProblems(km)');
+  assert.ok(at > 0, 'monitor 가 kmMonitorProblems 를 부르지 않는다');
+  assert.ok(mon.includes('for (const p of kmMonitorProblems(km)) problems.push(p);'));
+  assert.ok(mon.indexOf('monitorWatchProblems(mw?.value, now.getTime())') < at, '감시의 감시 뒤에');
+  const blk = mon.slice(mon.indexOf('// 💬 카톡으로 묵상 받기'), mon.indexOf('\n  return {', at));
+  assert.ok(blk.length > 200, '카톡 점검 블록을 못 찾았다');
+  assert.ok(blk.includes('.eq("key", KM_CONFIG_KEY)'), '문을 먼저 읽는다');
+  assert.ok(blk.indexOf('.eq("key", KM_CONFIG_KEY)') < blk.indexOf('kakao_memo_links'), '문이 연결 수보다 먼저 — 닫힘이면 표를 안 읽는다(코드만 먼저 나가도 조용)');
+  assert.ok(blk.includes('.eq("mode", "kakao-daily")') && !blk.includes('.eq("mode", "daily")'), 'mode 는 kakao-daily');
+  assert.ok(blk.includes('.is("broken_at", null)'), '보낼 수 있는 연결 = 끊김 아님');
+  assert.ok(blk.includes('ministryTesterIds()'), '"test" 면 명단 안만 센다');
+  assert.ok(blk.includes('if (kstHM >= 6 * 60)'), '회차(05:00 · 05:20) 전 헛경보 막기');
+  assert.ok(mon.includes('.eq("mode", "daily")'), '아침 알림 점검(daily)은 그대로');
+  assert.ok(/kakaoMemo,\n\s*problems,/.test(mon), '반환 객체에 kakaoMemo 요약');
+  assert.equal(/sb_secret_|eyJhbGci|KAKAO_MEMO_|token_enc|kakao_id/.test(blk), false, '키 · 토큰 · 회원번호 글자가 없다');
+  assert.ok(!blk.slice(blk.indexOf('kakaoMemo = {')).split('\n')[0].includes('user_id'), '요약은 건수만');
+  assert.ok(API.includes('import { kmAction, kmDaily, kmPurge, kmMonitorProblems, KM_CONFIG_KEY } from "./kakao-memo.ts";'));
+});
