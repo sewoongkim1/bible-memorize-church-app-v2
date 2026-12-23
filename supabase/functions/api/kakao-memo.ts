@@ -349,24 +349,28 @@ export function kmDayBg(day) {
 //   v = { gate, readError, links, rows } — gate: 문이 열렸나(true 만 열림) · readError: 연결 수나 push_log 를 못 읽었나 ·
 //   links: 보낼 수 있는 연결 수(토큰 있음 · 끊김 아님 · test 면 명단 안) · rows: 오늘(KST) kakao-daily 줄 { sent, failed, total, note, sent_at } 시각 오름차순.
 //   → 경보 글들([] = 조용) · 건수 · 코드만(이름 · 계정 번호 없음).
+//   ⚠️ T14 monitor 는 문이 닫혀 있어도 · 연결이 0 이어도 오늘 kakao-daily 줄을 읽어 rows 로 넘긴다(정리 실패 경보 cleanfail 때문). 그 밖 경보는 문이 닫히거나 연결이 0 이면 조용하다.
 //   ⚠️ 연결이 한 명도 없으면 조용하다 — 문을 연 첫날 · 크론을 걸기 전 · 아무도 안 켰을 때 헛경보가 없게(dutyRemindProblems 의 「흔적이 생긴 뒤부터」 꼴).
 export function kmMonitorProblems(v) {
   const o = v && typeof v === "object" ? v : {};
-  if (o.gate !== true) return [];
-  if (o.readError) return ["💬 카톡 묵상 — 연결 · 회차 기록을 읽지 못했습니다(kakao_memo_links · push_log) — 표가 있는지 · api 로그를 확인하세요"];
+  // 정리 실패(cleanfail)는 문 · 연결 수와 상관없이 먼저 가른다 — 정리는 늘 먼저 도니 문이 닫혔거나 연결이 0 이어도 7일 · 60일 약속이 어겨질 수 있다(헛경보 없음 — 함수가 실제로 실패했을 때만 note 에 붙는다)
+  const rowsAll = Array.isArray(o.rows) ? o.rows.filter((r) => r && typeof r === "object") : [];
+  const cleanMsg = rowsAll.some((r) => kmNoteGet(typeof r.note === "string" ? r.note : "", "cleanfail") === "1")
+    ? ["💬 카톡 묵상 — 정리(끊긴 줄 7일 · 오래된 줄 60일 지우기)가 실패했어요 — 살필 곳: DB 함수 kakao_memo_cleanup · api 로그"] : [];
+  if (o.gate !== true) return cleanMsg;
+  if (o.readError) return ["💬 카톡 묵상 — 연결 · 회차 기록을 읽지 못했습니다(kakao_memo_links · push_log) — 표가 있는지 · api 로그를 확인하세요"].concat(cleanMsg);
   const links = Math.floor(Number(o.links));
-  if (!(links > 0)) return [];
+  if (!(links > 0)) return cleanMsg;
   const rows = Array.isArray(o.rows) ? o.rows.filter((r) => r && typeof r === "object") : [];
   if (!rows.length) return ["💬 카톡 묵상 — 오늘 새벽 회차 기록이 없습니다(보낼 연결 " + links + "명) — 크론(kakao-memo-5 · kakao-memo-5b)과 Vault 키(edu_remind_service_key)를 확인하세요"];
   const num = (x) => { const n = Math.floor(Number(x)); return isFinite(n) && n > 0 ? n : 0; };
   const noteOf = (r) => (typeof r.note === "string" ? r.note : "");
   const sys = [], stuck = [];
-  let breaker = false, cleanfail = false, sentLive = 0, totalLive = 0, total = 0, broken = 0;
+  let breaker = false, sentLive = 0, totalLive = 0, total = 0, broken = 0;
   for (const r of rows) {
     const nt = noteOf(r), state = kmNoteGet(nt, "state"), s = kmNoteGet(nt, "system");
     if (s && sys.indexOf(s) < 0) sys.push(s);
     if (state === "breaker" || kmNoteGet(nt, "breaker") === "1") breaker = true;
-    if (kmNoteGet(nt, "cleanfail") === "1") cleanfail = true;
     if ((state === "no-key" || state === "tester-read-fail") && stuck.indexOf(state) < 0) stuck.push(state);
     if (state !== "not-ready") { sentLive += num(r.sent); totalLive += num(r.total); }
     total += num(r.total);
@@ -384,7 +388,7 @@ export function kmMonitorProblems(v) {
     out.push("💬 카톡 묵상 — 시스템 오류로 회차가 멈췄습니다(코드 " + hard.join(", ") + ") — 살필 곳: " + where.join(" / ") + "(토큰은 그대로 있습니다)");
   }
   if (many.length) out.push("💬 카톡 묵상 — 같은 카카오 오류가 잡은 수의 절반을 넘었습니다(코드 " + many.join(", ") + ") — 카드 템플릿(kmFeedTemplate) · 그림 주소 · api 로그를 확인하세요(회차는 끝까지 돌았습니다)");
-  if (cleanfail) out.push("💬 카톡 묵상 — 정리(끊긴 줄 7일 · 오래된 줄 60일 지우기)가 실패했어요 — 살필 곳: DB 함수 kakao_memo_cleanup · api 로그");
+  out.push(...cleanMsg);
   if (breaker) out.push("💬 카톡 묵상 — 처음 10명 가운데 5명 이상이 끊김으로 나와 회차를 멈췄습니다(차단기) — 카카오 쪽에서 바뀐 것이 있는지 확인하세요");
   for (const st of stuck) out.push("💬 카톡 묵상 — 오늘 회차가 " + st + " 로 끝났습니다(보낼 연결 " + links + "명) — " + (st === "no-key" ? "api 시크릿(KAKAO_MEMO_*)" : "시험 참여자 명단(ministryTesters)") + "을 확인하세요");
   if (sentLive === 0 && totalLive > 0) out.push("💬 카톡 묵상 — 오늘 보낸 것이 0건입니다(잡은 " + totalLive + "명)");

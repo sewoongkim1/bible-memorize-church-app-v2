@@ -389,6 +389,13 @@ test('⑥ kmMonitorProblems — 닫힘 · 연결 0 은 조용 · 읽기 오류�
   assert.deepEqual(MON({ gate: true, links: 3, rows: [ROW({}, { state: 'not-ready' }), ROW({}, { run: 'b', state: 'not-ready' })] }), [], '묵상 준비 중인 날은 조용');
 });
 
+test('⑥ kmMonitorProblems — 정리 실패는 문 닫힘 · 연결 0 이어도 울린다', () => {
+  const bad = [ROW({ sent: 0, total: 0 }, { cleanfail: 1 })];
+  assert.equal(MON({ gate: false, links: 0, rows: bad }).length, 1, '닫혀도 경보');
+  assert.equal(MON({ gate: true, links: 0, rows: bad }).length, 1, '연결 0 이어도 경보');
+  assert.deepEqual(MON({ gate: false, links: 0, rows: [ROW({}, {})] }), [], '실패 없으면 조용');
+});
+
 test('⑥ kmMonitorProblems — 규칙 하나씩 · 건수만', () => {
   const one = (rows, links) => MON({ gate: true, links: links == null ? 5 : links, rows });
   const none = one([]);
