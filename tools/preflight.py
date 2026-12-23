@@ -211,6 +211,8 @@ PURE_TESTS += ["tests/kakao-memo-pure.test.cjs"]
 
 # 💬 카톡 묵상(2026-12-24) — 카드 그림 kmDayBg 가 앱 medDayLook 과 800일 같은가 · KM_BG · KM_BG_OPEN 이 app.js 사본과 같은가 · kmYmdDay(app.js 를 고치면 여기가 빨개진다)
 PURE_TESTS += ["tests/kakao-memo-bg.test.cjs"]
+# 💬 카톡으로 묵상 받기(2026-12-24) — 서버 처리(가짜 db · 가짜 카카오): 액션 앞단 · kmStatus · kmOff · kmPurge · kmFinish · index.ts 이음 · 응답에 uuid · 토큰 · 회원번호 없음
+PURE_TESTS += ["tests/kakao-memo-api.test.cjs"]
 
 print("\n[3] 순수 함수 검사 (node --test)")
 for t in PURE_TESTS:

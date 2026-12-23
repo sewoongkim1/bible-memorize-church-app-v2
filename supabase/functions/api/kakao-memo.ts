@@ -391,3 +391,245 @@ export function kmMonitorProblems(v) {
 }
 
 // ── 카톡 묵상 — 순수 함수 (여기까지) ──
+// ── 카톡 묵상 — 처리 함수 ──
+//   index.ts 의 switch 가 case 넷(kmStatus · kmStart · kmFinish · kmOff)을 모아 kmAction(body.action, body, KM_DEPS) 하나로 부른다.
+//   내부 둘(internalKakaoMemoDaily · internalKakaoMemoPurge)은 index.ts 감싸개가 x-internal-key 를 본 뒤 kmDaily · kmPurge 를 부른다(이 표에 섞지 않는다).
+//   deps = { db, storeUid, needsGuardian, lifeError, ministryTesterIds, getTodayMeditation, fetch, env, now, kstDay } — index.ts 의 KM_DEPS 한 줄.
+//   ⚠️ 타입 표기 · import · 역슬래시를 넣지 않는다 — tests/kakao-memo-api.test.cjs · kakao-memo-daily.test.cjs 가 이 파일을 통째로(export 만 떼고) node:vm 에서 가짜 db · 가짜 fetch 로 돌린다.
+//   ⚠️ 응답 · 로그 · push_log 어디에도 user_id · 카카오 토큰 · 카카오 회원번호를 싣지 않는다. 카카오 응답 본문은 필요한 칸만 읽고 버린다.
+//   ⚠️ 끄기 · 정리 · 거두기는 모두 talk_message 동의 철회(kmRevoke) + 우리 줄 삭제다 — 카카오 연결을 끊는 주소 · 로그아웃 주소는 이 파일에 글자로도 없다.
+export const KM_ACTION_NAMES = ["kmStatus", "kmStart", "kmFinish", "kmOff"];
+
+// 액션별 앞단(스펙 「액션과 앞단」 표 · 스펙과 다른 점 5) — door: 문 kakaoMemoOpen · guardian: 어린 부서(guardian_ok_at 과 상관없이 막는다) · pin: 확인 번호(lifeError)
+//   kmStatus · kmOff 는 문과 상관없이 돈다(이미 연결한 분이 문이 닫혀도 · 명단에서 빠져도 끌 수 있게) · 끄기에 확인 번호를 묻지 않는다(남이 끄는 피해는 「안 받게 됨」뿐).
+//   kmFinish 는 사파리에 기기 표식이 없어 확인 번호를 보지 않는다(kmStart 에서 봤다) — uid 는 state 에서 온다.
+const KM_FRONT = {
+  kmStatus: { door: false, guardian: false, pin: false },
+  kmStart: { door: true, guardian: true, pin: true },
+  kmFinish: { door: true, guardian: true, pin: false },
+  kmOff: { door: false, guardian: false, pin: false },
+};
+const KM_LINKS = "kakao_memo_links";
+const KM_FORM = { "Content-Type": "application/x-www-form-urlencoded;charset=utf-8" };
+
+// 문 — 읽기 실패 · 시험 참여자 명단 실패는 닫힘(「모름」을 「열림」으로 뭉개지 않는다 · 표가 없는 DB 에서도 조용히 닫힘)
+async function kmOpenFor(deps, uid) {
+  let value = null;
+  try {
+    const r = await deps.db.from("app_config").select("value").eq("key", KM_CONFIG_KEY).maybeSingle();
+    if (r.error) return false;
+    value = r.data ? r.data.value : null;
+  } catch (_) {
+    return false;
+  }
+  let tester = false;
+  if (value === "test" && uid) {
+    try { tester = (await deps.ministryTesterIds()).has(uid); } catch (_) { tester = false; }
+  }
+  return kmGate(value, tester);
+}
+
+// 앞단 → { error } 또는 { uid }. 차례: user_id 꼴 → 문 → 사람(users 줄) → 어린 부서 → 확인 번호(KM_FRONT 가 켠 것만).
+async function kmFront(name, rawUid, b, deps) {
+  const rule = KM_FRONT[name];
+  const uid = deps.storeUid(rawUid);
+  if (!uid) return { error: "no-user" };
+  if (rule.door && !(await kmOpenFor(deps, uid))) return { error: "closed" };
+  const r = await deps.db.from("users").select("id,type,bu,grade,guardian_ok_at").eq("id", uid).maybeSingle();
+  if (r.error) return { error: "db" };
+  if (!r.data) return { error: "no-user" };
+  if (rule.guardian && deps.needsGuardian(r.data)) return { error: "guardian" };
+  if (rule.pin) {
+    const le = await deps.lifeError(b);
+    if (le) return { error: le };
+  }
+  return { uid };
+}
+
+// 카카오 부르기 하나 → { status, body, err } — err: "timeout"(요청 뒤 시간 초과 · 도착 모름) · "network"(보내기 전 망 오류) · null.
+//   fetch 마다 AbortSignal.timeout(KM_FETCH_TIMEOUT_MS). 본문은 JSON 으로만 읽고 어디에도 적지 않는다.
+async function kmFetch(deps, url, init) {
+  let res;
+  try {
+    res = await deps.fetch(url, Object.assign({}, init, { signal: AbortSignal.timeout(KM_FETCH_TIMEOUT_MS) }));
+  } catch (e) {
+    const n = e && e.name ? String(e.name) : "";
+    return { status: 0, body: null, err: n === "TimeoutError" || n === "AbortError" ? "timeout" : "network" };
+  }
+  let body = null;
+  try {
+    body = await res.json();
+  } catch (e) {
+    // 본문을 읽다가 한도(AbortSignal)가 다함 — 요청은 이미 갔다 → timeout(보내기는 「모름」 = 보낸 것으로 · 두 통 막기). 그 밖의 읽기 실패는 본문 없음.
+    const n = e && e.name ? String(e.name) : "";
+    if (n === "TimeoutError" || n === "AbortError") return { status: Number(res.status) || 0, body: null, err: "timeout" };
+    body = null;
+  }
+  return { status: Number(res.status) || 0, body, err: null };
+}
+
+// 토큰 갱신 — 한 회차에 한 사람 한 번만 부른다. → { kind, reason, code, access, refresh }
+//   refresh 는 카카오가 새로 준 때만(남은 기간이 짧을 때) 글자가 있다 — 받은 쪽이 보내기 전에 먼저 저장한다.
+async function kmRefresh(deps, conf, refresh) {
+  const form = "grant_type=refresh_token&client_id=" + encodeURIComponent(conf.rest) +
+    "&refresh_token=" + encodeURIComponent(refresh) + "&client_secret=" + encodeURIComponent(conf.secret);
+  const r = await kmFetch(deps, KM_KAUTH + "/oauth/token", { method: "POST", headers: KM_FORM, body: form });
+  const c = kmClassifyRefresh(r);
+  const b = r.body && typeof r.body === "object" ? r.body : {};
+  const access = c.kind === "ok" && typeof b.access_token === "string" ? b.access_token : "";
+  if (c.kind === "ok" && !access) return { kind: "system", reason: "", code: "no-access", access: "", refresh: "" };
+  return {
+    kind: c.kind, reason: c.reason || "", code: c.code == null ? "" : c.code, access,
+    refresh: c.kind === "ok" && typeof b.refresh_token === "string" ? b.refresh_token : "",
+  };
+}
+
+// 나에게 보내기 하나 → kmClassifySend 의 { kind, reason, code }
+async function kmSend(deps, access, tpl) {
+  const r = await kmFetch(deps, KM_KAPI + "/v2/api/talk/memo/default/send", {
+    method: "POST",
+    headers: Object.assign({ Authorization: "Bearer " + access }, KM_FORM),
+    body: "template_object=" + encodeURIComponent(JSON.stringify(tpl)),
+  });
+  return kmClassifySend(r);
+}
+
+// talk_message 동의 철회 하나뿐(kmRevokeForm) — 성공이면 true. 실패해도 던지지 않는다(받는 쪽은 줄을 지우고 계속한다).
+async function kmRevoke(deps, access) {
+  if (!access) return false;
+  const r = await kmFetch(deps, KM_KAPI + "/v2/user/revoke/scopes", {
+    method: "POST",
+    headers: Object.assign({ Authorization: "Bearer " + access }, KM_FORM),
+    body: kmRevokeForm(),
+  });
+  return r.status === 200 && !r.err;
+}
+
+// 비교 후 바꾸기 — 읽은 token_iv 가 그대로인 줄만 바꾼다(그사이 끄기 · 다시 연결이면 0줄 → 받는 쪽이 changed 로 건너뜀). insert · upsert 는 하지 않는다.
+//   → 바뀐 줄 수 · DB 오류면 -1
+async function kmCas(deps, uid, iv, patch) {
+  const row = Object.assign({}, patch, { updated_at: new Date(deps.now()).toISOString() });
+  try {
+    const r = await deps.db.from(KM_LINKS).update(row).eq("user_id", uid).eq("token_iv", iv).select("user_id");
+    if (r.error) return -1;
+    return Array.isArray(r.data) ? r.data.length : 0;
+  } catch (_) {
+    return -1;
+  }
+}
+
+// 철회에 쓸 access token — 풀기 · 갱신이 안 되면 "" (받는 쪽은 철회 없이 줄을 지운다). 시크릿이 없어도 "".
+async function kmAccessForRevoke(deps, conf, row, uid) {
+  if (!conf || !row) return "";
+  try {
+    const refresh = await kmOpenToken(row, uid, conf.ke);
+    const t = await kmRefresh(deps, conf, refresh);
+    return t.kind === "ok" ? t.access : "";
+  } catch (_) {
+    return "";
+  }
+}
+
+// kmStatus — { ok:true, link: "on" | "off" | "broken" } 만. 표가 없거나 못 읽으면 "off"(코드만 먼저 나가도 조용).
+async function kmStatus(b, deps) {
+  const f = await kmFront("kmStatus", b.user_id, b, deps);
+  if (f.error) return { ok: false, error: f.error };
+  let link = "off";
+  try {
+    const r = await deps.db.from(KM_LINKS).select("broken_at").eq("user_id", f.uid).maybeSingle();
+    if (!r.error && r.data) link = r.data.broken_at ? "broken" : "on";
+  } catch (_) {
+    link = "off";
+  }
+  return { ok: true, link };
+}
+
+// kmStart — 카카오 인가 주소(늘 scope=talk_message · state 는 암호문이라 주소 · 카카오 · 사파리 기록에 user_id 가 보이지 않는다). → { ok:true, url }
+async function kmStart(b, deps) {
+  const f = await kmFront("kmStart", b.user_id, b, deps);
+  if (f.error) return { ok: false, error: f.error };
+  const conf = await kmConf(deps.env);
+  if (!conf) return { ok: false, error: "no-key" };
+  const state = await kmSealState({ uid: f.uid, env: kmEnv(b.env), iat: deps.now() }, conf.ke);
+  return { ok: true, url: kmAuthUrl(conf, state) };
+}
+
+// kmFinish — 첫 판: state 를 풀기까지만 하고 연결하지 않는다(Task 11 이 통째로 바꾼다).
+async function kmFinish(b, deps) {
+  const conf = await kmConf(deps.env);
+  if (!conf) return { ok: false, error: "no-key" };
+  const s = await kmOpenState(typeof b.state === "string" ? b.state : "", conf.ke, deps.now());
+  if (!s || s.error) return { ok: false, error: s && s.error === "expired" ? "expired" : "bad-state" };
+  return { ok: false, error: "exchange", env: kmEnv(s.env) };
+}
+
+// kmOff — 줄이 있으면 토큰 갱신 → talk_message 철회 → 줄 삭제 → { ok:true }.
+//   갱신 실패 · 철회 불가(revocable=false) · 철회 실패 · 시크릿 없음이어도 줄은 지운다 — 철회 결과는 돌려주지 않는다(어느 쪽이든 「이제 보내지 않아요」가 참).
+//   줄을 못 읽거나 못 지우면 db — 지웠다고 말하지 않는다.
+async function kmOff(b, deps) {
+  const f = await kmFront("kmOff", b.user_id, b, deps);
+  if (f.error) return { ok: false, error: f.error };
+  const r = await deps.db.from(KM_LINKS).select("token_enc,token_iv,key_ver").eq("user_id", f.uid).maybeSingle();
+  if (r.error) return { ok: false, error: "db" };
+  if (!r.data) return { ok: true };
+  const conf = await kmConf(deps.env);
+  const access = await kmAccessForRevoke(deps, conf, r.data, f.uid);
+  if (access) await kmRevoke(deps, access);
+  const del = await deps.db.from(KM_LINKS).delete().eq("user_id", f.uid);
+  if (del.error) return { ok: false, error: "db" };
+  return { ok: true };
+}
+
+// 이름 → 처리 함수. ⚠️ KM_ACTION_NAMES 와 같은 열이어야 한다 — tests/kakao-memo-api.test.cjs ⑩ 이 맞댄다.
+const KM_HANDLERS = { kmStatus, kmStart, kmFinish, kmOff };
+
+export async function kmAction(name, b, deps) {
+  const fn = Object.prototype.hasOwnProperty.call(KM_HANDLERS, name) ? KM_HANDLERS[name] : null;
+  if (!fn) return { ok: false, error: "bad-op" };
+  const body = b && typeof b === "object" ? b : {};
+  return await fn(body, deps);
+}
+
+// 거두기 · 계정 지우기 전(운영자 · index.ts 감싸개 internalKakaoMemoPurge 가 x-internal-key 를 본 뒤) — { user_id } 한 분 또는 { all: true } 모두.
+//   줄마다 토큰 갱신 → talk_message 철회 → 줄 삭제(철회가 안 되거나 실패해도 지운다 · 연결 끊기 아님). 문과 상관없다.
+//   all 은 20명씩 읽어 한 분씩 — 한 분을 시작하기 전마다 시간을 보고 KM_RUN_BUDGET_MS 가 지나면 멈춘다 → remaining > 0 이면 다시 부른다.
+//   → { ok:true, removed, revoked, remaining }(건수만) · 오류 { ok:false, error: "bad-target" | "db" }
+export async function kmPurge(b, deps) {
+  const body = b && typeof b === "object" ? b : {};
+  const t0 = deps.now();
+  const conf = await kmConf(deps.env);
+  const one = async (row) => {
+    const access = await kmAccessForRevoke(deps, conf, row, row.user_id);
+    const revoked = access ? await kmRevoke(deps, access) : false;
+    const del = await deps.db.from(KM_LINKS).delete().eq("user_id", row.user_id);
+    return { error: !!del.error, revoked: revoked ? 1 : 0 };
+  };
+  if (body.all === true) {
+    let removed = 0, revoked = 0;
+    for (;;) {
+      const r = await deps.db.from(KM_LINKS).select("user_id,token_enc,token_iv,key_ver").order("user_id").limit(KM_BATCH);
+      if (r.error) return { ok: false, error: "db" };
+      const rows = r.data || [];
+      if (!rows.length) return { ok: true, removed, revoked, remaining: 0 };
+      for (const row of rows) {
+        if (deps.now() - t0 >= KM_RUN_BUDGET_MS) {
+          const left = await deps.db.from(KM_LINKS).select("user_id", { count: "exact", head: true });
+          return { ok: true, removed, revoked, remaining: left.error ? 1 : (Number(left.count) || 0) };   // 못 세면 1 — 「다시 불러 주세요」
+        }
+        const x = await one(row);
+        if (x.error) return { ok: false, error: "db" };
+        removed++;
+        revoked += x.revoked;
+      }
+    }
+  }
+  const uid = deps.storeUid(body.user_id);
+  if (!uid) return { ok: false, error: "bad-target" };
+  const r = await deps.db.from(KM_LINKS).select("user_id,token_enc,token_iv,key_ver").eq("user_id", uid).maybeSingle();
+  if (r.error) return { ok: false, error: "db" };
+  if (!r.data) return { ok: true, removed: 0, revoked: 0, remaining: 0 };
+  const x = await one(r.data);
+  if (x.error) return { ok: false, error: "db" };
+  return { ok: true, removed: 1, revoked: x.revoked, remaining: 0 };
+}
+// ── 카톡 묵상 — 처리 함수 (끝) ──
