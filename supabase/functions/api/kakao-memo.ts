@@ -27,7 +27,7 @@ export const KM_FETCH_TIMEOUT_MS = 8000;   // 카카오 fetch 하나의 한도(A
 export const KM_RUN_BUDGET_MS = 100000;    // 회차가 새 분을 시작하는 한도 — 잡혔지만 시작 못 한 분은 10분 뒤 풀려 05:20 회차가 잡는다
 export const KM_DESC_MAX = 60;             // 카드 설명 글자 수(코드 포인트) — 넘으면 자르고 「…」
 export const KM_STATE_TTL_MS = 900000;     // state 15분
-export const KM_BREAKER = { first: 10, person: 5 };   // 처음 10명 가운데 5명 이상이 「사람 끊김」이면 앱 전체 문제로 보고 멈춘다
+export const KM_BREAKER = { first: 10, person: 5 };   // 처리한 분이 10명 이상일 때만 판정 — 처음 10명 가운데 5명 이상이 「사람 끊김」이면 앱 전체 문제로 보고 멈춘다(10명이 안 되면 판정하지 않는다)
 // 앱 pushEnv()(js/push.js)가 돌려주는 아홉 값 — 이 밖이면 "pc"(tests/kakao-memo-pure.test.cjs ② 가 push.js 와 맞댄다)
 export const KM_ENVS = ["ios-app", "kakao", "inapp", "ios-home", "ios-browser", "android-app", "samsung", "android", "pc"];
 // 카드 · 확인 메시지 링크 · 그림 — 개발도 운영 주소다(테스트 앱 「웹 도메인」에도 같은 주소 · localhost 가 아니다)
@@ -269,12 +269,13 @@ export function kmClassifySend(r) {
   if (st >= 500 || st === 429) return kmRes("temp", "", code !== null ? String(code) : "http" + st);
   return kmRes("other", "", code !== null ? String(code) : "http" + st);   // -2 템플릿 오류 등
 }
-// 차단기 — 처음 처리한 min(10, 처리 수) 명 가운데 「사람 끊김」이 5명 이상이면 앱 전체 문제(회차를 멈추고 그 끊김 표시는 하지 않는다)
+// 차단기 — 처리한 분이 KM_BREAKER.first(10)명 이상일 때만 판정한다(스펙 「처음 10명 가운데 5명」). 그 처음 10명 가운데 「사람 끊김」이 5명 이상이면 앱 전체 문제(회차를 멈추고 그 끊김 표시는 하지 않는다).
+//   10명이 안 되면 판정하지 않는다 — 연결한 분이 적을 때(시험 단계) 5명이 정말 끊어도 끊김 표시를 할 수 있어야 한다.
 export function kmBreaker(kinds) {
   const list = Array.isArray(kinds) ? kinds : [];
-  const n = Math.min(KM_BREAKER.first, list.length);
+  if (list.length < KM_BREAKER.first) return false;
   let p = 0;
-  for (let i = 0; i < n; i++) if (list[i] === "person") p++;
+  for (let i = 0; i < KM_BREAKER.first; i++) if (list[i] === "person") p++;
   return p >= KM_BREAKER.person;
 }
 // push_log note — "run:a · state:ran · cleaned:0 · … · remaining:0"(+ 있을 때만 system:{코드} · breaker:1 · othercode:{코드}={건수}) · 건수 · 코드만 · 300자 안.
@@ -296,6 +297,7 @@ export function kmRunNote(c) {
   }
   if (sys) parts.push("system:" + sys);
   if (o.breaker === true || o.breaker === 1) parts.push("breaker:1");
+  if (o.cleanfail === true || o.cleanfail === 1) parts.push("cleanfail:1");
   return parts.concat(ocParts).join(" · ").slice(0, 300);
 }
 // note 에서 key 의 값(첫 번째) — 없으면 ""
@@ -359,11 +361,12 @@ export function kmMonitorProblems(v) {
   const num = (x) => { const n = Math.floor(Number(x)); return isFinite(n) && n > 0 ? n : 0; };
   const noteOf = (r) => (typeof r.note === "string" ? r.note : "");
   const sys = [], stuck = [];
-  let breaker = false, sentLive = 0, totalLive = 0, total = 0, broken = 0;
+  let breaker = false, cleanfail = false, sentLive = 0, totalLive = 0, total = 0, broken = 0;
   for (const r of rows) {
     const nt = noteOf(r), state = kmNoteGet(nt, "state"), s = kmNoteGet(nt, "system");
     if (s && sys.indexOf(s) < 0) sys.push(s);
     if (state === "breaker" || kmNoteGet(nt, "breaker") === "1") breaker = true;
+    if (kmNoteGet(nt, "cleanfail") === "1") cleanfail = true;
     if ((state === "no-key" || state === "tester-read-fail") && stuck.indexOf(state) < 0) stuck.push(state);
     if (state !== "not-ready") { sentLive += num(r.sent); totalLive += num(r.total); }
     total += num(r.total);
@@ -381,6 +384,7 @@ export function kmMonitorProblems(v) {
     out.push("💬 카톡 묵상 — 시스템 오류로 회차가 멈췄습니다(코드 " + hard.join(", ") + ") — 살필 곳: " + where.join(" / ") + "(토큰은 그대로 있습니다)");
   }
   if (many.length) out.push("💬 카톡 묵상 — 같은 카카오 오류가 잡은 수의 절반을 넘었습니다(코드 " + many.join(", ") + ") — 카드 템플릿(kmFeedTemplate) · 그림 주소 · api 로그를 확인하세요(회차는 끝까지 돌았습니다)");
+  if (cleanfail) out.push("💬 카톡 묵상 — 정리(끊긴 줄 7일 · 오래된 줄 60일 지우기)가 실패했어요 — 살필 곳: DB 함수 kakao_memo_cleanup · api 로그");
   if (breaker) out.push("💬 카톡 묵상 — 처음 10명 가운데 5명 이상이 끊김으로 나와 회차를 멈췄습니다(차단기) — 카카오 쪽에서 바뀐 것이 있는지 확인하세요");
   for (const st of stuck) out.push("💬 카톡 묵상 — 오늘 회차가 " + st + " 로 끝났습니다(보낼 연결 " + links + "명) — " + (st === "no-key" ? "api 시크릿(KAKAO_MEMO_*)" : "시험 참여자 명단(ministryTesters)") + "을 확인하세요");
   if (sentLive === 0 && totalLive > 0) out.push("💬 카톡 묵상 — 오늘 보낸 것이 0건입니다(잡은 " + totalLive + "명)");
@@ -557,13 +561,14 @@ async function kmStart(b, deps) {
 // kmFinish — 고정 콜백 페이지(kakao/)가 카카오에서 받은 code · state · error 를 그대로 넘긴다. 차례(스펙 「kmFinish 순서」):
 //   ① 시크릿 없음 → no-key(state 를 풀 키가 없으면 env 도 알 수 없다 — kmStart 가 이미 시크릿을 봤으니 그사이 시크릿을 지운 때뿐이다)
 //   ② error 가 오면(동의 화면에서 취소) → state 를 풀 수 있으면(15분이 지났어도) env 와 denied · 아니면 env 없이 denied
-//   ③ state 풀기 → bad-state · expired(15분 · env 와 함께) · 되쓰기(iat 가 그 계정 줄의 connected_at 보다 앞) expired
+//   ③ state 풀기 → bad-state · expired(15분 · env 와 함께)
 //   ④ 문 · 사람 · 어린 부서(KM_FRONT.kmFinish — 확인 번호는 보지 않는다)
-//   ⑤ code → 토큰(redirect_uri 는 kmStart 의 인가 주소와 같은 글자 conf.redirect) · 실패 exchange
-//   ⑥ scope 에 talk_message 없음 → no-consent(받은 토큰은 버린다 — 철회도 끊기도 하지 않는다)
-//   ⑦ /v2/user/me?property_keys=["has_signed_up"] — id 만 읽는다(본문은 저장 · 로그하지 않는다) · 실패 exchange
-//   ⑧ kakao_memo_link → linked-elsewhere 면 그대로 돌려준다(철회하지 않는다 — 다른 계정이 쓰는 동의다)
-//   ⑨ 확인 메시지 — 성공 welcome:true · 사람 단위 거절(-401 · -402 · -501)과 -5 는 줄을 지우고 철회 → send-denied(-501 만 not-talk-user)
+//   ⑤ 되쓰기(iat 가 그 계정 줄의 connected_at 보다 앞) → expired
+//   ⑥ code → 토큰(redirect_uri 는 kmStart 의 인가 주소와 같은 글자 conf.redirect) · 실패 exchange
+//   ⑦ scope 에 talk_message 없음 → no-consent(받은 토큰은 버린다 — 철회도 끊기도 하지 않는다)
+//   ⑧ /v2/user/me?property_keys=["has_signed_up"] — id 만 읽는다(본문은 저장 · 로그하지 않는다) · 실패 exchange
+//   ⑨ kakao_memo_link → linked-elsewhere 면 그대로 돌려준다(철회하지 않는다 — 다른 계정이 쓰는 동의다)
+//   ⑩ 확인 메시지 — 성공 welcome:true · 사람 단위 거절(-401 · -402 · -501)과 -5 는 줄을 지우고 철회 → send-denied(-501 만 not-talk-user)
 //      · 그 밖(일시 · 모름 · 그 밖 코드)은 줄을 두고 welcome:false
 //   state 가 풀린 뒤의 오류 응답에는 모두 env 를 싣는다(콜백 페이지가 맞는 「돌아가기」를 고르게 — 스펙과 다른 점 14). access_token_info 는 부르지 않는다.
 async function kmFinish(b, deps) {
@@ -697,7 +702,7 @@ export async function kmPurge(b, deps) {
 //   → 새 refresh token 이거나 옛 판(key_ver) 줄이면 지금 판으로 먼저 저장(실패면 한 번 더 · 또 실패면 savefail · 보내지 않음 · 0줄이면 changed) → 보내기 → 결과 표대로
 //   (성공 sent_on — 못 적으면 한 번 더 · 또 못 적으면 system:sent-write 로 멈춤 · 사람 끊김 broken_at · 시스템 회차 멈춤 · 일시 잡힌 채 · 모름 보낸 것으로 · 그 밖 줄 그대로).
 //   갱신에 성공했으면 보내기가 끊김 · 일시 · 그 밖으로 끝나도 last_ok_at 을 적는다(스펙 「마지막으로 토큰 갱신에 성공한 때」). 쓰기는 모두 kmCas(비교 후 바꾸기).
-//   차단기: 처음 KM_BREAKER.first 명 가운데 KM_BREAKER.person 명 이상이 사람 끊김이면 그 끊김 표시를 하지 않고 멈춘다(state breaker · note breaker:1 — system: 은 달지 않는다).
+//   차단기: 처음 KM_BREAKER.first 명 가운데 KM_BREAKER.person 명 이상이 사람 끊김이면 그 끊김 표시를 하지 않고 멈춘다(state breaker · note breaker:1 — system: 은 달지 않는다). 처리한 분이 KM_BREAKER.first 명이 안 되면 판정하지 않고 끊김을 모두 표시한다. ① 정리가 실패하면 note cleanfail:1(회차는 계속).
 //   시간: 한 분을 시작하기 전마다 보고 KM_RUN_BUDGET_MS 가 지나면 새로 시작하지 않는다(잡혔지만 시작 못 한 분 = remaining · claimed_at 이 10분 뒤 풀려 05:20 회차가 잡는다).
 //   → { ok, run, state, total, sent, failed, note } — ok = note 에 system: · breaker: 가 없고 state 가 no-key · tester-read-fail 이 아님 · failed = 사람 끊김 + 그 밖 + savefail
 //   경보는 kmMonitorProblems 가 note 로 가른다 — system:{코드}(door-read · med · claim · read · decrypt · refresh-… · send… · sent-write · throw · other{코드}) · breaker:1 · state no-key · tester-read-fail 은 각각 한 번씩만 울린다.
@@ -725,8 +730,9 @@ export async function kmDaily(b, deps) {
   // ① 정리 — 늘 먼저
   try {
     const cl = await deps.db.rpc("kakao_memo_cleanup", { p_today: today });
-    if (!cl.error) c.cleaned = Number(cl.data) || 0;
-  } catch (_) { /* 다음 회차에 */ }
+    if (cl.error) c.cleanfail = 1;                       // 회차는 멈추지 않는다 — note cleanfail:1 로 감시가 알린다(7일 · 60일 지우기 약속)
+    else c.cleaned = Number(cl.data) || 0;
+  } catch (_) { c.cleanfail = 1; }
 
   // ② 문
   let door = "";
@@ -884,13 +890,9 @@ export async function kmDaily(b, deps) {
     await pool(ids.map((id) => ({ uid: id, row: rows[id] || null, user: users[id] || null })));
     if (ids.length < KM_BATCH) break;
   }
-  if (!cleared && stop !== "breaker") {                    // 창을 다 채우지 못한 회차 — 끝에서 한 번 판정
-    if (kinds.length && kmBreaker(kinds)) {
-      stop = "breaker"; c.breaker = 1;
-    } else {
-      const h = held.splice(0);
-      for (const y of h) await markBroken(y);
-    }
+  if (!cleared && stop !== "breaker") {                    // 창(처음 10명)을 다 채우지 못한 회차 — 차단기는 판정하지 않으니 잡아 둔 끊김을 모두 표시한다
+    const h = held.splice(0);
+    for (const y of h) await markBroken(y);
   }
   if (stop === "breaker") c.state = "breaker";
   else if (stop === "system") c.state = "system";

@@ -329,14 +329,15 @@ test('⑤ 보내기 나누기 — 설계 표 한 줄 = 시험 한 줄 · 보내�
   assert.equal(K(P.kmClassifySend(R(400, { code: '-402' }))), 'person/scope -402', '글자로 온 code 도 숫자로 읽는다');
 });
 
-test('⑤ 차단기 — 처음 min(10, 처리 수) 명 가운데 「사람 끊김」 5명 이상', () => {
+test('⑤ 차단기 — 처리한 분이 10명 이상일 때만 · 처음 10명 가운데 「사람 끊김」 5명 이상', () => {
   const k = (s) => s.split('').map((c) => (c === 'p' ? 'person' : c === 'o' ? 'ok' : 'temp'));
   assert.equal(P.kmBreaker(k('ppppoooooo')), false, '10명 중 4명');
   assert.equal(P.kmBreaker(k('pppppooooo')), true, '10명 중 5명');
   assert.equal(P.kmBreaker(k('oooooopppppppp')), false, '열한째부터는 세지 않는다 — 처음 10명 중 4명');
-  assert.equal(P.kmBreaker(k('pppppo')), true, '6명 중 5명');
+  assert.equal(P.kmBreaker(k('pppppo')), false, '10명이 안 되면 판정하지 않는다 — 6명 중 5명이어도');
+  assert.equal(P.kmBreaker(k('ppppppppp')), false, '9명 모두 끊겨도 10명이 안 되면 판정하지 않는다');
   assert.equal(P.kmBreaker(k('pppp')), false, '4명뿐이면 넷 다 끊겨도 아니다');
-  assert.equal(P.kmBreaker(k('ptptptptp')), true, '사이에 일시가 섞여도 처음 10명 중 5명');
+  assert.equal(P.kmBreaker(k('ptptptptpt')), true, '사이에 일시가 섞여도 처음 10명 중 5명');
   assert.equal(P.kmBreaker([]), false);
   assert.equal(P.kmBreaker(null), false);
 });
@@ -352,6 +353,9 @@ test('⑤ note — 키 열 그대로 · 있을 때만 system · breaker · other
   assert.equal(n, 'run:a · state:system · cleaned:2 · broken:1 · temp:3 · unknown:1 · other:4 · guardian:1 · changed:1 · savefail:1 · remaining:5 · system:KOE010 · breaker:1 · othercode:-2=4');
   for (const k of ['run', 'state', 'cleaned', 'broken', 'temp', 'unknown', 'other', 'guardian', 'changed', 'savefail', 'remaining', 'system', 'breaker', 'othercode'])
     assert.notEqual(P.kmNoteGet(n, k), '', k + ' 를 다시 읽는다');
+  assert.equal(P.kmRunNote({ cleanfail: 1 }), zero + ' · cleanfail:1', '정리 실패는 있을 때만');
+  assert.equal(P.kmNoteGet(P.kmRunNote({ cleanfail: true }), 'cleanfail'), '1');
+  assert.equal(P.kmNoteGet(zero, 'cleanfail'), '', '없으면 빈 글');
   assert.equal(P.kmNoteGet(n, 'remaining'), '5');
   assert.equal(P.kmNoteGet(n, 'system'), 'KOE010');
   assert.equal(P.kmNoteGet(zero, 'system'), '', '없으면 빈 글');
@@ -411,6 +415,8 @@ test('⑥ kmMonitorProblems — 규칙 하나씩 · 건수만', () => {
   assert.deepEqual(one([ROW({ sent: 3, total: 5 }, { broken: 2 })]), [], '5명 중 2 → 조용');
   assert.equal(one([ROW({ sent: 7, total: 8 }, { broken: 1 }), ROW({ sent: 0, total: 2 }, { run: 'b', broken: 2 })]).length, 1, '두 줄을 합쳐 10명 중 3');
   assert.ok(has(one([ROW({ total: 10 }, { state: 'breaker', breaker: true })]), '차단기'), '차단기로 멈춘 회차');
+  assert.ok(has(one([ROW({ total: 3 }, { cleanfail: 1 })]), 'kakao_memo_cleanup'), '정리 실패는 경보');
+  assert.ok(!has(one([ROW({ total: 3 }, {})]), 'kakao_memo_cleanup'), 'cleanfail 없는 줄은 조용');
   assert.ok(has(one([ROW({}, { state: 'no-key' })]), 'no-key'), '시크릿이 빠진 회차');
   assert.ok(has(one([ROW({}, { state: 'tester-read-fail' })]), 'tester-read-fail'), '시험 참여자 명단을 못 읽은 회차');
   for (const s of [...none, ...sys, ...oth, ...z, ...rem]) {
