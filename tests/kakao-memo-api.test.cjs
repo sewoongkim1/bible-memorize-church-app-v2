@@ -394,4 +394,147 @@ test('⑬ 응답 · 카카오 부름 — 어떤 응답에도 uuid · 토큰 · �
   const code = SRC.split('\n').map((l) => l.replace(/(^|[^:])[/][/].*$/, '$1')).join('\n');
   assert.ok(!/(^|[^.A-Za-z0-9_$])db[.]/m.test(code), '맨 이름 db 를 쓴다 — deps.db 로');
 });
+// ── kmFinish(Task 11) — state 는 모듈의 kmSealState 로 만든다(kmStart 가 주는 것과 같은 꼴) ──
+async function stateOf(st, uid, env, iat) {
+  const conf = await F.kmConf(envOf(st));
+  return await F.kmSealState({ uid, env, iat: iat == null ? st.t : iat }, conf.ke);
+}
+const fin = (st, body, over) => act(st, 'kmFinish', body, over);
+
+test('⑭ kmFinish 차례 — no-key · denied(env) · bad-state · expired(15분 · 되쓰기) · 문 · 사람 · 어린 부서 · 확인 번호는 안 본다', async () => {
+  let st = mkSt();
+  const good = await stateOf(st, UID, 'kakao');
+  // 시크릿이 없으면 state 를 풀 수 없다
+  st = mkSt(); delete st.env.KAKAO_MEMO_ENC_KEY;
+  assert.deepEqual(J(await fin(st, { code: 'c1', state: good })), { ok: false, error: 'no-key' });
+  // 동의 화면에서 취소 — state 를 풀 수 있으면 env 와 함께
+  st = mkSt();
+  assert.deepEqual(J(await fin(st, { error: 'access_denied', state: good })), { ok: false, error: 'denied', env: 'kakao' });
+  assert.deepEqual(J(await fin(st, { error: 'access_denied', state: 'junk' })), { ok: false, error: 'denied' });
+  assert.deepEqual(J(await fin(st, { error: 'access_denied' })), { ok: false, error: 'denied' });
+  // state 깨짐 · 15분 지남
+  for (const bad of ['', 'junk', '1.AAAA.BBBB', good.slice(0, -2) + 'xx']) assert.deepEqual(J(await fin(st, { code: 'c1', state: bad })), { ok: false, error: 'bad-state' }, JSON.stringify(bad));
+  assert.deepEqual(J(await fin(st, { code: 'c1' })), { ok: false, error: 'bad-state' }, 'state 없음');
+  const old = await stateOf(st, UID, 'kakao', T0 - 900001);
+  assert.deepEqual(J(await fin(st, { code: 'c1', state: old })), { ok: false, error: 'expired', env: 'kakao' }, '15분 지남 — 풀린 state 라 env 와 함께(T5 kmOpenState 가 expired 에도 env)');
+  assert.deepEqual(J(await fin(st, { error: 'access_denied', state: old })), { ok: false, error: 'denied', env: 'kakao' }, '15분 뒤 취소도 env');
+  // state 안의 uid 가 꼴이 틀림 — env 는 실어 준다
+  assert.equal(J(await fin(st, { code: 'c1', state: await stateOf(st, 'not-a-uuid', 'ios-app') })).error, 'bad-state');
+  // 되쓰기 — 이 state 를 만든 뒤에 이미 연결했다(iat < connected_at)
+  st = mkSt();
+  const early = await stateOf(st, UID, 'kakao', T0 - 5000);
+  await mkLink(st, UID, 'rt_a', { connected_at: new Date(T0 - 1000).toISOString() });
+  assert.deepEqual(J(await fin(st, { code: 'c1', state: early })), { ok: false, error: 'expired', env: 'kakao' }, '되쓰기는 expired');
+  // 문 · 사람 · 어린 부서 — 모두 env 와 함께
+  st = mkSt(); setDoor(st, '');
+  assert.deepEqual(J(await fin(st, { code: 'c1', state: good })), { ok: false, error: 'closed', env: 'kakao' });
+  st = mkSt(); setDoor(st, 'test');
+  assert.deepEqual(J(await fin(st, { code: 'c1', state: good })), { ok: false, error: 'closed', env: 'kakao' }, '시험 참여자 아님');
+  st = mkSt(); st.tables.users = [];
+  assert.deepEqual(J(await fin(st, { code: 'c1', state: good })), { ok: false, error: 'no-user', env: 'kakao' });
+  st = mkSt(); st.tables.users = [{ id: UID, type: '교회학교', bu: '중등부', grade: '1', guardian_ok_at: '2026-12-01T00:00:00Z' }];
+  assert.deepEqual(J(await fin(st, { code: 'c1', state: good })), { ok: false, error: 'guardian', env: 'kakao' }, '보호자 확인을 마쳐도 막는다');
+  // 여기까지는 카카오를 부르지 않는다
+  assert.deepEqual(st.fetches, []);
+  // 확인 번호는 보지 않는다(사파리에는 기기 표식이 없다)
+  st = mkSt({ pin: 'pin-needed' });
+  assert.deepEqual(J(await fin(st, { code: 'c1', state: good })), { ok: true, env: 'kakao', welcome: true });
+  // code 없음 → exchange
+  st = mkSt();
+  assert.deepEqual(J(await fin(st, { state: good })), { ok: false, error: 'exchange', env: 'kakao' });
+});
+
+test('⑮ kmFinish 교환 · 동의 · 회원번호 — redirect_uri 글자 그대로 · no-consent 는 아무것도 안 함 · me 는 id 만 · linked-elsewhere 는 철회하지 않음', async () => {
+  let st = mkSt();
+  const good = await stateOf(st, UID, 'android-app');
+  // 성공 — 부른 차례 · 보낸 글자
+  let r = J(await fin(st, { code: 'code-1', state: good }));
+  assert.deepEqual(r, { ok: true, env: 'android-app', welcome: true });
+  assert.deepEqual(st.fetches.map((f) => f.url.split('?')[0]), [KAUTH + '/oauth/token', KAPI + '/v2/user/me', KAPI + '/v2/api/talk/memo/default/send']);
+  const tp = new URLSearchParams(st.fetches[0].body);
+  assert.equal(tp.get('grant_type'), 'authorization_code');
+  assert.equal(tp.get('code'), 'code-1');
+  assert.equal(tp.get('redirect_uri'), ENV.KAKAO_MEMO_REDIRECT, 'redirect_uri 는 인가 때와 같은 글자');
+  assert.equal(tp.get('client_id'), ENV.KAKAO_MEMO_REST_KEY);
+  assert.equal(tp.get('client_secret'), ENV.KAKAO_MEMO_CLIENT_SECRET);
+  assert.equal(new URL(st.fetches[1].url).searchParams.get('property_keys'), '["has_signed_up"]');
+  assert.equal(st.fetches[1].auth, 'Bearer at_new');
+  const tpl = JSON.parse(new URLSearchParams(st.fetches[2].body).get('template_object'));
+  assert.equal(tpl.object_type, 'text', '확인 메시지는 텍스트 템플릿');
+  // 줄 — 토큰은 암호문으로 · 풀면 받은 refresh token · 회원번호는 id 만
+  const row = st.tables.kakao_memo_links.find((x) => x.user_id === UID);
+  assert.ok(row, '줄이 생겼다');
+  assert.equal(row.kakao_id, KAKAO_ID);
+  assert.notEqual(row.token_enc, 'rt_new', '토큰을 날로 두지 않는다');
+  const conf = await F.kmConf(envOf(st));
+  assert.equal(await F.kmOpenToken(row, UID, conf.ke), 'rt_new');
+  assert.deepEqual(Object.keys(st.linkArgs).sort(), ['p_enc', 'p_iv', 'p_kakao_id', 'p_user', 'p_ver']);
+  // me 응답에 닉네임 · 이메일이 섞여도 응답 · DB 어디에도 남지 않는다
+  st = mkSt({ kakao: { me: () => ({ status: 200, body: { id: KAKAO_ID, has_signed_up: true, properties: { nickname: 'NICK-X' }, kakao_account: { email: 'mail-x@example.com' } } }) } });
+  r = J(await fin(st, { code: 'c', state: await stateOf(st, UID, 'kakao') }));
+  assert.equal(r.ok, true);
+  const dump = JSON.stringify([r, st.tables, st.linkArgs]);
+  assert.ok(!dump.includes('NICK-X') && !dump.includes('mail-x'), '회원번호 말고는 저장하지 않는다');
+  // 교환 실패 · 시간 초과 · 토큰 빠짐 → exchange(줄 없음)
+  for (const bad of [{ status: 400, body: { error: 'invalid_grant', error_code: 'KOE320' } }, { throw: 'timeout' }, { throw: 'network' }, { status: 200, body: { access_token: 'at_x', scope: 'talk_message' } }]) {
+    st = mkSt({ kakao: { exchange: () => bad } });
+    assert.deepEqual(J(await fin(st, { code: 'c', state: await stateOf(st, UID, 'kakao') })), { ok: false, error: 'exchange', env: 'kakao' }, JSON.stringify(bad));
+    assert.equal(st.tables.kakao_memo_links.length, 0);
+  }
+  // talk_message 에 동의하지 않음 → no-consent · 받은 토큰은 버린다 — me · 철회 · 쓰기 모두 없음
+  st = mkSt({ kakao: { exchange: () => ({ status: 200, body: { access_token: 'at_new', refresh_token: 'rt_new', scope: 'profile_nickname account_email' } }) } });
+  assert.deepEqual(J(await fin(st, { code: 'c', state: await stateOf(st, UID, 'kakao') })), { ok: false, error: 'no-consent', env: 'kakao' });
+  assert.deepEqual(st.fetches.map((f) => f.url), [KAUTH + '/oauth/token'], 'no-consent 는 아무것도 철회 · 끊지 않는다');
+  assert.equal(st.tables.kakao_memo_links.length, 0);
+  assert.ok(!st.dblog.includes('rpc.kakao_memo_link'));
+  // me 실패 · id 없음 → exchange
+  for (const bad of [{ status: 401, body: { code: -401 } }, { status: 200, body: {} }, { status: 200, body: { id: 'abc' } }, { throw: 'timeout' }]) {
+    st = mkSt({ kakao: { me: () => bad } });
+    assert.deepEqual(J(await fin(st, { code: 'c', state: await stateOf(st, UID, 'kakao') })), { ok: false, error: 'exchange', env: 'kakao' }, JSON.stringify(bad));
+    assert.equal(st.tables.kakao_memo_links.length, 0);
+  }
+  // 그 카카오가 다른 계정 줄에 있다 → linked-elsewhere · 철회하지 않는다 · 남의 줄은 그대로
+  st = mkSt();
+  const other = await mkLink(st, UID2, 'rt_b', { kakao_id: KAKAO_ID });
+  const before = JSON.stringify(other);
+  assert.deepEqual(J(await fin(st, { code: 'c', state: await stateOf(st, UID, 'kakao') })), { ok: false, error: 'linked-elsewhere', env: 'kakao' });
+  assert.ok(st.fetches.every((f) => !f.url.includes('/revoke/')), 'linked-elsewhere 에서 철회를 부르지 않는다');
+  assert.equal(JSON.stringify(st.tables.kakao_memo_links.find((x) => x.user_id === UID2)), before);
+  assert.ok(!st.tables.kakao_memo_links.some((x) => x.user_id === UID));
+  // 줄 쓰기 실패 → db(env)
+  st = mkSt({ rpcFail: { kakao_memo_link: true } });
+  assert.deepEqual(J(await fin(st, { code: 'c', state: await stateOf(st, UID, 'kakao') })), { ok: false, error: 'db', env: 'kakao' });
+  noUnlink(st);
+});
+
+test('⑯ kmFinish 확인 메시지 — 성공 welcome · -401/-402/-5 send-denied · -501 not-talk-user(줄 지우고 철회) · 일시 · 모름 · 그 밖은 welcome:false(줄 둠)', async () => {
+  const denied = [[-401, 'send-denied'], [-402, 'send-denied'], [-5, 'send-denied'], [-501, 'not-talk-user']];
+  for (const [code, want] of denied) {
+    const st = mkSt({ kakao: { send: () => ({ status: 403, body: { msg: 'x', code } }) } });
+    const r = J(await fin(st, { code: 'c', state: await stateOf(st, UID, 'ios-app') }));
+    assert.deepEqual(r, { ok: false, error: want, env: 'ios-app' }, String(code));
+    assert.equal(st.tables.kakao_memo_links.length, 0, code + ' — 줄을 남기지 않는다');
+    const rv = st.fetches.find((f) => f.url === KAPI + '/v2/user/revoke/scopes');
+    assert.ok(rv, code + ' — talk_message 동의를 철회한다');
+    assert.equal(rv.auth, 'Bearer at_new', '받은 access token 으로');
+    assert.equal(rv.body, 'scopes=' + encodeURIComponent('["talk_message"]'));
+    noUnlink(st);
+  }
+  // 철회가 실패해도 줄은 지우고 같은 답
+  let st = mkSt({ kakao: { send: () => ({ status: 403, body: { code: -402 } }), revoke: () => ({ throw: 'network' }) } });
+  assert.equal(J(await fin(st, { code: 'c', state: await stateOf(st, UID, 'kakao') })).error, 'send-denied');
+  assert.equal(st.tables.kakao_memo_links.length, 0);
+  // 일시(-10 · 5xx · 보내기 전 망 오류) · 모름(요청 뒤 시간 초과) · 그 밖(-2) → 줄은 두고 welcome:false · 철회 없음
+  for (const bad of [{ status: 400, body: { code: -10 } }, { status: 503, body: {} }, { throw: 'network' }, { throw: 'timeout' }, { status: 400, body: { code: -2 } }]) {
+    st = mkSt({ kakao: { send: () => bad } });
+    assert.deepEqual(J(await fin(st, { code: 'c', state: await stateOf(st, UID, 'kakao') })), { ok: true, env: 'kakao', welcome: false }, JSON.stringify(bad));
+    assert.equal(st.tables.kakao_memo_links.length, 1, '연결은 됐다 — 줄은 그대로');
+    assert.ok(st.fetches.every((f) => !f.url.includes('/revoke/')));
+  }
+  // 모든 응답에 uuid · 토큰 · 회원번호 없음
+  st = mkSt();
+  const outs = [J(await fin(st, { code: 'c', state: await stateOf(st, UID, 'kakao') })), J(await fin(st, { error: 'access_denied', state: await stateOf(st, UID, 'kakao') })), J(await fin(st, { code: 'c', state: 'junk' }))];
+  for (const o of outs) clean(o, 'kmFinish ' + JSON.stringify(o));
+});
+
 // ── (다음 Task 의 시험은 이 줄 위에 덧붙인다) ──

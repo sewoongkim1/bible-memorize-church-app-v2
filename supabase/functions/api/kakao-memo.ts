@@ -554,13 +554,67 @@ async function kmStart(b, deps) {
   return { ok: true, url: kmAuthUrl(conf, state) };
 }
 
-// kmFinish — 첫 판: state 를 풀기까지만 하고 연결하지 않는다(Task 11 이 통째로 바꾼다).
+// kmFinish — 고정 콜백 페이지(kakao/)가 카카오에서 받은 code · state · error 를 그대로 넘긴다. 차례(스펙 「kmFinish 순서」):
+//   ① 시크릿 없음 → no-key(state 를 풀 키가 없으면 env 도 알 수 없다 — kmStart 가 이미 시크릿을 봤으니 그사이 시크릿을 지운 때뿐이다)
+//   ② error 가 오면(동의 화면에서 취소) → state 를 풀 수 있으면(15분이 지났어도) env 와 denied · 아니면 env 없이 denied
+//   ③ state 풀기 → bad-state · expired(15분 · env 와 함께) · 되쓰기(iat 가 그 계정 줄의 connected_at 보다 앞) expired
+//   ④ 문 · 사람 · 어린 부서(KM_FRONT.kmFinish — 확인 번호는 보지 않는다)
+//   ⑤ code → 토큰(redirect_uri 는 kmStart 의 인가 주소와 같은 글자 conf.redirect) · 실패 exchange
+//   ⑥ scope 에 talk_message 없음 → no-consent(받은 토큰은 버린다 — 철회도 끊기도 하지 않는다)
+//   ⑦ /v2/user/me?property_keys=["has_signed_up"] — id 만 읽는다(본문은 저장 · 로그하지 않는다) · 실패 exchange
+//   ⑧ kakao_memo_link → linked-elsewhere 면 그대로 돌려준다(철회하지 않는다 — 다른 계정이 쓰는 동의다)
+//   ⑨ 확인 메시지 — 성공 welcome:true · 사람 단위 거절(-401 · -402 · -501)과 -5 는 줄을 지우고 철회 → send-denied(-501 만 not-talk-user)
+//      · 그 밖(일시 · 모름 · 그 밖 코드)은 줄을 두고 welcome:false
+//   state 가 풀린 뒤의 오류 응답에는 모두 env 를 싣는다(콜백 페이지가 맞는 「돌아가기」를 고르게 — 스펙과 다른 점 14). access_token_info 는 부르지 않는다.
 async function kmFinish(b, deps) {
   const conf = await kmConf(deps.env);
   if (!conf) return { ok: false, error: "no-key" };
-  const s = await kmOpenState(typeof b.state === "string" ? b.state : "", conf.ke, deps.now());
-  if (!s || s.error) return { ok: false, error: s && s.error === "expired" ? "expired" : "bad-state" };
-  return { ok: false, error: "exchange", env: kmEnv(s.env) };
+  const raw = typeof b.state === "string" ? b.state : "";
+  if (b.error) {
+    const d = raw ? await kmOpenState(raw, conf.ke, deps.now()) : null;
+    return { ok: false, error: "denied", ...(d && d.env ? { env: kmEnv(d.env) } : {}) };   // 풀린 state 면 env 와 함께 — 15분이 지난 state 도(kmOpenState 가 expired 에도 env 를 준다)
+  }
+  const s = await kmOpenState(raw, conf.ke, deps.now());
+  if (!s || s.error) return { ok: false, error: s && s.error === "expired" ? "expired" : "bad-state", ...(s && s.env ? { env: kmEnv(s.env) } : {}) };   // expired 는 env 와 함께(스펙과 다른 점 14) · bad-state 는 풀지 못했으니 env 가 없다
+  const env = kmEnv(s.env);
+  const no = (error) => ({ ok: false, error, env });
+  const uid = deps.storeUid(s.uid);
+  if (!uid) return no("bad-state");
+  const prev = await deps.db.from(KM_LINKS).select("connected_at").eq("user_id", uid).maybeSingle();
+  if (prev.error) return no("db");
+  if (prev.data && Number(s.iat) < Date.parse(prev.data.connected_at)) return no("expired");   // 되쓰기 — 이 state 를 만든 뒤에 이미 연결했다
+  const f = await kmFront("kmFinish", uid, b, deps);
+  if (f.error) return no(f.error);
+  const code = typeof b.code === "string" ? b.code : "";
+  if (!code) return no("exchange");
+  const form = "grant_type=authorization_code&client_id=" + encodeURIComponent(conf.rest) +
+    "&redirect_uri=" + encodeURIComponent(conf.redirect) + "&code=" + encodeURIComponent(code) +
+    "&client_secret=" + encodeURIComponent(conf.secret);
+  const tk = await kmFetch(deps, KM_KAUTH + "/oauth/token", { method: "POST", headers: KM_FORM, body: form });
+  const t = tk.body && typeof tk.body === "object" ? tk.body : {};
+  const access = typeof t.access_token === "string" ? t.access_token : "";
+  const refresh = typeof t.refresh_token === "string" ? t.refresh_token : "";
+  if (tk.err || tk.status !== 200 || !access || !refresh) return no("exchange");
+  if (String(t.scope || "").split(" ").indexOf("talk_message") < 0) return no("no-consent");
+  const me = await kmFetch(deps, KM_KAPI + "/v2/user/me?property_keys=" + encodeURIComponent('["has_signed_up"]'), {
+    method: "GET",
+    headers: { Authorization: "Bearer " + access },
+  });
+  const kakaoId = me.body && typeof me.body === "object" ? Number(me.body.id) : NaN;
+  if (me.err || me.status !== 200 || !Number.isSafeInteger(kakaoId) || kakaoId <= 0) return no("exchange");
+  const sealed = await kmSealToken(refresh, uid, conf.ke);
+  const ln = await deps.db.rpc("kakao_memo_link", { p_user: uid, p_kakao_id: kakaoId, p_enc: sealed.enc, p_iv: sealed.iv, p_ver: sealed.ver });
+  if (ln.error) return no("db");
+  if (ln.data === "linked-elsewhere") return no("linked-elsewhere");
+  if (ln.data !== "ok") return no("db");
+  const w = await kmSend(deps, access, kmWelcomeTemplate());
+  if (w.kind === "ok") return { ok: true, env, welcome: true };
+  if (w.kind === "person" || w.kind === "system") {
+    await deps.db.from(KM_LINKS).delete().eq("user_id", uid).eq("token_iv", sealed.iv);
+    await kmRevoke(deps, access);
+    return no(Number(w.code) === -501 ? "not-talk-user" : "send-denied");
+  }
+  return { ok: true, env, welcome: false };
 }
 
 // kmOff — 줄이 있으면 토큰 갱신 → talk_message 철회 → 줄 삭제 → { ok:true }.
