@@ -203,6 +203,9 @@ PURE_TESTS += ["tests/offering-consent-privacy.test.cjs"]
 # 🤝 사역신청 알림(2026-12-04) — 알림 글 순수 함수 · 받는 분 명단 키가 옛 ministryAdmins 가 아닌가 · 아이폰 앱 길(eduPushDevices) · 응답 뒤에 보내는가
 PURE_TESTS += ["tests/ministry-apply-notify.test.cjs"]
 
+# 💬 카톡으로 묵상 받기(2026-12-24 · 문 kakaoMemoOpen 닫힌 채) — SQL 꼴: 표 RLS·revoke(만든 자리 바로 아래) · TO authenticated 없음 · 함수 셋(claim · link · cleanup) invoker·revoke · 빈 명단 = 아무도 · 다시 연결에 sent_on 그대로 · 합치기 네 자리(T2) · 크론 둘 · Vault 작업 수 열하나(T3)
+PURE_TESTS += ["tests/kakao-memo-sql.test.cjs"]
+
 print("\n[3] 순수 함수 검사 (node --test)")
 for t in PURE_TESTS:
     if not os.path.exists(os.path.join(ROOT, t)):

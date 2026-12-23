@@ -84,7 +84,7 @@ refresh token 은 「그분 카톡 『나와의 채팅』에 아무 글이나 �
 - 카카오 refresh token 은 2개월짜리이고, 남은 기간이 1개월 아래일 때 갱신하면 **새 refresh token 이 오고 옛 것은 그 자리에서 폐기된다.** 새 값은 **보내기보다 먼저 저장**하고(실패하면 한 번 더), 두 번 다 실패하면 그날 그분은 보내지 않고 note 에 `save-fail` — 다음 갱신은 `invalid_grant` 로 끊김이 되어 앱이 「다시 연결」을 알린다.
 - 응답 · 로그 · push_log 어디에도 토큰 · 카카오 회원번호 · user_id 를 싣지 않는다.
 
-## 데이터 (SQL `supabase/kakao_memo.sql` · 새 표 하나 · 함수 둘)
+## 데이터 (SQL `supabase/kakao_memo.sql` · 새 표 하나 · 함수 셋)
 ```
 kakao_memo_links
   user_id        uuid primary key references users(id) on delete cascade   -- 한 사람 한 줄
@@ -94,7 +94,7 @@ kakao_memo_links
   token_iv       text not null
   key_ver        smallint not null default 1
   connected_at   timestamptz not null default now()
-  last_ok_at     timestamptz not null default now()   -- 마지막으로 토큰 갱신에 성공한 때(합치기 · 진단용 · 정리 기준은 sent_on)
+  last_ok_at     timestamptz not null default now()   -- 마지막으로 토큰 갱신에 성공한 때(진단용 — 정리 기준은 sent_on · 합치기도 보지 않는다)
   claimed_at     timestamptz                 -- 이번 회차가 잡은 때(10분 지나면 다시 잡을 수 있음)
   sent_on        date                        -- 마지막으로 보낸 날(KST)
   broken_at      timestamptz                 -- 카카오 쪽에서 끊김을 안 때 → 앱이 「다시 연결」 · 7일 뒤 줄째 지움
@@ -103,13 +103,14 @@ kakao_memo_links
 ```
 - 만드는 자리 바로 아래 `enable row level security` + `revoke all … from public, anon, authenticated` + `grant all … to service_role`. 정책 · 뷰 없음. `TO authenticated` 금지(스킬 `new-table` · 선례 `prayer_topics.sql`).
 - ⚠️ `users` 에 칸을 더하지 않는다 — login 응답이 users 줄을 통째로 앱에 돌려준다.
-- 함수 둘 — **`security invoker` · `set search_path = public` · `revoke all on function … from public, anon, authenticated` · `grant execute … to service_role`**(Postgres 함수는 기본으로 PUBLIC 에 EXECUTE 가 붙는다 — public 을 빼면 anon 이 공개 키로 부를 수 있다):
+- 함수 셋 — **`security invoker` · `set search_path = public` · `revoke all on function … from public, anon, authenticated` · `grant execute … to service_role`**(Postgres 함수는 기본으로 PUBLIC 에 EXECUTE 가 붙는다 — public 을 빼면 anon 이 공개 키로 부를 수 있다):
   - `kakao_memo_claim(p_day date, p_limit int, p_all boolean, p_only uuid[]) returns uuid[]` — `broken_at is null` · `sent_on is distinct from p_day` · (`claimed_at is null` 또는 10분 지남) · (`p_all` 또는 `user_id = any(p_only)`)인 줄을 `for update skip locked` 로 `p_limit` 개 잡아 `claimed_at = now()` 로 바꾸고 user_id 배열을 돌려준다(⚠️ 표로 돌려주면 1,000줄에서 잘린다 — edu 선례). **`p_all = false` 에 빈 `p_only` 는 「아무도 없음」**이다(null 로 「모두」를 뜻하지 않는다 — 시험 명단이 비었을 때 모두에게 가는 실수를 막는다).
-  - `kakao_memo_link(p_user uuid, p_kakao_id bigint, p_enc text, p_iv text, p_ver smallint) returns text` — 한 트랜잭션에서: 그 카카오가 다른 계정 줄에 있으면 `'linked-elsewhere'`(아무것도 안 바꿈) · 아니면 이 계정 줄을 넣거나 덮어쓴다(같은 카카오로 다시 연결이면 `sent_on` 은 그대로 둬 같은 날 두 통을 막는다 · `broken_at` · `claimed_at` 은 비움) → `'ok'`.
+  - `kakao_memo_link(p_user uuid, p_kakao_id bigint, p_enc text, p_iv text, p_ver smallint) returns text` — 한 트랜잭션에서: 그 카카오가 다른 계정 줄에 있으면 `'linked-elsewhere'`(아무것도 안 바꿈) · 아니면 이 계정 줄을 넣거나 덮어쓴다(다시 연결이면 카카오가 바뀌어도 `sent_on` 은 늘 그대로 둬 같은 날 두 통을 막는다 · `claimed_at` · `broken_at` · `broken_reason` 은 비움 · `connected_at` · `last_ok_at` · `updated_at` 은 now()) → `'ok'`.
+  - `kakao_memo_cleanup(p_today date) returns int` — 아래 「정리」를 한 문장으로 지우고 지운 수를 돌려준다(구현 계획에서 더함 — 끝 절 1).
 - 크론의 쓰기는 **모두 `update … where user_id = $1 and token_iv = $읽은 값`**(비교 후 바꾸기)이다. insert · upsert 는 하지 않는다 — 크론이 처리하는 사이 성도님이 끄거나(줄 삭제) 다시 연결(새 토큰)해도 되살리거나 덮어쓰지 않는다. 0줄이 바뀌면 그분은 건너뛴다(`changed`).
 - **정리**(일일 크론의 첫머리 · 문 · 명단 · 묵상 준비와 **상관없이** 늘 돈다): `broken_at` 이 7일 지난 줄 · **60일 동안 한 번도 보내지 못한 줄**(`coalesce(sent_on, connected_at::date) < 오늘 - 60`)을 지운다. 기준을 토큰 갱신(`last_ok_at`)이 아니라 **보내기 성공**으로 둔다 — 성도님이 카카오에서 동의를 거둔 뒤 보내기가 예상 밖 코드로 실패해도 갱신은 계속 성공할 수 있어, 갱신 기준이면 줄이 남는다. → 개인정보의 「두 달 안에 지움」이 결과 코드와 상관없이 늘 참이 된다. (문을 60일 넘게 닫아 두거나 🧪 명단에서 빠진 분도 지워진다 — 다시 열면 다시 연결하면 된다 · 의도한 것)
 - 끄기 = **정말 지운다**(줄 삭제 + `talk_message` 동의 철회 · 철회가 안 되거나 실패해도 줄은 지움 · ⚠️ 연결 끊기 아님 — ①).
-- **계정 합치기**(`member_merge.sql` 네 자리: 쓰기 연결 트리거 · `member_merge_counts` · 허용 목록 둘 · 본체): 남는 계정에 줄이 없으면 옮긴다. 둘 다 있으면 **끊기지 않았고 `last_ok_at` 이 늦은 쪽**을 남기고 다른 쪽을 지운다(SQL 안이라 카카오를 부르지 않는다 — 지운 쪽의 `talk_message` 동의는 카카오에 남지만 토큰이 없어 보내지 못한다). 시험은 개발 전용 파일(`supabase/tests/member_merge_kakao.dev.sql` — `member_merge_prayer.dev.sql` 선례).
+- **계정 합치기**(`member_merge.sql` 네 자리: 쓰기 연결 트리거 · `member_merge_counts` · 허용 목록 둘 · 본체): 남는 계정에 줄이 없으면 원본 줄을 옮기되 **끊김**(`broken_reason = 'token'`)으로 둔다(토큰 AAD 가 user_id 에 묶여 옮긴 암호문은 풀리지 않는다 — 앱은 「다시 연결」 · 7일 뒤 정리 · 구현 계획 끝 절 22). 둘 다 있으면 **남는 쪽 줄**을 두고(보낸 날 `sent_on` 은 둘 중 늦은 날) 원본 줄을 지운다(SQL 안이라 카카오를 부르지 않는다 — 지운 쪽의 `talk_message` 동의는 카카오에 남지만 토큰이 없어 보내지 못한다). 시험은 개발 전용 파일(`supabase/tests/member_merge_kakao.dev.sql` — `member_merge_prayer.dev.sql` 선례).
 - **계정 지우기**: 운영자가 users 줄을 지우기 **전에** `internalKakaoMemoPurge {user_id}` 로 `talk_message` 동의를 철회하고 줄을 지운다(연결 끊기 아님 · 삭제 절차 노트에 한 줄). 잊어도 cascade 로 줄은 지워진다.
 
 ## 서버 (api — 새 모듈 `supabase/functions/api/kakao-memo.ts`)
@@ -156,7 +157,7 @@ kakao_memo_links
 - **차단기**: 한 회차에서 처음 처리한 10명 가운데 5명 이상이 「사람 끊김」이면 앱 전체 문제로 보고 그 10명의 끊김 표시를 하지 않은 채 회차를 멈추고 경보. (끊김 표시도 토큰을 바로 지우지 않으니, 잘못 나눠도 노트의 SQL 한 줄로 되살릴 수 있다.)
 
 ### 크론 · 기록 · 감시
-- **크론**(`supabase/kakao_memo_cron.sql` · **운영 전용**: 개발 DB 에는 pg_cron · pg_net 이 없다 — 개발은 손으로 부른다): `kakao-memo-5` = `'0 20 * * *'`(UTC → **KST 05:00**) · `kakao-memo-5b` = `'20 20 * * *'`(05:20). Vault `edu_remind_service_key` 를 `x-internal-key` 로 싣는 아침 알림 꼴 · 명령에 암호를 넣지 않는다. ⚠️ 이 키를 읽는 작업 수가 문서에 「아홉」으로 적혀 있다 → 열로 고친다(서비스 키를 바꾸는 날 이 크론을 빠뜨리지 않게).
+- **크론**(`supabase/kakao_memo_cron.sql` · **운영 전용**: 개발 DB 에는 pg_cron · pg_net 이 없다 — 개발은 손으로 부른다): `kakao-memo-5` = `'0 20 * * *'`(UTC → **KST 05:00**) · `kakao-memo-5b` = `'20 20 * * *'`(05:20). Vault `edu_remind_service_key` 를 `x-internal-key` 로 싣는 아침 알림 꼴 · 명령에 암호를 넣지 않는다. ⚠️ 이 키를 읽는 작업 수가 문서에 「아홉」으로 적혀 있다 → 열하나로 고친다(크론이 둘 · 서비스 키를 바꾸는 날 이 크론을 빠뜨리지 않게).
 - **push_log**: 회차마다(닫힘 · not-ready · no-testers 포함) 한 줄 — `mode 'kakao-daily'`(⚠️ `'daily'` 금지 — monitor 가 그 mode 의 가장 늦은 줄 하나만 본다) · title(묵상 제목) · total(잡은 수) · sent · failed · ok(시스템 오류 없음) · note 에 건수만: 회차(`run:a`/`b`) · 끊김 · 일시 · 모름 · 그 밖 코드 · `remaining`(시간이 다해 남은 수) · `cleaned` · `system:{코드}`.
 - **monitor**(매일 07:12 · 순수 함수 `kmMonitorProblems` 로 떼어 `tests/monitor-guard.test.cjs`): 문을 먼저 읽고 닫힘이면 건너뜀 · 표 · 기록 읽기 오류는 경보 문구 하나. 열려 있고 보낼 수 있는 연결(토큰 있음 · 끊김 아님 · test 면 명단 안)이 있을 때 **오늘의 kakao-daily 줄들을 모아서** 본다: 줄이 없음 · `system:` 이 있음 · not-ready 아닌 줄들의 sent 합 0 이고 total 합 > 0 · 마지막 줄의 remaining > 0 · 끊김 합 ≥ max(3, total 합의 30%) — 하나라도면 텔레그램 경보.
 - **새 시크릿**(api 개발·운영 · `docs/notes/backend-api.md` 시크릿 절): `KAKAO_MEMO_REST_KEY` · `KAKAO_MEMO_CLIENT_SECRET` · `KAKAO_MEMO_REDIRECT`(개발 `http://localhost:8765/kakao/` · 운영 `https://gocheok.onlybible.kr/kakao/`) · `KAKAO_MEMO_ENC_KEY` · `KAKAO_MEMO_KEY_VER` · (선택) `KAKAO_MEMO_ENC_KEY_PREV`.
@@ -292,3 +293,32 @@ SQL 운영(**표 먼저**) → api 운영 배포 · 시크릿 → 크론 SQL →
 ## 검토 반영 기록 (2026-12-24 · 다섯 눈 검토 77건 — 막는 것 6 · 중요 28 · 작은 것 43 · 모두 반박 검증 통과)
 초안에서 바뀐 것: 정책 문장을 공식 공통 문서로 바로잡고 판단을 0단계로 · 함수 권한에 public · invoker · 끊김 때 줄 정리(7일 · 60일)와 방침 「두 달 안에」 · kmStatus/kmOff 는 문과 상관없이 · 어린 부서는 보호자 확인과 상관없이 막음 · env 허용 목록과 콜백 고정 표 · 카카오 결과를 코드로 나누는 표와 차단기(시크릿 바꾼 날 모두를 지우는 사고) · 잡기를 `claimed_at`/`sent_on` 둘로(함수가 죽어도 05:20 이 잡음) · monitor 는 그날 줄을 모아서 · 크론은 비교 후 바꾸기만 · 같은 카카오가 다른 계정이면 거절 · state 되쓰기 막기 · HKDF 키 둘과 AAD · 키 바꾸기 · 개발용 카카오 앱 따로(→ 12-24 그 앱의 「테스트 앱」으로 바뀜 · 아래 줄) · 개발 설교 한 편 · 크론은 운영 전용 · 카드 링크는 기존 `?w=` 꼴(`kmed`)과 기기별 실제 결과 · 「내일부터」 · 「위쪽에」 문구 걷음 · 지연 싣기 꼴 · 손대는 곳 빠진 자리.
 12-24 가 · 기존 앱(친구가 가를 고름 · 카카오 문서와 두 저장소 사실 확인 반영): ① 「카카오 앱을 새로 둘(운영 「고척교회 매일 묵상」 · 개발 「…(개발)」)」을 지우고 기존 「고척교회」 앱 + 우리 전용 REST 키 · 개발은 그 테스트 앱으로(운영정책 제5조 · 「앱은 서비스마다 하나」 · 대가는 제재가 어드민 로그인 · 📤 공유까지 번지는 것) · ① 끝 ⚠️ 보류 문단은 결정됨으로 · 「비즈 앱 전환 없이 시작」 문장 걷음(이미 비즈 앱) · kmFinish · kmOff · 어린 부서 · 계정 지우기 · 거두는 법의 카카오 연결 끊기(unlink)를 모두 `talk_message` 동의 철회로(철회 불가 · 실패면 줄만 지움) · `talk_message` 는 [이용 중 동의] · `/v2/user/me` 는 회원번호만 · 옛 관문 ②(앱 멤버 아닌 계정)는 2단계 🧪 첫 관문으로 · 관문 ②는 처음 연결하는 계정의 동의 화면 · `revocable` 확인으로.
+
+## 구현 계획에서 확정한 것 (2026-12-24 · 계획 `docs/superpowers/plans/2026-12-24-kakao-memo-daily-meditation.md` 「스펙과 다른 점」)
+1. SQL 함수는 **셋** — 정리도 `kakao_memo_cleanup(p_today date) returns int`(KST 날짜 · coalesce 를 한 문장으로 · 개발 BEGIN…ROLLBACK 으로 시험) · 권한은 다른 둘과 같다.
+2. `kakao_memo_link` — 줄이 있으면 카카오가 바뀌어도 `sent_on` 은 **늘 그대로** · 다시 연결 때 `connected_at` · `last_ok_at` · `updated_at` = now() · 끊김 · 잡기는 비움.
+3. 내부 키 확인은 index.ts 의 **감싸개 함수 첫 줄**(`internalKakaoMemoDaily(req, body)` · `internalKakaoMemoPurge(req, body)` — `internalEduRemind` 꼴 `sameSecret`) · `INTERNAL_CRON_OK` · `cronOnly` · `INTERNAL_ADMIN_OK` 에는 넣지 않는다.
+4. `KM_ACTION_NAMES` 는 사람이 부르는 넷(`kmStatus` · `kmStart` · `kmFinish` · `kmOff`) · `kmDaily` · `kmPurge` 는 따로 export.
+5. 앞단은 공통 하나가 아니라 **액션별 앞단 표 `KM_FRONT`**(「액션과 앞단」 표가 액션마다 다르다).
+6. 문 「test」 판정은 deps `ministryTesterIds`(Set · DB 오류에 던짐) 하나 — 던지면 kmStart 는 `closed` · 회차는 `tester-read-fail`.
+7. `kmStatus` 를 부르는 상태 캐시 `refreshKmState()` 는 **app.js** 에(첫 화면 띠 · 묵상 창 · 설정 칸이 지연 파일 없이 상태를 안다) · 지연 파일은 판을 열 때 그것을 부른다.
+8. `getTodayMeditation` 은 `dayNumber` 를 주지 않는다 → 모듈 안 `kmYmdDay(ymd)` 로 `kmDayBg(kmYmdDay(med.date))`(`_shared.ts` 의 `ymdDayNumber` 를 다시 선언하지 않는다).
+9. Vault 키를 읽는 작업 수는 크론이 둘이라 「열」이 아니라 **「열하나」** — 다섯 파일 여섯 자리(`docs/notes/security-check.md` · `supabase/duty_remind_cron.sql` · `supabase/edu_remind_cron.sql` 두 곳 · `supabase/monitor_watch_cron.sql` · `supabase/push_report_cron.sql`).
+10. `tests/relay-front.test.cjs` 는 고치지 않는다 — `refreshKakaoMemoOpen();` 을 refresh 줄 **맨 끝**(`refreshEventOpen();` 다음)에 · 새 검사는 `tests/kakao-memo-front.test.cjs`.
+11. 시험 파일 이름: `tests/kakao-memo-{sql,pure,bg,api,daily,callback,front,privacy}.test.cjs` · `tests/kakao-memo-smoke.sh` · `supabase/tests/kakao_memo_rules.dev.sql` · `supabase/tests/member_merge_kakao.dev.sql`.
+12. `kakao/kakao.js` 문법은 preflight [1] 대신 `tests/kakao-memo-callback.test.cjs` 가 `new vm.Script` 로 본다.
+13. 콜백 CSP 전체 글: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'`(connect-src 가 없으면 kmFinish fetch 가 막힌다).
+14. `kmFinish` 는 state 가 풀린 뒤의 **모든** 오류 응답에 `env` 를 싣는다(콜백 페이지가 오류 때도 맞는 「돌아가기」 단추를 고르게).
+15. push_log `note` 꼴은 `key:값` 을 ` · ` 로 이은 꼴(`run:a · state:ran · cleaned:0 · …`) · 파서 `kmNoteGet` · 300자 안.
+16. 「그 밖 코드가 회차의 절반을 넘으면」 — 회차가 note 에 `system:other{코드}` 를 붙이고 `ok=false` → monitor 의 「`system:` 있음」 규칙이 경보.
+17. 운영자용 계정 삭제 절차 노트가 저장소에 없다 → `internalKakaoMemoPurge {user_id}` 한 줄은 `docs/notes/kakao-memo.md` 「계정 지우기」 절에 · 운영자 절차가 사는 곳은 친구에게 묻는다.
+18. 개발 시험 설교 넣기 · 지우기 SQL 은 커밋하지 않는 스크래치 파일로(시험 자료가 저장소 · 운영에 섞이지 않게).
+19. CLAUDE.md 「⚠️ 가 걸린 자리」 목록에도 한 줄(unlink 금지 · 8,000자 안).
+20. 크론 본문 `{"action":"internalKakaoMemoDaily","run":"a"}`(05:00) · `"b"`(05:20) · 모르는 값은 `"a"`.
+21. 기록 합치기에서 두 계정 모두 줄이 있으면 남기는 줄의 `sent_on` 은 **둘 중 늦은 날**(합친 계정이 그날 두 통을 받지 않게) · 크론 부름에 `timeout_milliseconds := 120000`(회차 응답이 `net._http_response` 에 남게 — 회차 시간 한도 100초보다 길게) · 잡기 · 정리 함수는 날짜가 null 이면 아무것도 하지 않는다 · `broken_reason` 에 CHECK(`token` · `scope` · `not-talk-user` 만).
+22. 기록 합치기 — 두 계정 모두 줄이 있으면 **남는 쪽 줄**을 두고(`sent_on` = 둘 중 늦은 날) 원본 줄을 지운다. 원본에만 있으면 옮기되 **끊김**(`broken_at = now()` · `broken_reason = 'token'` · `claimed_at = null`)으로 둔다. 토큰 AAD 가 `km-token|{판}|{user_id}` 라 다른 계정으로 옮긴 암호문은 풀리지 않고, 끊김 없이 옮기면 회차가 그 줄에서 `system:decrypt` 로 **매일** 멈춘다. 끊김이면 회차는 잡지 않고 · 앱은 「다시 연결」을 보이고 · 7일 뒤 정리가 지운다.
+23. `kmFinish` 는 시크릿 없음(`no-key`)을 **맨 앞**에서 본다 — 시크릿이 없으면 state 를 풀 키도 없어 env 를 알 수 없다.
+24. 2단계 운영 차례: SQL(표 먼저) → 공개 키로 찌르기 → 화면 · 방침 bump · 푸시(문 닫힘) → 라이브 표식 → api 운영 배포 → 시크릿 → 크론 SQL → 운영 스모크 · 보안 점검 → 따로 문 `"test"`. `tools/deploy-fn.py api --prod` 는 작업 트리가 origin/main 과 같은 판만 올리므로 푸시가 api 보다 먼저다(옛 api 는 `kakaoMemoOpen` 을 허용 밖 키로 돌려주어 화면은 닫힘으로 본다).
+25. 3단계 설명서 한 줄은 `guide/` 가 아니라 앱 안 📖 `MANUAL` 「매일 묵상」 장(`get steps()` · `km-manual`).
+26. 관문 ③ 실패(카카오 SDK 간편로그인) · 관문 ④ 실패(PC 카톡용 JPG 사본) · 「로그인 시 앱 자동 연결」 사용안함(`/v1/user/signup`) · 전용 REST 키 추가 실패(Supabase 가 쓰는 키에 리다이렉트만 더해 함께 쓰기)의 길은 구현 계획에서 만들지 않는다 — 그때는 멈추고 친구와 다시 정한다(새 작은 계획).
+27. push_log note 키는 `save-fail` 이 아니라 `savefail` · monitor 는 차단기(`breaker:1`)와 state `no-key` · `tester-read-fail` 줄에도 경보한다.
