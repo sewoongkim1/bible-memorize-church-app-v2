@@ -306,4 +306,41 @@ export function kmNoteGet(note, key) {
   return "";
 }
 
+// ── 그날 그림 — app.js 의 MED_BG_OPEN · MED_BG · medDayLook(사진 고르기만)을 옮긴 사본 ──
+//   ⚠️ 사본이다 — app.js 의 표 · 고르기 · 문을 고치면 tests/kakao-memo-bg.test.cjs 가 빨개진다(800일 맞대기 · 표 같음 · 문 같음). 그때 여기를 같이 고친다.
+//   getTodayMeditation 은 dayNumber 를 주지 않는다 → kmDayBg(kmYmdDay(med.date)).
+export const KM_BG_OPEN = true;   // app.js MED_BG_OPEN 사본 — false 면 그날 그림 대신 늘 KM_BG.all[0](앱도 그날 그림을 안 보인다)
+export const KM_BG = {
+  all: ["bg-dawn", "card-suneung-1", "bg-sea", "card-suneung-3", "bg-lake", "card-suneung-5", "card-suneung-6", "card-suneung-8",
+        "card-birthday-2", "card-wedding-2", "card-comfort-1", "card-newyear-1"],
+  spring: ["bg-blossom", "card-newstart-3", "card-birthday-1", "card-newstart-1", "card-wedding-1", "card-comfort-3", "card-healing-2"],
+  summer: ["bg-lavender", "card-healing-1", "card-newstart-2", "card-comfort-2", "card-healing-3", "card-healing-2"],
+  autumn: ["bg-maple", "bg-persimmon", "card-suneung-2", "bg-wheat", "bg-basket", "card-suneung-4"],
+  winter: ["card-suneung-9", "card-christmas-2", "card-suneung-7", "card-christmas-3", "card-newyear-3", "card-christmas-1", "card-suneung-10", "card-newyear-2"],
+  christmas: ["card-christmas-4", "card-christmas-1", "card-christmas-6", "card-christmas-2", "card-christmas-8", "card-christmas-3",
+              "card-christmas-5", "card-christmas-9", "card-christmas-7", "card-christmas-10"],
+};
+// "YYYY-MM-DD" → 1970-01-01 부터 센 날 수(app.js kstDayNumber · _shared.ts 의 날 수 셈과 같다 — 그 이름은 다시 선언할 수 없어 새 이름) · 꼴이 틀리거나 없는 날이면 null
+export function kmYmdDay(ymd) {
+  if (typeof ymd !== "string" || ymd.length !== 10 || ymd.charCodeAt(4) !== 45 || ymd.charCodeAt(7) !== 45) return null;
+  for (const i of [0, 1, 2, 3, 5, 6, 8, 9]) { const c = ymd.charCodeAt(i); if (c < 48 || c > 57) return null; }
+  const ms = Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(5, 7)) - 1, Number(ymd.slice(8, 10)));
+  if (new Date(ms).toISOString().slice(0, 10) !== ymd) return null;   // 2월 30일 · 13월은 넘어간 날이 되어 글자가 달라진다
+  return Math.floor(ms / 86400000);
+}
+// 그날의 그림 이름 — app.js medDayLook(day).bg 와 같은 셈(철 사진과 사계절 사진을 번갈아 · 11/23~12/31 은 성탄 그림만 · 철이 바뀐 첫날 어제와 겹치면 하나 앞)
+export function kmDayBg(day) {
+  if (!KM_BG_OPEN || !Number.isInteger(day)) return KM_BG.all[0];
+  const zip = (a, b) => { const out = []; for (let i = 0; i < Math.max(a.length, b.length); i++) { if (i < a.length) out.push(a[i]); if (i < b.length) out.push(b[i]); } return out; };
+  const poolOf = (x) => {
+    const dt = new Date(x * 86400000), m = dt.getUTCMonth() + 1, d = dt.getUTCDate();
+    return ((m === 11 && d >= 23) || m === 12) ? KM_BG.christmas
+      : zip(m >= 3 && m <= 5 ? KM_BG.spring : m >= 6 && m <= 8 ? KM_BG.summer : m >= 9 && m <= 11 ? KM_BG.autumn : KM_BG.winter, KM_BG.all);
+  };
+  const at = (n, x) => ((x % n) + n) % n;
+  const p = poolOf(day), q = poolOf(day - 1);
+  let i = at(p.length, day);
+  if (p[i] === q[at(q.length, day - 1)]) i = at(p.length, i - 1);
+  return p[i];
+}
 // ── 카톡 묵상 — 순수 함수 (여기까지) ──

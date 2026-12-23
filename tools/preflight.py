@@ -209,6 +209,9 @@ PURE_TESTS += ["tests/kakao-memo-sql.test.cjs"]
 # 💬 카톡으로 묵상 받기(2026-12-24 · 문 kakaoMemoOpen 닫힌 채) — 서버 순수 부품: 파일 꼴(역슬래시 · import · 연결 끊기 주소 없음 · 금지 낱말) · 문 · env 아홉 · 암호(state · 토큰) · 카카오 글 · 결과 나누기 · 차단기 · note · 감시 판정
 PURE_TESTS += ["tests/kakao-memo-pure.test.cjs"]
 
+# 💬 카톡 묵상(2026-12-24) — 카드 그림 kmDayBg 가 앱 medDayLook 과 800일 같은가 · KM_BG · KM_BG_OPEN 이 app.js 사본과 같은가 · kmYmdDay(app.js 를 고치면 여기가 빨개진다)
+PURE_TESTS += ["tests/kakao-memo-bg.test.cjs"]
+
 print("\n[3] 순수 함수 검사 (node --test)")
 for t in PURE_TESTS:
     if not os.path.exists(os.path.join(ROOT, t)):
