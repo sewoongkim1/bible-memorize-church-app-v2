@@ -132,3 +132,28 @@ test('⑥ 함수 셋 — 이 셋뿐 · revoke all(public 까지) · service_role
     assert.match(SQL, new RegExp('grant execute on function public\\.' + esc + ' to service_role;'), sig + ' grant');
   }
 });
+
+test('⑦ 기록 합치기(member_merge.sql) — 네 자리 + 본체 · 표가 있을 때만 · 둘 다면 남는 쪽 줄 · 원본에만 있으면 옮기고 끊김', () => {
+  const RAWM = read('supabase', 'member_merge.sql');
+  const M = strip(RAWM);
+  const trig = M.slice(M.indexOf('create or replace function public.redirect_merged_member_write'), M.indexOf('create or replace function public.member_merge_counts'));
+  assert.match(trig, /'kakao_memo_links'\] loop[\s\S]*?redirect_merged_member_write\(''user_id''\)/, '① 쓰기 연결 트리거(user_id)');
+  const counts = M.slice(M.indexOf('create or replace function public.member_merge_counts'), M.indexOf('create or replace function public.admin_preview_member_merge'));
+  assert.match(counts, /'kakao_memo_links'\] loop/, '② member_merge_counts(미리보기 · before/after)');
+  const body = M.slice(M.indexOf('create or replace function public.admin_merge_members'));
+  assert.match(body, /ref\.tbl::text not in \([^)]*'kakao_memo_links'\) then/, '③ FK 허용 목록');
+  assert.match(body, /c\.table_name not in \([^)]*'kakao_memo_links'\)\s+loop/, '④ user_id 허용 목록');
+  const at = body.indexOf("if to_regclass('public.kakao_memo_links') is not null then");
+  assert.ok(at > 0, '본체에 표가 있을 때만 도는 덩이가 없다');
+  assert.ok(at < body.indexOf('delete from public.users where id=s.id'), '원본 사용자를 지우기 전에 옮긴다(아니면 cascade 로 조용히 사라진다)');
+  const k = body.slice(at);
+  const blk = k.slice(0, k.indexOf('\n  end if;') + 10);
+  assert.match(blk, /if exists \(select 1 from public\.kakao_memo_links where user_id=t\.id\) then/, '남는 쪽에 줄이 있는지로 가른다');
+  assert.match(blk, /update public\.kakao_memo_links w set sent_on=greatest\(w\.sent_on, l\.sent_on\)/, '둘 다면 보낸 날은 늦은 쪽(한 계정 하루 한 통)');
+  assert.ok(blk.includes('delete from public.kakao_memo_links where user_id=s.id;'), '둘 다면 원본 줄을 지운다');
+  assert.ok(!blk.includes('delete from public.kakao_memo_links where user_id=t.id;'), '남는 쪽 줄은 지우지 않는다(원본 토큰은 옮겨도 풀리지 않는다)');
+  assert.match(blk, /set user_id=t\.id, broken_at=now\(\), broken_reason='token', claimed_at=null/,
+    '원본에만 있으면 옮기되 끊김(token) — 토큰 AAD 가 user_id 에 묶여 옮긴 암호문은 api 가 풀지 못한다(system:decrypt 로 매일 회차가 멈추지 않게)');
+  assert.doesNotMatch(blk, /kakao\.com|unlink|logout/, 'SQL 안 — 카카오를 부르지 않는다');
+  assert.ok(RAWM.includes('kakao_memo.sql (2026-12-24') && RAWM.includes('supabase/tests/member_merge_kakao.dev.sql'), '머리 「실행 순서」 두 줄');
+});

@@ -9,7 +9,7 @@
 --   2) 사용자 연관 표·칸을 만드는 SQL — users_consents.sql · board_blocks.sql · board_reports.sql ·
 --      sermon_answer_reports.sql (2026-10-01) · ios_push_tokens.sql · push_evening.sql (2026-09-15·23) ·
 --      교회 어드민 저장소 supabase/sql/008_ministry_history_requests.sql (2026-10-01 · 정정 신청) ·
---      edu.sql (2026-10-05 · 교육신청) · duty.sql (2026-10-06 · 봉사 당번) · relay.sql (2026-12-02 · 릴레이 성경쓰기) · prayer_topics.sql (2026-12-21 · 나의 기도제목 · 12-22 기도한 날은 하루 한 줄 prayer_checkins · 기도문 prayer_texts).
+--      edu.sql (2026-10-05 · 교육신청) · duty.sql (2026-10-06 · 봉사 당번) · relay.sql (2026-12-02 · 릴레이 성경쓰기) · prayer_topics.sql (2026-12-21 · 나의 기도제목 · 12-22 기도한 날은 하루 한 줄 prayer_checkins · 기도문 prayer_texts) · kakao_memo.sql (2026-12-24 · 카톡으로 묵상 받기).
 --      ⚠️ 표가 **먼저** 있어야 아래 쓰기 연결 트리거가 그 표에 붙는다. 없는 표는 건너뛴다(to_regclass) —
 --      나중에 그 표를 만들면 이 파일을 **다시** 돌린다(교회 어드민이 008 표를 지웠다 다시 만들어도 마찬가지).
 --   3) 이 파일 전체
@@ -21,6 +21,7 @@
 --      supabase/tests/member_merge_duty.dev.sql              (봉사 당번 · 같은 자리의 두 줄은 한 줄로 · 앞날의 겹치는 자리는 멈춤 — 2026-10-06)
 --      supabase/tests/member_merge_relay.dev.sql             (릴레이 성경쓰기 · 같은 모임의 두 줄은 한 줄로 · 모임지기 · 맡은 칸 · 쓴 칸 — 2026-12-02)
 --      supabase/tests/member_merge_prayer.dev.sql            (나의 기도제목 · 기도한 날(같은 날은 한 줄로) · 기도문 · 합친 뒤 옛 번호로 온 쓰기 · 활성 20 을 넘긴 합치기 — 2026-12-21 · 12-22)
+--      supabase/tests/member_merge_kakao.dev.sql             (카톡 묵상 연결 · 원본에만 있으면 옮기고 끊김 · 둘 다면 남는 쪽 · 보낸 날은 늦은 날 · 합친 뒤 옛 번호로 온 쓰기 — 2026-12-24)
 --      「통과」 줄이 나오거나 오류 없이 끝나야 한다.
 --   ⚠️ 새 사용자 연관 표를 만들면 ① 합치기 본체의 옮기기 ② 두 허용 목록(FK·user_id) ③ member_merge_counts
 --      ④ 쓰기 연결 트리거 — 넷을 함께 더하고 이 파일을 다시 돌린다. 빠뜨리면 그 기록이 있는 계정은
@@ -88,7 +89,7 @@ begin
     'board_posts','board_replies','board_reactions','event_entries','push_subscriptions',
     'pilsa_orders','ministry_orders','event_signups','daily_activity',
     'ios_push_tokens','ministry_history_requests','edu_enrollments','duty_signups',
-    'life_devices','life_pins','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_checkins','prayer_texts'] loop
+    'life_devices','life_pins','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_checkins','prayer_texts','kakao_memo_links'] loop
     if to_regclass('public.' || t) is not null then
       execute format('drop trigger if exists redirect_merged_member_write on public.%I', t);
       execute format('create trigger redirect_merged_member_write before insert or update on public.%I for each row execute function public.redirect_merged_member_write(''user_id'')', t);
@@ -136,7 +137,7 @@ begin
   foreach t in array array['challenge_log','progress','reviews','passage_progress','board_posts',
     'board_replies','event_entries','pilsa_orders','ministry_orders','event_signups','push_subscriptions',
     'blessing_log','daily_activity','feature_log','ios_push_tokens','ministry_history_requests','edu_enrollments','duty_signups',
-    'life_pins','life_devices','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_checkins','prayer_texts'] loop
+    'life_pins','life_devices','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_checkins','prayer_texts','kakao_memo_links'] loop
     if to_regclass('public.' || t) is not null then
       execute format('select count(*) from public.%I where user_id::text=$1',t) into n using p_id::text;
       result := result || jsonb_build_object(t,n);
@@ -275,7 +276,7 @@ begin
       'push_subscriptions','board_posts','board_replies','event_signups',
       'board_blocks','board_reports','sermon_answer_reports',
       'ios_push_tokens','ministry_history_requests','edu_enrollments','duty_signups',
-      'relay_groups','relay_members','relay_cells','prayer_topics','prayer_checkins','prayer_texts') then
+      'relay_groups','relay_members','relay_cells','prayer_topics','prayer_checkins','prayer_texts','kakao_memo_links') then
       execute format('select count(*) from %s where %I::text=$1',ref.tbl,ref.col) into n using s.id::text;
       if n>0 then return jsonb_build_object('ok',false,'error','merge-unsupported-records'); end if;
     end if;
@@ -289,7 +290,7 @@ begin
         'daily_activity','pilsa_orders','ministry_orders','event_signups','user_identity_aliases','user_profile_changes',
         'board_blocks','board_reports','sermon_answer_reports',
         'ios_push_tokens','ministry_history_requests','edu_enrollments','duty_signups',
-        'life_pins','life_devices','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_checkins','prayer_texts')
+        'life_pins','life_devices','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_checkins','prayer_texts','kakao_memo_links')
   loop
     execute format('select count(*) from public.%I where %I::text=$1',ref.tbl,ref.col) into n using s.id::text;
     if n>0 then return jsonb_build_object('ok',false,'error','merge-unsupported-records'); end if;
@@ -541,6 +542,21 @@ begin
                        else prayer_texts.day_count end,
         made_day=greatest(prayer_texts.made_day,excluded.made_day);
     delete from public.prayer_texts where user_id=s.id;
+  end if;
+  -- 카톡으로 묵상 받기(2026-12-24 · kakao_memo.sql) — kakao_memo_links 는 한 사람 한 줄(user_id 기본키) · kakao_id 도 unique.
+  --   ⚠️ 토큰 암호문은 user_id 에 묶여 있다(AAD km-token|{판}|{user_id}) — 다른 계정으로 옮긴 줄은 api 가 풀지 못해(system:decrypt) 매일 회차가 멈춘다.
+  --   그래서 둘 다 있으면 남는 쪽 줄을 두고 원본 줄을 지운다(보낸 날 sent_on 은 둘 중 늦은 날 — 합친 계정이 그날 두 통을 받지 않게).
+  --   남는 쪽에 없으면 원본 줄을 옮기되 끊김(token)으로 둔다 — 회차는 끊긴 줄을 잡지 않고 · 앱은 「다시 연결」을 보이고 · 7일 뒤 정리가 지운다.
+  --   (옮기지 않으면 원본 사용자를 지울 때 cascade 로 조용히 사라져 「다시 연결」도 못 보인다.) SQL 안이라 카카오를 부르지 않는다 — 지운 쪽의
+  --   talk_message 동의는 카카오에 남지만 토큰이 없어 보내지 못한다(⚠️ 카카오 연결 끊기는 어디서도 부르지 않는다).
+  if to_regclass('public.kakao_memo_links') is not null then
+    if exists (select 1 from public.kakao_memo_links where user_id=t.id) then
+      update public.kakao_memo_links w set sent_on=greatest(w.sent_on, l.sent_on), updated_at=now()
+        from public.kakao_memo_links l where w.user_id=t.id and l.user_id=s.id;
+      delete from public.kakao_memo_links where user_id=s.id;
+    else
+      update public.kakao_memo_links set user_id=t.id, broken_at=now(), broken_reason='token', claimed_at=null, updated_at=now() where user_id=s.id;
+    end if;
   end if;
   -- 로그/게시물/신청/구독은 행을 삭제하거나 다시 생성하지 않고 소유자만 옮긴다.
   for ref in select table_name,data_type from information_schema.columns where table_schema='public'
