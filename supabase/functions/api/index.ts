@@ -17,6 +17,7 @@ import { VIEW_STATUSES, VIEW_YEAR, viewGate, viewRows, viewTeams } from "./minis
 import { relayAction } from "./relay.ts";   // ✍️ 릴레이 성경쓰기(2026-12-02 · 문 relayOpen · 액션 열은 relay.ts RELAY_ACTION_NAMES · docs/superpowers/specs/2026-12-02-relay-bible-writing-design.md)
 import { ocAction } from "./offering-consent.ts";   // 📝 헌금내역조회동의서(2026-12-11 · 명단이 곧 문 · 기간 app_config offeringConsent · docs/superpowers/specs/2026-12-11-offering-consent-design.md)
 import { ptAction } from "./pray-topics.ts";   // 📿 나의 기도제목 2027(2026-12-21 · 문 prayerTopicsOpen · 본인만 · 액션 열은 pray-topics.ts PT_ACTION_NAMES · docs/superpowers/specs/2026-12-21-prayer-topics-2027-design.md)
+import { kmAction, kmDaily, kmPurge, kmMonitorProblems, KM_CONFIG_KEY } from "./kakao-memo.ts";   // 💬 카톡으로 묵상 받기(2026-12-24 · 문 kakaoMemoOpen · 액션 열은 kakao-memo.ts KM_ACTION_NAMES · docs/superpowers/specs/2026-12-24-kakao-memo-daily-meditation-design.md)
 import { widgetVerseBadge, queueVerseEmojiFill } from "./verse-emoji.ts";   // 이번주 말씀 위젯 머리말 「🐑 3일째」(2026-10-13)
 
 const VAPID_PUBLIC = Deno.env.get("VAPID_PUBLIC");
@@ -705,6 +706,15 @@ Deno.serve(async (req) => {
       case "ptDay":
       case "ptPrayer":
         return json(await ptAction(body.action, body, PT_DEPS));
+      // ---- 💬 카톡으로 묵상 받기(2026-12-24 · 문 kakaoMemoOpen · 처리는 kakao-memo.ts kmAction 한 곳 · 응답에 user_id · 토큰 · 카카오 회원번호 없음) ----
+      //   ⚠️ 한 줄에 case 하나 — tools/deploy-fn.py 는 줄 머리의 case 만 센다. 이 열은 KM_ACTION_NAMES 와 같게(tests/kakao-memo-api.test.cjs ⑰).
+      case "kmStatus":
+      case "kmStart":
+      case "kmFinish":
+      case "kmOff":
+        return json(await kmAction(body.action, body, KM_DEPS));
+      case "internalKakaoMemoDaily": return json(await internalKakaoMemoDaily(req, body));   // 매일 회차 — pg_cron kakao-memo-5 · 5b 전용(x-internal-key · 감싸개 첫 줄에서 본다)
+      case "internalKakaoMemoPurge": return json(await internalKakaoMemoPurge(req, body));   // 거두기 · 계정 지우기 전 — 운영자 전용(x-internal-key)
 
       // ---- 사역신청 ----
       case "ministryCatalog":  return json(await ministryCatalog(body));
@@ -1959,6 +1969,7 @@ const FEATURES = new Set([
   "psalm",            // 시편 액자 한 편을 펼쳐 봄 (item = 구절 번호)
   "meditation",         // 첫 화면 「오늘의 묵상」 단추로 연 묵상 (item = 그 주 구절 번호)
   "meditation-widget",  // 아이폰 위젯(잠금화면)을 눌러 연 묵상 — 이것도 능동이지만 경로가 달라 따로 센다
+  "meditation-kakao",   // 💬 카톡 「나와의 채팅」 묵상 카드를 눌러 연 묵상(?w=kmed) — item = 그 주 구절 번호 (2026-12-24 · 앱 logFeature 가 남긴다 · 「누가」(USAGE_FEATURES)에는 넣지 않는다)
   "meditation-auto",    // 하루 한 번 저절로 뜬 묵상 (위 둘의 분모)
   "album",            // 앨범 화면을 엶
   "album-play",       // 듣기를 시작함 — 화면만 열고 마는 분을 가른다
@@ -3113,7 +3124,7 @@ async function login(b: any) {
 
 // ---------- app_config: 관리자가 배포 없이 편집하는 설정(키-값) ----------
 // 공개로 읽어도 되는 키만 화이트리스트로 허용(임의 키 노출 방지).
-const PUBLIC_CONFIG_KEYS = new Set(["heartMessages", "dailyMessage", "introSlides", "milestoneMessages", "passagesPublic", "psalmPublic", "songPublic", "event", "ministry", "eduOpen", "dutyOpen", "errorLogOn", "naviPublic", "cardSeasons", "scAgent", "ministryView2027", "relayOpen", "prayerTopicsOpen"]);
+const PUBLIC_CONFIG_KEYS = new Set(["heartMessages", "dailyMessage", "introSlides", "milestoneMessages", "passagesPublic", "psalmPublic", "songPublic", "event", "ministry", "eduOpen", "dutyOpen", "errorLogOn", "naviPublic", "cardSeasons", "scAgent", "ministryView2027", "relayOpen", "prayerTopicsOpen", "kakaoMemoOpen"]);
 const STRICT_CONFIG_KEYS = new Set(["cardSeasons"]);   // 읽기 오류를 null 로 뭉개지 않는 키(getConfig) — 담당자 화면이 읽은 값 위에 덮어쓰는 키
 
 async function getConfig(b: any) {
@@ -4733,6 +4744,25 @@ const RELAY_DEPS = { db, storeUid, needsGuardian, ministryIsTester };
 const OC_DEPS = { db, storeUid, lifeError, kstToday: () => kstDay(new Date().toISOString()) };
 // 📿 나의 기도제목(pray-topics.ts) — 문 · 시험 참여자 · 보호자 확인 · 확인 번호 · KST 오늘. 이 값 한 줄이 ptAction 이 아는 index.ts 의 전부다(들여오기 고리 금지).
 const PT_DEPS = { db, storeUid, needsGuardian, ministryIsTester, lifeError, kstToday: () => kstDay(new Date().toISOString()), aiPrayer: ptAiPrayer };
+// 💬 카톡으로 묵상 받기(kakao-memo.ts) — 이 값 한 줄이 kmAction · kmDaily · kmPurge 가 아는 index.ts 의 전부다(들여오기 고리 금지).
+//   getTodayMeditation 은 export 되지 않는 index.ts 함수라 여기서 넘긴다(앱 묵상 창 · 위젯과 같은 글). fetch · env · now 는 시험이 가짜로 바꿔 끼운다.
+//   ⚠️ 함수 선언(storeUid · needsGuardian · lifeError · ministryTesterIds · getTodayMeditation)과 import(db · kstDay)만 담는다 — const 도우미를 더하려면 그 선언이 이 줄보다 위에 있어야 한다.
+const KM_DEPS = { db, storeUid, needsGuardian, lifeError, ministryTesterIds, getTodayMeditation, fetch: (u, o) => fetch(u, o), env: (k) => Deno.env.get(k) ?? "", now: () => Date.now(), kstDay };
+// 매일 회차 — pg_cron kakao-memo-5(05:00 KST) · kakao-memo-5b(05:20) 가 Vault edu_remind_service_key 로 부른다(supabase/kakao_memo_cron.sql).
+//   키 확인은 이 첫 줄(internalEduRemind 꼴 · 스펙과 다른 점 3) — INTERNAL_CRON_OK · cronOnly · INTERNAL_ADMIN_OK 에는 넣지 않는다.
+async function internalKakaoMemoDaily(req: Request, body: any) {
+  if (!sameSecret(req.headers.get("x-internal-key") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "")) {
+    return { ok: false, error: "unauthorized" };
+  }
+  return await kmDaily(body, KM_DEPS);
+}
+// 거두기 · 계정 지우기 전 — 운영자가 서비스 키로 { user_id } 또는 { all: true }(talk_message 철회 → 줄 삭제 · 연결 끊기 아님 · docs/notes/kakao-memo.md).
+async function internalKakaoMemoPurge(req: Request, body: any) {
+  if (!sameSecret(req.headers.get("x-internal-key") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "")) {
+    return { ok: false, error: "unauthorized" };
+  }
+  return await kmPurge(body, KM_DEPS);
+}
 // 📿 「기도문 작성」(pray-topics.ts ptPrayer 가 부른다 · 2026-12-22) — 적어 둔 기도제목으로 AI 가 쓴 기도문. 모델은 PRAYER_MODEL(없으면 claude-sonnet-5 —
 //   「내 안에 거하는 말씀」 도움 · 장면 그림 글과 같은 이름). 답 글만 돌려주고 실패하면 던진다(받는 쪽이 센 횟수를 돌려주고 ai-failed). 비밀값은 글로 새지 않게 상태 숫자만 남긴다.
 //   ⚠️ 실제로 부르면 Anthropic 비용이 든다 — 시험 · 스모크 전에 친구께 수를 말한다(docs/notes/sermon-agent.md 와 같은 규칙).

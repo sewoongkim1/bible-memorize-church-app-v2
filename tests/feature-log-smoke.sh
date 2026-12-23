@@ -72,7 +72,8 @@ echo "■ 올바른 기록은 ok"
 #    0 으로 보내면 교회 어드민 탭에 「종류 0」으로 뜬다. 다섯 값은 어른 계정이면 어린 부서 거르기(skipped guardian…)에 안 걸려야 한다.
 #    2026-12-02 — relay(✍️ 릴레이 성경쓰기)를 더했다. item 은 1(열기)로 보낸다 — 0 은 뜻이 없는 값이다.
 #    2026-12-21 — pray-topics(📿 나의 기도제목)를 더했다. item 은 1(열기)로 보낸다.
-for F in psalm meditation meditation-widget meditation-auto album album-play guide push ranking-scope event edu duty navi board share-open share-kakao share-sheet share-save relay pray-topics; do
+#    2026-12-24 — meditation-kakao(💬 카톡 묵상 카드로 연 묵상)를 더했다. item 은 0(구절 번호 자리 — 시험이라 0).
+for F in psalm meditation meditation-widget meditation-kakao meditation-auto album album-play guide push ranking-scope event edu duty navi board share-open share-kakao share-sheet share-save relay pray-topics; do
   I=0; case "$F" in share-*) I=3 ;; relay|pray-topics) I=1 ;; esac
   U="$TEST_UID"
   #    운영에서는 다섯 값을 시험 계정 이름으로 남기지 않는다(교회 어드민 「📤 보내기 · 💬 게시판」 탭에 「계측시험」이 뜨지 않게 · 2026-11-06) —

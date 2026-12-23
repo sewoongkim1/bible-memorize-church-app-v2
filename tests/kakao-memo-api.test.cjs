@@ -383,4 +383,37 @@ test('⑯ kmFinish 확인 메시지 — 성공 welcome · -401/-402/-5 send-deni
   for (const o of outs) clean(o, 'kmFinish ' + JSON.stringify(o));
 });
 
+// ── index.ts 이음(Task 13) — 글자로 본다(preflight 는 꾸러미 없이 돈다 — deno check 를 걸 수 없다 · import 이름 한 글자가 틀리면 함수가 통째로 뜨지 않아 모든 액션이 멈춘다) ──
+const between = (src, a, b) => { const i = src.indexOf(a); assert.ok(i >= 0, a + ' 를 못 찾았다'); const j = src.indexOf(b, i + a.length); assert.ok(j > i, b + ' 를 못 찾았다'); return src.slice(i + a.length, j); };
+const fnOf = (name) => { const a = INDEX.indexOf('async function ' + name + '('); assert.ok(a >= 0, name + ' 함수가 없다'); return INDEX.slice(a, INDEX.indexOf('\n}\n', a)); };
+
+test('⑰ index.ts 이음 — import · case 넷(한 줄에 하나) · 내부 둘 감싸개(첫 줄 sameSecret) · KM_DEPS · 공개 설정 키 · 열람 기록 값', () => {
+  assert.ok(INDEX.includes('import { kmAction, kmDaily, kmPurge, kmMonitorProblems, KM_CONFIG_KEY } from "./kakao-memo.ts";'), 'import 줄');
+  const lines = INDEX.split('\n').map((l) => l.trim());
+  for (const n of J(F.KM_ACTION_NAMES)) assert.equal(lines.filter((l) => l === 'case "' + n + '":').length, 1, n + ' 는 한 줄에 case 하나(deploy-fn 가드가 줄 머리의 case 만 센다)');
+  const i0 = INDEX.indexOf('case "kmOff":');
+  assert.ok(INDEX.slice(i0, i0 + 120).includes('return json(await kmAction(body.action, body, KM_DEPS));'), 'case 넷 바로 아래 한 줄');
+  assert.ok(INDEX.includes('      case "internalKakaoMemoDaily": return json(await internalKakaoMemoDaily(req, body));'));
+  assert.ok(INDEX.includes('      case "internalKakaoMemoPurge": return json(await internalKakaoMemoPurge(req, body));'));
+  assert.ok(INDEX.includes('const KM_DEPS = { db, storeUid, needsGuardian, lifeError, ministryTesterIds, getTodayMeditation, fetch: (u, o) => fetch(u, o), env: (k) => Deno.env.get(k) ?? "", now: () => Date.now(), kstDay };'), 'KM_DEPS 글자 그대로');
+  for (const [w, call] of [['internalKakaoMemoDaily', 'return await kmDaily(body, KM_DEPS);'], ['internalKakaoMemoPurge', 'return await kmPurge(body, KM_DEPS);']]) {
+    const f = fnOf(w);
+    assert.equal(f.split('\n')[1].trim(), 'if (!sameSecret(req.headers.get("x-internal-key") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "")) {', w + ' — 첫 줄이 키 확인');
+    assert.equal(f.split('\n')[2].trim(), 'return { ok: false, error: "unauthorized" };');
+    assert.ok(f.indexOf('sameSecret(') < f.indexOf(call), w + ' — 키 확인이 처리보다 먼저');
+  }
+  for (const set of ['INTERNAL_CRON_OK', 'INTERNAL_ADMIN_OK', 'INTERNAL_FN_OK']) assert.ok(!between(INDEX, 'const ' + set + ' = new Set([', ']);').includes('KakaoMemo'), set + ' 에 카톡 묵상이 있다 — 감싸개 첫 줄에서만 본다');
+  assert.ok(!between(INDEX, 'function cronOnly(b) {', '\n}\n').includes('KakaoMemo'), 'cronOnly 에 카톡 묵상이 있다');
+  const pub = lines.find((l) => l.startsWith('const PUBLIC_CONFIG_KEYS = new Set(['));
+  assert.ok(pub && pub.endsWith(']);') && pub.includes('"kakaoMemoOpen"'), 'PUBLIC_CONFIG_KEYS(한 줄)에 kakaoMemoOpen 이 없다 — 앱이 문을 못 읽는다');
+  const feats = between(INDEX, 'const FEATURES = new Set([', ']);').split('\n').map((l) => l.trim());
+  const w = feats.findIndex((l) => l.startsWith('"meditation-widget",'));
+  assert.ok(w >= 0 && feats[w + 1].startsWith('"meditation-kakao",'), 'FEATURES — meditation-widget 다음 줄에 meditation-kakao(앱 logFeature 가 조용히 버려지지 않게)');
+  const usage = lines.find((l) => l.startsWith('const USAGE_FEATURES = new Set(['));
+  assert.ok(usage && !usage.includes('meditation-kakao'), '「누가」(USAGE_FEATURES)에는 넣지 않는다');
+  const smoke = fs.readFileSync(path.join(__dirname, 'feature-log-smoke.sh'), 'utf8').replace(/\r\n/g, '\n');
+  assert.ok(smoke.split('\n').some((l) => l.startsWith('for F in ') && l.includes(' meditation-kakao ')), 'feature-log-smoke.sh 목록에 meditation-kakao');
+  assert.ok(fs.readFileSync(path.join(__dirname, '..', 'supabase', 'feature_log.sql'), 'utf8').includes('--     meditation-kakao'), 'feature_log.sql 머리 표에 meditation-kakao');
+});
+
 // ── (다음 Task 의 시험은 이 줄 위에 덧붙인다) ──

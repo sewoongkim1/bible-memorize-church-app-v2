@@ -32,6 +32,8 @@
 --     meditation-widget           = 그 주 구절 번호 — 아이폰 위젯(잠금화면)을 눌러 연 것(?w=meditation).
 --                                    이것도 능동이지만 **들어온 길이 달라 따로 센다** — 한 이름으로
 --                                    뭉치면 위젯(1.1.0 · 2026-09-22 출시)이 실제로 쓰이는지 영영 모른다
+--     meditation-kakao            = 그 주 구절 번호 — 💬 카톡 「나와의 채팅」 묵상 카드를 눌러 연 것(?w=kmed · 2026-12-24).
+--                                    앱(app.js maybeShowWeeklyMeditation 의 source "kakao")이 남긴다. 「누가」(USAGE_FEATURES)에는 넣지 않는다.
 --     meditation-auto             = 그 주 구절 번호 — 하루 한 번 저절로 뜬 것
 --                                    ⚠️ 관리자 미리보기(?preview=daily)는 이 셋 **어디에도 안 남는다**
 --                                       (2026-09-23 배포부터. 성도님 행위가 아니라 오염원이다 — ③ 참고)
