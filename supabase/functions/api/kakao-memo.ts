@@ -49,4 +49,112 @@ export function kmDoor(value) {
 export function kmEnv(v) {
   return typeof v === "string" && KM_ENVS.indexOf(v) >= 0 ? v : "pc";
 }
+// ── 암호(설계 ④) — 시크릿 KAKAO_MEMO_ENC_KEY(32바이트 무작위 값의 base64)에서 HKDF 로 키 둘(state · token) · AES-GCM 256 · IV 12바이트 무작위 ──
+//   AAD: state = "km-state|{판}" · 토큰 = "km-token|{판}|{user_id}" — 다른 줄 · 다른 용도의 암호문을 옮겨 붙이면 풀리지 않는다.
+//   키 바꾸기: KAKAO_MEMO_KEY_VER(지금 판) + KAKAO_MEMO_ENC_KEY_PREV(옛 판 · 읽기만) — 판이 다른 줄 · state 는 PREV 로 푼다. 봉하기는 늘 지금 판.
+
+// 시크릿 묶음 — 넷(REST 키 · 클라이언트 시크릿 · 리다이렉트 · 암호화 키) 중 하나라도 없거나 암호화 키가 32바이트가 아니면 null(= no-key).
+//   getEnv(이름) → 글자(KM_DEPS.env — 없으면 ""). KEY_VER 는 비면 1 · 1~32767 정수 글자가 아니면 null. PREV 는 32바이트가 아니면 버린다("").
+export function kmConf(getEnv) {
+  const g = (k) => { const v = typeof getEnv === "function" ? getEnv(k) : ""; return typeof v === "string" ? v.trim() : ""; };
+  const rest = g("KAKAO_MEMO_REST_KEY"), secret = g("KAKAO_MEMO_CLIENT_SECRET"), redirect = g("KAKAO_MEMO_REDIRECT"), cur = g("KAKAO_MEMO_ENC_KEY");
+  if (!rest || !secret || !redirect || !kmKeyOk(cur)) return null;
+  const vs = g("KAKAO_MEMO_KEY_VER") || "1";
+  const ver = Number(vs);
+  if (!Number.isInteger(ver) || ver < 1 || ver > 32767 || String(ver) !== vs) return null;
+  const pv = g("KAKAO_MEMO_ENC_KEY_PREV");
+  return { rest, secret, redirect, ke: { cur, ver, prev: kmKeyOk(pv) ? pv : "" } };
+}
+function kmKeyOk(b64) {
+  if (!b64) return false;
+  try { return kmUnB64(b64).length === 32; } catch (_) { return false; }
+}
+export function kmB64(bytes) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s);
+}
+export function kmUnB64(s) {
+  const bin = atob(String(s));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+// base64url — state 는 주소에 실린다(+ / = 없이)
+export function kmB64u(bytes) {
+  return kmB64(bytes).split("+").join("-").split("/").join("_").split("=").join("");
+}
+export function kmUnB64u(s) {
+  let t = String(s).split("-").join("+").split("_").join("/");
+  while (t.length % 4) t += "=";
+  return kmUnB64(t);
+}
+// HKDF-SHA256(salt 빈 값 · info "km-{용도}-v{판}") → AES-GCM 256 키. purpose 는 "state" · "token" 만.
+export async function kmDeriveKey(rawB64, purpose, ver) {
+  if (purpose !== "state" && purpose !== "token") throw new Error("km-purpose");
+  const base = await crypto.subtle.importKey("raw", kmUnB64(rawB64), "HKDF", false, ["deriveKey"]);
+  return await crypto.subtle.deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: new TextEncoder().encode("km-" + purpose + "-v" + ver) },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+// 판에 맞는 원본 키 — 지금 판이면 cur · 아니면 prev(없으면 "")
+function kmRawFor(ke, ver) {
+  if (!ke || typeof ke !== "object") return "";
+  return ver === ke.ver ? (ke.cur || "") : (ke.prev || "");
+}
+// state = "{판}.{iv}.{암호문}"(base64url) — 안은 {uid, env, iat}. 주소 · 카카오 서버 · 사파리 기록에 user_id 가 보이지 않는다.
+export async function kmSealState(st, ke) {
+  const o = st && typeof st === "object" ? st : {};
+  const body = JSON.stringify({ uid: String(o.uid || ""), env: kmEnv(o.env), iat: Number(o.iat) || 0 });
+  const key = await kmDeriveKey(ke.cur, "state", ke.ver);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: new TextEncoder().encode("km-state|" + ke.ver) }, key, new TextEncoder().encode(body));
+  return ke.ver + "." + kmB64u(iv) + "." + kmB64u(new Uint8Array(ct));
+}
+// → {uid, env, iat} · 꼴이 틀리거나 못 풀면 {error:"bad-state"} · 15분이 지나면 {error:"expired", env}(풀리긴 했으니 env 만 — 콜백 페이지의 돌아가기 단추 · uid · iat 는 싣지 않는다)
+//   (되쓰기 iat < connected_at 은 kmFinish 가 본다)
+export async function kmOpenState(s, ke, nowMs) {
+  const bad = { error: "bad-state" };
+  if (typeof s !== "string" || s.length > 2000) return bad;
+  const parts = s.split(".");
+  if (parts.length !== 3) return bad;
+  const ver = Number(parts[0]);
+  if (!Number.isInteger(ver) || ver < 1 || String(ver) !== parts[0]) return bad;
+  const raw = kmRawFor(ke, ver);
+  if (!raw) return bad;
+  let o = null;
+  try {
+    const iv = kmUnB64u(parts[1]);
+    if (iv.length !== 12) return bad;
+    const key = await kmDeriveKey(raw, "state", ver);
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: new TextEncoder().encode("km-state|" + ver) }, key, kmUnB64u(parts[2]));
+    o = JSON.parse(new TextDecoder().decode(pt));
+  } catch (_) { return bad; }
+  if (!o || typeof o !== "object" || typeof o.uid !== "string" || !o.uid || typeof o.iat !== "number" || !isFinite(o.iat)) return bad;
+  const at = Number(nowMs);
+  if (o.iat > at + 60000) return bad;
+  if (at - o.iat > KM_STATE_TTL_MS) return { error: "expired", env: kmEnv(o.env) };
+  return { uid: o.uid, env: kmEnv(o.env), iat: o.iat };
+}
+// refresh token → {enc, iv, ver}(base64 · 표 kakao_memo_links 의 token_enc · token_iv · key_ver)
+export async function kmSealToken(refresh, uid, ke) {
+  if (typeof refresh !== "string" || !refresh) throw new Error("km-token-empty");
+  const key = await kmDeriveKey(ke.cur, "token", ke.ver);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: new TextEncoder().encode("km-token|" + ke.ver + "|" + uid) }, key, new TextEncoder().encode(refresh));
+  return { enc: kmB64(new Uint8Array(ct)), iv: kmB64(iv), ver: ke.ver };
+}
+// 표 한 줄 → refresh token. 못 풀면 던진다 — 부르는 쪽은 「시스템 오류」(회차 멈춤 · 경보 · 토큰 그대로)로 다룬다.
+export async function kmOpenToken(row, uid, ke) {
+  const r = row && typeof row === "object" ? row : {};
+  const ver = Number(r.key_ver);
+  const raw = kmRawFor(ke, ver);
+  if (!raw || !Number.isInteger(ver)) throw new Error("km-token-key");
+  const iv = kmUnB64(r.token_iv);
+  if (iv.length !== 12) throw new Error("km-token-iv");
+  const key = await kmDeriveKey(raw, "token", ver);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: new TextEncoder().encode("km-token|" + ver + "|" + uid) }, key, kmUnB64(r.token_enc));
+  return new TextDecoder().decode(pt);
+}
+
 // ── 카톡 묵상 — 순수 함수 (여기까지) ──

@@ -87,4 +87,102 @@ test('② env — KM_ENVS 는 js/push.js pushEnv() 의 아홉 값 그대로 · �
   for (const v of [undefined, null, '', 'ios', 'PC', 'android-app ', 'javascript:alert(1)', 3, {}]) assert.equal(P.kmEnv(v), 'pc', JSON.stringify(v) + ' → pc');
 });
 
+// ── ③ 암호(T5) ──
+const KEY_A = Buffer.alloc(32, 7).toString('base64');   // 시험용 키 — 진짜 키가 아니다
+const KEY_B = Buffer.alloc(32, 9).toString('base64');
+const UID = '11111111-2222-3333-4444-555555555555';
+const UID2 = '66666666-7777-8888-9999-000000000000';
+const envOf = (o) => (k) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : '');
+const FULL = { KAKAO_MEMO_REST_KEY: 'rest-key-x', KAKAO_MEMO_CLIENT_SECRET: 'secret-x', KAKAO_MEMO_REDIRECT: 'http://localhost:8765/kakao/', KAKAO_MEMO_ENC_KEY: KEY_A };
+const T0 = 1766000000000;
+
+test('③ kmConf — 넷이 다 있어야 · 암호화 키는 32바이트 · 판은 비면 1 · PREV 는 32바이트일 때만', () => {
+  assert.deepEqual(J(P.kmConf(envOf(FULL))), { rest: 'rest-key-x', secret: 'secret-x', redirect: 'http://localhost:8765/kakao/', ke: { cur: KEY_A, ver: 1, prev: '' } });
+  for (const k of Object.keys(FULL)) assert.equal(P.kmConf(envOf({ ...FULL, [k]: '' })), null, k + ' 가 비면 null(= no-key)');
+  assert.equal(P.kmConf(envOf({ ...FULL, KAKAO_MEMO_ENC_KEY: Buffer.alloc(16, 1).toString('base64') })), null, '16바이트 키는 받지 않는다(32바이트 무작위 값의 base64)');
+  assert.equal(P.kmConf(envOf({ ...FULL, KAKAO_MEMO_ENC_KEY: '이건-base64-가-아님' })), null);
+  const two = J(P.kmConf(envOf({ ...FULL, KAKAO_MEMO_KEY_VER: '2', KAKAO_MEMO_ENC_KEY_PREV: KEY_B })));
+  assert.equal(two.ke.ver, 2);
+  assert.equal(two.ke.prev, KEY_B);
+  assert.equal(J(P.kmConf(envOf({ ...FULL, KAKAO_MEMO_ENC_KEY_PREV: 'short' }))).ke.prev, '', '못 쓰는 PREV 는 버린다');
+  for (const v of ['0', '-1', '1.5', 'x', '01', '40000']) assert.equal(P.kmConf(envOf({ ...FULL, KAKAO_MEMO_KEY_VER: v })), null, 'KEY_VER ' + v);
+  assert.equal(P.kmConf(null), null);
+});
+
+test('③ base64 · base64url — 왕복 · url 꼴에는 + / = 가 없다', () => {
+  const bytes = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) bytes[i] = i;
+  assert.deepEqual([...P.kmUnB64(P.kmB64(bytes))], [...bytes]);
+  const u = P.kmB64u(bytes);
+  assert.ok(!/[+/=]/.test(u), 'base64url 에 + / = 가 있다');
+  assert.deepEqual([...P.kmUnB64u(u)], [...bytes]);
+  for (let n = 0; n < 6; n++) assert.deepEqual([...P.kmUnB64u(P.kmB64u(bytes.slice(0, n)))], [...bytes.slice(0, n)], n + '바이트(채움 길이가 다 다르다)');
+});
+
+test('③ state — 왕복 · 15분 · 한 글자 바꾸면 bad-state · 다른 키 · 주소에 user_id 가 안 보인다', async () => {
+  const ke = { cur: KEY_A, ver: 1, prev: '' };
+  const s = await P.kmSealState({ uid: UID, env: 'ios-app', iat: T0 }, ke);
+  const parts = s.split('.');
+  assert.equal(parts.length, 3);
+  assert.equal(parts[0], '1', '판이 맨 앞');
+  assert.ok(/^[A-Za-z0-9_-]+$/.test(parts[1] + parts[2]), 'base64url 글자만');
+  assert.ok(!s.includes(UID) && !s.includes(UID.slice(0, 8)), 'state 에 user_id 가 보인다');
+  assert.deepEqual(J(await P.kmOpenState(s, ke, T0)), { uid: UID, env: 'ios-app', iat: T0 });
+  assert.deepEqual(J(await P.kmOpenState(s, ke, T0 + 14 * 60000 + 59000)), { uid: UID, env: 'ios-app', iat: T0 }, '14분 59초는 된다');
+  assert.deepEqual(J(await P.kmOpenState(s, ke, T0 + 15 * 60000 + 1)), { error: 'expired', env: 'ios-app' }, '15분이 지나면 expired — env 만 싣는다(uid · iat 는 없다)');
+  assert.deepEqual(J(await P.kmOpenState(s, ke, T0 - 120000)), { error: 'bad-state' }, '앞날의 iat 는 받지 않는다');
+  const flip = (str, i) => str.slice(0, i) + (str[i] === 'A' ? 'B' : 'A') + str.slice(i + 1);
+  for (const i of [2, 5, s.length - 3]) assert.deepEqual(J(await P.kmOpenState(flip(s, i), ke, T0)), { error: 'bad-state' }, i + '번째 글자를 바꾸면 bad-state');
+  for (const bad of ['', 'abc', '1.2', '1..', '0.' + parts[1] + '.' + parts[2], '01.' + parts[1] + '.' + parts[2], null, 42, 'x'.repeat(3000)])
+    assert.deepEqual(J(await P.kmOpenState(bad, ke, T0)), { error: 'bad-state' }, JSON.stringify(bad).slice(0, 30));
+  assert.deepEqual(J(await P.kmOpenState(s, { cur: KEY_B, ver: 1, prev: '' }, T0)), { error: 'bad-state' }, '다른 키로는 못 푼다');
+  assert.equal(J(await P.kmOpenState(await P.kmSealState({ uid: UID, env: 'nope', iat: T0 }, ke), ke, T0)).env, 'pc', 'env 는 봉할 때 아홉 값으로 거른다');
+  const a = await P.kmSealState({ uid: UID, env: 'pc', iat: T0 }, ke);
+  assert.notEqual(a, await P.kmSealState({ uid: UID, env: 'pc', iat: T0 }, ke), 'IV 가 매번 달라 같은 값도 다른 글자');
+});
+
+test('③ 토큰 — 왕복 · 다른 계정 줄 거절(AAD 에 user_id) · 용도 섞임 거절 · 판 2 + PREV 로 옛 줄 읽기 · 새로 봉할 때는 지금 판', async () => {
+  const ke = { cur: KEY_A, ver: 1, prev: '' };
+  const t = J(await P.kmSealToken('refresh-token-sample', UID, ke));
+  assert.deepEqual(Object.keys(t).sort(), ['enc', 'iv', 'ver']);
+  assert.equal(t.ver, 1);
+  assert.equal(Buffer.from(t.iv, 'base64').length, 12, 'IV 12바이트');
+  assert.ok(!t.enc.includes('refresh'), '평문이 보인다');
+  const row = { token_enc: t.enc, token_iv: t.iv, key_ver: t.ver };
+  assert.equal(await P.kmOpenToken(row, UID, ke), 'refresh-token-sample');
+  await assert.rejects(P.kmOpenToken(row, UID2, ke), '다른 계정 줄로 옮겨 붙이면 풀리지 않는다(AAD 에 user_id)');
+  await assert.rejects(P.kmOpenToken(row, UID, { cur: KEY_B, ver: 1, prev: '' }), '다른 키');
+  await assert.rejects(P.kmOpenToken({ ...row, token_iv: Buffer.alloc(8).toString('base64') }, UID, ke), 'IV 가 12바이트가 아니면');
+  await assert.rejects(P.kmSealToken('', UID, ke), '빈 토큰은 봉하지 않는다');
+  // 용도 섞임 — 같은 원본 키 · 같은 판으로 봉한 state 를 토큰 자리에 넣어도 풀리지 않는다(HKDF info · AAD 가 다르다)
+  const [, iv, ct] = (await P.kmSealState({ uid: UID, env: 'pc', iat: 1 }, ke)).split('.');
+  const b64 = (u) => Buffer.from(u, 'base64url').toString('base64');
+  await assert.rejects(P.kmOpenToken({ token_enc: b64(ct), token_iv: b64(iv), key_ver: 1 }, UID, ke), 'state 암호문이 토큰으로 풀린다 — 용도가 섞였다');
+  // 키 바꾸기 — 판 2 로 올리고 옛 키를 PREV 에 두면 판 1 줄을 읽는다 · 새로 봉하면 판 2(PREV 없이도 풀린다) · PREV 가 없으면 옛 줄은 못 푼다
+  const ke2 = { cur: KEY_B, ver: 2, prev: KEY_A };
+  assert.equal(await P.kmOpenToken(row, UID, ke2), 'refresh-token-sample');
+  const t2 = J(await P.kmSealToken('refresh-2', UID, ke2));
+  assert.equal(t2.ver, 2);
+  assert.equal(await P.kmOpenToken({ token_enc: t2.enc, token_iv: t2.iv, key_ver: 2 }, UID, { cur: KEY_B, ver: 2, prev: '' }), 'refresh-2', 'PREV 는 읽기에만 쓴다');
+  await assert.rejects(P.kmOpenToken(row, UID, { cur: KEY_B, ver: 2, prev: '' }), 'PREV 없이 옛 판 줄');
+  // state 도 같은 규칙 — 판을 바꾼 직후 15분 안의 판 1 state 는 PREV 로 풀린다
+  const old = await P.kmSealState({ uid: UID, env: 'kakao', iat: T0 }, ke);
+  assert.equal(J(await P.kmOpenState(old, ke2, T0)).uid, UID);
+});
+
+test('③ 설계 그대로 — HKDF(SHA-256 · salt 없음 · info km-{용도}-v{판}) · AES-GCM 256 · AAD 를 이쪽에서 따로 풀어 본다', async () => {
+  const subtle = globalThis.crypto.subtle;
+  const derive = async (info) => subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: new TextEncoder().encode(info) },
+    await subtle.importKey('raw', Buffer.from(KEY_A, 'base64'), 'HKDF', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const ke = { cur: KEY_A, ver: 1, prev: '' };
+  const t = J(await P.kmSealToken('refresh-x', UID, ke));
+  const pt = await subtle.decrypt({ name: 'AES-GCM', iv: Buffer.from(t.iv, 'base64'), additionalData: new TextEncoder().encode('km-token|1|' + UID) },
+    await derive('km-token-v1'), Buffer.from(t.enc, 'base64'));
+  assert.equal(new TextDecoder().decode(pt), 'refresh-x');
+  const [, iv, ct] = (await P.kmSealState({ uid: UID, env: 'pc', iat: 5 }, ke)).split('.');
+  const pt2 = await subtle.decrypt({ name: 'AES-GCM', iv: Buffer.from(iv, 'base64url'), additionalData: new TextEncoder().encode('km-state|1') },
+    await derive('km-state-v1'), Buffer.from(ct, 'base64url'));
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(pt2)), { uid: UID, env: 'pc', iat: 5 });
+});
+
 // ── (다음 Task 의 시험은 이 줄 위에 덧붙인다) ──
