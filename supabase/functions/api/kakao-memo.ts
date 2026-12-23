@@ -580,11 +580,11 @@ async function kmFinish(b, deps) {
   const no = (error) => ({ ok: false, error, env });
   const uid = deps.storeUid(s.uid);
   if (!uid) return no("bad-state");
+  const f = await kmFront("kmFinish", uid, b, deps);   // 문 · 사람 · 어린 부서가 먼저 — 문이 닫히면 표를 읽지 않고 closed
+  if (f.error) return no(f.error);
   const prev = await deps.db.from(KM_LINKS).select("connected_at").eq("user_id", uid).maybeSingle();
   if (prev.error) return no("db");
   if (prev.data && Number(s.iat) < Date.parse(prev.data.connected_at)) return no("expired");   // 되쓰기 — 이 state 를 만든 뒤에 이미 연결했다
-  const f = await kmFront("kmFinish", uid, b, deps);
-  if (f.error) return no(f.error);
   const code = typeof b.code === "string" ? b.code : "";
   if (!code) return no("exchange");
   const form = "grant_type=authorization_code&client_id=" + encodeURIComponent(conf.rest) +
@@ -610,8 +610,9 @@ async function kmFinish(b, deps) {
   const w = await kmSend(deps, access, kmWelcomeTemplate());
   if (w.kind === "ok") return { ok: true, env, welcome: true };
   if (w.kind === "person" || w.kind === "system") {
-    await deps.db.from(KM_LINKS).delete().eq("user_id", uid).eq("token_iv", sealed.iv);
-    await kmRevoke(deps, access);
+    const del = await deps.db.from(KM_LINKS).delete().eq("user_id", uid).eq("token_iv", sealed.iv);
+    await kmRevoke(deps, access);   // 지우기가 실패해도 철회는 한다
+    if (del.error) return no("db");   // 줄이 남았으면 거절이라고 말하지 않는다(kmOff 와 같은 규칙)
     return no(Number(w.code) === -501 ? "not-talk-user" : "send-denied");
   }
   return { ok: true, env, welcome: false };

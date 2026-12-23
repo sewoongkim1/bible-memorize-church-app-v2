@@ -428,6 +428,8 @@ test('⑭ kmFinish 차례 — no-key · denied(env) · bad-state · expired(15�
   // 문 · 사람 · 어린 부서 — 모두 env 와 함께
   st = mkSt(); setDoor(st, '');
   assert.deepEqual(J(await fin(st, { code: 'c1', state: good })), { ok: false, error: 'closed', env: 'kakao' });
+  st = mkSt({ dbFail: (q) => q.table === 'kakao_memo_links' && q.op === 'select' }); setDoor(st, '');
+  assert.deepEqual(J(await fin(st, { code: 'c1', state: good })), { ok: false, error: 'closed', env: 'kakao' }, '문 닫힘 + 표 읽기 오류 → closed(표를 읽지 않는다)');
   st = mkSt(); setDoor(st, 'test');
   assert.deepEqual(J(await fin(st, { code: 'c1', state: good })), { ok: false, error: 'closed', env: 'kakao' }, '시험 참여자 아님');
   st = mkSt(); st.tables.users = [];
@@ -524,6 +526,10 @@ test('⑯ kmFinish 확인 메시지 — 성공 welcome · -401/-402/-5 send-deni
   let st = mkSt({ kakao: { send: () => ({ status: 403, body: { code: -402 } }), revoke: () => ({ throw: 'network' }) } });
   assert.equal(J(await fin(st, { code: 'c', state: await stateOf(st, UID, 'kakao') })).error, 'send-denied');
   assert.equal(st.tables.kakao_memo_links.length, 0);
+  // 줄 지우기가 실패하면 db — 그래도 철회는 불렸다
+  st = mkSt({ kakao: { send: () => ({ status: 403, body: { code: -402 } }) }, dbFail: (q) => q.table === 'kakao_memo_links' && q.op === 'delete' });
+  assert.deepEqual(J(await fin(st, { code: 'c', state: await stateOf(st, UID, 'kakao') })), { ok: false, error: 'db', env: 'kakao' });
+  assert.ok(st.fetches.find((f) => f.url === KAPI + '/v2/user/revoke/scopes'), '지우기 실패여도 철회는 불렸다');
   // 일시(-10 · 5xx · 보내기 전 망 오류) · 모름(요청 뒤 시간 초과) · 그 밖(-2) → 줄은 두고 welcome:false · 철회 없음
   for (const bad of [{ status: 400, body: { code: -10 } }, { status: 503, body: {} }, { throw: 'network' }, { throw: 'timeout' }, { status: 400, body: { code: -2 } }]) {
     st = mkSt({ kakao: { send: () => bad } });
