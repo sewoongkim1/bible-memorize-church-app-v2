@@ -9347,6 +9347,21 @@ body:has(.summary-screen.ha-grid) .logo-wrap img { width: 28px; }
   .home-a.ha-grid .ha-cta2 .act-tx { white-space: normal; word-break: keep-all; line-height: 1.2; }
   .home-a.ha-grid .ha-cta2 .todo-ic, .home-a.ha-grid .ha-cta2 .act-ic { margin: 0; }
 }
+/* 2026-12-23 친구 — 두 단추를 같은 크기로 · 「N구절 모두 마쳤어요」는 「오늘 8회 꾸준해요」 알약 안으로(applyTodayStrip 이 격자일 때만 .today-done 을 더한다). */
+/* 단추 안 둘째 줄(.todo-sub)은 감춘다 — DOM 은 그대로(fitTodoSub · 시험이 본다). 폭 300px 미만(옛 위아래)은 둘째 줄 그대로. */
+.home-a.ha-grid .today-done { display: none; }
+@media (min-width: 300px) {
+  .home-a.ha-grid .ha-cta2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .home-a.ha-grid .ha-cta2 .todo-sub { display: none; }
+  .home-a.ha-grid .user-info .today-strip { flex-wrap: wrap; justify-content: flex-start; row-gap: 0; gap: 0 8px; border-radius: 16px; }
+  .home-a.ha-grid .today-done { display: inline; font-size: .85rem; font-weight: 700; color: #6b4e14; }
+  .home-a.ha-grid .today-done b { font-weight: 800; color: #8a6d1f; }
+  .dark .home-a.ha-grid .today-done { color: #e6d49a; }
+  .dark .home-a.ha-grid .today-done b { color: #f1d68a; }
+}
+@media (min-width: 380px) {
+  .home-a.ha-grid .today-done::before { content: "·"; margin-right: 8px; opacity: .6; }   /* 한 줄에 다 들어가는 폭에서만 가운뎃점 — 꺾이면 둘째 줄 머리에 점이 매달린다 */
+}
 /* 이번 주 말씀 — 「아직 안 함」(진행 알약)은 뺀다(친구) · 구절 표기는 「이번 주 말씀」 바로 옆(haCompactTop) · 설교 제목이 없어 구절 이름이 그 자리를 채운 줄(.is-ref)은 겹쳐서 뺀다. */
 .home-a.ha-grid .weekly-topline { margin-bottom: 4px; }
 .home-a.ha-grid .weekly-state { display: none; }
