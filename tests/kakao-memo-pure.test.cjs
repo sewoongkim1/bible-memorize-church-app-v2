@@ -272,4 +272,101 @@ test('④ 그림 크기 — 묵상 그림(app.js MED_BG)이 모두 KM_IMG(카드
   for (const id of ids) assert.deepEqual(webpSize(path.join(ROOT, 'img', 'share', id + '.webp')), J(P.KM_IMG), id + '.webp 크기가 KM_IMG 와 다르다 — 그림마다 다르면 KM_IMG 를 표로 바꾼다');
 });
 
+// ── ⑤ 결과 나누기 · 차단기 · note(T7) ──
+const R = (status, body, err) => ({ status, body, err: err || null });
+const K = (x) => { const o = J(x); return o.kind + (o.reason ? '/' + o.reason : '') + (o.code ? ' ' + o.code : ''); };
+
+test('⑤ 토큰 갱신 나누기 — 설계 표 한 줄 = 시험 한 줄 · HTTP 상태가 아니라 error · error_code 로', () => {
+  const rows = [
+    [R(200, { access_token: 'a', token_type: 'bearer', expires_in: 21599 }), 'ok'],
+    [R(200, { access_token: 'a', refresh_token: 'r', refresh_token_expires_in: 5183999 }), 'ok'],
+    [R(400, { error: 'invalid_grant', error_code: 'KOE322', error_description: 'x' }), 'person/token KOE322'],
+    [R(400, { error: 'invalid_grant' }), 'person/token invalid_grant'],
+    [R(400, { error_code: 'KOE322' }), 'person/token KOE322'],
+    [R(401, { error: 'invalid_client', error_code: 'KOE010' }), 'system KOE010'],
+    [R(401, { error: 'invalid_client', error_code: 'KOE101' }), 'system KOE101'],
+    [R(400, { error: 'unauthorized_client' }), 'system unauthorized_client'],
+    [R(400, { error: 'invalid_request', error_code: 'KOE004' }), 'system KOE004'],
+    [R(400, { error: 'invalid_request', error_code: 'KOE999' }), 'system KOE999'],
+    [R(400, { error: 'invalid_request', error_code: 'KOE237' }), 'temp KOE237'],
+    [R(429, null), 'temp http429'],
+    [R(500, null), 'temp http500'],
+    [R(503, { error: 'server_error' }), 'temp server_error'],
+    [R(0, null, 'timeout'), 'temp timeout'],
+    [R(0, null, 'network'), 'temp network'],
+    [R(200, {}), 'system http200'],
+    [R(400, null), 'system http400'],
+  ];
+  for (const [r, want] of rows) assert.equal(K(P.kmClassifyRefresh(r)), want, JSON.stringify(r));
+  assert.equal(K(P.kmClassifyRefresh(R(401, { error: 'invalid_grant', error_code: 'KOE322' }))), 'person/token KOE322', '401 이어도 error 가 invalid_grant 면 사람 끊김');
+  assert.equal(K(P.kmClassifyRefresh(R(400, { error: 'invalid_client', error_code: 'KOE010' }))), 'system KOE010', '400 이어도 invalid_client 면 시스템 — 시크릿을 바꾼 날 모두를 끊김으로 표시하지 않게');
+  assert.equal(K(P.kmClassifyRefresh(null)), 'system http0');
+});
+
+test('⑤ 보내기 나누기 — 설계 표 한 줄 = 시험 한 줄 · 보내기 전 망 오류는 일시 · 보낸 뒤 시간 초과는 모름', () => {
+  const rows = [
+    [R(200, { result_code: 0 }), 'ok'],
+    [R(401, { msg: 'x', code: -401 }), 'person/token -401'],
+    [R(403, { msg: 'x', code: -402 }), 'person/scope -402'],
+    [R(400, { msg: 'x', code: -501 }), 'person/not-talk-user -501'],
+    [R(403, { msg: 'x', code: -5 }), 'system -5'],
+    [R(500, { code: -1 }), 'temp -1'],
+    [R(400, { code: -7 }), 'temp -7'],
+    [R(400, { code: -10 }), 'temp -10'],
+    [R(400, { code: -603 }), 'temp -603'],
+    [R(503, { code: -9798 }), 'temp -9798'],
+    [R(502, null), 'temp http502'],
+    [R(0, null, 'network'), 'temp network'],
+    [R(0, null, 'timeout'), 'unknown timeout'],
+    [R(400, { msg: 'template', code: -2 }), 'other -2'],
+    [R(400, { code: -3 }), 'other -3'],
+    [R(400, null), 'other http400'],
+    [R(200, { result_code: 1 }), 'other http200'],
+  ];
+  for (const [r, want] of rows) assert.equal(K(P.kmClassifySend(r)), want, JSON.stringify(r));
+  assert.equal(K(P.kmClassifySend(R(200, { code: -401 }))), 'person/token -401', 'HTTP 상태가 아니라 code 로');
+  assert.equal(K(P.kmClassifySend(R(401, { code: -2 }))), 'other -2', '401 이어도 code 가 -2 면 끊김이 아니다');
+  assert.equal(K(P.kmClassifySend(R(400, { code: '-402' }))), 'person/scope -402', '글자로 온 code 도 숫자로 읽는다');
+});
+
+test('⑤ 차단기 — 처음 min(10, 처리 수) 명 가운데 「사람 끊김」 5명 이상', () => {
+  const k = (s) => s.split('').map((c) => (c === 'p' ? 'person' : c === 'o' ? 'ok' : 'temp'));
+  assert.equal(P.kmBreaker(k('ppppoooooo')), false, '10명 중 4명');
+  assert.equal(P.kmBreaker(k('pppppooooo')), true, '10명 중 5명');
+  assert.equal(P.kmBreaker(k('oooooopppppppp')), false, '열한째부터는 세지 않는다 — 처음 10명 중 4명');
+  assert.equal(P.kmBreaker(k('pppppo')), true, '6명 중 5명');
+  assert.equal(P.kmBreaker(k('pppp')), false, '4명뿐이면 넷 다 끊겨도 아니다');
+  assert.equal(P.kmBreaker(k('ptptptptp')), true, '사이에 일시가 섞여도 처음 10명 중 5명');
+  assert.equal(P.kmBreaker([]), false);
+  assert.equal(P.kmBreaker(null), false);
+});
+
+test('⑤ note — 키 열 그대로 · 있을 때만 system · breaker · othercode · 그 밖 코드가 절반을 넘으면 system:other · 300자 · kmNoteGet 왕복', () => {
+  const zero = 'run:a · state:ran · cleaned:0 · broken:0 · temp:0 · unknown:0 · other:0 · guardian:0 · changed:0 · savefail:0 · remaining:0';
+  assert.equal(P.kmRunNote({}), zero);
+  assert.equal(P.kmRunNote(null), zero);
+  assert.equal(P.kmRunNote({ run: 'b', state: 'not-ready' }), zero.replace('run:a', 'run:b').replace('state:ran', 'state:not-ready'));
+  assert.equal(P.kmRunNote({ run: 'zz' }), zero, '모르는 회차 표시는 a');
+  assert.equal(P.kmRunNote({ broken: -3, temp: 'x', cleaned: 2.7 }), zero.replace('cleaned:0', 'cleaned:2'), '음수 · 글자는 0 · 소수는 버림');
+  const n = P.kmRunNote({ run: 'a', state: 'system', total: 20, cleaned: 2, broken: 1, temp: 3, unknown: 1, other: 4, guardian: 1, changed: 1, savefail: 1, remaining: 5, system: 'KOE010', breaker: true, othercode: { '-2': 4 } });
+  assert.equal(n, 'run:a · state:system · cleaned:2 · broken:1 · temp:3 · unknown:1 · other:4 · guardian:1 · changed:1 · savefail:1 · remaining:5 · system:KOE010 · breaker:1 · othercode:-2=4');
+  for (const k of ['run', 'state', 'cleaned', 'broken', 'temp', 'unknown', 'other', 'guardian', 'changed', 'savefail', 'remaining', 'system', 'breaker', 'othercode'])
+    assert.notEqual(P.kmNoteGet(n, k), '', k + ' 를 다시 읽는다');
+  assert.equal(P.kmNoteGet(n, 'remaining'), '5');
+  assert.equal(P.kmNoteGet(n, 'system'), 'KOE010');
+  assert.equal(P.kmNoteGet(zero, 'system'), '', '없으면 빈 글');
+  assert.equal(P.kmNoteGet(null, 'run'), '');
+  // 그 밖 코드가 잡은 수의 절반을 넘으면 system:other{코드} — monitor 의 「system: 있음」 규칙이 경보한다(스펙과 다른 점 16)
+  assert.equal(P.kmNoteGet(P.kmRunNote({ total: 10, other: 6, othercode: { '-2': 6 } }), 'system'), 'other-2');
+  assert.equal(P.kmNoteGet(P.kmRunNote({ total: 10, other: 5, othercode: { '-2': 5 } }), 'system'), '', '꼭 절반은 넘은 것이 아니다');
+  assert.equal(P.kmNoteGet(P.kmRunNote({ total: 10, system: '-5', othercode: { '-2': 9 } }), 'system'), '-5', '이미 시스템 오류면 그 코드');
+  // 300자 · 코드는 영문 · 숫자 · - · _ 만(카카오가 보낸 글이 note 를 어지럽히지 않게)
+  const many = {};
+  for (let i = 0; i < 60; i++) many['-' + (100 + i)] = 1;
+  assert.ok(P.kmRunNote({ total: 1000, othercode: many }).length <= 300);
+  const odd = P.kmRunNote({ system: 'KOE<b>010 · x' });
+  assert.equal(P.kmNoteGet(odd, 'system'), 'KOEb010x');
+  assert.ok(!odd.includes('<'));
+});
+
 // ── (다음 Task 의 시험은 이 줄 위에 덧붙인다) ──

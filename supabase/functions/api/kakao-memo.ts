@@ -218,4 +218,92 @@ export function kmWelcomeTemplate() {
   };
 }
 
+// ── 카카오 결과 나누기(설계 「카카오 결과 나누기」 표) — HTTP 상태가 아니라 kauth 의 error · error_code, kapi 의 code 로 ──
+//   입력 r = { status, body, err } — body 는 JSON 으로 읽은 것(못 읽으면 null) · err = "timeout"(AbortSignal.timeout) · "network"(그 밖의 던짐) · null
+//   → { kind, reason, code } — kind: ok · person(사람 끊김 · reason token | scope | not-talk-user) · system(회차 멈춤 · 경보 · 토큰 그대로) ·
+//      temp(일시 — 잡힌 채 두면 05:20 회차가) · unknown(보낸 뒤 시간 초과 — 두 통 막기로 보낸 것으로 친다) · other(그 밖 — 줄 그대로 · note 에 코드별 건수)
+//   code 는 note 에 싣는 짧은 글자(카카오 오류 코드 · 없으면 "http{상태}") — 토큰 · 회원번호 · 카카오가 보낸 설명 글은 들어가지 않는다.
+function kmRes(kind, reason, code) {
+  return { kind, reason: reason || "", code: kmSafeCode(code) };
+}
+// note 에 싣는 코드 — 영문 · 숫자 · - · _ 만 20자까지
+function kmSafeCode(v) {
+  let out = "";
+  for (const ch of String(v == null ? "" : v)) {
+    const c = ch.charCodeAt(0);
+    if ((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 45 || c === 95) out += ch;
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+// 토큰 갱신(POST kauth /oauth/token · grant_type=refresh_token)
+export function kmClassifyRefresh(r) {
+  const o = r && typeof r === "object" ? r : {};
+  if (o.err === "timeout" || o.err === "network") return kmRes("temp", "", o.err);
+  const st = Number(o.status) || 0;
+  const b = o.body && typeof o.body === "object" ? o.body : {};
+  if (st === 200 && typeof b.access_token === "string" && b.access_token) return kmRes("ok", "", "");
+  const ec = typeof b.error_code === "string" ? b.error_code : "";
+  const er = typeof b.error === "string" ? b.error : "";
+  if (ec === "KOE237" || st === 429) return kmRes("temp", "", ec || "http429");            // 요청 많음
+  if (st >= 500) return kmRes("temp", "", ec || er || "http" + st);
+  if (er === "invalid_grant" || ec === "KOE322") return kmRes("person", "token", ec || er);  // 그분 토큰이 끝남 — broken_at(토큰은 7일 뒤 정리 때 줄째)
+  return kmRes("system", "", ec || er || "http" + st);   // invalid_client(KOE010 · KOE101) · unauthorized_client · KOE004 · 그 밖 KOE · 모르는 꼴
+}
+const KM_SEND_TEMP = [-1, -7, -10, -603, -9798];
+// 보내기(POST kapi /v2/api/talk/memo/default/send)
+export function kmClassifySend(r) {
+  const o = r && typeof r === "object" ? r : {};
+  if (o.err === "timeout") return kmRes("unknown", "", "timeout");   // 요청을 보낸 뒤 — 도착을 모른다
+  if (o.err === "network") return kmRes("temp", "", "network");      // 보내기 전 망 오류
+  const st = Number(o.status) || 0;
+  const b = o.body && typeof o.body === "object" ? o.body : {};
+  if (st === 200 && b.result_code === 0) return kmRes("ok", "", "");
+  const raw = b.code;
+  const code = typeof raw === "number" ? raw : (typeof raw === "string" && raw.trim() !== "" && isFinite(Number(raw)) ? Number(raw) : null);
+  if (code === -401) return kmRes("person", "token", "-401");
+  if (code === -402) return kmRes("person", "scope", "-402");
+  if (code === -501) return kmRes("person", "not-talk-user", "-501");
+  if (code === -5) return kmRes("system", "", "-5");   // 권한 없음 — 앱 단위(「제한된 기능」 · 정책 신호일 수 있다 → 친구에게)
+  if (code !== null && KM_SEND_TEMP.indexOf(code) >= 0) return kmRes("temp", "", String(code));
+  if (st >= 500 || st === 429) return kmRes("temp", "", code !== null ? String(code) : "http" + st);
+  return kmRes("other", "", code !== null ? String(code) : "http" + st);   // -2 템플릿 오류 등
+}
+// 차단기 — 처음 처리한 min(10, 처리 수) 명 가운데 「사람 끊김」이 5명 이상이면 앱 전체 문제(회차를 멈추고 그 끊김 표시는 하지 않는다)
+export function kmBreaker(kinds) {
+  const list = Array.isArray(kinds) ? kinds : [];
+  const n = Math.min(KM_BREAKER.first, list.length);
+  let p = 0;
+  for (let i = 0; i < n; i++) if (list[i] === "person") p++;
+  return p >= KM_BREAKER.person;
+}
+// push_log note — "run:a · state:ran · cleaned:0 · … · remaining:0"(+ 있을 때만 system:{코드} · breaker:1 · othercode:{코드}={건수}) · 건수 · 코드만 · 300자 안.
+//   그 밖 코드 하나가 잡은 수(total)의 절반을 넘으면 system:other{코드} 를 붙인다 — 회차 ok 는 kmNoteGet(note, "system") · "breaker" 가 비었을 때만.
+export function kmRunNote(c) {
+  const o = c && typeof c === "object" ? c : {};
+  const num = (v) => { const n = Math.floor(Number(v)); return isFinite(n) && n > 0 ? n : 0; };
+  const parts = ["run:" + (o.run === "b" ? "b" : "a"), "state:" + (kmSafeCode(o.state) || "ran")];
+  for (const k of ["cleaned", "broken", "temp", "unknown", "other", "guardian", "changed", "savefail", "remaining"]) parts.push(k + ":" + num(o[k]));
+  let sys = kmSafeCode(o.system);
+  const total = num(o.total);
+  const oc = o.othercode && typeof o.othercode === "object" ? o.othercode : {};
+  const ocParts = [];
+  for (const k of Object.keys(oc)) {
+    const code = kmSafeCode(k), n = num(oc[k]);
+    if (!code || !n) continue;
+    ocParts.push("othercode:" + code + "=" + n);
+    if (!sys && total > 0 && n * 2 > total) sys = "other" + code;
+  }
+  if (sys) parts.push("system:" + sys);
+  if (o.breaker === true || o.breaker === 1) parts.push("breaker:1");
+  return parts.concat(ocParts).join(" · ").slice(0, 300);
+}
+// note 에서 key 의 값(첫 번째) — 없으면 ""
+export function kmNoteGet(note, key) {
+  if (typeof note !== "string" || !key) return "";
+  const head = key + ":";
+  for (const p of note.split(" · ")) if (p.indexOf(head) === 0) return p.slice(head.length);
+  return "";
+}
+
 // ── 카톡 묵상 — 순수 함수 (여기까지) ──
