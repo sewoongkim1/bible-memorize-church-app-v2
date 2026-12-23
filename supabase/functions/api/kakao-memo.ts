@@ -687,4 +687,214 @@ export async function kmPurge(b, deps) {
   if (x.error) return { ok: false, error: "db" };
   return { ok: true, removed: 1, revoked: x.revoked, remaining: 0 };
 }
+// ── 매일 회차(internalKakaoMemoDaily · pg_cron kakao-memo-5 05:00 · kakao-memo-5b 05:20 KST · index.ts 감싸개가 x-internal-key 를 본 뒤) ──
+//   차례(스펙 「매일 회차」): ① 정리 kakao_memo_cleanup — 문 · 명단 · 묵상과 상관없이 늘 먼저(못 해도 다음 회차에)
+//   ② 문 — 닫힘 closed(못 읽음은 closed + system:door-read) · "test" 면 명단 → p_only(빈 명단 no-testers · 못 읽음 tester-read-fail)
+//   ③ 시크릿 없음 no-key ④ 글 getTodayMeditation({}) — ready:false 면 not-ready(⚠️ dailyPushContent · latestVerse 는 부르지 않는다)
+//   ⑤ 그림 kmDayBg(kmYmdDay(date)) · 카드 kmFeedTemplate ⑥ 잡기 kakao_memo_claim(오늘, 20, …)을 비거나 덜 찰 때까지 → 사람마다(동시 KM_CONCURRENCY)
+//   ⑦ push_log 한 줄(mode "kakao-daily" · 건수만 · 기록 실패는 회차를 멈추지 않는다).
+//   사람마다: 줄이 없음(그사이 꺼짐) 건너뜀 → 어린 부서면 철회 + 줄 삭제(guardian) → 풀기(못 풀면 시스템 오류 · 토큰 그대로) → 갱신 한 번
+//   → 새 refresh token 이거나 옛 판(key_ver) 줄이면 지금 판으로 먼저 저장(실패면 한 번 더 · 또 실패면 savefail · 보내지 않음 · 0줄이면 changed) → 보내기 → 결과 표대로
+//   (성공 sent_on — 못 적으면 한 번 더 · 또 못 적으면 system:sent-write 로 멈춤 · 사람 끊김 broken_at · 시스템 회차 멈춤 · 일시 잡힌 채 · 모름 보낸 것으로 · 그 밖 줄 그대로).
+//   갱신에 성공했으면 보내기가 끊김 · 일시 · 그 밖으로 끝나도 last_ok_at 을 적는다(스펙 「마지막으로 토큰 갱신에 성공한 때」). 쓰기는 모두 kmCas(비교 후 바꾸기).
+//   차단기: 처음 KM_BREAKER.first 명 가운데 KM_BREAKER.person 명 이상이 사람 끊김이면 그 끊김 표시를 하지 않고 멈춘다(state breaker · note breaker:1 — system: 은 달지 않는다).
+//   시간: 한 분을 시작하기 전마다 보고 KM_RUN_BUDGET_MS 가 지나면 새로 시작하지 않는다(잡혔지만 시작 못 한 분 = remaining · claimed_at 이 10분 뒤 풀려 05:20 회차가 잡는다).
+//   → { ok, run, state, total, sent, failed, note } — ok = note 에 system: · breaker: 가 없고 state 가 no-key · tester-read-fail 이 아님 · failed = 사람 끊김 + 그 밖 + savefail
+//   경보는 kmMonitorProblems 가 note 로 가른다 — system:{코드}(door-read · med · claim · read · decrypt · refresh-… · send… · sent-write · throw · other{코드}) · breaker:1 · state no-key · tester-read-fail 은 각각 한 번씩만 울린다.
+export async function kmDaily(b, deps) {
+  const body = b && typeof b === "object" ? b : {};
+  const t0 = deps.now();
+  const today = deps.kstDay(new Date(t0).toISOString());
+  const c = {
+    run: body.run === "b" ? "b" : "a", state: "ran", cleaned: 0, broken: 0, temp: 0, unknown: 0, other: 0,
+    guardian: 0, changed: 0, savefail: 0, remaining: 0, system: "", breaker: 0, othercode: {},
+  };
+  let title = "", total = 0, sent = 0;
+  const done = async () => {
+    const failed = c.broken + c.other + c.savefail;
+    c.total = total;                                        // kmRunNote 가 「그 밖 코드 하나가 절반을 넘으면 system:other{코드}」를 셈한다(스펙과 다른 점 16)
+    const note = kmRunNote(c);
+    const ok = !kmNoteGet(note, "system") && !kmNoteGet(note, "breaker") && c.state !== "no-key" && c.state !== "tester-read-fail";
+    try {
+      const w = await deps.db.from("push_log").insert({ mode: "kakao-daily", title, total, sent, failed, ok, note });
+      if (w && w.error) await deps.db.from("push_log").insert({ mode: "kakao-daily", title, total, sent, failed, ok });   // note 칸이 없는 옛 DB(index.ts 의 push_log 쓰기와 같은 물러섬)
+    } catch (_) { /* 기록 실패는 회차를 멈추지 않는다 */ }
+    return { ok, run: c.run, state: c.state, total, sent, failed, note };
+  };
+
+  // ① 정리 — 늘 먼저
+  try {
+    const cl = await deps.db.rpc("kakao_memo_cleanup", { p_today: today });
+    if (!cl.error) c.cleaned = Number(cl.data) || 0;
+  } catch (_) { /* 다음 회차에 */ }
+
+  // ② 문
+  let door = "";
+  try {
+    const r = await deps.db.from("app_config").select("value").eq("key", KM_CONFIG_KEY).maybeSingle();
+    if (r.error) c.system = "door-read";
+    else door = kmDoor(r.data ? r.data.value : null);
+  } catch (_) {
+    c.system = "door-read";
+  }
+  if (!door) { c.state = "closed"; return await done(); }
+  const all = door === "on";
+  let only = null;
+  if (door === "test") {
+    try {
+      only = [...(await deps.ministryTesterIds())];
+    } catch (_) {
+      c.state = "tester-read-fail";                         // system 은 달지 않는다 — kmMonitorProblems 가 state 로 따로 알린다(두 번 울리지 않게)
+      return await done();
+    }
+    if (!only.length) { c.state = "no-testers"; return await done(); }
+  }
+
+  // ③ 시크릿
+  const conf = await kmConf(deps.env);
+  if (!conf) { c.state = "no-key"; return await done(); }   // system 없이 — 감시가 state no-key 로 알린다
+
+  // ④ 글 · ⑤ 그림
+  let med = null;
+  try {
+    med = await deps.getTodayMeditation({});
+  } catch (_) {
+    c.state = "system"; c.system = "med";
+    return await done();
+  }
+  if (!med || med.ok !== true || med.ready !== true) { c.state = "not-ready"; return await done(); }
+  title = String(med.heading || "");
+  const tpl = kmFeedTemplate(med, kmDayBg(kmYmdDay(String(med.date || today))));
+
+  // ⑥ 잡기 · 보내기
+  const kinds = [];          // 처리를 마친 차례대로의 kind — 차단기가 본다
+  const held = [];           // 차단기 창(처음 KM_BREAKER.first 명)을 지나기 전의 끊김 표시
+  let stop = "";             // "system" · "breaker" — 새로 시작하지 않는다
+  let cleared = false;       // 차단기 창을 지났다 — 그 뒤의 끊김은 바로 표시한다
+  const markBroken = async (x) => {
+    const patch = { broken_at: new Date(deps.now()).toISOString(), broken_reason: x.reason, claimed_at: null };
+    if (x.okAt) patch.last_ok_at = x.okAt;                // 갱신은 됐고 보내기에서 끊김 — 갱신에 성공한 때도 적는다
+    const n = await kmCas(deps, x.uid, x.iv, patch);
+    if (n === 0) c.changed++;
+  };
+  const judge = async (x) => {
+    kinds.push(x.kind);
+    if (x.kind === "person") {
+      c.broken++;
+      if (cleared) await markBroken(x);
+      else held.push(x);
+    }
+    if (!cleared && !stop) {
+      if (kmBreaker(kinds)) {
+        stop = "breaker"; c.breaker = 1;
+      } else if (kinds.length >= KM_BREAKER.first) {
+        cleared = true;
+        const h = held.splice(0);
+        for (const y of h) await markBroken(y);
+      }
+    }
+  };
+  const one = async (uid, row, user) => {
+    if (!row) return { kind: "skip" };                     // 잡기와 읽기 사이에 꺼졌다
+    if (user && deps.needsGuardian(user)) {                // 어린 부서가 됐다 — 철회 + 줄 삭제(연결 끊기 아님)
+      const access = await kmAccessForRevoke(deps, conf, row, uid);
+      if (access) await kmRevoke(deps, access);
+      await deps.db.from(KM_LINKS).delete().eq("user_id", uid).eq("token_iv", row.token_iv);
+      return { kind: "guardian" };
+    }
+    let refresh = "";
+    try {
+      refresh = await kmOpenToken(row, uid, conf.ke);
+    } catch (_) {
+      return { kind: "system", code: "decrypt" };          // 키가 틀렸다 — 회차를 멈추고 토큰은 그대로
+    }
+    const t = await kmRefresh(deps, conf, refresh);
+    if (t.kind === "person") return { kind: "person", reason: t.reason || "token", uid, iv: row.token_iv };
+    if (t.kind === "system") return { kind: "system", code: "refresh-" + kmSafeCode(t.code) };
+    if (t.kind !== "ok") return { kind: "temp" };          // KOE237 · 5xx · 망 · 시간 초과 — 잡힌 채 둔다
+    let iv = row.token_iv;
+    const okAt = new Date(deps.now()).toISOString();       // 갱신에 성공한 때 — last_ok_at
+    const fresh = t.refresh || (Number(row.key_ver) !== conf.ke.ver ? refresh : "");
+    let stamped = false;                                   // last_ok_at 을 이미 적었다
+    if (fresh) {                                           // 새 refresh token 이거나 옛 판(key_ver) 줄 — 지금 판으로 보내기 전에 먼저 저장(실패면 한 번 더)
+      const sealed = await kmSealToken(fresh, uid, conf.ke);
+      const patch = { token_enc: sealed.enc, token_iv: sealed.iv, key_ver: sealed.ver, last_ok_at: okAt };
+      let n = await kmCas(deps, uid, iv, patch);
+      if (n < 0) n = await kmCas(deps, uid, iv, patch);
+      if (n < 0) return { kind: "savefail" };
+      if (n === 0) return { kind: "changed" };
+      iv = sealed.iv;
+      stamped = true;
+    }
+    const s = await kmSend(deps, t.access, tpl);
+    if (s.kind === "ok" || s.kind === "unknown") {         // 모름(요청 뒤 시간 초과)은 보낸 것으로 친다 — 두 통 막기
+      const fin = { sent_on: today, claimed_at: null, last_ok_at: okAt };
+      let n = await kmCas(deps, uid, iv, fin);
+      if (n < 0) n = await kmCas(deps, uid, iv, fin);      // 못 적으면 줄이 잡힌 채 남아 05:20 회차가 다시 보낸다 — 한 번 더
+      if (n < 0) { if (!stop) stop = "system"; if (!c.system) c.system = "sent-write"; }   // 그래도 못 적음 = DB 쓰기 장애 — 회차를 멈추고 감시가 알린다
+      return { kind: s.kind };
+    }
+    if (s.kind === "person") return { kind: "person", reason: s.reason || "token", uid, iv, okAt };   // 끊김 표시 때 last_ok_at 도
+    if (s.kind === "system") return { kind: "system", code: "send" + kmSafeCode(s.code) };
+    if (!stamped) await kmCas(deps, uid, iv, { last_ok_at: okAt });   // 일시 · 그 밖 — 줄은 그대로(잡힌 채)지만 갱신에 성공한 때는 적는다(진단 — 합치기는 last_ok_at 을 보지 않는다)
+    if (s.kind === "temp") return { kind: "temp" };
+    return { kind: "other", code: kmSafeCode(s.code) || "x" };   // 그 밖 — 줄 그대로(잡힌 채 · 10분 뒤 다음 회차)
+  };
+  const tally = async (x) => {
+    if (x.kind === "ok") sent++;
+    else if (x.kind === "unknown") c.unknown++;
+    else if (x.kind === "temp") c.temp++;
+    else if (x.kind === "changed") c.changed++;
+    else if (x.kind === "savefail") c.savefail++;
+    else if (x.kind === "guardian") c.guardian++;
+    else if (x.kind === "other") { c.other++; c.othercode[x.code] = (c.othercode[x.code] || 0) + 1; }
+    else if (x.kind === "system") { if (!stop) stop = "system"; if (!c.system) c.system = x.code; }
+    if (x.kind === "skip" || x.kind === "guardian") return;
+    await judge(x);
+  };
+  const pool = async (items) => {
+    let i = 0;
+    const worker = async () => {
+      for (;;) {
+        if (i >= items.length) return;
+        if (stop || deps.now() - t0 >= KM_RUN_BUDGET_MS) { c.remaining += items.length - i; i = items.length; return; }
+        const it = items[i++];
+        let x;
+        try { x = await one(it.uid, it.row, it.user); } catch (_) { x = { kind: "system", code: "throw" }; }   // 뜻밖의 던짐도 시스템 오류로 — 회차가 push_log 한 줄 없이 끝나지 않게(「어느 경우든 한 줄」)
+        await tally(x);
+      }
+    };
+    const ws = [];
+    for (let k = 0; k < KM_CONCURRENCY; k++) ws.push(worker());
+    await Promise.all(ws);
+  };
+  for (;;) {
+    if (stop || deps.now() - t0 >= KM_RUN_BUDGET_MS) break;
+    const cl = await deps.db.rpc("kakao_memo_claim", { p_day: today, p_limit: KM_BATCH, p_all: all, p_only: only });
+    if (cl.error) { stop = "system"; if (!c.system) c.system = "claim"; break; }
+    const ids = Array.isArray(cl.data) ? cl.data.filter((x) => typeof x === "string" && x) : [];
+    if (!ids.length) break;
+    total += ids.length;
+    const lr = await deps.db.from(KM_LINKS).select("user_id,token_enc,token_iv,key_ver").in("user_id", ids);
+    const ur = await deps.db.from("users").select("id,type,bu,grade,guardian_ok_at").in("id", ids);
+    if (lr.error || ur.error) { stop = "system"; if (!c.system) c.system = "read"; c.remaining += ids.length; break; }
+    const rows = {}, users = {};
+    for (const r of lr.data || []) rows[r.user_id] = r;
+    for (const u of ur.data || []) users[u.id] = u;
+    await pool(ids.map((id) => ({ uid: id, row: rows[id] || null, user: users[id] || null })));
+    if (ids.length < KM_BATCH) break;
+  }
+  if (!cleared && stop !== "breaker") {                    // 창을 다 채우지 못한 회차 — 끝에서 한 번 판정
+    if (kinds.length && kmBreaker(kinds)) {
+      stop = "breaker"; c.breaker = 1;
+    } else {
+      const h = held.splice(0);
+      for (const y of h) await markBroken(y);
+    }
+  }
+  if (stop === "breaker") c.state = "breaker";
+  else if (stop === "system") c.state = "system";
+  return await done();
+}
+
 // ── 카톡 묵상 — 처리 함수 (끝) ──
