@@ -85,7 +85,7 @@ python tools/security-check.py --accept     # 지금 나온 것을 「본 것」
        같은 꼴로 키 모양 `command ~ 'sb_(publishable|secret)_|eyJ[A-Za-z0-9_-]{10,}\.'` → 0(여섯을 다 옮긴 10/18 뒤부터 · 명령 원문은 찍지 않는다).
    (b) **들머리 내부 키 문 둘**(`INTERNAL_ADMIN_OK` · `INTERNAL_CRON_OK`)이 그 이름의 액션만 여는가 · `cronOnly` 규칙(시각 5~8 · 표어 · 주소 고정 ·
        diag 는 user_id 와만 · extra 없음)이 그대로인가 — 글자는 `tests/push-report-cron.test.cjs` 가 본다.
-   (c) **서비스 키를 바꿀 때**: Vault `edu_remind_service_key` 를 같은 날 바꾼다(읽는 작업 아홉 — 아침 알림 넷 · 주일 말씀 · 주간 리포트 · 교육 · 당번 · 감시) ·
+   (c) **서비스 키를 바꿀 때**: Vault `edu_remind_service_key` 를 같은 날 바꾼다(읽는 작업 열하나 — 아침 알림 넷 · 주일 말씀 · 주간 리포트 · 교육 · 당번 · 감시 · 카톡 묵상 둘 kakao-memo-5 · kakao-memo-5b) ·
        다른 앱의 `daily_digest_service_role_key` 는 같은 값인지 모른다 — 그 앱 주인과 · 바꾼 직후 `push_report_cron.sql` ① 손 부름 + monitor-watch dry 를 한 번 돌린다.
    (d) **남용 흔적**: 지난 35일 `push_log` 에서 mode `daily` 인데 KST 05~08시 정각 5분 안이 아닌 줄, mode `weekly-verse` 인데 주일 08시 정각 5분 안이 아닌 줄(값은 시각 · mode · total 만):
        ```sql

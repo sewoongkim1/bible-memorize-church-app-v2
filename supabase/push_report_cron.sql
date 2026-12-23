@@ -29,7 +29,7 @@
 --   다음 금요일까지 날마다 「주간 리포트 메일 실행 기록을 찾을 수 없습니다」를 보내고, 아래 되돌리기 ㉡ 도 못 쓴다. cron.alter_job 으로 명령만 바꾼다.
 -- ⚠️ 이 저장소는 공개(public)입니다 — 키 · 암호를 이 파일(이나 그 사본)에 적지 않는다.
 -- 키 = Vault 의 edu_remind_service_key(= 그 프로젝트 api 가 보는 SUPABASE_SERVICE_ROLE_KEY · 넣는 법 · 바꾸는 법은 edu_remind_cron.sql 머리말).
---   ⚠️ 이 이름을 이제 **작업 아홉**이 읽는다(이 여섯 + edu-first-day-remind · duty-remind · monitor-watch). 지우거나 틀린 값으로 바꾸면
+--   ⚠️ 이 이름을 이제 **작업 열하나**가 읽는다(이 여섯 + edu-first-day-remind · duty-remind · monitor-watch · 카톡 묵상 kakao-memo-5 · kakao-memo-5b). 지우거나 틀린 값으로 바꾸면
 --      아침 알림까지 한꺼번에 조용히 멈춘다(크론은 succeeded · api 는 unauthorized). 서비스 키를 바꿀 때는 Vault 값을 같은 날 바꾸고
 --      아래 ① 손 부름을 한 번 다시 돌린다(작업은 다시 걸 필요 없다 · docs/notes/security-check.md 「서비스 키를 바꿀 때」).
 -- 주소(YOUR_API_URL)는 자리표다 — 돌릴 때 그 프로젝트의 api 주소로 바꾼 사본으로 돌린다(사본은 저장소 밖에 · 키가 아니라 비밀은 아니다).

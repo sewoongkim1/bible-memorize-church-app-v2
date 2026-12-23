@@ -157,3 +157,48 @@ test('⑦ 기록 합치기(member_merge.sql) — 네 자리 + 본체 · 표가 �
   assert.doesNotMatch(blk, /kakao\.com|unlink|logout/, 'SQL 안 — 카카오를 부르지 않는다');
   assert.ok(RAWM.includes('kakao_memo.sql (2026-12-24') && RAWM.includes('supabase/tests/member_merge_kakao.dev.sql'), '머리 「실행 순서」 두 줄');
 });
+
+test('⑧ 크론 SQL(kakao_memo_cron.sql · 운영 전용) — 두 작업 · 시각 · 액션 · 회차 · Vault 이름 · 자리표 주소 · 키 없음 · 개발이면 알리기만', () => {
+  const c = read('supabase', 'kakao_memo_cron.sql');
+  const code = strip(c);
+  assert.ok(c.includes("v_url text := 'YOUR_API_URL';"), '주소는 자리표로 커밋');
+  assert.ok(!/sb_secret_|sb_publishable_|eyJ[A-Za-z0-9_-]{10,}/.test(c), '키 모양이 없다');
+  assert.ok(!/v_key|YOUR_SERVICE_ROLE_KEY/.test(code), '키 자리표 · 변수가 없다(키는 Vault)');
+  const iUn = c.indexOf("perform cron.unschedule(jobid) from cron.job where jobname in ('kakao-memo-5', 'kakao-memo-5b');");
+  const iA = c.indexOf("perform cron.schedule('kakao-memo-5', '0 20 * * *',");
+  const iB = c.indexOf("perform cron.schedule('kakao-memo-5b', '20 20 * * *',");
+  assert.ok(iUn > 0 && iUn < iA && iA < iB, '지우고 다시 건다 — 20:00 · 20:20 UTC = 05:00 · 05:20 KST');
+  const iNotice = c.indexOf('raise notice');
+  assert.ok(c.indexOf("extname = 'pg_cron'") < iNotice && c.indexOf("extname = 'pg_net'") < iNotice && iNotice < iUn, 'pg_cron · pg_net 이 없으면(개발) 알리기만');
+  assert.match(c, /raise notice '[^']*';\s+return;/, '알린 뒤 아무것도 걸지 않고 끝난다');
+  const iNoKey = c.indexOf("raise exception 'Vault 에 edu_remind_service_key");
+  assert.ok(iNotice < iNoKey && iNoKey < iUn && c.slice(c.lastIndexOf('if not exists', iNoKey), iNoKey).includes("from vault.decrypted_secrets where name = 'edu_remind_service_key'"),
+    'Vault 에 그 이름이 없으면 걸지 않고 멈춘다(개발은 그 전에 알리고 끝)');
+  assert.ok(c.indexOf("raise exception 'YOUR_API_URL") > 0 && c.indexOf("raise exception 'YOUR_API_URL") < iUn, '주소 자리표 그대로면 멈춘다');
+  const cmds = c.split('format($cmd$').slice(1).map((x) => x.slice(0, x.indexOf('$cmd$, v_url))')));
+  assert.equal(cmds.length, 2, '명령은 둘(05:00 · 05:20)');
+  [['a', cmds[0]], ['b', cmds[1]]].forEach(([run, cmd]) => {
+    assert.ok(cmd.includes("'x-internal-key',(select decrypted_secret from vault.decrypted_secrets where name = 'edu_remind_service_key'))"),
+      '명령은 돌 때마다 Vault 에서 이름으로 읽는다(키를 명령에 박지 않는다) — ' + run);
+    assert.ok(cmd.includes("body := jsonb_build_object('action','internalKakaoMemoDaily','run','" + run + "')"), '액션 · 회차 ' + run);
+    assert.ok(cmd.includes('timeout_milliseconds := 120000'), '응답이 net._http_response 에 남게(회차 한도 100초보다 길게) — ' + run);
+    assert.equal((cmd.match(/%L/g) || []).length, 1, '명령에 끼우는 값은 주소 하나뿐 — ' + run);
+  });
+  assert.ok(!/'daily'|sendPush|latestVerse|dailyPushContent|INTERNAL_CRON_OK|cronOnly/.test(code), '아침 알림 · latestVerse · cronOnly 와 무관');
+});
+
+test('⑨ Vault 키(edu_remind_service_key)를 읽는 작업 수 — 다섯 파일 여섯 자리 + 새 크론 파일이 「열하나」 · 카톡 크론 이름이 적혀 있다', () => {
+  const files = [
+    ['supabase', 'duty_remind_cron.sql'], ['supabase', 'edu_remind_cron.sql'], ['supabase', 'monitor_watch_cron.sql'],
+    ['supabase', 'push_report_cron.sql'], ['docs', 'notes', 'security-check.md'], ['supabase', 'kakao_memo_cron.sql'],
+  ];
+  for (const f of files) {
+    const t = read(...f);
+    const name = f.join('/');
+    assert.ok(!t.includes('아홉'), name + ' 에 「아홉」이 남았다 — 크론 둘을 더해 「열하나」');
+    assert.ok(t.includes('열하나'), name + ' 에 「열하나」가 없다');
+    assert.ok(t.includes('kakao-memo-5'), name + ' 에 카톡 크론 이름이 없다(서비스 키를 바꾸는 날 빠뜨리지 않게)');
+  }
+  const edu = read('supabase', 'edu_remind_cron.sql');
+  assert.equal(edu.split('열하나').length - 1 >= 3, true, 'edu_remind_cron.sql 은 두 자리(머리 · 해제) 모두');
+});
