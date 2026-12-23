@@ -157,4 +157,65 @@ export async function kmOpenToken(row, uid, ke) {
   return new TextDecoder().decode(pt);
 }
 
+// ── 카카오에 보내는 글 ──
+// 카드 그림 크기 — app.js MED_BG 의 묵상 그림 45장이 모두 1080×1350(4:5) · tests/kakao-memo-pure.test.cjs ④ 가 파일 머리를 읽어 지킨다
+export const KM_IMG = { w: 1080, h: 1350 };
+
+// 인가 주소 — ⚠️ 늘 scope=talk_message(빼면 앱의 [필수] · [선택] 동의 — 어드민 로그인용 — 로 동의 화면이 꾸려진다).
+//   redirect_uri 는 시크릿 KAKAO_MEMO_REDIRECT 글자 그대로(code 교환 때도 같은 글자) · 다른 칸(prompt 등)은 싣지 않는다.
+export function kmAuthUrl(conf, state) {
+  const q = new URLSearchParams({ response_type: "code", client_id: conf.rest, redirect_uri: conf.redirect, scope: "talk_message", state: String(state) });
+  return KM_KAUTH + "/oauth/authorize?" + q.toString();
+}
+// 동의 철회 본문(POST /v2/user/revoke/scopes · application/x-www-form-urlencoded · Bearer 사용자 토큰) — talk_message 하나뿐
+export function kmRevokeForm() {
+  return "scopes=" + encodeURIComponent('["talk_message"]');
+}
+// 한 줄로 — NFC · 줄바꿈 · 탭 · 제어 글자 · NBSP · 전각 빈칸은 빈칸 하나로 · 앞뒤 · 겹친 빈칸 정리(글자가 아니면 "")
+function kmFlat(raw) {
+  if (typeof raw !== "string") return "";
+  let out = "";
+  let gap = false;
+  for (const ch of raw.normalize("NFC")) {
+    const c = ch.codePointAt(0);
+    if (c <= 32 || c === 127 || c === 160 || c === 12288) { gap = out.length > 0; continue; }
+    if (gap) { out += " "; gap = false; }
+    out += ch;
+  }
+  return out;
+}
+// 카드 설명 — 피드는 제목+설명 합쳐 4줄까지라 KM_DESC_MAX(60) 자(코드 포인트)에서 자르고 「…」
+export function kmDesc(text) {
+  const cps = Array.from(kmFlat(text));
+  return cps.length > KM_DESC_MAX ? cps.slice(0, KM_DESC_MAX).join("").trim() + "…" : cps.join("");
+}
+// 「오늘의 묵상」 피드 카드 — med = getTodayMeditation({}) 응답(heading · question · message 만 읽는다) · bg = kmDayBg 가 고른 그림 이름.
+//   ⚠️ 이름 · 소속 · 설교 제목은 넣지 않는다. 카드 · 단추 모두 web_url · mobile_web_url 둘 다 ?w=kmed(앱 getWidgetTarget 이 받는 값).
+export function kmFeedTemplate(med, bg) {
+  const m = med && typeof med === "object" ? med : {};
+  const heading = kmFlat(m.heading);
+  const url = KM_SITE + "/?w=kmed";
+  return {
+    object_type: "feed",
+    content: {
+      title: heading ? "🌿 오늘의 묵상 · " + heading : "🌿 오늘의 묵상",
+      description: kmDesc(kmFlat(m.question) || m.message),
+      image_url: KM_SITE + "/img/share/" + String(bg) + ".webp",
+      image_width: KM_IMG.w,
+      image_height: KM_IMG.h,
+      link: { web_url: url, mobile_web_url: url },
+    },
+    buttons: [{ title: "묵상 펴 보기", link: { web_url: url, mobile_web_url: url } }],
+  };
+}
+// 연결 직후 확인 메시지(텍스트 템플릿 · 200자 안 · link 필수) — 설계 「카드」 끝 글 그대로 · 단추 「앱 열기」(/)
+export function kmWelcomeTemplate() {
+  return {
+    object_type: "text",
+    text: "✅ 카톡으로 묵상 받기가 켜졌어요. 이제부터 묵상이 준비된 날 새벽 5시 무렵 오늘의 묵상이 이 『나와의 채팅』에 와요. 알림 소리는 나지 않아요. 끄기: 앱 설정 > 카톡으로 묵상 받기",
+    link: { web_url: KM_SITE + "/", mobile_web_url: KM_SITE + "/" },
+    button_title: "앱 열기",
+  };
+}
+
 // ── 카톡 묵상 — 순수 함수 (여기까지) ──

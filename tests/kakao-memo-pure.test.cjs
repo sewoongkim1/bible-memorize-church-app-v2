@@ -185,4 +185,91 @@ test('③ 설계 그대로 — HKDF(SHA-256 · salt 없음 · info km-{용도}-v
   assert.deepEqual(JSON.parse(new TextDecoder().decode(pt2)), { uid: UID, env: 'pc', iat: 5 });
 });
 
+// ── ④ 카카오 글(T6) ──
+const MED = { ok: true, ready: true, date: '2026-12-24', dayLabel: '목', heading: '빛으로 오신 주님', message: '오늘 묵상 글입니다.', question: '오늘 나는 누구에게 빛이 될 수 있을까요?', sermonTitle: '설교 제목', usingPrev: false };
+const LINK = 'https://gocheok.onlybible.kr/?w=kmed';
+
+test('④ 인가 주소 — 늘 scope=talk_message · response_type=code · client_id · redirect_uri 글자 그대로 · state · 다른 칸 없음', () => {
+  const conf = J(P.kmConf(envOf(FULL)));
+  const u = new URL(P.kmAuthUrl(conf, 'STATE.abc_-'));
+  assert.equal(u.origin + u.pathname, 'https://kauth.kakao.com/oauth/authorize');
+  assert.equal(u.searchParams.get('scope'), 'talk_message', '빼면 앱의 [필수]·[선택] 동의(어드민 로그인용)로 동의 화면이 꾸려진다');
+  assert.equal(u.searchParams.get('response_type'), 'code');
+  assert.equal(u.searchParams.get('client_id'), 'rest-key-x');
+  assert.equal(u.searchParams.get('redirect_uri'), 'http://localhost:8765/kakao/', 'code 교환 때와 글자까지 같아야 한다');
+  assert.equal(u.searchParams.get('state'), 'STATE.abc_-');
+  assert.deepEqual([...u.searchParams.keys()].sort(), ['client_id', 'redirect_uri', 'response_type', 'scope', 'state']);
+});
+
+test('④ 철회 본문 — scopes 하나에 talk_message 하나뿐', () => {
+  const q = new URLSearchParams(P.kmRevokeForm());
+  assert.deepEqual([...q.keys()], ['scopes']);
+  assert.deepEqual(JSON.parse(q.get('scopes')), ['talk_message']);
+});
+
+test('④ 카드 — 제목 두 경우 · 설명은 질문(없으면 묵상 글) · 그림 폭 · 높이 · 링크 넷이 ?w=kmed · 이름 · 소속 없음', () => {
+  const t = J(P.kmFeedTemplate({ ...MED, name: '홍길동', bu: '1교구', user_id: UID }, 'card-christmas-4'));
+  assert.equal(t.object_type, 'feed');
+  assert.equal(t.content.title, '🌿 오늘의 묵상 · 빛으로 오신 주님');
+  assert.equal(t.content.description, MED.question);
+  assert.equal(t.content.image_url, 'https://gocheok.onlybible.kr/img/share/card-christmas-4.webp');
+  assert.equal(t.content.image_width, 1080);
+  assert.equal(t.content.image_height, 1350);
+  assert.deepEqual([t.content.link.web_url, t.content.link.mobile_web_url, t.buttons[0].link.web_url, t.buttons[0].link.mobile_web_url], [LINK, LINK, LINK, LINK],
+    '카드 · 단추 모두 web_url · mobile_web_url 둘 다 ?w=kmed');
+  assert.equal(t.buttons.length, 1);
+  assert.equal(t.buttons[0].title, '묵상 펴 보기');
+  const s = JSON.stringify(t);
+  for (const x of ['홍길동', '1교구', UID, '설교 제목', 'user_id', '"name"', '"bu"']) assert.ok(!s.includes(x), x + ' 가 카드에 들어갔다 — 이름 · 소속은 넣지 않는다');
+  assert.equal(J(P.kmFeedTemplate({ ...MED, heading: '  ' }, 'bg-dawn')).content.title, '🌿 오늘의 묵상', '제목이 비면 머리말만');
+  assert.equal(J(P.kmFeedTemplate({ ...MED, heading: undefined }, 'bg-dawn')).content.title, '🌿 오늘의 묵상');
+  assert.equal(J(P.kmFeedTemplate({ ...MED, question: '' }, 'bg-dawn')).content.description, MED.message, '질문이 없으면 묵상 글');
+  assert.equal(J(P.kmFeedTemplate({ ...MED, heading: '첫 줄\n둘째 줄' }, 'bg-dawn')).content.title, '🌿 오늘의 묵상 · 첫 줄 둘째 줄', '줄바꿈은 빈칸');
+});
+
+test('④ kmDesc — 60자(코드 포인트)까지 그대로 · 넘으면 60자 + 「…」 · 줄바꿈 · 겹친 빈칸 정리', () => {
+  assert.equal(P.kmDesc('가'.repeat(60)), '가'.repeat(60));
+  assert.equal(P.kmDesc('가'.repeat(61)), '가'.repeat(60) + '…');
+  assert.equal(P.kmDesc('🙏'.repeat(61)), '🙏'.repeat(60) + '…', '이모지 하나 = 한 글자(UTF-16 두 칸을 가르지 않는다)');
+  assert.equal(P.kmDesc('첫째\n\n둘째   셋째 '), '첫째 둘째 셋째');
+  assert.equal(P.kmDesc('가'.repeat(59) + ' 나다'), '가'.repeat(59) + '…', '자른 끝의 빈칸은 떼고 「…」');
+  assert.equal(P.kmDesc(null), '');
+  assert.equal(P.kmDesc(42), '');
+});
+
+test('④ 확인 메시지 — 설계 글 그대로 · 200자 안 · 「알림 소리는 나지 않아요」 · 「묵상이 준비된 날」 · 단추 「앱 열기」 /', () => {
+  const w = J(P.kmWelcomeTemplate());
+  assert.equal(w.object_type, 'text');
+  assert.equal(w.text, '✅ 카톡으로 묵상 받기가 켜졌어요. 이제부터 묵상이 준비된 날 새벽 5시 무렵 오늘의 묵상이 이 『나와의 채팅』에 와요. 알림 소리는 나지 않아요. 끄기: 앱 설정 > 카톡으로 묵상 받기');
+  assert.ok(Array.from(w.text).length <= 200, '텍스트 템플릿은 200자 안');
+  assert.ok(w.text.includes('알림 소리는 나지 않아요'));
+  assert.ok(w.text.includes('묵상이 준비된 날'), '「매일」을 말하면 「묵상이 준비된 날」을 붙인다');
+  assert.equal(w.button_title, '앱 열기');
+  assert.deepEqual(w.link, { web_url: 'https://gocheok.onlybible.kr/', mobile_web_url: 'https://gocheok.onlybible.kr/' });
+});
+
+// webp 머리에서 폭 · 높이(VP8 · VP8L · VP8X 세 꼴)
+function webpSize(file) {
+  const b = fs.readFileSync(file);
+  assert.equal(b.toString('ascii', 0, 4) + b.toString('ascii', 8, 12), 'RIFFWEBP', file + ' 가 webp 가 아니다');
+  const t = b.toString('ascii', 12, 16);
+  if (t === 'VP8X') return { w: 1 + b.readUIntLE(24, 3), h: 1 + b.readUIntLE(27, 3) };
+  if (t === 'VP8 ') return { w: b.readUInt16LE(26) & 0x3fff, h: b.readUInt16LE(28) & 0x3fff };
+  if (t === 'VP8L') { const v = b.readUInt32LE(21); return { w: (v & 0x3fff) + 1, h: ((v >> 14) & 0x3fff) + 1 }; }
+  assert.fail(file + ' 의 webp 꼴(' + t + ')을 모른다');
+}
+
+test('④ 그림 크기 — 묵상 그림(app.js MED_BG)이 모두 KM_IMG(카드가 싣는 폭 · 높이)와 같다', () => {
+  const APP = read('app.js');
+  const a = APP.indexOf('const MED_BG = {');
+  const b = APP.indexOf('\n};\n', a);
+  assert.ok(a >= 0 && b > a, 'app.js 에서 MED_BG 를 못 찾았다 — 이 검사가 낡았다');
+  const box = {};
+  vm.runInNewContext(APP.slice(a, b + 4) + '\nthis.MED_BG = MED_BG;', box);
+  const ids = [...new Set(Object.values(box.MED_BG).flat())];
+  assert.ok(ids.length >= 40, '그림 수가 이상하다 — 이 검사가 낡았다');
+  assert.deepEqual(J(P.KM_IMG), { w: 1080, h: 1350 });
+  for (const id of ids) assert.deepEqual(webpSize(path.join(ROOT, 'img', 'share', id + '.webp')), J(P.KM_IMG), id + '.webp 크기가 KM_IMG 와 다르다 — 그림마다 다르면 KM_IMG 를 표로 바꾼다');
+});
+
 // ── (다음 Task 의 시험은 이 줄 위에 덧붙인다) ──
