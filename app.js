@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261223a";
+const APP_BUILD = "20261223b";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -4059,7 +4059,9 @@ function renderSummary() {
     : done === 0
     ? `이제 시작이에요`
     : `<b>${done}</b>구절 마쳤어요 👏`;
-  window.HOME_DONE_LINE = sbLine;   // 격자(.ha-grid)에서는 이 줄이 「오늘 N회」 알약 안으로 간다(applyTodayStrip · 친구 2026-12-23) — 단추 안 둘째 줄은 CSS 가 감춘다
+  // 알약 안에는 짧은 말(친구 2026-12-23 「한 줄로 · 문구를 조정」) — 「오늘 13회 열심이에요 🔥 · 51구절 완료 🎉」. 단추 안 둘째 줄은 옛 문구 그대로(sbLine).
+  window.HOME_DONE_LINE = done >= total && total > 0 ? `<b>${total}</b>구절 완료 🎉` : done === 0 ? `이제 시작이에요` : `<b>${done}</b>구절 마침 👏`;
+  // 격자(.ha-grid)에서는 이 줄이 「오늘 N회」 알약 안으로 간다(applyTodayStrip · 친구 2026-12-23) — 단추 안 둘째 줄은 CSS 가 감춘다
   TODO.sub = sbLine;   // 2026-10-12 친구 — 위 상자가 아니라 「말씀 암송」 단추 안 둘째 줄에(꼭 한 줄 · fitTodoSub)
   const weeklyInfo = getWeeklyVerseInfo();
   const weeklyVerse = weeklyInfo && weeklyInfo.verse;
@@ -6775,6 +6777,19 @@ function todayTier(n) {
   return { word: "말씀의 사람", emoji: "👑", cls: "t5" };
 }
 
+// 알약을 한 줄에 — 글씨를 12px 까지만 줄이고(폰마다 폭이 달라서) 그래도 넘치면 두 줄로 둔다(.fit1 을 떼면 꺾인다).
+function fitTodayStrip(el) {
+  el.classList.add("fit1");
+  el.style.removeProperty("--ts-fs");
+  const base = parseFloat(getComputedStyle(el.querySelector(".today-word") || el).fontSize) || 13.6;
+  let fs = base;
+  for (let i = 0; i < 20 && el.scrollWidth > el.clientWidth + 0.5 && fs > 12; i++) {
+    fs -= 0.5;
+    el.style.setProperty("--ts-fs", fs + "px");
+  }
+  if (el.scrollWidth > el.clientWidth + 0.5) { el.classList.remove("fit1"); el.style.removeProperty("--ts-fs"); }
+}
+window.addEventListener("resize", () => { const el = document.getElementById("today-strip"); if (el && el.querySelector(".today-done")) fitTodayStrip(el); });
 function applyTodayStrip() {
   const el = document.getElementById("today-strip");
   if (!el || todayCountCache == null) return;
@@ -6789,7 +6804,10 @@ function applyTodayStrip() {
     ? `<span class="today-count">오늘 <b>${n}회</b></span><span class="today-word">${t.word} ${t.emoji}</span>`
     : `<span class="today-word">${t.word} ${t.emoji}</span>`;
   // 마친 구절 수(「51구절 모두 마쳤어요」)를 같은 알약에(2026-12-23 친구 「오늘 8회 꾸준해요 줄에 같이」) — 격자일 때만 더한다(폭 300px 미만은 CSS 가 감춘다 — 단추 안 둘째 줄이 그대로라)
-  if (window.HOME_DONE_LINE && document.querySelector(".summary-screen.ha-grid")) el.insertAdjacentHTML("beforeend", `<span class="today-done">${window.HOME_DONE_LINE}</span>`);
+  if (window.HOME_DONE_LINE && document.querySelector(".summary-screen.ha-grid")) {
+    el.insertAdjacentHTML("beforeend", `<span class="today-done">${window.HOME_DONE_LINE}</span>`);
+    fitTodayStrip(el);
+  }
 }
 
 // 활동(암송·도전·복습) 완료 시 즉시 +1. 서버 커밋을 기다리지 않아 '실시간'으로 느껴진다.

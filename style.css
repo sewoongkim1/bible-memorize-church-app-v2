@@ -9331,7 +9331,7 @@ body:has(.summary-screen.ha-grid) .logo-wrap img { width: 28px; }
 .home-a.ha-grid .ha-welcome { font-size: .9rem; line-height: 1.35; }
 .home-a.ha-grid .summary-headrow > #user-info { flex: 0 0 100%; margin: 7px 0 0; padding: 0; background: transparent; text-align: left; }
 .home-a.ha-grid .user-info .today-strip { padding: 3px 12px; }
-.home-a.ha-grid .today-count, .home-a.ha-grid .today-word { font-size: .85rem; }
+.home-a.ha-grid .today-count, .home-a.ha-grid .today-word { font-size: var(--ts-fs, .85rem); }
 /* 두 단추 — 말씀 암송(넓게) · 말씀 도전을 **늘 한 줄에**(친구 2026-12-22 「같은 줄에 나오게」). 폭 300px 이상이면 글씨 크기 설정과 상관없이. 좁거나 글씨가 크면 「말씀 암송」 둘째 줄(.todo-sub)은 app.js fitTodoSub 가 12px 까지 줄이고, 그래도 넘치면 원래 크기로 두 줄로 꺾는다(10px 로 깎지 않는다). 300px 미만은 상자 없이 풀려 옛 위아래. */
 .home-a.ha-grid .ha-cta2 { display: contents; }
 @media (min-width: 300px) {
@@ -9354,13 +9354,13 @@ body:has(.summary-screen.ha-grid) .logo-wrap img { width: 28px; }
   .home-a.ha-grid .ha-cta2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .home-a.ha-grid .ha-cta2 .todo-sub { display: none; }
   .home-a.ha-grid .user-info .today-strip { flex-wrap: wrap; justify-content: flex-start; row-gap: 0; gap: 0 8px; border-radius: 16px; }
-  .home-a.ha-grid .today-done { display: inline; font-size: .85rem; font-weight: 700; color: #6b4e14; }
+  .home-a.ha-grid .today-done { display: inline; font-size: var(--ts-fs, .85rem); font-weight: 700; color: #6b4e14; }
+  .home-a.ha-grid .summary-headrow > #user-info { min-width: 0; max-width: 100%; }   /* 한 줄 알약이 칸을 밀어내지 않게(flex 항목은 내용만큼 늘어난다) */
+  .home-a.ha-grid .user-info .today-strip.fit1 { flex-wrap: nowrap; white-space: nowrap; max-width: 100%; padding-left: 12px; padding-right: 12px; }
   .home-a.ha-grid .today-done b { font-weight: 800; color: #8a6d1f; }
   .dark .home-a.ha-grid .today-done { color: #e6d49a; }
   .dark .home-a.ha-grid .today-done b { color: #f1d68a; }
-}
-@media (min-width: 380px) {
-  .home-a.ha-grid .today-done::before { content: "·"; margin-right: 8px; opacity: .6; }   /* 한 줄에 다 들어가는 폭에서만 가운뎃점 — 꺾이면 둘째 줄 머리에 점이 매달린다 */
+  .home-a.ha-grid .today-strip.fit1 .today-done::before { content: "·"; margin-right: 8px; opacity: .6; }   /* 한 줄(.fit1)일 때만 가운뎃점 — 꺾이면 둘째 줄 머리에 점이 매달린다 */
 }
 /* 이번 주 말씀 — 「아직 안 함」(진행 알약)은 뺀다(친구) · 구절 표기는 「이번 주 말씀」 바로 옆(haCompactTop) · 설교 제목이 없어 구절 이름이 그 자리를 채운 줄(.is-ref)은 겹쳐서 뺀다. */
 .home-a.ha-grid .weekly-topline { margin-bottom: 4px; }
