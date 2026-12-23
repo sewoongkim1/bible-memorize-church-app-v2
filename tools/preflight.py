@@ -206,6 +206,9 @@ PURE_TESTS += ["tests/ministry-apply-notify.test.cjs"]
 # 💬 카톡으로 묵상 받기(2026-12-24 · 문 kakaoMemoOpen 닫힌 채) — SQL 꼴: 표 RLS·revoke(만든 자리 바로 아래) · TO authenticated 없음 · 함수 셋(claim · link · cleanup) invoker·revoke · 빈 명단 = 아무도 · 다시 연결에 sent_on 그대로 · 합치기 네 자리(T2) · 크론 둘 · Vault 작업 수 열하나(T3)
 PURE_TESTS += ["tests/kakao-memo-sql.test.cjs"]
 
+# 💬 카톡으로 묵상 받기(2026-12-24 · 문 kakaoMemoOpen 닫힌 채) — 서버 순수 부품: 파일 꼴(역슬래시 · import · 연결 끊기 주소 없음 · 금지 낱말) · 문 · env 아홉 · 암호(state · 토큰) · 카카오 글 · 결과 나누기 · 차단기 · note · 감시 판정
+PURE_TESTS += ["tests/kakao-memo-pure.test.cjs"]
+
 print("\n[3] 순수 함수 검사 (node --test)")
 for t in PURE_TESTS:
     if not os.path.exists(os.path.join(ROOT, t)):
