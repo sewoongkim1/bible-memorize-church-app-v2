@@ -7951,6 +7951,916 @@ netstat -ano | grep -E ':8765 .*LISTENING' || echo "8765 비어 있음"
 
 ---
 
+## Task 22b: 카카오 간편로그인으로 연결 — 두 번째 판 「카카오톡 열기」 손길에서 `Kakao.Auth.authorize` · SDK 는 한 곳 · 없으면 서버 주소 · 시간 초과 글(실패 시험부터 · 한 커밋)
+
+> 12-24 갈림 ㉤ 뒤(T22 Step 12 관문 ③: ⓐ 카톡 안 예 · ⓑ 폰 크롬 아니오 — 카카오계정 · 비밀번호 화면). 친구 「간편로그인으로 진행」(조사 B + A 안내 글 · `.superpowers/sdd/km-passwordless-research.md`).
+> 구현 한 바퀴(실패 시험 → 구현 → 커밋)는 나누지 않는다. 사람과 함께 하는 확인은 다음 절 **Task 22b-2**.
+
+**보내기 전(컨트롤러 · 12-24 검증 지적):** 원래 worktree 에 계획서(이 절) · 설계서(끝 절 「12-24 갈림 ㉤ 뒤」)가 커밋 안 된 채 있다. 구현 에이전트를 보내기 전에 컨트롤러가 그 두 파일을 **경로를 하나씩** 지정해 먼저 커밋한다(`js/config.js` 는 그대로 둔다). 안 그러면 Step 1(` M js/config.js` 한 줄)과 Step 7(설계서 +1)에서 구현자가 멈춘다.
+
+**확인할 것(맨 앞 — 설계 D1~D9 와 어긋나거나 설계에 없던 것 · 12-24 코드에서 찾음 · 13~15 는 12-24 검증 지적 · 컨트롤러가 먼저 본다):**
+1. **pray-share.js 도 지연 파일이다** — `LAZY_JS.prayShare`(`app.js:198` · 보내기 단추를 누를 때만 실림). 카톡 묵상 판을 여는 때엔 `pshKakaoLoad` 가 대개 **없다**. 가장 작은 해법: `kmSdkLoad()` 가 `pshKakaoLoad` 가 없으면 `app.js` 의 `loadLazyJs('prayShare')`(`app.js:217-231` · 같은 파일을 두 번 받지 않음 · 이미 실렸으면 바로 풀림)로 먼저 받은 뒤 `pshKakaoLoad()` 를 부른다. 두 파일 모두 보통 `<script>`(맨 위 `function` = 전역)라 범위 문제는 없다. SDK 를 싣는 곳은 그대로 `pshKakaoLoad` 하나(`js/pray-share.js:1878-1893` — `window.Kakao.Share` 가 이미 있으면 다시 싣지 않고 init 만 · `relay.js` 의 `rlKakaoLoad` 가 먼저 실었어도 같다).
+2. **개발 JS 키가 이미 작업 트리에 들어왔다** — 이 브리프를 쓰는 동안 `js/config.js` 가 ` M`(처음 `git status` 는 깨끗했다) · `DEV.KAKAO` **값 있음 · 32자 hex · 운영 키와 다름**(값은 보지 않고 참/거짓만). 그 때문에 `tests/pray-share.test.cjs:668-669`(「localhost → 빈 값」 · 「미리보기 주소 → 빈 값」)가 떨어지고 `python tools/preflight.py` [3] 이 **지금 그 1건으로 막힌다**. ⚠️ **그 시험의 실패 출력은 키 값을 그대로 찍는다**(`assert.equal` 의 actual) — 그 시험 · preflight 는 요약 줄만 본다. → Step 4 에서 두 줄을 「`DEV.KAKAO` 와 같다 · 값은 `assert.ok` 로만」으로 고친다(비어 있어도 · 들어 있어도 통과). `js/config.js` 자체를 커밋할지(공개용 JS 키 · 운영 키는 이미 커밋됨 · 합치면 다른 세션 localhost 에도 📤 카카오 단추가 뜬다)와 `js/config.js:16` 주석 「개발 주소는 콘솔에 등록하지 않아 빈 값」은 **컨트롤러 · 친구가 정한다 — 이 Task 는 `js/config.js` 를 add 하지 않는다.**
+3. **두 번째 판 글 — copy-truth 로 D4 와 다르게 쓴 셋:** (a) 카카오톡 간편로그인 화면의 단추 이름 [동의하고 계속하기] 는 본 적이 없다(이미 동의한 분은 다른 화면일 수 있다) → 「동의를 마친 뒤」로 쓰고, T22b-2 가 실제 단추 이름을 `easyLogin` 칸에 적는다. (b) 「저절로 돌아오지 않는다」 → 「저절로 돌아오지 않을 수 있어요」(카카오 FAQ 는 손수 돌아가야 한다지만 안드로이드는 카카오톡이 닫히며 크롬이 다시 보일 수 있다 — 모름). (c) **PC 는 SDK 도 카카오톡을 열지 않는다**(SDK 사본 `kakao.js:2141-2148` `isSupportEasyLogin` = iOS · 안드로이드만) → PC 두 번째 판은 제목 「💬 카카오에서 동의하기」 · 단추 「카카오 화면 열기」 · 대체 링크 없음(같은 계정 로그인 길) · 글은 계정 로그인 안내 한 줄만(「폰에서 하시면 더 쉬워요.」는 연결 판 tip 에 이미 있어 두 판에 걸쳐 되풀이하지 않는다 — 확인할 것 15). 폰 · 아이폰 앱은 D3 그대로 「💬 카카오톡에서 동의하기」 · 「카카오톡 열기」. PC 도 SDK(JS 키) 길은 탄다 — T22b-2 의 「JS 키 code → 전용 REST 키 교환」 관문을 PC 로 본다(D8).
+4. **연결 판 두 줄이 SDK 길에서 사실이 아니다** — `kmPanelHtml` 「카카오 화면이 나오면 동의해 주세요(전에 동의하신 분은 바로 돌아와요).」(`js/kakao-memo.js:39`): SDK 길은 카카오톡에서 동의한 뒤 손수 돌아와야 해 「바로 돌아와요」가 거짓 → 「카카오가 『카카오톡 메시지 전송』 동의를 물으면 동의해 주세요.」 · 아이폰 앱 줄 「사파리가 열려요…」(`:35`): SDK 길은 카카오톡이 열릴 수 있다 → 연결 판에서 빼고 두 번째 판에 「카카오톡이 안 열리면 사파리가 열릴 수 있어요」. 시험 `tests/kakao-memo-front.test.cjs:313,315,330` 을 함께 고친다. ⚠️ T22 Step 16(갈림 ㉡ · 앱 이름 한 줄)은 **옛 줄을 찾을 글로** 쓴다(`task-22-brief.md:441,454,458`) — ㉡ 을 하게 되면 새 줄로 바꿔 쓴다. 설계서 `:186 · :189` 의 옛 글은 끝 절 「12-24 갈림 ㉤ 뒤」가 덮는다.
+5. **콜백이 아이폰 앱 안에서 열린다(SDK 길)** — SDK 는 code 를 받은 **원래 탭**(아이폰 앱이면 Capacitor 웹뷰)에서 `location.href = redirectUri?code=…` 로 간다. Capacitor 6 은 앱 주소로 시작하는 이동을 웹뷰 안에 둔다(조사 B · `WebViewDelegationHandler.swift`) → `kakao/` 가 **앱 안**에서 열리는데 state.env = `ios-app` 이라 지금은 「앱으로 돌아가기」(`gocheokmemorize://home`) + 「이 사파리 창은 닫으셔도 돼요」(`kakao/kakao.js:33`)가 뜬다 — 사실이 아니다. 가장 가까운 안: `kmcbShow` 가 `window.Capacitor.isNativePlatform()`(= `js/push.js:7-10` `isNativeApp` 과 같은 판별)이면 「앱 화면으로」 `/`(`kmcbBack` 셋째 인자 `inApp`). 앱 밖(사파리 — SDK 가 카톡을 못 열어 사파리로 간 경우 · 대체 링크)이면 지금 그대로. 콜백 페이지에 Capacitor 다리가 주입되는지는 **실기기로만**(T25).
+6. **시간 초과** — 서버 `kmFinish` 는 error 가 오면 모두 `denied`(+env)(`supabase/functions/api/kakao-memo.ts:648-650`) → 콜백이 **주소의 error** 로 고른다. 망 끊김 · `SUPA` 없음에도 시간 초과 글(D5 「서버 답과 상관없이」). 글은 D5 의 예가 아니라 「카카오 동의를 기다리다 시간이 지났어요. 아직 연결되지 않았다면 앱에서 [카카오로 연결하기]를 다시 눌러 주세요」 — 연결을 마친 뒤에도 이 글이 뜰 수 있다(확인할 것 14). 글의 원본인 설계서 「결과 · 오류 → 화면 문구」 표(`:198-215`)에 콜백 `timeout` 한 줄을 더해 콜백 시험 ③ 이 글자를 맞댄다(D9 는 끝 절만 말하지만 표가 글의 원본 — 그 한 줄은 구현 커밋에 함께).
+7. **SDK 가 state 를 다루는 꼴** — 안드로이드 intent 에 state 를 인코딩 없이 싣는다(SDK 사본 `:2269` `S.com.kakao.sdk.talk.state=${state}`). 우리 state 는 `{판}.{iv}.{암호문}` base64url(`kakao-memo.ts:83,105`)이라 `;` · `#` 가 없어 괜찮다. redirect_uri 는 받은 글자 그대로 인가 주소에 싣는다(`:2213`) → 교환 때 `conf.redirect` 와 같은 글자(KOE303 없음).
+8. **SDK `authorize` 는 시간 초과면 거절도 한다**(`:2296-2303` reject + redirect) — 받지 않으면 처리 안 된 거절 → `kmAuthorizeOrGo` 가 삼킨다. 규칙은 optional 칸만(`:2085-2104` `rules$7.authorize`) — 글자가 아닌 값이면 던진다 → 던지면 서버 주소로.
+9. **시험의 kauth 이동 고정(front `:340 · :362 · :413 · :438`)은 그대로 둔다** — 가짜 세상 기본값은 SDK 가 없어 두 번째 판 → 서버 주소로 가기 때문. 바뀌는 것은 판 수(`:409 · :437` 의 1 → 2)와 아이폰 판 줄(`:313 · :315 · :330`). `tests/kakao-memo-pure.test.cjs:212` 는 서버 `kmAuthUrl` 이라 그대로.
+10. **콜백 CSP(`kakao/index.html:7`)는 그대로** — 콜백은 SDK 를 싣지 않는다. 앱 본체 `index.html` 에는 CSP meta 가 없어 SDK 의 code 묻기(XHR `kauth.kakao.com/apiweb/code.json`)가 막히지 않는다. `appModal`(`app.js:3586-3610`)은 누름 처리 안에서 바로 `resolve` 하므로 `.then` 은 같은 손길 안에서 돈다(사이에 기다림을 넣으면 안 된다 — 시험 ⑤c 의 `syncTap` 이 지킨다: 12-24 검증에서 누름 뒤에 `kmSdkLoad().then` 을 끼워도 옛 시험이 모두 통과했다).
+11. **개발 서버** — `127.0.0.1:8765` 에 python(PID 는 `$SP/km-8765.pid` 와 같음 · T22 Step 3 이 띄움)이 **127.0.0.1 에만** 묶여 떠 있다. 폰 포트 포워딩의 대상 칸은 `127.0.0.1:8765` 로 적는다. 폰 · PC 모두 주소창은 `http://localhost:8765`(JavaScript SDK 도메인 · 리다이렉트가 localhost — 127.0.0.1 로 열면 카카오가 거절한다).
+12. **교환 실패는 화면에서 까닭이 안 보인다** — 서버는 토큰 응답에 refresh 가 없거나 200 이 아니면 `exchange`(`kakao-memo.ts:673`) → 콜백은 「잠시 뒤 다시 해 주세요」뿐(KOE 코드 없음). JS 키 code 를 전용 REST 키로 바꿀 수 있는지 · 리프레시 토큰이 오는지는 문서에 없다(조사 B 위험 ⑴ ⑸) → T22b-2 갈림 ㉮.
+13. **SDK 기다림에 한도를 둔다(Important)** — `kmSdkLoad` 는 거절하지 않지만, 안에서 부르는 `loadLazyJs`(`app.js:217-231`)에는 시간 한도가 없고 `pshKakaoLoad` 는 `KAKAO_LIMIT` 20초다. `Promise.all([api.kmStart, kmSdkLoad()])` 로 그대로 기다리면 pray-share.js(약 197KB) 받기가 멈출 때 `kmBusy` 가 true 로 남아 [카카오로 연결하기]가 새로 고침 전까지 먹지 않는다(전에는 kmStart 만 기다렸다 — 「연결은 늘 할 수 있다」가 깨짐). → `kmSdkWait()` 가 `KM_SDK_WAIT`(4초)와 경주해 넘으면 null(서버 주소 길)로 두 번째 판을 연다. 한도 뒤에 SDK 가 와도 이번 판은 서버 주소 길이고, 다음 누름엔 `pshKakaoLoad` 가 기억해 둔 약속을 바로 준다(`pshKakaoP` · 실패는 잊고 다시). 연결 판을 열 때 미리 받기(`kmSdkLoad()`)는 그대로라 대개 한도 전에 준비된다. 시험 ⑤c `'hang'` · `'lazyhang'`. (다른 안 — 미리 받은 결과를 모듈 변수에 두고 「카카오톡 열기」 때 고르기 — 은 시험이 약속 차례에 기대게 돼 버렸다.)
+14. **SDK 의 code 묻기(Poller)가 화면에 남는다(Important)** — `authorize` 를 부른 화면은 1초 × 600번 code 를 묻고, 끝나면 앱 화면 전체를 `redirectUri?error=timeout` 으로 넘긴다(SDK 사본 `:2027-2066` Poller · `:2296-2303`). 공개 stop 이 없어(`poller` 는 SDK 안 변수 · 시험 ④ 가 `.cleanup(` 을 막는다) 화면을 떠나야 끝난다. 다시 누르면 SDK 가 앞 묻기를 멈추고 새로 시작한다(`Poller.start`). 그래서 ⓐ 아이폰 앱에서 카톡이 안 열려 사파리로 연결을 마치고 『앱으로 돌아가기』(`gocheokmemorize://home` · 보던 화면 그대로)로 오면, 앱 안 묻기가 남았다가 나중에 콜백 시간 초과로 넘어갈 수 있다(연결은 이미 됨) ⓑ 카톡을 열었다가 동의하지 않고 돌아와 앱을 계속 쓰면 앞화면 시간으로 약 10분 뒤 하던 화면(암송 등)이 콜백으로 바뀐다. → 시간 초과 글을 어느 경우에도 사실인 말로 쓴다: 「카카오 동의를 기다리다 시간이 지났어요. 아직 연결되지 않았다면 앱에서 [카카오로 연결하기]를 다시 눌러 주세요」(설계서 표 · 콜백 시험 ③ · ⑤b 를 함께 고친다). 화면이 다시 보일 때(visibilitychange) 상태를 물어 on 이면 새로 읽어 묻기를 끊는 길은 **이 Task 에서 만들지 않는다** — 새로 읽기도 하던 화면을 옮기고, ⓑ 는 on 이 아니라 막지 못하며, ⓐ 에서 앱 안 묻기가 code 를 받는지(받으면 이미 쓴 state 로 콜백이 다른 글을 보일 수 있다)부터 모른다. → T22b-2 Step 6 과 T25(설계서 끝 절 T25 줄)에서 먼저 본다.
+15. **다듬기 둘(Minor)** — PC 두 번째 판의 「폰에서 하시면 더 쉬워요.」를 뺐다(연결 판 tip 과 두 판에 걸쳐 연달아 되풀이 · 확인할 것 3(c)). 카카오톡 안 브라우저(env `kakao`)에서도 「💬 카카오톡에서 동의하기 / 카카오톡 열기」가 뜨지만 `promptOpenExternal` 이 바깥 브라우저로 내보내 드물고, 거기서 누르면 SDK 가 같은 탭 카카오 화면으로 간다(`isSupportEasyLogin` = 카톡 안이면 거짓 · ⓐ 처럼 세션이 있어 동의 화면) — 거짓은 아니라 그대로 둔다(기록만).
+
+**Global Constraints(이 Task):**
+- 작업 장소: worktree `C:/Projects/v2-wt/kakao-memo` · 가지 `feat/kakao-memo` · **푸시 · 배포 금지** · 본 저장소(`c:/Projects/bible-memorize-church-app-v2`)는 손대지 않는다.
+- **서버 `supabase/functions/api/kakao-memo.ts` 무변경**(그래서 개발 api 다시 올리기도 없다) · `kakao/index.html`(CSP) 무변경 · `js/pray-share.js` 무변경 · `app.js` 무변경.
+- **SDK 는 한 곳에서만 싣는다** — `js/pray-share.js` `pshKakaoLoad`. `js/kakao-memo.js` 에 script 태그 · `Kakao.init` · SDK 주소를 쓰지 않는다(시험 ④ 가 본다).
+- 키 · 비밀값은 **출력 · 복사하지 않는다** — `.env` 는 열지 않는다 · `js/config.js` 의 KAKAO 값은 「값 있음/빈 값」만 · `tests/pray-share.test.cjs` · preflight 는 **요약 줄만**(실패 출력이 키를 찍는다) · `js/config.js` 는 add 하지 않는다(친구 몫 · 확인할 것 2).
+- user_id · 토큰 · 카카오 회원번호를 쓰지 않는다. **카카오 API · Supabase 를 부르지 않는다**(사람과 하는 확인은 Task 22b-2).
+- 문구는 스킬 `copy-truth`(「지금, 어느 경우에도 사실인가」) · 이 기능을 「알림」이라 부르지 않는다(「알림 소리」만) · 「매일」을 쓰면 「묵상이 준비된 날」을 붙인다 — 새 글에는 둘 다 쓰지 않는다.
+- 시험 · js 파일은 **Edit 도구로**(정규식 역빗금 — Bash heredoc 금지) · **Edit 와 커밋을 한 응답에 보내지 않는다**(도구 함정 ③).
+- `git add -A` 금지 — 경로 하나씩 · 커밋 직전 `git diff --cached --stat`.
+- 큰 파일은 grep 으로 자리를 찾아 그 주변만 · 같은 파일을 되풀이해 읽지 않는다 · 시험 출력은 요약 줄만.
+- 답 · 주석 · 커밋 메시지는 한글.
+
+**왜:** 스펙 관문 ③(폰에서 비밀번호 없이 동의 화면까지)이 ⓑ 에서 떨어졌다. 카카오 FAQ 「REST API를 사용할 때는 카카오계정 및 비밀번호로만 사용자 인증이 가능합니다」 · JS 문서 「간편로그인은 카카오계정 ID 및 비밀번호 입력 없이 카카오톡으로 사용자를 인증」. 로그인만 SDK 로 하고 교환 · 매일 보내기는 지금 서버 REST 그대로 둔다(D1). 크롬은 손길 없이 다른 앱(intent)을 열지 않으므로(developer.chrome.com/docs/android/intents) 서버 응답을 기다린 뒤가 아니라 **두 번째 판의 누름 안에서** 부른다(D3).
+
+**Files:**
+- Modify `js/kakao-memo.js` — `:1-10`(머리 주석) · `:32-39`(`kmPanelHtml`) · `:53`(순수 끝 표식 앞 — 새 순수 `kmTalkHtml` · `kmAuthParts`) · `:55-62`(`kmBusy` · `kmEnvNow` 뒤 새 `kmSdkLoad` · `KM_SDK_WAIT` · `kmSdkWait` · `kmAuthorizeOrGo` · `renderKmPanel` 미리 받기) · `:74-80`(`kmDoStart` 두 단계)
+- Modify `kakao/kakao.js` — `:9-10`(머리 주석) · `:21` 뒤(`KMCB_RESULT.timeout`) · `:38-39`(`kmcbBack` 셋째 인자) · `:49-51`(`kmcbShow` 앱 안 판별) · `:58 · :69 · :75-76 · :82`(`kmcbMain` 시간 초과)
+- Modify `style.css` — `:9437` 뒤(`.km-alt-row` · `.km-alt` · 카톡 묵상 구간 안)
+- Modify `tests/kakao-memo-front.test.cjs` — `:14`(머리) · `:251-265 · :279`(`kmjEnv` 대역 · `:261` 가짜 setTimeout 이 ms 도 적는다) · `:290 · :294`(이름표 · SDK 한 곳) · `:310-318`(연결 판 글) · `:330` · `:336-341` · `:351-353` · `:409-410` · `:437-438` · `:451` 앞(새 시험 ⑤c)
+- Modify `tests/kakao-memo-callback.test.cjs` — `:13`(머리) · `:58 · :84`(`page` 대역 `capacitor`) · `:164` 뒤(④ 앱 안) · `:249` 앞(새 시험 ⑤b)
+- Modify `tests/pray-share.test.cjs` — `:668-669`(개발 키가 들어 있어도 통과 · 값을 찍지 않게)
+- Modify `docs/superpowers/specs/2026-12-24-kakao-memo-daily-meditation-design.md` — `:209` 뒤(표 한 줄 · 콜백 `timeout`)
+- 무변경: `supabase/functions/api/kakao-memo.ts` · `kakao/index.html` · `js/pray-share.js` · `js/config.js`(친구 몫) · `app.js`
+
+**Interfaces:**
+- Consumes:
+  - 서버 `kmStart` → `{ ok, url }`(그대로 · `url` = `KM_AUTH_PREFIX` + `response_type=code&client_id=…&redirect_uri=…&scope=talk_message&state=…` · `URLSearchParams` 인코딩 · `kakao-memo.ts:171-174`)
+  - `pshKakaoLoad()` — `js/pray-share.js:1878` · `Promise<Kakao>` · 거절 `kakao-key`(키 없음) · `kakao-sdk`(못 받음) · `timeout`(`KAKAO_LIMIT` 20초) · 한 번만 싣고 실패는 잊음
+  - `loadLazyJs(name)` — `app.js:217` · `Promise` · `LAZY_JS.prayShare = { src: "js/pray-share.js", fn: "openPrayShare" }`(`app.js:198`)
+  - `appConfirm(msg, { title, okText, cancelText })` → `Promise<boolean>` — `app.js:3613`(`appModal` `:3586` · 누름 처리에서 바로 `resolve`)
+  - `Kakao.Auth.authorize({ redirectUri, state, scope })` — SDK 2.8.4 · `throughTalk` 기본 true · 폰이면 카카오톡(안드로이드 intent · 아이폰 유니버설 링크) · PC 면 계정 로그인 화면 · 1초 × 600번 code 를 묻고 받으면 `redirectUri?code=…&state=…` · 시간 초과면 거절 + `redirectUri?error=timeout&error_description=LOGIN_TIMEOUT&state=…`
+  - `kmFinish` — error 가 있으면 `{ ok:false, error:"denied", env }`(`kakao-memo.ts:648-650` · 그대로)
+- Produces(이름 고정):
+  - `kmTalkHtml(ctx, url)` → `string` — 순수 · 두 번째 판 본문 · `ctx = { env, native, pc }` · 모두 고정 글 + 주소는 `kmEsc`
+  - `kmAuthParts(url)` → `{ redirectUri, state } | null` — 순수 · 접두 · `redirect_uri` · `state` · `scope=talk_message` · http(s) 만 · 깨진 `%` 면 null
+  - `kmSdkLoad()` → `Promise<Kakao | null>` — **거절하지 않는다**(실패 · 키 없음 · 막힘 = null) · ⚠️ `loadLazyJs` 에 한도가 없어 영영 안 풀릴 수 있다 → 기다릴 때는 `kmSdkWait`(연결 판 미리 받기는 기다리지 않으니 그대로)
+  - `KM_SDK_WAIT = 4000` · `kmSdkWait()` → `Promise<Kakao | null>` — **늘 `KM_SDK_WAIT` 안에 풀린다**(넘으면 null = 서버 주소 길 · 확인할 것 13)
+  - `kmAuthorizeOrGo(K, url)` → `'sdk' | 'url'` — SDK 길이면 `K.Auth.authorize` 한 번 · 아니면 `location.href = url`
+  - 두 번째 판 `appConfirm` 옵션 — 폰 · 아이폰 앱 `{ title: '💬 카카오톡에서 동의하기', okText: '카카오톡 열기', cancelText: '닫기' }` · PC `{ title: '💬 카카오에서 동의하기', okText: '카카오 화면 열기', cancelText: '닫기' }`
+  - `kakao/kakao.js` — `KMCB_RESULT.timeout = "카카오 동의를 기다리다 시간이 지났어요. 아직 연결되지 않았다면 앱에서 [카카오로 연결하기]를 다시 눌러 주세요"`(확인할 것 14) · `kmcbBack(env, standalone, inApp)`(inApp 은 `ios-app` 에만 · 참이면 `KMCB_BACK.web`)
+  - `style.css` `.km-alt-row` · `.km-alt`
+  - 설계서 표 한 줄(콜백 `timeout`) — 콜백 시험 ③ 이 맞댄다
+
+- [ ] **Step 1: 시작 확인(시험 기준선 · 작업 트리)**
+
+```bash
+cd C:/Projects/v2-wt/kakao-memo && git status --short && git log --oneline -1
+cd C:/Projects/v2-wt/kakao-memo && node --test tests/kakao-memo-front.test.cjs tests/kakao-memo-callback.test.cjs 2>&1 | grep -E "^# (tests|pass|fail)"
+```
+기대: `git status` 는 ` M js/config.js` **한 줄만**(친구가 넣은 개발 JS 키 — 건드리지 않는다 · 확인할 것 2) · 컨트롤러가 T22b 문서(계획서 · 설계서 끝 절)를 먼저 커밋해 두었으므로(맨 앞 「보내기 전」) 그 둘은 안 보여야 한다 — 계획서 · 설계서가 ` M` 이거나 다른 줄이 보이면 **멈추고 컨트롤러에게**(남의 변경일 수 있다 · stash · checkout 하지 않는다). 시험 `# tests 16` · `# pass 16` · `# fail 0`.
+
+- [ ] **Step 2: 실패 시험 — front · callback · 설계서 표 한 줄(Edit 도구 · 찾을 글은 모두 한 번만 나온다)**
+
+**2-1 `tests/kakao-memo-front.test.cjs` 머리** — 찾을 글:
+```javascript
+//   ⑤b 보호자 확인 판 — guardian-renew 면 판(보관 다섯) → 「보호자(부모님)가 확인했어요」 → guardian 을 실어 한 번만 다시(T20c)
+```
+바꿀 글:
+```javascript
+//   ⑤b 보호자 확인 판 — guardian-renew 면 판(보관 다섯) → 「보호자(부모님)가 확인했어요」 → guardian 을 실어 한 번만 다시(T20c)
+//   ⑤c 간편로그인(T22b) — 두 번째 판 · 「카카오톡 열기」 손길 안 Kakao.Auth.authorize · SDK 없으면 서버 주소 · 닫기 · 판 글 · 주소 풀기
+```
+
+**2-2 `kmjEnv` 머리** — 찾을 글:
+```javascript
+// js/kakao-memo.js 를 통째로 가짜 세상에 싣는다
+//   o: user(null = 로그인 전) · env(pushEnv 값) · yes(판에서 누른 것 — false = 닫기) · starts(kmStart 답 차례 — Error 면 그 message 로 거절) · pinOk(번호 판 통과) · offFail
+function kmjEnv(o) {
+  o = o || {};
+  const c = {}; vm.createContext(c);
+  const alerts = [], confirms = [], calls = [], timers = [];
+  const starts = (o.starts || []).slice();
+  c.window = c;
+  c.localStorage = memStore();
+  c.location = { href: '' };
+  c.setTimeout = (f) => { timers.push(f); return timers.length; };
+```
+바꿀 글:
+```javascript
+// js/kakao-memo.js 를 통째로 가짜 세상에 싣는다
+//   o: user(null = 로그인 전) · env(pushEnv 값) · yes(판에서 누른 것 — false = 닫기 · 배열이면 판마다 차례로 · 모자라면 예) · starts(kmStart 답 차례 — Error 면 그 message 로 거절) · pinOk(번호 판 통과) · offFail
+//      sdk(T22b) — 없음 = pray-share.js 도 받기 함수도 없음(SDK 없음) · 'ok' = pshKakaoLoad 가 Kakao 를 줌 · 'fail' = pshKakaoLoad 가 거절(키 없음) ·
+//      'throw' = authorize 가 던짐 · 'lazy' = loadLazyJs('prayShare') 를 부른 뒤에야 pshKakaoLoad 가 생김(pray-share.js 가 아직 안 실린 앱) ·
+//      'hang' = pshKakaoLoad 가 영영 안 풀림(SDK 받기가 멈춤) · 'lazyhang' = loadLazyJs('prayShare') 가 영영 안 풀림(pray-share.js 받기가 멈춤 — app.js loadLazyJs 에는 한도가 없다)
+//      syncTap(T22b) — appConfirm 이 진짜 appModal 처럼 누름 처리 안에서 바로 then 을 부른다 · 그동안만 켜지는 표시를 authorize 대역이 taps 에 적는다(기다림 없이 불렸는지)
+function kmjEnv(o) {
+  o = o || {};
+  const c = {}; vm.createContext(c);
+  const alerts = [], confirms = [], calls = [], timers = [], waits = [], auths = [], taps = [], lazies = [], sdkLoads = [];
+  const starts = (o.starts || []).slice();
+  const yeses = Array.isArray(o.yes) ? o.yes.slice() : null;
+  let inTap = false;
+  c.window = c;
+  c.localStorage = memStore();
+  c.location = { href: '' };
+  c.setTimeout = (f, ms) => { timers.push(f); waits.push(ms); return timers.length; };   // waits = 기다린 ms(T22b — SDK 기다림 한도와 3초 풀기를 가른다)
+```
+
+**2-3 `kmjEnv` 판 대역 · SDK 대역** — 찾을 글:
+```javascript
+  c.appConfirm = (m, op) => { confirms.push([m, J(op)]); return Promise.resolve(o.yes !== false); };
+```
+바꿀 글:
+```javascript
+  c.appConfirm = (m, op) => {
+    confirms.push([m, J(op)]);
+    const v = yeses ? (yeses.length ? yeses.shift() : true) : o.yes !== false;
+    if (!o.syncTap) return Promise.resolve(v);
+    // syncTap — 누름 처리 안에서 바로(then(f) 가 그 자리에서 f(v) 를 부르고 그동안만 inTap 이 켜진다 · ⑤c 가 authorize 가 기다림 없이 불렸는지 본다)
+    return { then: (f) => { inTap = true; try { return Promise.resolve(f ? f(v) : v); } finally { inTap = false; } } };
+  };
+  // 카카오 SDK 대역 — 진짜 SDK 도 시간 초과면 거절하고 redirectUri 로 넘긴다(화면이 거절을 삼키지 않으면 node 가 unhandled rejection 으로 떨어뜨린다)
+  const K = { Auth: { authorize: (s) => { auths.push(J(s)); taps.push(inTap); if (o.sdk === 'throw') throw new Error('KakaoError'); return Promise.reject({ error: 'timeout' }); } } };
+  const load = () => { sdkLoads.push(1); return o.sdk === 'fail' ? Promise.reject(new Error('kakao-key')) : o.sdk === 'hang' ? new Promise(() => {}) : Promise.resolve(K); };
+  if (o.sdk === 'ok' || o.sdk === 'fail' || o.sdk === 'throw' || o.sdk === 'hang') c.pshKakaoLoad = load;
+  if (o.sdk === 'lazy') c.loadLazyJs = (name) => { lazies.push(name); c.pshKakaoLoad = load; return Promise.resolve(); };
+  if (o.sdk === 'lazyhang') c.loadLazyJs = (name) => { lazies.push(name); return new Promise(() => {}); };
+```
+
+**2-4 `kmjEnv` 돌려줌** — 찾을 글:
+```javascript
+  return { c, alerts, confirms, calls, timers };
+```
+바꿀 글:
+```javascript
+  return { c, alerts, confirms, calls, timers, waits, auths, taps, lazies, sdkLoads };
+```
+
+**2-5 시험 ④ 이름표** — 찾을 글:
+```javascript
+  for (const n of ['KM_ERR', 'kmEsc', 'kmErrMsg', 'kmPanelHtml', 'renderKmPanel', 'kmDoStart', 'kmConfirmOff', 'kmDoOff', 'kmGuardianHtml', 'renderKmGuardianPanel']) assert.ok(tops.includes(n), n + ' 가 없다(이름표)');
+```
+바꿀 글:
+```javascript
+  for (const n of ['KM_ERR', 'kmEsc', 'kmErrMsg', 'kmPanelHtml', 'renderKmPanel', 'kmDoStart', 'kmConfirmOff', 'kmDoOff', 'kmGuardianHtml', 'renderKmGuardianPanel',
+    'kmTalkHtml', 'kmAuthParts', 'kmAuthorizeOrGo', 'kmSdkLoad', 'KM_SDK_WAIT', 'kmSdkWait']) assert.ok(tops.includes(n), n + ' 가 없다(이름표)');
+```
+
+**2-6 시험 ④ SDK 한 곳** — 찾을 글:
+```javascript
+  assert.doesNotMatch(code, /unlink|\/v1\/user\/logout|innerHTML|insertAdjacentHTML/, '카카오 연결 끊기 · 로그아웃을 부르지 않는다 · 이 파일은 DOM 에 쓰지 않는다(판은 appConfirm)');
+```
+바꿀 글:
+```javascript
+  assert.doesNotMatch(code, /unlink|\/v1\/user\/logout|innerHTML|insertAdjacentHTML/, '카카오 연결 끊기 · 로그아웃을 부르지 않는다 · 이 파일은 DOM 에 쓰지 않는다(판은 appConfirm)');
+  assert.doesNotMatch(code, /kakao_js_sdk|kakaocdn|createElement|Kakao\.init|\.cleanup\(/, '카카오 SDK 는 js/pray-share.js pshKakaoLoad 한 곳에서만 싣고 init 한다(T22b · 두 번 싣지 않게)');
+```
+
+**2-7 시험 ④ 연결 판 글** — 찾을 글:
+```javascript
+  // 연결 판 — 설계서 문장 넷 · 아이폰 앱은 사파리 줄 · PC 는 폰 줄
+  const base = P.kmPanelHtml({ env: 'android', native: false, pc: false });
+  for (const s of ['묵상이 준비된 날 새벽 5시 무렵, 오늘의 묵상 카드를 카카오톡 <b>「나와의 채팅」</b>으로 보내 드려요.', '알림 소리는 나지 않아요.',
+    '카카오 화면이 나오면 동의해 주세요(전에 동의하신 분은 바로 돌아와요).', '끄기는 앱 설정에서 언제든 할 수 있어요.']) assert.ok(base.includes(s), s);
+  assert.ok(!base.includes('km-panel-tip'), '안드로이드 · 그 밖은 덧붙이는 줄 없음');
+  assert.ok(P.kmPanelHtml({ env: 'ios-app', native: true }).includes('<p class="km-panel-tip">사파리가 열려요. 연결을 마치면 『앱으로 돌아가기』를 눌러 주세요.</p>'));
+  assert.ok(P.kmPanelHtml({ env: 'pc', pc: true }).includes('<p class="km-panel-tip">폰에서 하시면 더 쉬워요.</p>'));
+  // copy-truth — 판 · 오류 글 · 코드 속 글자(주석 밖) 모두
+  const words = Object.values(E).join('\n') + '\n' + [base, P.kmPanelHtml({ native: true }), P.kmPanelHtml({ pc: true })].join('\n') + '\n' + code;
+```
+바꿀 글:
+```javascript
+  // 연결 판 — 설계서 문장 넷 · PC 는 폰 줄 · 아이폰 앱 줄은 두 번째 판(kmTalkHtml)으로 옮겼다(T22b — SDK 길에서는 사파리가 아니라 카카오톡이 열릴 수 있다)
+  const base = P.kmPanelHtml({ env: 'android', native: false, pc: false });
+  for (const s of ['묵상이 준비된 날 새벽 5시 무렵, 오늘의 묵상 카드를 카카오톡 <b>「나와의 채팅」</b>으로 보내 드려요.', '알림 소리는 나지 않아요.',
+    '카카오가 『카카오톡 메시지 전송』 동의를 물으면 동의해 주세요.', '끄기는 앱 설정에서 언제든 할 수 있어요.']) assert.ok(base.includes(s), s);
+  assert.ok(!base.includes('바로 돌아와요'), '「바로 돌아와요」는 SDK 길(카카오톡에서 동의 → 손수 돌아옴)에서 사실이 아니다(T22b)');
+  assert.ok(!base.includes('km-panel-tip'), '안드로이드 · 그 밖은 덧붙이는 줄 없음');
+  assert.ok(!P.kmPanelHtml({ env: 'ios-app', native: true }).includes('km-panel-tip'), '아이폰 앱 줄은 두 번째 판에(T22b)');
+  assert.ok(!P.kmPanelHtml({ env: 'ios-app', native: true }).includes('사파리가 열려요'));
+  assert.ok(P.kmPanelHtml({ env: 'pc', pc: true }).includes('<p class="km-panel-tip">폰에서 하시면 더 쉬워요.</p>'));
+  // 두 번째 판 글도 copy-truth 대상(T22b)
+  const TALK_URL = 'https://kauth.kakao.com/oauth/authorize?client_id=k&state=s';
+  const talks = [P.kmTalkHtml({ env: 'android' }, TALK_URL), P.kmTalkHtml({ env: 'ios-app', native: true }, TALK_URL), P.kmTalkHtml({ env: 'pc', pc: true }, TALK_URL)];
+  // copy-truth — 판 · 오류 글 · 코드 속 글자(주석 밖) 모두
+  const words = Object.values(E).join('\n') + '\n' + [base, P.kmPanelHtml({ native: true }), P.kmPanelHtml({ pc: true })].concat(talks).join('\n') + '\n' + code;
+```
+
+**2-8 시험 ⑤ 아이폰 앱 연결 판** — 찾을 글:
+```javascript
+  assert.ok(E.confirms[0][0].includes('사파리가 열려요'));
+```
+바꿀 글:
+```javascript
+  assert.ok(!E.confirms[0][0].includes('사파리가 열려요'), '아이폰 앱 줄은 두 번째 판으로(T22b)');
+```
+
+**2-9 시험 ⑤ 「카카오로 연결하기」** — 찾을 글:
+```javascript
+  // 「카카오로 연결하기」 — env 를 실어 시작 → 카카오 동의 주소로
+  E = kmjEnv({ env: 'android-app' });
+  await E.c.renderKmPanel('nudge');
+  assert.deepEqual(J(E.calls), [['kmStart', 'u1', 'android-app']]);
+```
+바꿀 글:
+```javascript
+  // 「카카오로 연결하기」 — env 를 실어 시작 → 두 번째 판(카카오톡에서 동의하기) → 「카카오톡 열기」 → SDK 가 없으면 카카오 동의 주소로(T22b)
+  E = kmjEnv({ env: 'android-app' });
+  await E.c.renderKmPanel('nudge');
+  assert.deepEqual(J(E.calls), [['kmStart', 'u1', 'android-app']]);
+  assert.equal(E.confirms.length, 2, '연결 판 → 두 번째 판');
+  assert.deepEqual(E.confirms[1][1], { title: '💬 카카오톡에서 동의하기', okText: '카카오톡 열기', cancelText: '닫기' });
+```
+
+**2-10 시험 ⑤ 카카오 주소가 아닐 때 — 두 번째 판 · SDK 없음(ⓖ)** — 찾을 글:
+```javascript
+    E = kmjEnv({ starts: [r] });
+    await E.c.kmDoStart(false);
+    assert.equal(E.c.location.href, '', JSON.stringify(r));
+    assert.deepEqual(E.alerts, ['잠시 뒤 다시 해 주세요']);
+```
+바꿀 글:
+```javascript
+    E = kmjEnv({ starts: [r], sdk: 'ok' });
+    await E.c.kmDoStart(false);
+    assert.equal(E.c.location.href, '', JSON.stringify(r));
+    assert.deepEqual(E.alerts, ['잠시 뒤 다시 해 주세요']);
+    assert.deepEqual([E.confirms.length, E.auths.length], [0, 0], '두 번째 판도 SDK 도 없다(T22b): ' + JSON.stringify(r));
+```
+
+**2-11 시험 ⑤b 보호자 판 뒤 두 번째 판** — 찾을 글:
+```javascript
+  assert.equal(E.confirms.length, 1, '판 한 번');
+```
+바꿀 글:
+```javascript
+  assert.equal(E.confirms.length, 2, '보호자 판 한 번 → 두 번째 판(T22b)');
+  assert.equal(E.confirms[1][1].title, '💬 카카오톡에서 동의하기');
+```
+
+**2-12 시험 ⑤b 확인 번호 뒤 두 번째 판** — 찾을 글:
+```javascript
+  assert.equal(E.confirms.length, 1, '판은 한 번만');
+  assert.equal(E.c.location.href, 'https://kauth.kakao.com/oauth/authorize?client_id=k&state=s', '번호를 넣은 뒤 단추를 다시 누르지 않아도 카카오로');
+```
+바꿀 글:
+```javascript
+  assert.equal(E.confirms.length, 2, '보호자 판은 한 번만 · 그 뒤 두 번째 판(T22b)');
+  assert.equal(E.confirms[1][1].okText, '카카오톡 열기');
+  assert.equal(E.c.location.href, 'https://kauth.kakao.com/oauth/authorize?client_id=k&state=s', '번호를 넣은 뒤 연결 판을 다시 열지 않아도 두 번째 판 → 카카오로');
+```
+
+**2-13 새 시험 ⑤c(⑥ 앞)** — 찾을 글:
+```javascript
+test('⑥ 끄기 확인 판 → 끄기 — 「그대로 두기」 · 끈 뒤 띠 30일 접기 · 상태 off · 실패하면 그대로', async () => {
+```
+바꿀 글:
+```javascript
+test('⑤c 간편로그인(T22b) — 두 번째 판 · 「카카오톡 열기」 그 손길에서 Kakao.Auth.authorize · SDK 없으면 서버 주소 · 닫기 · 판 글 · 주소 풀기', async () => {
+  const P = kmPure();
+  assert.equal(typeof P.kmTalkHtml, 'function', 'kmTalkHtml 은 순수 구간에');
+  assert.equal(typeof P.kmAuthParts, 'function', 'kmAuthParts 는 순수 구간에');
+  // ⓔ 두 번째 판 글 — 폰 · 아이폰 앱 · PC · 대체 링크(href = kmEsc(서버 주소) · 카카오 계정 로그인 길 · A안)
+  const U = 'https://kauth.kakao.com/oauth/authorize?a=1&b="x"<y>';
+  const phone = P.kmTalkHtml({ env: 'android', native: false, pc: false }, U);
+  const ios = P.kmTalkHtml({ env: 'ios-app', native: true, pc: false }, U);
+  const pc = P.kmTalkHtml({ env: 'pc', native: false, pc: true }, U);
+  const ALT = '<p class="km-alt-row"><a class="km-alt" href="https://kauth.kakao.com/oauth/authorize?a=1&amp;b=&quot;x&quot;&lt;y&gt;">카카오톡이 안 열리면: 카카오 계정으로 로그인</a></p>';
+  for (const h of [phone, ios, pc]) {
+    assert.equal(h.indexOf('<div class="km-panel">'), 0);
+    assert.ok(!/<script|\son[a-z]+=/i.test(h), '스크립트 · on*= 없음');
+    assert.ok(!h.includes('바로 돌아와요'));
+    for (const w of BAN) assert.ok(!h.includes(w), '금지 낱말: ' + w);
+    assert.doesNotMatch(h, /알림|매일/, '「알림」 · 「매일」을 쓰지 않는다');
+  }
+  assert.ok(phone.includes(ALT) && ios.includes(ALT), '폰 · 아이폰 앱은 대체 링크(서버 주소 · kmEsc)');
+  assert.ok(!pc.includes('km-alt'), 'PC 는 SDK 도 계정 로그인 화면이라 같은 길 — 링크를 두지 않는다');
+  for (const s of ['<p>카카오톡이 열리면 동의를 마친 뒤, 이 화면으로 직접 돌아와 주세요(저절로 돌아오지 않을 수 있어요).</p>', '<p>10분 안에 마쳐 주세요.</p>',
+    '<p>카카오톡이 없거나 안 열리면 카카오 계정 로그인 화면이 나올 수 있어요.</p>']) assert.ok(phone.includes(s), '폰: ' + s);
+  for (const s of ['<p>카카오톡이 열리면 동의를 마친 뒤, 이 앱으로 직접 돌아와 주세요.</p>',
+    '<p>카카오톡이 안 열리면 사파리가 열릴 수 있어요. 그때는 사파리에서 연결을 마친 뒤 『앱으로 돌아가기』를 눌러 주세요.</p>', '<p>10분 안에 마쳐 주세요.</p>']) assert.ok(ios.includes(s), '아이폰 앱: ' + s);
+  assert.ok(pc.includes('<p>컴퓨터에서는 카카오 계정 로그인 화면이 나올 수 있어요. 그때는 카카오 계정과 비밀번호로 로그인해 주세요.</p>'), 'PC: 계정 로그인 안내');
+  assert.ok(!pc.includes('폰에서 하시면'), 'PC 폰 줄은 연결 판 tip 에 이미 있다 — 두 판에 걸쳐 되풀이하지 않는다');
+  assert.ok(!pc.includes('카카오톡이 열리면') && !pc.includes('10분'), 'PC 는 카카오톡을 약속하지 않는다(SDK isSupportEasyLogin = 폰만)');
+  // 주소 풀기 — 접두 · redirect_uri · state · scope=talk_message · http(s) 만 · 깨진 % 글자
+  const FULL = 'https://kauth.kakao.com/oauth/authorize?response_type=code&client_id=rest-k&redirect_uri=http%3A%2F%2Flocalhost%3A8765%2Fkakao%2F&scope=talk_message&state=1.iv_-x.ct-_y';
+  assert.deepEqual(J(P.kmAuthParts(FULL)), { redirectUri: 'http://localhost:8765/kakao/', state: '1.iv_-x.ct-_y' });
+  for (const bad of ['https://kauth.kakao.com/oauth/authorize?client_id=k&state=s', FULL.replace('scope=talk_message', 'scope=profile'), FULL.replace('state=1.iv_-x.ct-_y', 'state='),
+    FULL.replace('http%3A%2F%2Flocalhost', 'javascript%3Aalert(1)%2F%2Flocalhost'), FULL.replace('%2Fkakao', '%E0%A4%A'),
+    'https://evil.example/?redirect_uri=http%3A%2F%2Fx%2F&state=y&scope=talk_message', null, 5]) assert.equal(P.kmAuthParts(bad), null, String(bad));
+  // ⓐ kmStart 성공 → 두 번째 판(제목 · 단추 · 글 = kmTalkHtml) → ⓑ 「카카오톡 열기」 → Kakao.Auth.authorize 한 번(주소에서 푼 값 그대로 · prompt · throughTalk 없음) · 서버 주소로는 안 간다
+  let E = kmjEnv({ starts: [{ ok: true, url: FULL }], sdk: 'ok' });
+  await E.c.renderKmPanel('settings'); await settle();
+  assert.equal(E.confirms.length, 2);
+  assert.deepEqual(E.confirms[1][1], { title: '💬 카카오톡에서 동의하기', okText: '카카오톡 열기', cancelText: '닫기' });
+  assert.equal(E.confirms[1][0], P.kmTalkHtml({ env: 'android', native: false, pc: false }, FULL), '두 번째 판 글은 kmTalkHtml 그대로');
+  assert.deepEqual(E.auths, [{ redirectUri: 'http://localhost:8765/kakao/', state: '1.iv_-x.ct-_y', scope: 'talk_message' }]);
+  assert.equal(E.c.location.href, '', 'SDK 길이면 서버 주소로 가지 않는다');
+  assert.deepEqual(E.alerts, []);
+  assert.ok(E.sdkLoads.length >= 1, '연결 판을 열 때 SDK 를 미리 부른다');
+  await E.c.kmDoStart(false);
+  assert.equal(E.calls.length, 1, '넘어간 뒤 3초는 다시 눌러도 아무것도 안 한다');
+  // ⓑ 그 손길 안 — appConfirm 대역이 누름 처리 안에서 바로 then 을 부르는 동안만 켜진 표시를 authorize 가 적는다(누름 뒤에 await · setTimeout · kmSdkLoad().then 을 끼우면 떨어진다)
+  E = kmjEnv({ starts: [{ ok: true, url: FULL }], sdk: 'ok', syncTap: true });
+  await E.c.kmDoStart(false); await settle();
+  assert.deepEqual([E.confirms.length, E.taps], [1, [true]], '「카카오톡 열기」 누름 안에서 기다림 없이 authorize(크롬은 손길 밖에서 카카오톡을 열지 않는다)');
+  // ⓒ SDK 없음(받기 함수도 없음) · 키 없음(거절) · authorize 가 던짐 · 주소를 못 풂 → 예전처럼 서버 주소로(두 번째 판은 그대로)
+  for (const [o, url] of [[{}, FULL], [{ sdk: 'fail' }, FULL], [{ sdk: 'throw' }, FULL], [{ sdk: 'ok' }, 'https://kauth.kakao.com/oauth/authorize?client_id=k&state=s']]) {
+    E = kmjEnv(Object.assign({ starts: [{ ok: true, url }] }, o));
+    await E.c.kmDoStart(false); await settle();
+    assert.equal(E.c.location.href, url, JSON.stringify(o));
+    assert.equal(E.confirms.length, 1, '두 번째 판: ' + JSON.stringify(o));
+    assert.deepEqual(E.alerts, [], JSON.stringify(o));
+  }
+  // SDK 받기가 멈춰도(pshKakaoLoad 20초 · loadLazyJs 는 한도 없음) 연결 단추는 멈추지 않는다 — KM_SDK_WAIT(5초 안) 뒤 두 번째 판 → 서버 주소로(연결은 늘 할 수 있다)
+  for (const sdk of ['hang', 'lazyhang']) {
+    E = kmjEnv({ starts: [{ ok: true, url: FULL }], sdk });
+    const p = E.c.kmDoStart(false); await settle();
+    assert.equal(E.confirms.length, 0, sdk + ' — 한도 전에는 판을 아직 안 연다');
+    assert.ok(E.waits.length === 1 && E.waits[0] === E.c.KM_SDK_WAIT && E.c.KM_SDK_WAIT > 0 && E.c.KM_SDK_WAIT <= 5000, sdk + ' — 기다림 한도 하나(5초 안): ' + JSON.stringify(E.waits));
+    E.timers.splice(0).forEach((f) => f()); await settle(); await p;
+    assert.equal(E.confirms.length, 1, sdk + ' — 한도가 지나면 두 번째 판');
+    assert.deepEqual([E.c.location.href, E.auths.length, E.alerts.length], [FULL, 0, 0], sdk + ' — 서버 주소로');
+  }
+  // pray-share.js 가 아직 안 실린 앱 — app.js loadLazyJs('prayShare') 로 받은 뒤 그 pshKakaoLoad(SDK 를 싣는 곳은 한 곳)
+  E = kmjEnv({ starts: [{ ok: true, url: FULL }], sdk: 'lazy' });
+  await E.c.renderKmPanel('med'); await settle();
+  assert.ok(E.lazies.length >= 1 && E.lazies.every((n) => n === 'prayShare'), JSON.stringify(E.lazies));
+  assert.equal(E.auths.length, 1);
+  // ⓓ 「닫기」 — 이동 없음 · SDK 안 부름 · 3초 기다림 없이 바로 다시 누를 수 있다(SDK 기다림 한도 타이머는 따로 — waits 로 가른다)
+  E = kmjEnv({ starts: [{ ok: true, url: FULL }], sdk: 'ok', yes: [true, false] });
+  await E.c.renderKmPanel('nudge'); await settle();
+  assert.deepEqual([E.c.location.href, E.auths.length, E.waits.filter((ms) => ms === 3000).length], ['', 0, 0]);
+  await E.c.kmDoStart(false); await settle();
+  assert.equal(E.calls.filter((x) => x[0] === 'kmStart').length, 2, '닫으면 바로 다시 누를 수 있다');
+  // PC — SDK 도 카카오톡이 아니라 계정 로그인 화면 · 제목 · 단추가 카카오톡을 약속하지 않는다 · 교환 확인을 위해 SDK(JS 키) 길은 그대로(T22b-2)
+  E = kmjEnv({ env: 'pc', starts: [{ ok: true, url: FULL }], sdk: 'ok' });
+  await E.c.kmDoStart(false); await settle();
+  assert.deepEqual(E.confirms[0][1], { title: '💬 카카오에서 동의하기', okText: '카카오 화면 열기', cancelText: '닫기' });
+  assert.equal(E.confirms[0][0], P.kmTalkHtml({ env: 'pc', native: false, pc: true }, FULL));
+  assert.equal(E.auths.length, 1);
+  // 아이폰 앱 — 두 번째 판 글은 아이폰 앱 판
+  E = kmjEnv({ env: 'ios-app', starts: [{ ok: true, url: FULL }], sdk: 'ok' });
+  await E.c.kmDoStart(false); await settle();
+  assert.equal(E.confirms[0][0], P.kmTalkHtml({ env: 'ios-app', native: true, pc: false }, FULL));
+});
+
+test('⑥ 끄기 확인 판 → 끄기 — 「그대로 두기」 · 끈 뒤 띠 30일 접기 · 상태 off · 실패하면 그대로', async () => {
+```
+
+**2-14 `tests/kakao-memo-callback.test.cjs` 머리** — 찾을 글:
+```javascript
+//   ⑤ 흐름 — 기다림 → 결과 · 새로 고침(남긴 결과만 · 서버를 안 부름) · 서버 오류 · 망 끊김 · 엉뚱한 답 · SUPA 없음 · 어두운 모드
+```
+바꿀 글:
+```javascript
+//   ⑤ 흐름 — 기다림 → 결과 · 새로 고침(남긴 결과만 · 서버를 안 부름) · 서버 오류 · 망 끊김 · 엉뚱한 답 · SUPA 없음 · 어두운 모드
+//   ⑤b 시간 초과(T22b) — 주소 error=timeout(카카오 SDK)이면 서버 답과 상관없이 시간 초과 글 · 아이폰 앱 안에서 열린 콜백은 「앱 화면으로」
+```
+
+**2-15 `page` 대역 주석** — 찾을 글:
+```javascript
+// 페이지 하나 — o: search · reply(서버 답) · net('down') · badjson · supa(false = config.js 못 실림) · standalone · session · local
+```
+바꿀 글:
+```javascript
+// 페이지 하나 — o: search · reply(서버 답) · net('down') · badjson · supa(false = config.js 못 실림) · standalone · session · local · capacitor(아이폰 앱 웹뷰 안 · T22b)
+```
+
+**2-16 `page` 대역 Capacitor** — 찾을 글:
+```javascript
+  c.window = c;
+```
+바꿀 글:
+```javascript
+  c.window = c;
+  if (o.capacitor) c.Capacitor = { isNativePlatform: () => true };   // 아이폰 앱(Capacitor) 웹뷰 안에서 열림(T22b — SDK 길은 code 를 받은 앱 화면이 그대로 콜백으로 온다)
+```
+
+**2-17 시험 ④ 앱 안 콜백** — 찾을 글:
+```javascript
+  assert.ok(APP.includes('"intent://" + u.host + "/#Intent;scheme=https;package=" + PLAY_APP_ID +'), 'app.js routeKakaoCard 의 intent 꼴이 바뀌었다 — KMCB_BACK["android-tab"] 도 함께 본다');
+```
+바꿀 글:
+```javascript
+  assert.ok(APP.includes('"intent://" + u.host + "/#Intent;scheme=https;package=" + PLAY_APP_ID +'), 'app.js routeKakaoCard 의 intent 꼴이 바뀌었다 — KMCB_BACK["android-tab"] 도 함께 본다');
+  // 아이폰 앱(Capacitor) 웹뷰 안에서 열린 콜백(T22b · SDK 간편로그인 길) — 「사파리 창은 닫으셔도」 대신 앱 화면으로 · 앱 밖(사파리)이면 그대로
+  assert.deepEqual(J(E.c.kmcbBack('ios-app', false, true)), { label: '앱 화면으로', href: '/', note: '' });
+  assert.deepEqual(J(E.c.kmcbBack('ios-app', true, false)), B['ios-app']);
+  for (const env of ENVS.filter((x) => x !== 'ios-app')) assert.deepEqual(J(E.c.kmcbBack(env, false, true)), J(E.c.kmcbBack(env, false)), env + ' — inApp 은 아이폰 앱만 본다');
+```
+
+**2-18 새 시험 ⑤b(⑥ 앞 · 설계 시험 ⓕ — 콜백 시간 초과)** — 찾을 글:
+```javascript
+test('⑥ copy-truth — 금지 낱말 · 이 기능을 「알림」이라 부르지 않는다(「알림 소리」 밖)', () => {
+```
+바꿀 글:
+```javascript
+test('⑤b 시간 초과(T22b) — 카카오 SDK 가 error=timeout 으로 넘기면 서버 답(denied)과 상관없이 시간 초과 글 · env 로 단추 · 새로 고침 · 망 끊김 · 아이폰 앱 안', async () => {
+  // ⓕ(설계 시험) — 글은 어느 경우에도 사실이어야 한다: SDK 의 code 묻기는 화면에 남아, 다른 길(아이폰 앱 → 사파리)로 연결을 마친 뒤에도 이 페이지로 넘길 수 있다(브리프 확인할 것 14)
+  const R = J(page().c.KMCB_RESULT);
+  assert.equal(R.timeout, '카카오 동의를 기다리다 시간이 지났어요. 아직 연결되지 않았다면 앱에서 [카카오로 연결하기]를 다시 눌러 주세요');
+  let E = page({ search: '?error=timeout&error_description=LOGIN_TIMEOUT&state=S6', reply: { ok: false, error: 'denied', env: 'android-app' } });
+  await E.c.kmcbMain();
+  assert.deepEqual(E.replaced, ['/kakao/'], '주소부터 지운다');
+  assert.equal(E.fetches.length, 1, 'kmFinish 는 그대로 부른다(env 로 돌아가기 단추를 고른다)');
+  assert.deepEqual([E.fetches[0].opt.body.code, E.fetches[0].opt.body.error, E.fetches[0].opt.body.state], ['', 'timeout', 'S6']);
+  assert.equal(E.els['kmcb-msg'].textContent, R.timeout, 'denied(「동의하지 않으셨어요」)가 아니다');
+  assert.equal(E.els['kmcb-back'].attrs.href.indexOf('intent://'), 0, 'env(android-app · 크롬 탭)로 단추');
+  assert.deepEqual(JSON.parse(E.ss.get('km-cb-result')), { code: 'timeout', env: 'android-app' });
+  // 서버가 무엇을 주든(성공 · 다른 오류 · 엉뚱한 답) 시간 초과 글
+  for (const reply of [{ ok: true, welcome: true, env: 'pc' }, { ok: false, error: 'expired' }, null]) {
+    E = page({ search: '?error=timeout&state=S7', reply });
+    await E.c.kmcbMain();
+    assert.equal(E.els['kmcb-msg'].textContent, R.timeout, JSON.stringify(reply));
+  }
+  // 망 끊김 · config.js 못 실림 — 그래도 시간 초과 글(다시 누르면 된다)
+  for (const o of [{ net: 'down' }, { supa: false }]) {
+    E = page(Object.assign({ search: '?error=timeout&state=S8' }, o));
+    await E.c.kmcbMain();
+    assert.equal(E.els['kmcb-msg'].textContent, R.timeout, JSON.stringify(o));
+    assert.equal(E.els['kmcb-back'].hidden, false, JSON.stringify(o));
+  }
+  // 새로 고침 — 남긴 결과(timeout) 그대로 · 서버를 안 부른다
+  E = page({ search: '', session: { 'km-cb-result': JSON.stringify({ code: 'timeout', env: 'pc' }) } });
+  await E.c.kmcbMain();
+  assert.deepEqual([E.fetches.length, E.els['kmcb-msg'].textContent], [0, R.timeout]);
+  // 다른 error 는 그대로(denied)
+  E = page({ search: '?error=access_denied&state=S9', reply: { ok: false, error: 'denied', env: 'pc' } });
+  await E.c.kmcbMain();
+  assert.equal(E.els['kmcb-msg'].textContent, R.denied);
+  // 아이폰 앱 안에서 열린 콜백(SDK 길) — 「사파리 창은 닫으셔도」를 보이지 않는다 · 사파리(앱 밖)면 그대로
+  E = page({ search: '?code=C9&state=S9', reply: { ok: true, env: 'ios-app', welcome: true }, capacitor: true });
+  await E.c.kmcbMain();
+  assert.deepEqual([E.els['kmcb-back'].attrs.href, E.els['kmcb-back'].textContent, E.els['kmcb-note'].hidden], ['/', '앱 화면으로', true]);
+  E = page({ search: '?code=C9&state=S9', reply: { ok: true, env: 'ios-app', welcome: true } });
+  await E.c.kmcbMain();
+  assert.deepEqual([E.els['kmcb-back'].attrs.href, E.els['kmcb-note'].hidden], ['gocheokmemorize://home', false]);
+});
+
+test('⑥ copy-truth — 금지 낱말 · 이 기능을 「알림」이라 부르지 않는다(「알림 소리」 밖)', () => {
+```
+
+**2-19 설계서 표 한 줄** — `docs/superpowers/specs/2026-12-24-kakao-memo-daily-meditation-design.md` · 찾을 글:
+```markdown
+| 콜백 | `expired` · `bad-state` | 「시간이 지났어요. 앱에서 다시 눌러 주세요」 |
+```
+바꿀 글:
+```markdown
+| 콜백 | `expired` · `bad-state` | 「시간이 지났어요. 앱에서 다시 눌러 주세요」 |
+| 콜백 | `timeout`(카카오 SDK 간편로그인 시간 초과 — 주소의 error 로 고른다 · 서버 답과 상관없이 · 다른 길로 연결을 마친 뒤에도 올 수 있어 조건을 붙인다 · T22b) | 「카카오 동의를 기다리다 시간이 지났어요. 아직 연결되지 않았다면 앱에서 [카카오로 연결하기]를 다시 눌러 주세요」 |
+```
+
+다음 응답에서(Edit 결과를 본 뒤):
+```bash
+cd C:/Projects/v2-wt/kakao-memo && node --test tests/kakao-memo-front.test.cjs tests/kakao-memo-callback.test.cjs 2>&1 | grep -E "^# (tests|pass|fail)|^not ok"
+```
+기대(빨강): `not ok` 가 **일곱** — front `④ js/kakao-memo.js 꼴 …` · `⑤ 연결 판 → 시작 …` · `⑤b 보호자 확인 판 …` · `⑤c 간편로그인(T22b) …` · callback `③ 결과 글 …` · `④ 돌아가기 단추 …` · `⑤b 시간 초과(T22b) …` · `# tests 18` · `# pass 11` · `# fail 7`. 다른 시험이 빨개지면(①②③⑥⑦⑧⑨ · callback ①②⑤⑥) Edit 를 다시 본다.
+
+- [ ] **Step 3: 구현 — `js/kakao-memo.js` · `kakao/kakao.js` · `style.css`(Edit 도구)**
+
+**3-1 `js/kakao-memo.js` 머리 주석** — 찾을 글:
+```javascript
+// 창 alert · confirm 을 쓰지 않는다(appAlert · appConfirm).
+```
+바꿀 글:
+```javascript
+// 창 alert · confirm 을 쓰지 않는다(appAlert · appConfirm).
+// T22b(12-24 갈림 ㉤ 뒤 · 친구 「간편로그인으로 진행」): 연결은 두 판 — 연결 판 → 서버 kmStart(그대로) → 두 번째 판(kmTalkHtml) → 「카카오톡 열기」 그 손길에서
+//   Kakao.Auth.authorize(카카오톡 간편로그인 · 비밀번호 없이). SDK 는 js/pray-share.js pshKakaoLoad 한 곳에서만 싣는다(kmSdkLoad) · 못 받으면 예전처럼 서버 주소로(kmAuthorizeOrGo).
+//   서버 kakao-memo.ts 는 고치지 않는다 — 서버가 준 주소에서 redirect_uri · state 를 풀어 SDK 에 넘긴다(kmAuthParts · 교환 때 같은 글자여야 한다 — KOE303).
+```
+
+**3-2 연결 판 글(`kmPanelHtml`)** — 찾을 글:
+```javascript
+// 연결 판 본문(appConfirm 의 msg — HTML) · ctx = { env, native, pc } — native = 아이폰 앱(사파리가 열린다) · pc = 컴퓨터
+function kmPanelHtml(ctx) {
+  var c = ctx || {};
+  var tip = c.native ? '사파리가 열려요. 연결을 마치면 『앱으로 돌아가기』를 눌러 주세요.' : (c.pc ? '폰에서 하시면 더 쉬워요.' : '');
+```
+바꿀 글:
+```javascript
+// 연결 판 본문(appConfirm 의 msg — HTML) · ctx = { env, native, pc } — pc = 컴퓨터(폰 줄) · native(아이폰 앱)는 두 번째 판(kmTalkHtml)에서 말한다(T22b — SDK 길은 사파리가 아니라 카카오톡이 열릴 수 있다)
+function kmPanelHtml(ctx) {
+  var c = ctx || {};
+  var tip = c.pc ? '폰에서 하시면 더 쉬워요.' : '';
+```
+이어서 찾을 글:
+```javascript
+    '<p>카카오 화면이 나오면 동의해 주세요(전에 동의하신 분은 바로 돌아와요).</p>' +
+```
+바꿀 글(「바로 돌아와요」는 SDK 길 — 카카오톡에서 동의 → 손수 돌아옴 — 에서 사실이 아니다):
+```javascript
+    '<p>카카오가 『카카오톡 메시지 전송』 동의를 물으면 동의해 주세요.</p>' +
+```
+
+**3-3 새 순수 둘(`kmTalkHtml` · `kmAuthParts`)** — 찾을 글:
+```javascript
+// ── 카톡 묵상 화면 — 순수 함수 (여기까지) ──
+```
+바꿀 글:
+```javascript
+// 두 번째 판 본문(T22b · appConfirm 의 msg — HTML · 모두 고정 글 · 주소는 kmEsc) — 「카카오톡 열기」를 누른 그 손길에서 카카오톡을 연다(크롬은 손길 없이 다른 앱을 열지 않는다).
+//   ctx = { env, native, pc } · url = 서버가 준 카카오 동의 주소(KM_AUTH_PREFIX 로 확인한 것) — 아래 작은 링크는 그 주소 그대로(카카오 계정 로그인 길 · A안).
+//   ⚠️ 카톡에서 동의한 뒤 저절로 돌아오지 않을 수 있다(카카오 FAQ 「사용자가 직접 서비스 웹 페이지로 돌아가야」) · SDK 는 1초 × 600번 code 를 묻는다(10분).
+//   PC 는 SDK 도 카카오톡이 아니라 계정 로그인 화면으로 간다(SDK isSupportEasyLogin = 폰만) — 카카오톡을 약속하지 않고 링크도 두지 않는다(같은 길).
+function kmTalkHtml(ctx, url) {
+  var c = ctx || {};
+  var lines = c.pc ? ['컴퓨터에서는 카카오 계정 로그인 화면이 나올 수 있어요. 그때는 카카오 계정과 비밀번호로 로그인해 주세요.']   // 「폰에서 하시면 더 쉬워요.」는 연결 판 tip 에 이미 있다
+    : c.native ? ['카카오톡이 열리면 동의를 마친 뒤, 이 앱으로 직접 돌아와 주세요.',
+      '카카오톡이 안 열리면 사파리가 열릴 수 있어요. 그때는 사파리에서 연결을 마친 뒤 『앱으로 돌아가기』를 눌러 주세요.', '10분 안에 마쳐 주세요.']
+    : ['카카오톡이 열리면 동의를 마친 뒤, 이 화면으로 직접 돌아와 주세요(저절로 돌아오지 않을 수 있어요).', '10분 안에 마쳐 주세요.',
+      '카카오톡이 없거나 안 열리면 카카오 계정 로그인 화면이 나올 수 있어요.'];
+  var out = '<div class="km-panel">';
+  for (var i = 0; i < lines.length; i++) out += '<p>' + kmEsc(lines[i]) + '</p>';
+  if (!c.pc) out += '<p class="km-alt-row"><a class="km-alt" href="' + kmEsc(url) + '">카카오톡이 안 열리면: 카카오 계정으로 로그인</a></p>';
+  return out + '</div>';
+}
+// 서버가 준 카카오 동의 주소에서 SDK 에 넘길 둘을 푼다(T22b · 서버는 고치지 않는다) — 교환 때 redirect_uri 가 인가 때와 같은 글자여야 한다(KOE303).
+//   돌려줌 { redirectUri, state } · 못 쓰면 null(접두가 다름 · state · redirect_uri 가 없음 · redirect 가 http(s) 가 아님 · scope 가 talk_message 가 아님 · 깨진 % 글자)
+function kmAuthParts(url) {
+  var s = typeof url === 'string' ? url : '';
+  if (s.indexOf(KM_AUTH_PREFIX) !== 0) return null;
+  var q = {}, parts = s.slice(KM_AUTH_PREFIX.length).split('#')[0].split('&');
+  for (var i = 0; i < parts.length; i++) {
+    var j = parts[i].indexOf('='), k = j > 0 ? parts[i].slice(0, j) : '';
+    if (k !== 'redirect_uri' && k !== 'state' && k !== 'scope') continue;
+    try { q[k] = decodeURIComponent(parts[i].slice(j + 1).replace(/\+/g, ' ')); } catch (e) { return null; }
+  }
+  if (!q.state || !q.redirect_uri || q.scope !== 'talk_message' || !/^https?:\/\//.test(q.redirect_uri)) return null;
+  return { redirectUri: q.redirect_uri, state: q.state };
+}
+// ── 카톡 묵상 화면 — 순수 함수 (여기까지) ──
+```
+
+**3-4 SDK 받기 · 부르기 · 연결 판 미리 받기** — 찾을 글:
+```javascript
+var kmBusy = false;   // 두 번 눌림 막기(시작 · 끄기) — 카카오로 넘어갈 때는 3초 뒤 푼다(아이폰 앱은 사파리가 열리고 이 화면이 그대로 남는다)
+function kmEnvNow() {
+  try { return typeof pushEnv === 'function' ? String(pushEnv() || 'pc') : 'pc'; } catch (e) { return 'pc'; }
+}
+// 연결 판 — 꺼짐 · 끊김에서 연다. from(med · settings · nudge)은 판 글을 바꾸지 않는다(들어온 곳만 받아 둔다).
+function renderKmPanel(from) {
+  var env = kmEnvNow();
+```
+바꿀 글:
+```javascript
+var kmBusy = false;   // 두 번 눌림 막기(시작 · 끄기) — 카카오로 넘어갈 때는 3초 뒤 푼다(아이폰 앱은 사파리 · 카카오톡이 열리고 이 화면이 그대로 남는다) · 두 번째 판에서 「닫기」면 바로 푼다(T22b)
+function kmEnvNow() {
+  try { return typeof pushEnv === 'function' ? String(pushEnv() || 'pc') : 'pc'; } catch (e) { return 'pc'; }
+}
+// 카카오 SDK(T22b) — 싣는 곳은 한 곳: js/pray-share.js pshKakaoLoad(2.8.4 + SRI · KAKAO_JS_KEY 로 init · 기다림 한도 KAKAO_LIMIT · 못 받으면 다음에 다시).
+//   그 파일도 지연 파일이라(LAZY_JS.prayShare · 보내기 단추를 누를 때만 실린다) 아직 없으면 app.js loadLazyJs 로 먼저 받는다.
+//   거절하지 않는다 — Kakao(Auth.authorize 가 있을 때) 또는 null(받기 실패 · 키 없음 · 막힘 · 20초) — null 이면 예전처럼 서버 주소로 간다.
+//   ⚠️ 다만 loadLazyJs 에는 시간 한도가 없어 영영 안 풀릴 수 있다 — 기다릴 때는 kmSdkWait 로(미리 받기는 기다리지 않으니 그대로).
+function kmSdkLoad() {
+  var ok = function (K) { return K && K.Auth && typeof K.Auth.authorize === 'function' ? K : null; };
+  var none = function () { return null; };
+  try {
+    if (typeof pshKakaoLoad === 'function') return pshKakaoLoad().then(ok, none);
+    if (typeof loadLazyJs !== 'function') return Promise.resolve(null);
+    return loadLazyJs('prayShare').then(function () {
+      return typeof pshKakaoLoad === 'function' ? pshKakaoLoad().then(ok, none) : null;
+    }, none);
+  } catch (e) { return Promise.resolve(null); }
+}
+// 두 번째 판을 띄우기 전에 SDK 를 기다리는 한도(T22b) — pray-share.js 받기(loadLazyJs)에는 한도가 없고 SDK 받기는 20초(KAKAO_LIMIT)라,
+//   넘으면 SDK 없이(서버 주소 길) 판을 띄운다 — 연결 단추가 멈춰 보이지 않게(연결은 늘 할 수 있다).
+var KM_SDK_WAIT = 4000;
+//   늘 KM_SDK_WAIT 안에 풀린다 — Kakao 또는 null. 한도 뒤에 SDK 가 와도 이번 판은 서버 주소 길이고, 다음 누름엔 pshKakaoLoad 가 기억해 둔 약속을 바로 준다.
+function kmSdkWait() {
+  return new Promise(function (res) {
+    setTimeout(function () { res(null); }, KM_SDK_WAIT);
+    kmSdkLoad().then(res, function () { res(null); });
+  });
+}
+// 「카카오톡 열기」를 누른 그 손길 안에서만 부른다(크롬은 손길 없이 다른 앱을 열지 않는다 — developer.chrome.com/docs/android/intents).
+//   SDK 가 있고 주소가 풀리면 간편로그인(scope 만 — prompt · throughTalk 는 넣지 않는다 = 카카오톡으로) · 아니면(SDK 없음 · 못 풂 · SDK 가 던짐) 예전처럼 서버 주소로(비밀번호 화면이 나올 수 있다 — A안).
+//   SDK 는 시간 초과면 거절하고 redirectUri?error=timeout 으로 넘긴다 — 거절은 여기서 삼킨다(글은 콜백이 고른다). 돌려줌 'sdk' · 'url'.
+function kmAuthorizeOrGo(K, url) {
+  var p = kmAuthParts(url);
+  if (p && K && K.Auth && typeof K.Auth.authorize === 'function') {
+    try {
+      var r = K.Auth.authorize({ redirectUri: p.redirectUri, state: p.state, scope: 'talk_message' });
+      if (r && typeof r.then === 'function') r.then(null, function () {});
+      return 'sdk';
+    } catch (e) {}
+  }
+  location.href = url;   // 카카오 동의 화면(아이폰 앱은 사파리가 열린다) → 콜백 페이지 kakao/
+  return 'url';
+}
+// 연결 판 — 꺼짐 · 끊김에서 연다. from(med · settings · nudge)은 판 글을 바꾸지 않는다(들어온 곳만 받아 둔다).
+function renderKmPanel(from) {
+  var env = kmEnvNow();
+  kmSdkLoad();   // SDK 를 미리 받아 둔다(T22b · 「카카오톡 열기」를 누르는 순간엔 준비돼 있게) — 늘 풀리는 약속이라 기다리지 않는다
+```
+
+**3-5 `kmDoStart` 두 단계** — 찾을 글:
+```javascript
+  kmBusy = true;
+  return api.kmStart(u.user_id, kmEnvNow(), guardian === true).then(function (d) {
+    var url = d && typeof d.url === 'string' ? d.url : '';
+    if (url.indexOf(KM_AUTH_PREFIX) !== 0) { kmBusy = false; return appAlert(kmEsc(kmErrMsg('retry'))); }
+    setTimeout(function () { kmBusy = false; }, 3000);
+    location.href = url;   // 카카오 동의 화면(아이폰 앱은 사파리가 열린다) → 콜백 페이지 kakao/
+  }, function (e) {
+```
+바꿀 글:
+```javascript
+  kmBusy = true;
+  var env = kmEnvNow();
+  //   서버 주소와 SDK 준비(KM_SDK_WAIT 안 — 넘으면 null)를 함께 기다린 뒤 두 번째 판(T22b) — 카카오톡은 그 판의 「카카오톡 열기」를 누른 손길에서 연다(서버를 기다린 뒤 바로 열면 크롬이 막을 수 있다)
+  return Promise.all([api.kmStart(u.user_id, env, guardian === true), kmSdkWait()]).then(function (r) {
+    var d = r[0], K = r[1];
+    var url = d && typeof d.url === 'string' ? d.url : '';
+    if (url.indexOf(KM_AUTH_PREFIX) !== 0) { kmBusy = false; return appAlert(kmEsc(kmErrMsg('retry'))); }
+    var pc = env === 'pc';
+    return appConfirm(kmTalkHtml({ env: env, native: env === 'ios-app', pc: pc }, url),
+      { title: pc ? '💬 카카오에서 동의하기' : '💬 카카오톡에서 동의하기', okText: pc ? '카카오 화면 열기' : '카카오톡 열기', cancelText: '닫기' })
+      .then(function (yes) {
+        if (!yes) { kmBusy = false; return; }   // 닫기 — 아무 데도 안 간다 · 바로 다시 누를 수 있다
+        setTimeout(function () { kmBusy = false; }, 3000);
+        kmAuthorizeOrGo(K, url);   // ⚠️ 누른 그 손길 안(appModal 이 누름 처리에서 바로 풀고 .then 은 곧바로 돈다) — 이 앞에 기다림(await · setTimeout · 서버 부름)을 넣지 말 것
+      });
+  }, function (e) {
+```
+(실패 갈래 — `kmBusy = false` · 확인 번호 · `guardian-renew` · `closed` · 오류 글 — 는 **그대로**. `kmSdkWait` 는 거절하지 않고 늘 `KM_SDK_WAIT` 안에 풀리므로 `Promise.all` 의 거절은 `api.kmStart` 의 거절뿐이고 `e.message` 도 그대로다 · 기다림이 kmStart 보다 4초 넘게 길어지지 않는다.)
+
+**3-6 `kakao/kakao.js` 머리 주석** — 찾을 글:
+```javascript
+// ⚠️ 이 기능을 「알림」이라 부르지 않는다(copy-truth — 시험 ⑥).
+```
+바꿀 글:
+```javascript
+// ⚠️ 이 기능을 「알림」이라 부르지 않는다(copy-truth — 시험 ⑥).
+// ■ T22b(카카오 SDK 간편로그인): 주소의 error=timeout(SDK 가 10분 동안 code 를 못 받음)은 서버 답(denied)과 상관없이 시간 초과 글 ·
+//   아이폰 앱이면 code 를 받은 앱 화면이 그대로 이 페이지로 올 수 있다 — 그때는 「사파리 창」 안내 대신 「앱 화면으로」(kmcbBack 셋째 인자).
+```
+
+**3-7 `KMCB_RESULT.timeout`** — 찾을 글:
+```javascript
+  "bad-state": "시간이 지났어요. 앱에서 다시 눌러 주세요",
+```
+바꿀 글:
+```javascript
+  "bad-state": "시간이 지났어요. 앱에서 다시 눌러 주세요",
+  timeout: "카카오 동의를 기다리다 시간이 지났어요. 아직 연결되지 않았다면 앱에서 [카카오로 연결하기]를 다시 눌러 주세요",   // 카카오 SDK 간편로그인 시간 초과(주소 error=timeout · T22b) — 거절이 아니다 · SDK 의 code 묻기는 화면에 남아 다른 길(아이폰 앱 → 사파리)로 연결을 마친 뒤에도 올 수 있어 조건을 붙인다
+```
+
+**3-8 `kmcbBack` 셋째 인자** — 찾을 글:
+```javascript
+function kmcbBack(env, standalone) {
+  if (env === "ios-app") return KMCB_BACK["ios-app"];
+```
+바꿀 글:
+```javascript
+//   inApp = 아이폰 앱(Capacitor) 웹뷰 안에서 열림 — SDK 간편로그인 길은 code 를 받은 앱 화면이 그대로 이 페이지로 온다(T22b) · 그때 「사파리 창은 닫으셔도」는 사실이 아니다
+function kmcbBack(env, standalone, inApp) {
+  if (env === "ios-app") return inApp ? KMCB_BACK.web : KMCB_BACK["ios-app"];
+```
+
+**3-9 `kmcbShow` 앱 안 판별** — 찾을 글:
+```javascript
+  var standalone = false;
+  try { standalone = !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true; } catch (e) {}
+  var b = kmcbBack(String(env || ""), standalone);
+```
+바꿀 글:
+```javascript
+  var standalone = false, inApp = false;
+  try { standalone = !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true; } catch (e) {}
+  try { inApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch (e) {}   // js/push.js isNativeApp 과 같은 판별(T22b)
+  var b = kmcbBack(String(env || ""), standalone, inApp);
+```
+
+**3-10 `kmcbMain` 시간 초과 — 주소에서** — 찾을 글:
+```javascript
+  var code = (q && q.get("code")) || "", state = (q && q.get("state")) || "", error = (q && q.get("error")) || "";
+```
+바꿀 글:
+```javascript
+  var code = (q && q.get("code")) || "", state = (q && q.get("state")) || "", error = (q && q.get("error")) || "";
+  var late = error === "timeout";   // 카카오 SDK 가 10분 동안 code 를 못 받았다(T22b) — 서버는 denied 를 주지만 거절이 아니다 · kmFinish 는 env(돌아가기 단추)를 받으려고 그대로 부른다
+```
+
+**3-11 `kmcbMain` — `SUPA` 없음** — 찾을 글:
+```javascript
+  if (!S || !S.URL || !S.ANON) { kmcbShow("retry", ""); return Promise.resolve(); }
+```
+바꿀 글:
+```javascript
+  if (!S || !S.URL || !S.ANON) { kmcbShow(late ? "timeout" : "retry", ""); return Promise.resolve(); }
+```
+
+**3-12 `kmcbMain` — 서버 답** — 찾을 글:
+```javascript
+    var r = "retry";
+    if (d && d.ok === true) r = d.welcome === true ? "welcome" : "ok";
+```
+바꿀 글:
+```javascript
+    var r = "retry";
+    if (late) r = "timeout";
+    else if (d && d.ok === true) r = d.welcome === true ? "welcome" : "ok";
+```
+
+**3-13 `kmcbMain` — 망 끊김** — 찾을 글:
+```javascript
+  }).catch(function () { kmcbShow("retry", ""); });
+```
+바꿀 글:
+```javascript
+  }).catch(function () { kmcbShow(late ? "timeout" : "retry", ""); });
+```
+
+**3-14 `style.css`** — 찾을 글:
+```css
+.dark .km-panel-tip { background: #232c3f; color: #e8d49a; }
+```
+바꿀 글(새 글자색 없음 — `color: inherit` · ⑨ 의 `.dark` 짝 대상 아님):
+```css
+.dark .km-panel-tip { background: #232c3f; color: #e8d49a; }
+.km-panel .km-alt-row { margin-top: 14px; font-size: 14px; text-align: center; }   /* 두 번째 판 아래 작은 대체 링크(T22b · 카카오 계정 로그인 길) */
+.km-alt { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+```
+
+- [ ] **Step 4: `tests/pray-share.test.cjs` — 개발 JS 키가 들어 있어도 · 비어도 통과 · 값은 찍지 않는다(Edit 도구)**
+
+찾을 글:
+```javascript
+  assert.equal(d.KAKAO_JS_KEY, '', 'localhost → 빈 값(단추 없음)');
+  assert.equal(g.KAKAO_JS_KEY, '', '미리보기 주소 → 빈 값');
+```
+바꿀 글:
+```javascript
+  // 개발 키(DEV.KAKAO · T22b 간편로그인 시험 — 친구가 콘솔에서 http://localhost:8765 에 등록한 개발 JavaScript 키)는 비어 있어도 · 들어 있어도 된다 — 값을 찍지 않게 assert.ok 로만
+  const devKey = (/\n  var DEV = \{[\s\S]*?\n    KAKAO: "([^"]*)",/.exec(read('js', 'config.js')) || [])[1];
+  assert.equal(typeof devKey, 'string', 'config.js 의 DEV.KAKAO 줄을 못 찾았다 — 이 시험이 낡았다');
+  assert.ok(d.KAKAO_JS_KEY === devKey, 'localhost → 개발 키(DEV.KAKAO · 비면 단추 없음)');
+  assert.ok(g.KAKAO_JS_KEY === devKey, '미리보기 주소 → 개발 키와 같은 값(콘솔에 등록하지 않아 카카오가 거절한다)');
+  assert.ok(!devKey || (/^[0-9a-f]{32}$/.test(devKey) && devKey !== p.KAKAO_JS_KEY), '개발 키는 JavaScript 키 꼴(32자)이고 운영 키와 다르다(개발 도메인 · 리다이렉트를 운영 키에 섞지 않게)');
+```
+
+- [ ] **Step 5: 통과 확인(다음 응답에서 · 요약 줄만)**
+
+```bash
+cd C:/Projects/v2-wt/kakao-memo && node --test tests/kakao-memo-front.test.cjs tests/kakao-memo-callback.test.cjs 2>&1 | grep -E "^# (tests|pass|fail)|^not ok"
+cd C:/Projects/v2-wt/kakao-memo && node --test tests/pray-share.test.cjs 2>&1 | grep -E "^# (tests|pass|fail)"
+cd C:/Projects/v2-wt/kakao-memo && node --test tests/*.test.cjs 2>&1 | grep -E "^# (tests|pass|fail)|^not ok"
+```
+기대: ① `# tests 18` · `# pass 18` · `# fail 0` ② `# tests 58` · `# pass 58` · `# fail 0`(⚠️ 이 시험은 `grep` 없이 돌리지 않는다 — 떨어지면 키 값을 찍는다) ③ `not ok … member-merge.test.cjs` · `not ok … member-profile.test.cjs` 두 줄만(worktree 에 pglite 가 없다 — 원래 있던 것) · `# tests 909` · `# pass 907` · `# fail 2`(12-24 기준선 907 · 904 · 3 — 3 가운데 하나가 Step 4 로 풀리고 새 시험 둘). 다른 `not ok` 가 있으면 고친다.
+
+- [ ] **Step 6: preflight(요약 줄만)**
+
+```bash
+cd C:/Projects/v2-wt/kakao-memo && python tools/preflight.py 2>&1 | sed -E 's/\x1b\[[0-9;]*m//g' | grep -E "^\[|실패|모두 통과|배포를 멈춘다"
+```
+기대: `[1]` … `[색인]` 머리 줄들 · `실패` 줄 없음 · 마지막 `모두 통과 — 배포해도 된다.`(12-24 기준선은 `tests/pray-share.test.cjs` 1건으로 막혀 있었다 — Step 4 로 풀린다). 막히면 그 줄만 보고 고친다(키가 찍힐 수 있는 줄은 옮겨 적지 않는다).
+
+- [ ] **Step 7: 커밋(경로를 하나씩 · Edit 결과를 본 다음 응답에서)**
+
+설계서는 **표 한 줄(+1)만** 이 커밋에 들어가야 한다 — 컨트롤러가 T22b 문서(설계서 끝 절 · 계획서 절)를 먼저 커밋해 두었는지 본다:
+```bash
+cd C:/Projects/v2-wt/kakao-memo && git diff --stat -- docs/superpowers/specs/2026-12-24-kakao-memo-daily-meditation-design.md
+```
+기대: `1 file changed, 1 insertion(+)`. 더 많으면(끝 절이 아직 커밋 안 됨) **멈추고 컨트롤러에게** — 컨트롤러가 문서 절을 먼저 커밋한다(`git apply --cached` 로 남의 헝크를 섞지 않는다).
+
+```bash
+cd C:/Projects/v2-wt/kakao-memo
+git add -- js/kakao-memo.js
+git add -- kakao/kakao.js
+git add -- style.css
+git add -- tests/kakao-memo-front.test.cjs
+git add -- tests/kakao-memo-callback.test.cjs
+git add -- tests/pray-share.test.cjs
+git add -- docs/superpowers/specs/2026-12-24-kakao-memo-daily-meditation-design.md
+git diff --cached --stat
+```
+기대: 위 **일곱 파일만** · `js/config.js` 는 없다(친구 몫 · 확인할 것 2). 하나라도 다르면 `git restore --staged -- <그 경로>` 로 그 경로만 내린다.
+
+```bash
+cd C:/Projects/v2-wt/kakao-memo && git commit -m "$(cat <<'EOF'
+feat(kakao-memo): 카카오 간편로그인으로 연결 — 두 번째 판 「카카오톡 열기」 손길에서 Kakao.Auth.authorize · SDK 는 pshKakaoLoad 한 곳 · 없으면 서버 주소 · 시간 초과 글(T22b · 12-24 갈림 ㉤ · 친구 「간편로그인으로 진행」)
+
+- 서버 kakao-memo.ts 그대로 — 화면이 kmStart 주소에서 redirect_uri · state 를 풀어 SDK 에 넘긴다(kmAuthParts · KOE303)
+- SDK 는 js/pray-share.js pshKakaoLoad 한 곳(지연 파일이면 loadLazyJs 로 먼저) · 못 받거나 4초(KM_SDK_WAIT) 안에 못 받으면 예전처럼 서버 주소 · 판 아래 작은 링크 = 서버 주소(계정 로그인 길)
+- PC 는 SDK 도 계정 로그인 화면 — 「💬 카카오에서 동의하기」 · 「카카오 화면 열기」 · 링크 없음 · 폰 줄은 연결 판에만
+- 연결 판 「바로 돌아와요」 · 아이폰 「사파리가 열려요」 줄을 사실인 말로(copy-truth)
+- 콜백: error=timeout 이면 서버 답(denied)과 상관없이 시간 초과 글(「아직 연결되지 않았다면」 — SDK 의 code 묻기가 화면에 남는다 · 설계서 표 한 줄) · 아이폰 앱 안에서 열리면 「앱 화면으로」
+- pray-share 시험: 개발 JS 키(DEV.KAKAO)가 들어 있어도 통과 · 값은 찍지 않는다(config.js 는 이 커밋에 없음)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+EOF
+)"
+git -C C:/Projects/v2-wt/kakao-memo show --stat --oneline HEAD | head -12
+git -C C:/Projects/v2-wt/kakao-memo status --short
+```
+기대: 커밋 한 줄 · 일곱 파일 · 남은 `status` 는 ` M js/config.js` 한 줄(친구 몫). **푸시하지 않는다.** 컨트롤러에게: 커밋 해시 · 시험 요약 셋 · preflight 마지막 줄 · `js/config.js` 를 커밋할지(확인할 것 2) 물음.
+
+---
+
+## Task 22b-2: 👤 간편로그인 확인 — PC 계정 로그인 길 교환(확인 메시지 1통) · 폰 크롬 간편로그인(1통) · 관문 ③ 다시(0통) → T22 Step 11 · 13 · 18 · 19
+
+**왜:** T22b 는 코드로 고정했지만 ① JS 키로 받은 code 를 전용 REST 키 「카톡 묵상 개발」과 시크릿으로 바꿀 수 있는지(카카오 문서에 없음 · 조사 B 위험 ⑴ · 리프레시 토큰이 오는지 ⑸) ② 폰 크롬에서 카카오톡이 열려 비밀번호 없이 동의 → 손수 돌아와 연결이 끝나는지는 실제 카카오로만 안다. **개발만**(같은 앱 1639122 · 개발 JS 키 · 개발 REST 키 · 개발 DB) · 운영은 손대지 않는다 · 사람(친구)과 함께.
+
+**메시지 수:** 친구 카톡 『나와의 채팅』에 확인 메시지 **2통**(Step 4 PC 1 · Step 5 폰 1) — 다시 하면 그만큼 더. Step 6(관문 ③ 다시) · [끄기] · 대체 링크 보기 · 10분 시간 초과 보기는 **0통**. 그 뒤 T22 Step 11(가족 1통)은 T22 계획 그대로.
+
+**Files:** 저장소 파일은 고치지 않는다(갈림이면 멈추고 새 작은 Task — 실패 시험부터). 기록은 `$SP/km-gates.md`(Edit · 덧붙임) · `$SP` = `C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad`.
+
+**Interfaces:**
+- Consumes: T22b 커밋(화면 · 콜백) · 개발 서버 `127.0.0.1:8765`(T22 Step 3 · `$SP/km-8765.pid`) · 개발 api(T22 Step 0 판 — 서버 무변경이라 다시 올리지 않는다) · 개발 문 `"test"`(T22 Step 2) · `$SP/km-dev-links.sql` · 친구 개발 계정(T22 Step 5 — 어린 부서가 아닌 신원) · `js/config.js` `DEV.KAKAO`(친구가 넣음 · 값은 안 봄).
+- Produces: `$SP/km-gates.md` 칸 `prodJsKey` · `devJsKey` · `easyLogin` · `phoneNoPw(다시 · T22b)` · (갈림이면) 멈춤 기록.
+
+- [ ] **Step 1: 앞일 — 👤 친구 · 카카오 콘솔 셋(값은 어디에도 적지 않는다)**
+
+친구에게 한글로: 「간편로그인 확인 전에 카카오 콘솔에서 세 가지만 봐 주세요. 키 값은 대화창에도 어디에도 적지 마세요(저도 보지 않습니다).
+① 앱 「성경말씀 암송 (고척교회)」(1639122) › 플랫폼 키 › **JavaScript 키** 목록에, 지금 운영 📤 말씀 카톡 보내기에 쓰는 키(`js/config.js` 의 PROD.KAKAO)가 있나요? — 「있다(같다) / 없다(다르다)」만 알려 주세요.
+② ①의 그 운영 JavaScript 키 › **리다이렉트 URI** 에 `https://gocheok.onlybible.kr/kakao/`(끝 슬래시까지)를 등록해 주세요. 「JavaScript SDK 도메인」에 `https://gocheok.onlybible.kr` 가 있는지도 봐 주세요(운영 반영 T24 앞일 — 지금 해 두면 됩니다).
+③ 개발용 JavaScript 키(같은 앱에 새로 만든 키)에 「JavaScript SDK 도메인」 `http://localhost:8765` · 리다이렉트 URI `http://localhost:8765/kakao/` 가 들어 있나요? (`js/config.js` DEV.KAKAO 에 값이 들어온 것은 확인했습니다 — 32자 · 운영 키와 다름.)」
+답을 `km-gates.md` 의 `prodJsKey` · `devJsKey` 에 적는다(Step 7 꼴). ① 이 「없다(다르다)」면 **갈림 ㉲**. ③ 이 「아니오」면 등록을 부탁하고 기다린다(개발 확인은 ③ 없이 안 된다 — KOE006 · 도메인 거절).
+
+- [ ] **Step 2: 준비 확인(에이전트 · 메시지 없음)**
+
+```bash
+SP="C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad"
+cd C:/Projects/v2-wt/kakao-memo && git log --oneline -1 -- js/kakao-memo.js && git log --oneline 1c4b574..HEAD -- supabase/functions/ | wc -l
+cd C:/Projects/v2-wt/kakao-memo && node -e "const s=require('fs').readFileSync('js/config.js','utf8');const g=n=>(new RegExp('var '+n+' = [{][^]*?KAKAO: \"([^\"]*)\"').exec(s)||[])[1];const P=g('PROD'),D=g('DEV');console.log('DEV.KAKAO', D?'값 있음':'빈 값', '· 32자 hex', !!D&&/^[0-9a-f]{32}$/.test(D), '· 운영 키와 같다', !!D&&D===P)"
+netstat -ano | grep -E ':8765 .*LISTENING'; cat "$SP/km-8765.pid"
+curl -s http://localhost:8765/js/kakao-memo.js | grep -c "kmAuthorizeOrGo"
+supabase db query --workdir "$SP/supa-dev" --linked "select count(*) as users from public.users"
+supabase db query --workdir "$SP/supa-dev" --linked "select value from public.app_config where key = 'kakaoMemoOpen'"
+supabase db query --workdir "$SP/supa-dev" --linked -f "$SP/km-dev-links.sql"
+```
+기대: T22b 커밋 한 줄 · `0`(T22 Step 0 에 올린 뒤 서버 코드가 안 바뀜 — 0 이 아니면 **멈추고 컨트롤러에게**: 개발 api 를 다시 올려야 하는지) · `DEV.KAKAO 값 있음 · 32자 hex true · 운영 키와 같다 false` · 8765 LISTENING 의 PID = 파일의 PID(다르면 남의 서버 — 멈춘다 · 없으면 T22 Step 3 꼴로 띄우고 PID 를 적는다) · `kmAuthorizeOrGo` 1 이상(서버가 이 worktree 를 보여 준다) · users 백 아래(200 을 넘으면 link 가 운영 — 멈춘다) · 문 `"test"` · links `rows 0`.
+
+- [ ] **Step 3: 친구에게 몇 통이 갈지 알린다**
+
+친구에게: 「간편로그인 확인에서 실제 카톡 메시지가 **2통** 갑니다 — 친구 카톡 『나와의 채팅』에 PC 연결 확인 1통 · 폰 연결 확인 1통. 관문 ③ 다시 보기 · [끄기] · 작은 링크 보기는 메시지가 없습니다(다시 연결해 보시면 그때마다 1통 더). 개발 키라도 같은 앱이라 메시지에 「성경말씀 암송 (고척교회)」 이름이 보입니다. 운영은 손대지 않습니다.」
+
+- [ ] **Step 4: PC 계정 로그인 길 — JS 키 code → 전용 REST 키 교환(확인 메시지 1통)**
+
+친구에게: 「PC 크롬 **새 시크릿 창**에서 `http://localhost:8765/`(127.0.0.1 말고 **localhost**) → 친구 개발 계정 로그인 → ⚙️ 설정 「카톡으로 묵상 받기」 [켜기] → 연결 판 [카카오로 연결하기] → 두 번째 판 「💬 카카오에서 동의하기」 글을 읽어 보시고 [카카오 화면 열기] → 카카오 화면 **주소창에 `ka=` 가 들어 있나요?**(예/아니오만 — 주소는 보내지 마세요) → 친구 카카오계정으로 로그인 → 동의 → 콜백 화면 글은? → 카톡 『나와의 채팅』에 확인 메시지가 왔나요? → 그다음 설정에서 [끄기].」
+연결 뒤 · 끈 뒤 각각:
+```bash
+SP="C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad"
+supabase db query --workdir "$SP/supa-dev" --linked -f "$SP/km-dev-links.sql"
+```
+기대: `ka=` 예(SDK 길 — 서버 주소 길이면 `ka=` 가 없다) · 콜백 「✅ 연결됐어요. 방금 카톡 『나와의 채팅』에 확인 메시지를 보냈어요」 · 확인 메시지 1통 · 연결 뒤 `rows 1 · live 1` · 끈 뒤 `rows 0` → `easyLogin` 의 「PC 교환 예」.
+갈림: 「잠시 뒤 다시 해 주세요」 → **㉮** · 카카오 화면이 오류(KOE006 · KOE009 · 「등록되지 않은」) → **㉯** · `ka=` 아니오(SDK 가 안 실림 — 서버 주소 길로 감) → 시크릿 창을 모두 닫고 새 창에서 한 번 더(옛 `kakao-memo.js` 캐시) · 그래도 아니오면 친구 크롬 개발자 도구 콘솔의 빨간 줄(키 값이 보이면 가리고)을 받아 멈추고 컨트롤러에게.
+
+- [ ] **Step 5: 폰 크롬 간편로그인 — 포트 포워딩(확인 메시지 1통)**
+
+친구에게: 「① 폰 설정 › 개발자 옵션 › **USB 디버깅** 켜기(개발자 옵션이 없으면 설정 › 휴대전화 정보 › 소프트웨어 정보 › 빌드번호를 7번 누르기) → USB 로 PC 에 잇고 폰에 뜨는 「USB 디버깅을 허용할까요?」에 허용 ② PC 크롬 주소창에 `chrome://inspect/#devices` → [Port forwarding…] → Port `8765` · IP address and port `127.0.0.1:8765` → [Enable port forwarding] 체크 → [Done] → 목록에 폰이 보이고 8765 옆에 초록 점 ③ 폰 크롬 **새 시크릿 탭**에서 `http://localhost:8765/` → 아래 「개발 DB」 띠가 보이나요 → 친구 개발 계정 로그인(확인 번호) → [켜기] → [카카오로 연결하기] → 두 번째 판 「💬 카카오톡에서 동의하기」 글 확인 → [카카오톡 열기] → ⓐ 카카오톡이 열렸나요? ⓑ 카카오 비밀번호를 물었나요? ⓒ 동의 화면 단추 이름은?(보이는 그대로) → 동의 → ⓓ 크롬으로 **직접** 돌아오셨나요, 저절로 돌아왔나요? → ⓔ 콜백 화면 글은? → 카톡 『나와의 채팅』에 확인 메시지 → 설정에서 [끄기]. USB 는 끝날 때까지 꽂아 두세요(빠지면 localhost 가 끊깁니다).」
+연결 뒤 · 끈 뒤 `km-dev-links.sql`(Step 4 와 같은 명령).
+기대: ⓐ 예 · ⓑ 아니오 · ⓒ (이름) · ⓓ 직접/저절로 · ⓔ 「✅ 연결됐어요. 방금 카톡 『나와의 채팅』에 확인 메시지를 보냈어요」 · 1통 · 연결 뒤 `rows 1` · 끈 뒤 `rows 0`.
+갈림: 폰에서 localhost 가 안 열림(「사이트에 연결할 수 없음」) → **㉳** · 카카오톡이 안 열리고 계정 · 비밀번호 화면 → **㉰** · 카톡에서 동의 → 크롬으로 돌아와도 콜백으로 안 넘어감 → **㉱**.
+
+- [ ] **Step 6: 관문 ③ 다시 — T22 Step 12 ⓑ 조건(0통 · 동의는 누르지 않음)**
+
+친구에게: 「폰 크롬 시크릿 탭을 모두 닫고 **새 시크릿 탭**에서 다시 `http://localhost:8765/` → 로그인 → [켜기] → [카카오로 연결하기] → [카카오톡 열기] → 카카오톡이 **비밀번호 없이** 동의 화면까지 가나요? **거기서 멈추고 동의는 누르지 마세요**(방금 [끄기]로 메시지 동의를 거둬서 동의 화면이 다시 떠야 정상 · 누르면 동의가 다시 생겨 운영 첫 관문에서 동의 화면이 안 뜰 수 있어요) → 크롬으로 돌아와 앱의 **다른 화면**(예: 암송)으로 옮겨 쓰시면서 10분 기다리실 수 있으면, 화면이 저절로 「카카오 동의를 기다리다 시간이 지났어요. 아직 연결되지 않았다면 …」 페이지로 넘어가는지, 넘어가면 아래 단추 글은 무엇인지 봐 주세요(선택 · 메시지 없음 · 크롬이 앞에 있는 시간으로 10분). (선택) 다른 시크릿 탭에서 두 번째 판의 작은 링크 「카카오톡이 안 열리면: 카카오 계정으로 로그인」을 누르면 카카오 계정 · 비밀번호 화면이 뜨나요? — 거기서 멈춤.」
+기대: ⓑ 비밀번호 없이 동의 화면까지 → `phoneNoPw(다시)` ⓑ 예 · 동의 누름 아니오(ⓐ 카톡 안은 T22 2차 그대로 예) · (선택) 다른 화면을 쓰는 중 10분 뒤 시간 초과 페이지로 넘어감 예(확인할 것 14 ⓑ — 넘어가는 것이 지금 설계대로다 · 단추 글도 적는다) · (선택) 작은 링크 → 계정 · 비밀번호 화면 예. 끝나고 `km-dev-links.sql` → `rows 0`.
+ⓑ 가 비밀번호 화면이면 **㉰**. 동의를 눌렀으면(1통 · 연결됨) 설정 [끄기]로 거두고 「동의 누름 예 → 끄기로 거둠」으로 적는다.
+
+- [ ] **Step 7: `$SP/km-gates.md` 에 적는다(Edit 도구 · 맨 끝에 덧붙임 · 값 · 키 · user_id 없음)**
+
+```markdown
+
+## T22b-2 — 카카오 간편로그인(12-24 · 개발 · 앱 1639122 · 값 · 키 · user_id 없음)
+prodJsKey: 운영 JS 키(config PROD.KAKAO)가 1639122 것 — 같다/다르다(친구 콘솔) · 그 키 리다이렉트 https://gocheok.onlybible.kr/kakao/ 등록 예/아니오 · JS SDK 도메인 https://gocheok.onlybible.kr 있음 예/아니오
+devJsKey: 개발 JS 키(1639122) 도메인 http://localhost:8765 · 리다이렉트 http://localhost:8765/kakao/ 예/아니오 · DEV.KAKAO 값 있음(32자 · 운영 키와 다름)
+easyLogin: PC 교환 예/아니오(ka= 예/아니오 · 콜백 글 …) · 폰 카톡 열림 예/아니오 · 비밀번호 물음 예/아니오 · 동의 단추 「…」 · 돌아옴 직접/저절로 · 콜백 글 … · 확인 메시지 PC 1 · 폰 1 · 끈 뒤 links 0
+phoneNoPw(다시 · T22b): ⓐ 예(T22 2차 · 카톡 안) · ⓑ 예/아니오(SDK 길 · 새 시크릿 탭) · 동의 누름 아니오/예 → 끄기로 거둠 · (선택) 동의 없이 돌아와 다른 화면을 쓰는 중 10분 뒤 시간 초과 페이지로 넘어감 예/아니오/안 봄 · 단추 「…」 · (선택) 작은 링크 → 계정 · 비밀번호 화면 예/아니오/안 봄
+→ ⓑ 예면 갈림 ㉤ 풀림(관문 ③ 통과 · T25 Step 5 ① 은 이 줄의 「동의 누름」을 읽는다) · 아니면 아래 갈림 줄
+```
+
+- [ ] **Step 8: 갈림 표 — 결과에 따라(걸린 줄만)**
+
+| | 걸린 결과 | 하는 일 |
+|---|---|---|
+| ㉮ | PC 콜백 「잠시 뒤 다시 해 주세요」(교환 실패 — JS 키 code 를 전용 REST 키로 못 바꿈(KOE114 류) · redirect_uri 글자 다름(KOE303) · 리프레시 토큰 없음 — 화면으로는 못 가른다 · `kakao-memo.ts:673`) | **멈춘다** — 컨트롤러 · 친구와: 까닭 가르기는 「교환만 하고 결과 코드(KOE…)만 찍는 개발 전용 일회용 스크립트」(카카오 API 를 부르므로 친구 허락 뒤 · 토큰은 버림) · 또는 조사의 대체 길(아이폰 D · 안드로이드는 D 실험 · C) |
+| ㉯ | 카카오 화면이 오류(KOE006 리다이렉트 · KOE009 · 도메인 · 「잘못된 요청」) | 콘솔 ③(개발 JS 키의 SDK 도메인 · 리다이렉트 — 끝 슬래시까지 · `localhost` 로 열었는지) 확인 → Step 4 다시 |
+| ㉰ | 폰에서 카카오톡이 안 열리고 계정 · 비밀번호 화면(또는 ⓑ 다시도 비밀번호) | **멈춘다** — 폰 카카오톡에 카카오계정이 연결돼 있는지(카카오톡 › 설정 › 카카오계정) · 크롬 판 · 카카오톡 판을 적고 친구와 다시(SDK 간편로그인 대상 밖 — 조사 B fails_where) |
+| ㉱ | 카톡에서 동의 → 크롬으로 돌아와도 콜백으로 안 넘어감 | 2분 기다려 보고 그대로면 **멈춘다** — 누른 탭의 code 묻기가 이어지지 않음(탭이 새로 읽혔는지 · 10분 뒤 시간 초과 글이 뜨는지 적기) · 친구와 다시 |
+| ㉲ | `prodJsKey` = 다르다(운영 JS 키가 다른 앱 것) | 이 Task 의 개발 확인은 개발 키라 계속해도 된다 · **T23 으로 넘어가기 전에 멈춘다** — 운영 SDK 길이 다른 앱 동의 화면으로 가고 교환이 막힌다(KOE114) · 한 페이지의 `Kakao.init` 은 키 하나 — 운영 config · 📤 공유 키 정리를 친구와 |
+| ㉳ | 포트 포워딩으로 폰에서 localhost 가 안 열림 | 대상 칸 `127.0.0.1:8765` · USB 허용 · inspect 목록의 폰 · [Enable port forwarding] 체크 확인 → 그래도 안 되면 **멈추고 컨트롤러에게**(다른 주소 · PC IP 는 JavaScript SDK 도메인 밖이라 안 된다) |
+
+- [ ] **Step 9: T22 로 돌아간다 — Step 11 · 13 · 18 · 19**
+
+- **T22 Step 11**(가족 · 확인 메시지 1통): 흐름이 두 판이 됐다 — 「[카카오로 연결하기] → 두 번째 판 [카카오 화면 열기] → 카카오 로그인 화면에서 가족분 카카오계정」. PC 는 SDK(JS 키) 길이라 동의 화면 앱 이름이 곧 **JS 키의 앱 이름**이다(`appName` — 「성경말씀 암송 (고척교회)」이 아니면 `devJsKey` 가 다른 앱 것 → 멈춤).
+- **T22 Step 13**: 표에 `prodJsKey` · `devJsKey` · `easyLogin` · `phoneNoPw(다시)` 줄을 함께 · `phoneNoPw` 칸은 「다시」 줄 값으로(ⓑ 예면 갈림 ㉤ 풀림).
+- **T22 Step 18**(정리): 원래 차례에 더해 PC 크롬 `chrome://inspect` › Port forwarding 체크 해제 · 폰 USB 디버깅은 친구 뜻대로(끄셔도 된다고 알림) · 8765 서버는 **내가 띄운 PID 만** 끈다.
+- **T25 로 넘기는 관찰**(설계서 끝 절 T25 줄 · 확인할 것 14): 기기마다 ① 동의 없이 돌아와 앱을 쓰는 중 약 10분 뒤 하던 화면이 콜백으로 넘어가는가 ② 아이폰 앱에서 카톡이 안 열려 사파리로 연결을 마친 뒤 『앱으로 돌아가기』 → 앱 화면이 10분 안에 콜백으로 넘어가는가 · 넘어가면 어떤 글인가(시간 초과 · 다른 글) ③ 플레이 앱에서 콜백이 어느 창(앱 · 크롬 탭)에 열리고 돌아가기 단추가 무엇인가. T25 Step 6 표(`km-devices.md`)에는 T22b 칸이 아직 없다 — T25 전에 컨트롤러가 칸을 더한다.
+- **T22 Step 19**: 친구에게 관문 표 · 「간편로그인 PC 교환 · 폰 비밀번호 없이 예/아니오」 · 남은 것(TWA · 아이폰 앱 · 삼성 인터넷은 운영 도메인 실기기 T25) · 다음은 T23(스토어 심사 중인 판이 있는지 먼저 여쭘).
+
+---
+
 ## Task 23: 개인정보 안내 세 자리 — 대조 시험과 같은 커밋(🧪 열기 전) · 스토어 판단 줄
 
 **왜:** 스펙 「개인정보 안내 세 자리」. 이 기능은 새로 **카카오 회원번호와 메시지를 보내는 권한 토큰**을 모으고 **카카오**로 그날의 묵상을 보낸다 — 모으는 것을 하나라도 빠뜨리면 스토어 반려 사유이자 성도님께 사실이 아닌 말이다(CLAUDE.md 「개인정보」). 보호자 확인을 마친 어린이 부서도 쓰고(T20b), 카카오 항목이 든 안내 전에 보호자 확인을 마친 어린이는 켤 때 보호자 확인을 한 번 더 받으므로(T20c · 친구 12-24 (가)) 방침 6항(보호자 동의)과 앱 안 안내에 그 말을 넣고, 로그인 화면 요약 글에도 「카톡으로 묵상 받기」를 넣는다(since 뒤의 앱 전체 보호자 확인이 카카오 항목을 덮게 — Step 7 A5). 세 자리(`privacy/index.html` · `renderPrivacyInfo` · `renderHelp` 🔒)와 대조 시험을 **한 커밋**에, 문을 🧪 로 열기 **전에** 둔다. 문장은 관문 결과(T21 · T22)대로만 쓴다(copy-truth — 확인 안 된 카카오 화면 모습은 쓰지 않는다).
