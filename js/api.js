@@ -244,7 +244,7 @@ const api = {
   // 💬 카톡으로 묵상 받기(2026-12-24) — 상태(on · off · broken) · 연결 시작(카카오 동의 주소) · 끄기(동의 철회 + 우리 줄 삭제).
   //   연결 끝내기는 여기 없다 — 콜백 페이지 kakao/ 가 fetch 로 직접 부른다(이 파일은 그 페이지에 안 실린다).
   kmStatus: (user_id) => supaCall("kmStatus", { user_id }),
-  kmStart: (user_id, env) => supaCall("kmStart", { user_id, env }),   // env = pushEnv() 아홉 값 · device(확인 번호)는 supaCall 이 저절로 싣는다
+  kmStart: (user_id, env, guardian) => supaCall("kmStart", guardian ? { user_id, env, guardian: true } : { user_id, env }),   // env = pushEnv() 아홉 값 · device(확인 번호)는 supaCall 이 저절로 싣는다 · guardian = 보호자 확인 판에서 확인함(옛 확인 다시 받기 · T20c)
   kmOff: (user_id) => supaCall("kmOff", { user_id }),
   // 수료(3단계 · 2026-10-05) — eduCert 는 내 줄·수료·안 취소일 때만 수료증 자료 · eduVerify 는 로그인 없이(cert/ 진위 확인 페이지 · 가린 이름만)
   eduCert: (enrollment_id, user_id) => supaCall("eduCert", { enrollment_id, user_id }),

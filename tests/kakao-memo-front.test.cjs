@@ -11,6 +11,7 @@
 //   ③ js/api.js 메서드 셋(T17)
 //   ④ js/kakao-memo.js 꼴 · 순수(KM_ERR · kmErrMsg · kmEsc · kmPanelHtml) · copy-truth(T18)
 //   ⑤ 연결 판 → 시작(확인 번호 · 문 닫힘 · 카카오 주소만 · 두 번 눌림)(T18)
+//   ⑤b 보호자 확인 판 — guardian-renew 면 판(보관 다섯) → 「보호자(부모님)가 확인했어요」 → guardian 을 실어 한 번만 다시(T20c)
 //   ⑥ 끄기 확인 판 → 끄기(T18)
 //   ⑦ 자리 셋 그리기 — 묵상 창 · 설정 · 첫 화면 띠(T19)
 //   ⑧ 자리 셋 배선 — 템플릿 · 받이 · SET_LABEL_ICON(T19)
@@ -204,7 +205,7 @@ test('② 문 · 상태 캐시 · 칸 판정 — 「모름」은 닫힘 · 어�
   assert.match(String(E.calls[1][1]), /못 불러왔어요/, '판이 없으면(받기 실패) 안내');
 });
 
-test('③ js/api.js — kmStatus · kmStart(user_id, env) · kmOff · 끝내기는 api.js 에 두지 않는다(콜백 페이지가 fetch 로 직접)', async () => {
+test('③ js/api.js — kmStatus · kmStart(user_id, env, guardian) · kmOff · 끝내기는 api.js 에 두지 않는다(콜백 페이지가 fetch 로 직접)', async () => {
   const pick = (n) => {
     const m = new RegExp('\\n  ' + n + ': (\\([^)]*\\) => supaCall\\([^\\n]*?\\)),').exec(API);
     assert.ok(m, 'api.' + n + ' 가 없다');
@@ -217,6 +218,10 @@ test('③ js/api.js — kmStatus · kmStart(user_id, env) · kmOff · 끝내기�
   await A.kmStatus('u1'); await A.kmStart('u1', 'ios-app'); await A.kmOff('u1');
   assert.deepEqual(J(sent), [['kmStatus', { user_id: 'u1' }], ['kmStart', { user_id: 'u1', env: 'ios-app' }], ['kmOff', { user_id: 'u1' }]],
     'device(확인 번호 기기 표식)는 supaCall 이 저절로 싣는다');
+  // 보호자 확인 판에서 확인했을 때만 guardian:true(T20c) — 그 밖에는 칸 자체가 없다
+  sent.length = 0;
+  await A.kmStart('u1', 'kakao', true); await A.kmStart('u1', 'kakao', false); await A.kmStart('u1', 'kakao');
+  assert.deepEqual(J(sent), [['kmStart', { user_id: 'u1', env: 'kakao', guardian: true }], ['kmStart', { user_id: 'u1', env: 'kakao' }], ['kmStart', { user_id: 'u1', env: 'kakao' }]]);
   assert.doesNotMatch(codeOnly(API), /kmFinish/, 'kakao/kakao.js 가 fetch 로 직접 부른다(api.js 는 그 페이지에 안 실린다)');
 });
 
@@ -262,8 +267,8 @@ function kmjEnv(o) {
   c.refreshKakaoMemoOpen = () => { calls.push('refreshOpen'); };
   c.kmSetState = (v) => { calls.push(['setState', v]); };
   c.api = {
-    kmStart: (uid, env) => {
-      calls.push(['kmStart', uid, env]);
+    kmStart: (uid, env, g) => {
+      calls.push(g === undefined || g === false ? ['kmStart', uid, env] : ['kmStart', uid, env, g]);   // 셋째 인자(보호자 확인 · T20c)는 실렸을 때만 적는다
       const r = starts.length ? starts.shift() : { ok: true, url: 'https://kauth.kakao.com/oauth/authorize?client_id=k&state=s' };
       return r instanceof Error ? Promise.reject(r) : Promise.resolve(r);
     },
@@ -282,7 +287,7 @@ test('④ js/kakao-memo.js 꼴 · 순수 — 맨 위 이름 · 창 alert 없음 
   const TOP = /^(?:var|let|const|function|async function)\s+([A-Za-z_$][\w$]*)/gm;
   const tops = [...code.matchAll(TOP)].map((m) => m[1]);
   for (const n of tops) assert.match(n, /^(km|KM_|renderKm)/, n + ' — 맨 위 이름은 km · KM_ · renderKm 으로');
-  for (const n of ['KM_ERR', 'kmEsc', 'kmErrMsg', 'kmPanelHtml', 'renderKmPanel', 'kmDoStart', 'kmConfirmOff', 'kmDoOff']) assert.ok(tops.includes(n), n + ' 가 없다(이름표)');
+  for (const n of ['KM_ERR', 'kmEsc', 'kmErrMsg', 'kmPanelHtml', 'renderKmPanel', 'kmDoStart', 'kmConfirmOff', 'kmDoOff', 'kmGuardianHtml', 'renderKmGuardianPanel']) assert.ok(tops.includes(n), n + ' 가 없다(이름표)');
   const appTops = new Set([...codeOnly(APP).matchAll(TOP)].map((m) => m[1]));
   for (const n of tops) assert.ok(!appTops.has(n), n + ' — app.js 에도 있다(받는 순간 SyntaxError · 함수끼리면 조용히 덮는다)');
   assert.doesNotMatch(code, /(?<![A-Za-z0-9_$.])(alert|confirm|prompt)\(/, '창 alert · confirm 금지 — appAlert · appConfirm');
@@ -380,6 +385,54 @@ test('⑤ 연결 판 → 시작 — 판 글 · 카카오 주소만 · 두 번 �
   E = kmjEnv({ env: '' });
   await E.c.kmDoStart(false);
   assert.deepEqual(J(E.calls[0]), ['kmStart', 'u1', 'pc'], 'env 를 모르면 pc');
+});
+
+test('⑤b 보호자 확인 판 — guardian-renew 면 판(보관 다섯) · 「보호자(부모님)가 확인했어요」 → guardian 을 실어 한 번만 다시 · 닫기면 그만 · 두 번째도 막히면 글(T20c)', async () => {
+  // 판 글 — 고정 글 · 보관 다섯 글자 그대로 · 「알림」 없음 · 스크립트 없음
+  const P = kmPure();
+  assert.equal(typeof P.kmGuardianHtml, 'function', 'kmGuardianHtml 은 순수 구간에');
+  const h = P.kmGuardianHtml();
+  assert.equal(h.indexOf('<div class="km-panel">'), 0);
+  for (const s of ['<p>카톡으로 묵상 받기를 켜면 교회가 아래를 보관해요.</p>',
+    '<p><b>카카오 회원번호 · 메시지를 보내는 권한 토큰(암호화해 보관) · 연결한 때 · 보낸 날 · 끊긴 때</b></p>',
+    '<p>이름 · 소속은 카톡으로 보내지 않아요. 앱 설정에서 언제든 끌 수 있고, 끄면 교회 서버의 연결 정보를 바로 지워요.</p>',
+    '<p>보호자(부모님)께서 읽고 아래 단추를 눌러 주세요.</p>']) assert.ok(h.includes(s), s);
+  assert.ok(h.includes('보호자(부모님)'));
+  assert.ok(!h.includes('알림'), '이 기능을 「알림」이라 부르지 않는다');
+  assert.ok(!/<script/i.test(h), '스크립트 없음');
+  for (const w of BAN) assert.ok(!h.includes(w), '금지 낱말: ' + w);
+  assert.equal(P.kmErrMsg('guardian-renew'), '보호자(부모님) 확인을 마친 뒤에 쓸 수 있어요', '표 밖(retry)으로 새지 않는다 — guardian 과 같은 글');
+  assert.equal(P.kmErrMsg('guardian-renew'), P.kmErrMsg('guardian'));
+  // 서버가 guardian-renew → 판 한 번 → 「보호자(부모님)가 확인했어요」 → 셋째 인자 true 로 다시 → 카카오로
+  let E = kmjEnv({ starts: [ERR('guardian-renew')] });
+  await E.c.kmDoStart(false); await settle();
+  assert.equal(E.confirms.length, 1, '판 한 번');
+  assert.deepEqual(E.confirms[0][1], { title: '💬 보호자(부모님) 확인', okText: '보호자(부모님)가 확인했어요', cancelText: '닫기' });
+  assert.equal(E.confirms[0][0], P.kmGuardianHtml(), '판 글은 kmGuardianHtml 그대로');
+  assert.deepEqual(J(E.calls), [['kmStart', 'u1', 'android'], ['kmStart', 'u1', 'android', true]], '두 번째 부름의 셋째 인자 true');
+  assert.equal(E.c.location.href, 'https://kauth.kakao.com/oauth/authorize?client_id=k&state=s', '확인 뒤 이어서 카카오로');
+  assert.deepEqual(E.alerts, []);
+  // 「닫기」 — 두 번째 부름 없음 · 글도 없음
+  E = kmjEnv({ starts: [ERR('guardian-renew')], yes: false });
+  await E.c.kmDoStart(false); await settle();
+  assert.equal(E.confirms.length, 1);
+  assert.deepEqual(J(E.calls), [['kmStart', 'u1', 'android']], '닫으면 다시 부르지 않는다');
+  assert.deepEqual(E.alerts, []);
+  assert.equal(E.c.location.href, '');
+  // 두 번째도 guardian-renew — 판을 또 띄우지 않고 글(끝없이 돌지 않게)
+  E = kmjEnv({ starts: [ERR('guardian-renew'), ERR('guardian-renew')] });
+  await E.c.kmDoStart(false); await settle();
+  assert.equal(E.confirms.length, 1, '판은 한 번만');
+  assert.equal(E.calls.filter((x) => x[0] === 'kmStart').length, 2);
+  assert.deepEqual(E.alerts, ['보호자(부모님) 확인을 마친 뒤에 쓸 수 있어요']);
+  // 판에서 확인했는데 서버가 guardian(옛 확인이 아니게 됨 등) — 같은 글
+  E = kmjEnv({ starts: [ERR('guardian-renew'), ERR('guardian')] });
+  await E.c.kmDoStart(false); await settle();
+  assert.deepEqual(E.alerts, ['보호자(부모님) 확인을 마친 뒤에 쓸 수 있어요']);
+  // 보통 시작은 셋째 인자를 싣지 않는다(⑤ 의 부름 꼴 그대로)
+  E = kmjEnv({});
+  await E.c.kmDoStart(false);
+  assert.deepEqual(J(E.calls), [['kmStart', 'u1', 'android']]);
 });
 
 test('⑥ 끄기 확인 판 → 끄기 — 「그대로 두기」 · 끈 뒤 띠 30일 접기 · 상태 off · 실패하면 그대로', async () => {

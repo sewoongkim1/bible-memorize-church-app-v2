@@ -14,7 +14,7 @@
 //   ⑦ 시스템 오류 — 회차 멈춤 · 토큰 그대로 · system: · 보낸 뒤 sent_on 을 못 적음 sent-write
 //   ⑧ 차단기 — 처음 10명 가운데 5명 이상 끊김이면 표시하지 않고 멈춤
 //   ⑨ 시간 한도 — 한 분을 시작하기 전마다 · 남은 분은 remaining(잡힌 채)
-//   ⑩ 어린 부서가 됐으면 철회 + 줄 삭제
+//   ⑩ 보호자 확인 안 한 어린 부서가 됐으면 철회 + 줄 삭제 · ⑩c since(KM_GUARDIAN_SINCE · 시험은 deps.guardianSince) 앞의 옛 확인도 같다(T20c)
 //   ⑪ 기록 · 파일 꼴 — push_log 에 uuid · 토큰 없음 · mode kakao-daily · dailyPushContent · latestVerse 를 부르지 않는다
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -41,7 +41,7 @@ async function people(st, n, more) {   // 성도님 n 분 — users 줄 + 연결
     await mkLink(st, pid(i), 'rt_' + i, more);
   }
 }
-const daily = (st, body) => F.kmDaily(body === undefined ? { run: 'a' } : body, mkDeps(st));
+const daily = (st, body, over) => F.kmDaily(body === undefined ? { run: 'a' } : body, mkDeps(st, over));
 const note = (r, k) => F.kmNoteGet(r.note, k);
 const sends = (st) => st.fetches.filter((f) => f.url === KAPI + '/v2/api/talk/memo/default/send');
 const refreshes = (st) => st.fetches.filter((f) => f.url === KAUTH + '/oauth/token').map((f) => new URLSearchParams(f.body).get('refresh_token'));
@@ -363,14 +363,39 @@ test('⑩ 보호자 확인 안 한 어린 부서가 됐으면 talk_message 철�
   noUnlink(st);
 });
 
-test('⑩b 보호자 확인을 마친 어린 부서는 보통처럼 보낸다(guardian 0)', async () => {
+test('⑩b since 뒤에 보호자 확인을 마친 어린 부서는 보통처럼 보낸다(guardian 0)', async () => {
   const st = mkSt(); await people(st, 2);
   const u = st.tables.users.find((x) => x.id === pid(1));
-  u.type = '교회학교'; u.guardian_ok_at = '2026-12-01T00:00:00Z';
-  const r = J(await daily(st));
+  u.type = '교회학교'; u.guardian_ok_at = '2026-12-30T00:00:00Z';
+  const r = J(await daily(st, undefined, { guardianSince: '2026-12-28T05:00:00Z' }));
   assert.equal(note(r, 'guardian'), '0');
   assert.equal(r.sent, 2);
   assert.ok(row(st, pid(1)), '줄이 그대로');
+  noUnlink(st);
+});
+
+test('⑩c 옛 보호자 확인(since 앞)의 어린 부서 줄은 철회 + 줄 삭제(guardian) · 새 확인은 보냄 · since 가 비면 어린 부서는 모두 정리(T20c)', async () => {
+  let st = mkSt(); await people(st, 3);
+  const kid = (i, at) => { const x = st.tables.users.find((y) => y.id === pid(i)); x.type = '교회학교'; x.guardian_ok_at = at; };
+  kid(1, '2026-12-01T00:00:00Z'); kid(2, '2026-12-30T00:00:00Z');   // pid(3) 은 어른
+  let r = J(await daily(st, undefined, { guardianSince: '2026-12-28T05:00:00Z' }));
+  assert.equal(note(r, 'guardian'), '1', '옛 확인 하나');
+  assert.equal(r.sent, 2, '새 확인 어린이 + 어른');
+  assert.ok(!row(st, pid(1)), '옛 확인 줄을 지웠다');
+  assert.ok(row(st, pid(2)), '새 확인 줄은 그대로');
+  const rv = st.fetches.filter((f) => f.url === KAPI + '/v2/user/revoke/scopes');
+  assert.deepEqual(rv.map((f) => f.auth), ['Bearer at_rt_1'], '철회는 옛 확인 하나만');
+  assert.ok(!sends(st).some((f) => f.auth === 'Bearer at_rt_1'), '옛 확인에는 보내지 않는다');
+  assert.ok(sends(st).some((f) => f.auth === 'Bearer at_rt_2'), '새 확인에는 보낸다');
+  assert.ok(!st.updates.some((x) => x.table === 'users'), '회차는 보호자 확인 날짜를 고치지 않는다');
+  noUnlink(st);
+  // since 를 안 주면(KM_GUARDIAN_SINCE "") 어린 부서는 확인 시각과 상관없이 정리 — 모름은 닫힘
+  st = mkSt(); await people(st, 2);
+  kid(1, '2026-12-30T00:00:00Z');
+  r = J(await daily(st));
+  assert.equal(note(r, 'guardian'), '1');
+  assert.equal(r.sent, 1);
+  assert.ok(!row(st, pid(1)));
   noUnlink(st);
 });
 

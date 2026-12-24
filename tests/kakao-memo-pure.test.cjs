@@ -12,6 +12,7 @@
 //   ④ 카카오 글 — 인가 주소(늘 scope=talk_message) · 철회 본문(talk_message 하나) · 카드 · 60자 · 확인 메시지 · 그림 크기(T6)
 //   ⑤ 결과 나누기(설계 표 한 줄 = 시험 한 줄) · 차단기 · push_log note(T7)
 //   ⑥ 감시 판정 kmMonitorProblems ⑦ 이름표 — 구역 B 의 이름이 모두 export(T9)
+//   ⑧ 어린 부서 보호자 확인 — kmGuardianBlocked · kmGuardianRenewable · KM_GUARDIAN_SINCE(카카오 정보가 든 방침 뒤의 확인만 · 친구 12-24 「한 번 더 받기」 · T20c)
 //   (kmDayBg ↔ app.js medDayLook 800일은 tests/kakao-memo-bg.test.cjs — T8)
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -436,16 +437,44 @@ test('⑦ 이름표 — 구역 B 가 내놓는 이름이 순수 구간에 모두
   const want = ['KM_CONFIG_KEY', 'KM_BATCH', 'KM_CONCURRENCY', 'KM_FETCH_TIMEOUT_MS', 'KM_RUN_BUDGET_MS', 'KM_DESC_MAX', 'KM_STATE_TTL_MS', 'KM_BREAKER', 'KM_ENVS',
     'KM_SITE', 'KM_KAUTH', 'KM_KAPI', 'KM_IMG', 'KM_BG', 'KM_BG_OPEN', 'kmGate', 'kmDoor', 'kmEnv', 'kmConf', 'kmB64', 'kmUnB64', 'kmB64u', 'kmUnB64u', 'kmDeriveKey',
     'kmSealState', 'kmOpenState', 'kmSealToken', 'kmOpenToken', 'kmAuthUrl', 'kmRevokeForm', 'kmYmdDay', 'kmDayBg', 'kmDesc', 'kmFeedTemplate', 'kmWelcomeTemplate',
-    'kmClassifyRefresh', 'kmClassifySend', 'kmBreaker', 'kmRunNote', 'kmNoteGet', 'kmMonitorProblems', 'kmGuardianBlocked'];
+    'kmClassifyRefresh', 'kmClassifySend', 'kmBreaker', 'kmRunNote', 'kmNoteGet', 'kmMonitorProblems', 'kmGuardianBlocked', 'kmGuardianRenewable', 'KM_GUARDIAN_SINCE'];
   for (const n of want) assert.ok(NAMES.includes(n), n + ' 가 순수 구간에 export 돼 있지 않다');
+  assert.equal(P.KM_GUARDIAN_SINCE, '', 'T24 가 운영에 방침이 나간 때로 채우기 전에는 빈 값(= 어린 부서 모두 막힘 — 모름은 닫힘)');
 });
 
-test('kmGuardianBlocked — 보호자 확인 안 한 어린 부서만 막는다(친구 12-24)', () => {
-  const ng = (u) => !!(u && u.type === '교회학교');
-  assert.equal(P.kmGuardianBlocked({ type: '교구' }, ng), false, '어른');
-  assert.equal(P.kmGuardianBlocked({ type: '교회학교' }, ng), true, '어린 부서 + 확인 없음');
-  assert.equal(P.kmGuardianBlocked({ type: '교회학교', guardian_ok_at: '2026-12-01T00:00:00Z' }, ng), false, '어린 부서 + 확인 있음');
-  assert.equal(P.kmGuardianBlocked(null, ng), false, '사람 없음');
+// ── ⑧ 어린 부서 보호자 확인(T20c · 친구 12-24 「한 번 더 받기」) ──
+//   카카오 회원번호 · 토큰 보관이 적힌 방침이 운영에 나간 때(since · ISO 시각) 뒤의 보호자 확인만 인정한다. 날짜가 아니라 시각으로 견준다.
+const NG = (u) => !!(u && u.type === '교회학교');
+const SINCE = '2026-12-28T05:00:00Z';
+const kidAt = (at) => ({ type: '교회학교', guardian_ok_at: at });
+
+test('⑧ kmGuardianBlocked — 어린 부서는 since 뒤의 보호자 확인만 통과 · since 빈 값 · 확인 없음 · 시각이 아님은 막힘', () => {
+  assert.equal(P.kmGuardianBlocked({ type: '교구' }, NG, SINCE), false, '어른');
+  assert.equal(P.kmGuardianBlocked({ type: '교구' }, NG, ''), false, '어른은 since 가 비어도');
+  assert.equal(P.kmGuardianBlocked(null, NG, SINCE), false, '사람 없음');
+  assert.equal(P.kmGuardianBlocked(kidAt('2027-01-01T00:00:00Z'), NG, ''), true, '어린이 · since 빈 값 → 막힘(모름은 닫힘)');
+  assert.equal(P.kmGuardianBlocked(kidAt('2027-01-01T00:00:00Z'), NG), true, '어린이 · since 안 줌 → 막힘');
+  assert.equal(P.kmGuardianBlocked(kidAt(null), NG, SINCE), true, '어린이 · 확인 없음');
+  assert.equal(P.kmGuardianBlocked({ type: '교회학교' }, NG, SINCE), true, '어린이 · 확인 칸 없음');
+  assert.equal(P.kmGuardianBlocked(kidAt('2026-12-28T04:59:59Z'), NG, SINCE), true, 'since 보다 1초 앞 → 막힘');
+  assert.equal(P.kmGuardianBlocked(kidAt('2026-12-28T05:00:00Z'), NG, SINCE), false, 'since 와 같은 시각 → 통과');
+  assert.equal(P.kmGuardianBlocked(kidAt('2026-12-28T05:00:01Z'), NG, SINCE), false, 'since 뒤 → 통과');
+  assert.equal(P.kmGuardianBlocked(kidAt('2026-12-28 14:00:00.123456+09'), NG, SINCE), false, 'DB timestamptz 꼴(마이크로초 · +09) — 같은 날 아침 05:00Z = 14:00 KST');
+  assert.equal(P.kmGuardianBlocked(kidAt('2026-12-28T13:59:59+09:00'), NG, SINCE), true, '같은 날이라도 since 앞 시각이면 막힘(날짜가 아니라 시각)');
+  assert.equal(P.kmGuardianBlocked(kidAt('x'), NG, SINCE), true, '확인이 시각이 아님 → 막힘');
+  assert.equal(P.kmGuardianBlocked(kidAt('2027-01-01T00:00:00Z'), NG, 'soon'), true, 'since 가 시각이 아님 → 막힘');
+});
+
+test('⑧ kmGuardianRenewable — 어린이 · since 있음 · 옛 확인(since 앞)만 다시 받을 수 있다 · 확인 없음은 앱의 원래 보호자 확인부터', () => {
+  const OLD = '2026-12-01T00:00:00Z', NEW = '2026-12-30T00:00:00Z';
+  assert.equal(P.kmGuardianRenewable({ type: '교구', guardian_ok_at: OLD }, NG, SINCE), false, '어른');
+  assert.equal(P.kmGuardianRenewable(null, NG, SINCE), false, '사람 없음');
+  assert.equal(P.kmGuardianRenewable(kidAt(OLD), NG, ''), false, 'since 빈 값 → 다시 받을 수 없다(어린 부서 모두 막힘)');
+  assert.equal(P.kmGuardianRenewable(kidAt(OLD), NG, 'soon'), false, 'since 가 시각이 아님 → 다시 받을 수 없다');
+  assert.equal(P.kmGuardianRenewable(kidAt(null), NG, SINCE), false, '확인 없음 → 이 판은 앱 전체 보호자 확인을 대신하지 않는다');
+  assert.equal(P.kmGuardianRenewable(kidAt(OLD), NG, SINCE), true, '옛 확인 → 다시 받는다');
+  assert.equal(P.kmGuardianRenewable(kidAt('2026-12-28T04:59:59Z'), NG, SINCE), true, 'since 1초 앞도 옛 확인');
+  assert.equal(P.kmGuardianRenewable(kidAt(NEW), NG, SINCE), false, '새 확인 → 막히지 않으니 다시 받을 것도 없다');
 });
 
 // ── (다음 Task 의 시험은 이 줄 위에 덧붙인다) ──
