@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261224b";
+const APP_BUILD = "20261224c";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -811,14 +811,17 @@ function openPrayTopics() {
 //   ⚠️ 기기에 남기는 것은 띄운 날짜 하나(pt-promo-day::<user_id>) — 서버로 가지 않는다(새로 모으는 것 없음 · 방침 그대로).
 const PT_PROMO_ON = true;
 const PT_PROMO_DAY_KEY = "pt-promo-day::";
+const PT_PROMO_AGAIN_FROM = "2027-01-01";   // 이날(한국 날짜)부터 모두에게 한 번 더 — 📿 를 눌러 보셨고 안내를 이미 보신 분께도(친구 2026-12-24 「1월 1일에 모두에게 한 번 더」). ""(빈 값)이면 없음
 function ptPromoDue() {
   if (!PT_PROMO_ON || !ptVisible()) return false;
   const u = loadUser();
   if (!u || !u.user_id) return false;
   try {
     const last = localStorage.getItem(PT_PROMO_DAY_KEY + u.user_id);   // 마지막으로 띄운 한국 날짜(없으면 아직 한 번도 안 띄웠다)
-    if (featSeen("pt")) return !last;   // 📿 를 이미 눌러 보신 기기 — 한 번은 알리고(친구 2026-12-24 「이미 눌러 본 분께도 한 번은」) 그 뒤로는 그친다
-    return last !== todayYmd();         // 아직 안 눌러 보신 기기 — 하루 한 번, 누르실 때까지
+    const today = todayYmd();
+    // 📿 를 이미 눌러 보신 기기 — 한 번은 알리고(친구 2026-12-24 「이미 눌러 본 분께도 한 번은」) 그친다. 새해 첫날(PT_PROMO_AGAIN_FROM)부터는 그 앞에 보신 분께도 한 번 더.
+    if (featSeen("pt")) return !last || (!!PT_PROMO_AGAIN_FROM && today >= PT_PROMO_AGAIN_FROM && last < PT_PROMO_AGAIN_FROM);
+    return last !== today;              // 아직 안 눌러 보신 기기 — 하루 한 번, 누르실 때까지
   } catch (e) { return false; }         // 저장소가 막혔으면 날짜를 못 적어 열 때마다 뜬다 — 안 띄운다
 }
 function maybeShowPtPromo() {

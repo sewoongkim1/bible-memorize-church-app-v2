@@ -831,7 +831,7 @@ function promoCtx(o) {
       body: { appendChild: (el) => opened.push(el) },
     } };
   vm.createContext(ctx);
-  vm.runInContext('let _medModalPending = false;\n' + constLine('PT_PROMO_ON') + '\n' + constLine('PT_PROMO_DAY_KEY') + '\n' + fnSrc('ptPromoDue') + '\n' + fnSrc('maybeShowPtPromo'), ctx);
+  vm.runInContext('let _medModalPending = false;\n' + constLine('PT_PROMO_ON') + '\n' + constLine('PT_PROMO_DAY_KEY') + '\n' + constLine('PT_PROMO_AGAIN_FROM') + '\n' + fnSrc('ptPromoDue') + '\n' + fnSrc('maybeShowPtPromo'), ctx);
   const runTimers = () => { const t = timers.splice(0); t.forEach(([f]) => f()); return t.map(([, ms]) => ms); };
   return { ctx, o, ls, timers, opened, calls, runTimers };
 }
@@ -845,6 +845,17 @@ test('⑱ ptPromoDue — 문이 열렸고 · 로그인했고 · 오늘 아직 �
   assert.equal(due({ seen: true, store: { 'pt-promo-day::u1': '2026-12-20' } }), false, '눌러 보셨고 한 번 보셨으면 그친다 — 날짜가 지나도');
   assert.equal(due({ seen: true, store: { 'pt-promo-day::u1': '2026-12-24' } }), false, '「지금 적기」를 누르신 날에도 다시 안 뜬다');
   assert.equal(due({ seen: true, store: { 'pt-promo-day::u2': '2026-12-20' } }), true, '한 번 본 표시도 사람마다');
+  // 새해 첫날부터 모두에게 한 번 더(친구 2026-12-24 「1월 1일에 모두에게 한 번 더」) — 마지막으로 띄운 날이 그날 앞이면 다시 한 번
+  assert.equal(constLine('PT_PROMO_AGAIN_FROM'), 'const PT_PROMO_AGAIN_FROM = "2027-01-01";');
+  const again = (last, today, seen) => due({ seen: seen !== false, today, store: last ? { 'pt-promo-day::u1': last } : {} });
+  assert.equal(again('2026-12-24', '2026-12-31'), false, '해가 바뀌기 전에는 그대로 그친다');
+  assert.equal(again('2026-12-24', '2027-01-01'), true, '새해 첫날 — 눌러 보셨고 이미 보신 분께도 한 번 더');
+  assert.equal(again('2026-12-24', '2027-01-05'), true, '새해 첫날에 안 여셨으면 처음 여시는 날에');
+  assert.equal(again('2027-01-01', '2027-01-01'), false, '그날 한 번 뜬 뒤에는');
+  assert.equal(again('2027-01-01', '2027-01-02'), false, '다음 날에도 다시 안 뜬다');
+  assert.equal(again('2027-01-05', '2027-03-01'), false, '새해에 한 번 보셨으면 그친다');
+  assert.equal(again('', '2027-01-01'), true, '한 번도 안 뜬 기기는 그날 한 번');
+  assert.equal(again('2027-01-01', '2027-01-02', false), true, '안 눌러 보신 기기는 전처럼 날마다');
   assert.equal(due({ user: null }), false, '로그인 전');
   assert.equal(due({ user: {} }), false, 'user_id 없는 사람');
   assert.equal(due({ store: { 'pt-promo-day::u1': '2026-12-24' } }), false, '오늘 이미 띄웠다');
@@ -902,6 +913,10 @@ test('⑱ maybeShowPtPromo — 띄울 차례가 아니면 아무것도 안 한�
   assert.equal(D.opened.length, 1); assert.equal(D.ls.map.get('pt-promo-day::u1'), '2026-12-24');
   D.opened[0].btns['#pt-promo-later'].handlers.click(); D.runTimers();
   D.o.today = '2026-12-25'; D.ctx.maybeShowPtPromo(); assert.equal(D.opened.length, 1, '다음 날에도 다시 안 뜬다');
+  D.o.today = '2027-01-01'; D.ctx.maybeShowPtPromo(); assert.equal(D.opened.length, 2, '새해 첫날에는 한 번 더');
+  assert.equal(D.ls.map.get('pt-promo-day::u1'), '2027-01-01');
+  D.opened[1].btns['#pt-promo-later'].handlers.click(); D.runTimers();
+  D.ctx.maybeShowPtPromo(); D.o.today = '2027-01-02'; D.ctx.maybeShowPtPromo(); assert.equal(D.opened.length, 2, '그 뒤로는 그친다');
   // 기다리는 사이 띄울 차례가 아니게 됐다(문이 닫혔다) — 안 띄운다
   const E2 = promoCtx({ overlay: true }); E2.ctx.maybeShowPtPromo();
   E2.o.overlay = false; E2.o.visible = false; E2.runTimers(); assert.equal(E2.opened.length, 0);
