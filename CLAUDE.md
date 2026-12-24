@@ -15,13 +15,12 @@
 - **가정 축복 기도문 · 📤 보내기** — ⚠️ 옛 이름 `PRAY_SHARE_PUBLIC` 금지 · 공유는 미리 만든 Blob 으로 → `prayer-book.md` 끝 「2026-11 보내기」
 - 📿 **나의 기도제목 2027**(본인만) — ⚠️ 응답에 `user_id` 금지 · 변경 액션도 전체 목록을 돌려줌 · 지우면 정말 지움 — 방침이 그 말에 기댐 → `prayer-topics.md`
 - 🎓 💌 **말씀카드** — ⚠️ `// ⟪card-data⟫` 는 통째로 갈아 끼운다 → `occasion-card.md`
-- ✍️ **릴레이 성경쓰기** — ⚠️ 절 고르기는 SQL `relay_claim` · 본문 SQL 커밋 금지 · 따라 치기에 `readOnly` 금지 → `relay.md`
 - 💬 **「내게 주시는 말씀」 AI 에이전트** — ⚠️ AI 부르는 시험 전에 친구께 수를 → `sermon-agent.md`
 - 💬 **카톡으로 묵상 받기**(문 `kakaoMemoOpen`) — ⚠️ 카카오 연결 끊기(`/v1/user/unlink`) 금지(이 앱 연결 전체를 지운다) · 끄기는 `talk_message` 철회 + 줄 삭제 · 토큰 · 회원번호 응답 금지 → `kakao-memo.md`
 - **디자인**(A안 운영 중 · 화면별 롤백 상수 `*_LAYOUT`) — ⚠️ 구절 띠(`.test-ref-sticky`)에는 아무것도 넣지 말 것(아이폰 앱이 읽는다) → `design-refresh.md`
 - **사역신청(2027)** · 🔔 새 신청 알림(app_config `ministryApplyNotify` — ⚠️ `ministryAdmins` 아님) → `ministry-2027.md` 「🔔 새 신청 알림」
-- 📝 **헌금내역조회동의서** — ⚠️ 성도님 앱에 취소 없음 · 기록에 `user_id` 없음 · 맞대기는 SQL `oc_key` · 관리는 교회 어드민 「선거」 → `offering-consent.md`
-- **성경 필사노트**(`bible-note/`) — 만든 HTML·PDF·원문 커밋 금지 · ⚠️ render·generate 는 고치지 않는다 → `bible-note.md` 끝 「만들기 화면」
+
+**그 파일을 읽을 때만 붙는 주의**는 여기 없다 — `.claude/rules/`(글자색 · 글꼴 · Supabase 집계표·크론 · 릴레이 성경쓰기 · 헌금내역조회동의서)와 `bible-note/CLAUDE.md`(성경 필사노트).
 
 **그 밖의 금지**(색인에 ⚠️ 없이 적힌 것) — `duty_signups` 에 직접 쓰지 말 것 · 성경암송 `ministry_orders` 에 지난 해를 넣지 말 것 · `errorLogOn` 을 켜기 전에 개인정보 방침 세 자리를 먼저 · `eventImport`·`eventSave`·`eventSetNote` 는 얼림 · `HOME_GRID_FROM` 은 `guide/index.html` 상수와 같게.
 
@@ -30,7 +29,6 @@
 - **운영은 `gocheok.onlybible.kr` 하나**, 그 밖의 주소는 모두 개발 DB(`js/config.js` 가 고른다 · 화면에 「개발 DB」 띠).
 - **화면:** localhost 확인 → `python tools/bump.py`(손으로 고치지 말 것) → 커밋·푸시=배포 → 이번 판 표식 확인. 차례는 스킬 `release` — 친구가 `/release` 로 시작한다.
 - ⚠️ `bump.py` 는 `?v=` 캐시태그 · 스플래시 판 · `APP_BUILD` 를 함께 올린다(하나를 빠뜨리면 옛 파일이 브라우저에 남는다). 판 번호는 항상 **소수점 3자리**(`v3.000 → v3.001`).
-- ⚠️ 새 글자색을 `--navy`·`--gold`·`--green`·`--error`·`var(--white)` 로 쓰면 `.dark` 짝을 같이 둔다.
 - **Edge Function:** 개발 먼저 · `tools/deploy-fn.py` 로만(Supabase CLI 로 직접 올리기 금지) — 스킬 `fn-deploy`(친구가 `/fn-deploy` 로 시작한다).
 - **SQL:** 개발 먼저 · 운영은 되돌릴 수 없다 — 스킬 `sql-migrate`(친구가 `/sql-migrate` 로 시작한다).
 - **깨진 판은 배포되지 않는다:** `python tools/preflight.py`(Actions · pre-push 훅). 준비물이 필요한 검사는 넣지 말 것.
@@ -53,8 +51,6 @@
 
 ## 백엔드 (Supabase `xnomlgydifiqiybervtf` · 원문 `docs/notes/backend-api.md` 끝)
 성경암송·찬양·말씀 3앱이 공유하고, 이 앱은 Edge Function **`api`**(배포는 `tools/deploy-fn.py` 로만). **액션·표·시크릿 목록은 `docs/notes/backend-api.md`** — 원본은 `supabase/functions/api/index.ts` 의 `switch` 와 `supabase/schema.sql` 이니 **다르면 코드가 맞다.**
-- ⚠️ **순위·`mydays` 는 `challenge_log` 가 아니라 집계표 `daily_activity` 를 읽는다** — 집계를 안 거치는 질의를 새로 짜면 숫자가 조용히 갈린다.
-- ⚠️ **크론 여섯(아침 알림 넷 · 주일 말씀 · 주간 리포트)은 Vault 내부 키로 옮기는 중**(`supabase/push_report_cron.sql` · `INTERNAL_CRON_OK`·`cronOnly`). **옛 크론 SQL 넷은 되살리지 말 것**(관리자 암호가 크론 명령에 다시 들어간다).
 
 ## 폴더 — 참고·산출물은 `자료/` (2026-10-08 · 원문 `docs/notes/dev-deploy.md` 끝)
 - ⚠️ **화면이 부르는 파일을 `자료/` 에 두지 말 것**(`자료/` 는 **사이트로 안 나간다** — localhost 에서는 열리고 운영에서만 404). 화면용은 `img/`·`files/` 에.
@@ -68,9 +64,6 @@
 
 ## 모니터링 (원문 `docs/notes/monitor-guard.md` 끝)
 `.github/workflows/monitor.yml` — 매일 07:12 KST 점검, 문제 시 텔레그램 경보. 관리자 암호가 아니라 점검 전용 키 `MONITOR_KEY` 로 부른다.
-
-## 첫 실행 속도 (2026-08-27 · 원문 `docs/notes/dev-deploy.md` 끝)
-⚠️ **글꼴 CSS는 절대 `rel="stylesheet"`로 두지 말 것.** 한글 웹폰트 CSS 하나가 765KB 라 다 받을 때까지 **스플래시조차 안 뜬다.** `media="print" onload="this.media='all'"` + `<noscript>` 폴백 + `fonts.gstatic.com` **preconnect**, 쓰지 않는 굵기는 뺀다. 느리다는 제보가 오면 서버가 아니라 **글꼴부터** 볼 것.
 
 ## 다음 작업
 **목록은 `docs/backlog.md` 6장**(할 일 · 남은 일 · 보류). 새 할 일도 끝난 일도 거기에만 적는다.
