@@ -1012,7 +1012,7 @@ test('⑬ 최종 검토 고침 B — 어린 부서는 보호자 확인 전에 SD
   //   날 수는 SQL 정리 셈(supabase/kakao_memo.sql kakao_memo_cleanup)에서 읽는다 — 방침 3항과 같은 셈(tests/kakao-memo-privacy.test.cjs ②)
   const SQL = read('supabase', 'kakao_memo.sql');
   const CLEAN = SQL.slice(SQL.indexOf('create or replace function public.kakao_memo_cleanup('));
-  const STALE = Number((CLEAN.match(/coalesce\(sent_on, [^;]*< p_today - ([0-9]+);/) || [])[1]);
+  const STALE = Number((CLEAN.match(/greatest\(sent_on, [^;]*< p_today - ([0-9]+);/) || [])[1]);
   const BROKEN = Number((CLEAN.match(/broken_at < now\(\) - interval '([0-9]+) days'/) || [])[1]);
   assert.ok(STALE > 0 && BROKEN > 0, 'SQL 정리 셈을 못 읽었다 — 이 검사가 낡았다');
   const P = kmPure();
