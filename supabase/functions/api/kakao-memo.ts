@@ -467,8 +467,9 @@ function kmGuardianSince(deps) {
 }
 
 // 앞단 → { error } 또는 { uid }. 차례: user_id 꼴 → 문 → 사람(users 줄) → 보호자 확인 안 한 어린 부서 → 확인 번호(KM_FRONT 가 켠 것만).
-//   어린 부서 막힘 — 옛 확인(since 앞)이고 renew 갈래(kmStart)면: 보호자가 판에서 확인했으면(b.guardian === true) 확인 날짜를 지금으로 새로 적고 이어서(확인 번호 → 주소) ·
-//   아니면 guardian-renew(화면이 보호자 확인 판을 연다). 그 밖(확인 없음 · since 빈 값 · kmFinish)은 guardian.
+//   어린 부서 막힘 — 옛 확인(since 앞)이고 renew 갈래(kmStart)면: 보호자가 판에서 확인했으면(b.guardian === true) 확인 번호를 먼저 보고,
+//   통과한 뒤에 확인 날짜를 지금으로 새로 적고 이어서(주소) · 아니면 guardian-renew(화면이 보호자 확인 판을 연다). 그 밖(확인 없음 · since 빈 값 · kmFinish)은 guardian.
+//   ⚠️ 쓰기는 확인 번호 뒤 — user_id 만 아는 사람이 남의 보호자 확인 날짜를 고치지 못하게(컨트롤러 12-24).
 //   users.guardian_ok_at 을 고치는 곳은 앱 login(빈 값일 때만 · index.ts)과 여기 둘뿐이다.
 async function kmFront(name, rawUid, b, deps) {
   const rule = KM_FRONT[name];
@@ -479,15 +480,19 @@ async function kmFront(name, rawUid, b, deps) {
   if (r.error) return { error: "db" };
   if (!r.data) return { error: "no-user" };
   const since = kmGuardianSince(deps);
+  let renew = false;
   if (rule.guardian && kmGuardianBlocked(r.data, deps.needsGuardian, since)) {
     if (!rule.renew || !kmGuardianRenewable(r.data, deps.needsGuardian, since)) return { error: "guardian" };
     if (!b || b.guardian !== true) return { error: "guardian-renew" };
-    const w = await deps.db.from("users").update({ guardian_ok_at: new Date(deps.now()).toISOString() }).eq("id", uid);
-    if (w.error) return { error: "db" };
+    renew = true;
   }
   if (rule.pin) {
     const le = await deps.lifeError(b);
     if (le) return { error: le };
+  }
+  if (renew) {
+    const w = await deps.db.from("users").update({ guardian_ok_at: new Date(deps.now()).toISOString() }).eq("id", uid);
+    if (w.error) return { error: "db" };
   }
   return { uid };
 }

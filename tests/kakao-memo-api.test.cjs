@@ -6,7 +6,7 @@
 //
 // 무엇을 지키나
 //   ⑩ 액션 열 · 앞단 — kmStatus · kmOff 는 문과 상관없이 · kmStart 는 문 · 보호자 확인 안 한 어린 부서(guardian_ok_at 이 없거나 since 앞) · 확인 번호 · 시크릿
-//   ⑩b 보호자 확인 다시 받기 — since(KM_GUARDIAN_SINCE · 시험은 deps.guardianSince) 앞의 확인은 guardian-renew · guardian:true 면 확인 날짜를 새로 적고 이어서(T20c)
+//   ⑩b 보호자 확인 다시 받기 — since(KM_GUARDIAN_SINCE · 시험은 deps.guardianSince) 앞의 확인은 guardian-renew · guardian:true 면 확인 번호를 통과한 뒤에 확인 날짜를 새로 적고 이어서(T20c)
 //   ⑪ kmStart — 인가 주소에 늘 scope=talk_message · state 를 풀면 uid · env · iat · 주소에 uid 가 안 보인다 · 카카오를 부르지 않는다
 //   ⑫ kmStatus · kmOff — on/off/broken · 표가 없으면 off · 끄기 = 갱신 → talk_message 철회 → 줄 삭제(실패해도 지움 · 결과는 안 돌려줌)
 //   ⑬ kmPurge — 한 분 · 모두(20명씩 · 시간 한도 → remaining) · 건수만
@@ -136,14 +136,23 @@ test('⑩b 보호자 확인 다시 받기 — since 앞의 확인은 guardian-re
   st = mkSt(); st.tables.users = [kidAt(NEW)];
   assert.equal(J(await start(st)).ok, true);
   assert.equal(st.updates.length, 0);
-  // 차례 — 문 → 판정 → 확인 번호(판정이 확인 번호보다 먼저 · 판에서 확인했으면 적은 뒤 확인 번호를 본다)
+  // 차례 — 문 → 판정 → 확인 번호 → 고치기(판정이 확인 번호보다 먼저 · 판에서 확인했어도 확인 번호를 통과한 뒤에야 적는다)
   st = mkSt(); setDoor(st, ''); st.tables.users = [kidAt(OLD)];
   assert.equal(J(await start(st, { guardian: true })).error, 'closed', '문이 먼저');
   assert.equal(st.updates.length, 0);
   st = mkSt({ pin: 'pin-needed' }); st.tables.users = [kidAt(OLD)];
   assert.equal(J(await start(st)).error, 'guardian-renew', '판정이 확인 번호보다 먼저');
-  assert.equal(J(await start(st, { guardian: true })).error, 'pin-needed', '적은 뒤 계속 — 확인 번호');
-  assert.equal(st.updates.length, 1);
+  for (const pin of ['pin-needed', 'pin-locked']) {
+    st.pin = pin;
+    assert.equal(J(await start(st, { guardian: true })).error, pin, '판에서 확인해도 확인 번호가 막히면 그 오류');
+    assert.equal(st.updates.length, 0, '확인 번호 전에는 고치지 않는다 — user_id 만 아는 사람이 남의 보호자 확인 날짜를 고치지 못하게');
+    assert.equal(st.tables.users[0].guardian_ok_at, OLD);
+  }
+  st.pin = null;
+  r = J(await start(st, { guardian: true }));
+  assert.equal(r.ok, true, '확인 번호를 통과하면 고치고 주소 — ' + JSON.stringify(r));
+  assert.equal(r.url.indexOf(KAUTH + '/oauth/authorize?'), 0);
+  assert.deepEqual(st.updates.map((u) => [u.table, u.keys, u.n]), [['users', ['guardian_ok_at'], 1]], '확인 번호 뒤에 고치기 하나');
   // kmStatus · kmOff 는 판정을 보지 않는다
   st = mkSt(); st.tables.users = [kidAt(OLD)];
   assert.equal(J(await act(st, 'kmStatus', { user_id: UID }, over)).ok, true);

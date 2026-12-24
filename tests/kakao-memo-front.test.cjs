@@ -429,6 +429,19 @@ test('⑤b 보호자 확인 판 — guardian-renew 면 판(보관 다섯) · 「
   E = kmjEnv({ starts: [ERR('guardian-renew'), ERR('guardian')] });
   await E.c.kmDoStart(false); await settle();
   assert.deepEqual(E.alerts, ['보호자(부모님) 확인을 마친 뒤에 쓸 수 있어요']);
+  // 판 → 예 → 서버가 pin-needed(확인 번호가 없는 기기) — 확인 번호 판(lifeEnter)으로 가고, 그 뒤 부름에도 보호자 확인을 들고 간다(again · guardian 은 따로)
+  E = kmjEnv({ starts: [ERR('guardian-renew'), ERR('pin-needed')], pinOk: true });
+  await E.c.kmDoStart(false); await settle();
+  assert.deepEqual(J(E.calls), [['kmStart', 'u1', 'android'], ['kmStart', 'u1', 'android', true], 'lifeEnter', ['kmStart', 'u1', 'android', true]],
+    '판 뒤 pin-needed → lifeEnter → 콜백의 kmStart 셋째 인자 true');
+  assert.equal(E.confirms.length, 1, '판은 한 번만');
+  assert.equal(E.c.location.href, 'https://kauth.kakao.com/oauth/authorize?client_id=k&state=s', '번호를 넣은 뒤 단추를 다시 누르지 않아도 카카오로');
+  assert.deepEqual(E.alerts, []);
+  // 판 → 예 → pin-locked — lifeEnter 가 잠김 판(글 없음)
+  E = kmjEnv({ starts: [ERR('guardian-renew'), ERR('pin-locked')] });
+  await E.c.kmDoStart(false); await settle();
+  assert.deepEqual(J(E.calls), [['kmStart', 'u1', 'android'], ['kmStart', 'u1', 'android', true], 'lifeEnter']);
+  assert.deepEqual(E.alerts, []);
   // 보통 시작은 셋째 인자를 싣지 않는다(⑤ 의 부름 꼴 그대로)
   E = kmjEnv({});
   await E.c.kmDoStart(false);

@@ -65,7 +65,8 @@ function renderKmPanel(from) {
 }
 // 시작 — 서버가 확인 번호 · 문 · 어린 부서를 보고 카카오 동의 주소를 준다(state 는 서버가 암호화 — user_id 가 주소에 안 보인다).
 //   pin-needed · pin-locked 면 기존 확인 번호 판(lifeEnter)을 거쳐 한 번만 다시(again) · closed 면 문 캐시를 새로 받는다.
-//   guardian-renew(옛 보호자 확인) 면 보호자 확인 판을 거쳐 guardian 을 실어 한 번만 다시(again · guardian) — 두 번째에도 오면 글.
+//   guardian-renew(옛 보호자 확인) 면 보호자 확인 판을 거쳐 guardian 을 실어 한 번만 다시 — guardian 을 실었는데도 오면 글.
+//   두 표시는 따로다: again = 확인 번호 판을 거쳐 다시 · guardian = 보호자 확인 판을 거침(확인 번호 판으로 갈 때도 들고 간다).
 function kmDoStart(again, guardian) {
   var u = typeof loadUser === 'function' ? loadUser() : null;
   if (!u || !u.user_id) return appAlert(kmEsc(kmErrMsg('no-user')));
@@ -80,9 +81,9 @@ function kmDoStart(again, guardian) {
     kmBusy = false;
     var code = (e && e.message) || '';
     if ((code === 'pin-needed' || code === 'pin-locked') && !again && typeof lifeEnter === 'function') {
-      return lifeEnter(function () { kmDoStart(true); });
+      return lifeEnter(function () { kmDoStart(true, guardian); });
     }
-    if (code === 'guardian-renew' && !again) return renderKmGuardianPanel();
+    if (code === 'guardian-renew' && guardian !== true) return renderKmGuardianPanel();
     if (code === 'closed' && typeof refreshKakaoMemoOpen === 'function') refreshKakaoMemoOpen();
     return appAlert(kmEsc(kmErrMsg(code)));
   });
@@ -90,7 +91,7 @@ function kmDoStart(again, guardian) {
 // 보호자 확인 판 — 이 기능 전에 받은 보호자 확인(카카오 항목이 없던 안내)이면 서버가 guardian-renew 를 준다. 「보호자(부모님)가 확인했어요」 → 확인을 실어 한 번만 다시 · 「닫기」면 아무것도 안 한다.
 function renderKmGuardianPanel() {
   return appConfirm(kmGuardianHtml(), { title: '💬 보호자(부모님) 확인', okText: '보호자(부모님)가 확인했어요', cancelText: '닫기' })
-    .then(function (yes) { if (yes) return kmDoStart(true, true); });
+    .then(function (yes) { if (yes) return kmDoStart(false, true); });
 }
 // 끄기 확인 판(창 confirm 금지) — 「카카오 연결까지 지워요」라고 쓰지 않는다(서버는 동의 철회 + 우리 줄 삭제만 한다)
 function kmConfirmOff() {
