@@ -14,6 +14,9 @@ const GATE = {
   appName: '성경말씀 암송 (고척교회)',   // 카카오 동의 화면 · 연결된 서비스 관리에 보이는 앱 이름(0단계 1 · 개발 · 운영이 같은 앱)
   nickAsked: false,      // 처음 연결하는 분 동의 화면에 닉네임(별명) 동의가 함께 뜨나(관문 ② · 운영은 ㉠ · 0단계 닉네임 「사용 안 함」이라 기대 아니오)
   oneItemRevoke: true,   // 연결된 서비스 관리에서 『카카오톡 메시지 전송』 하나만 거둘 수 있나(관문 ①)
+  // 카카오 쪽에서 『카카오톡 메시지 전송』을 거두면 앱이 그 목록에서 통째로 빠지나(관문 Step 8 1·2차 — 이 앱이 묻는 동의가 그것 하나라 예 · 서버엔 broken_token).
+  // 우리 [끄기]는 동의만 거두고 앱 연결은 남긴다(관문 Step 10 offRevokes) — 그래서 「동의만 거두셔도」 · 「끄신 뒤에도 그 목록에는 남습니다」는 쓰지 않는다(T23 고침 1).
+  revokeDropsApp: true,
 };
 
 const root = path.join(__dirname, '..');
@@ -47,7 +50,14 @@ const PLACES = [['privacy/index.html', privacy], ['app.js renderPrivacyInfo', PI
 
 const K = {
   FIVE: '카카오 회원번호·메시지를 보내는 권한 토큰(암호화해 보관)·연결한 때·보낸 날·끊긴 때와 그 까닭',
-  ONLY: '이 다섯(과 그것을 처리한 시각 · 어린이 부서는 켤 때 받은 보호자 확인 시각)뿐',   // 카톡 판 보호자 확인은 kakao_memo_links.guardian_ok_at 에 남는다(T20c)
+  // 카톡 판 보호자 확인은 kakao_memo_links.guardian_ok_at 에 남는다(T20c) · 「…뿐」은 카카오 연결 정보로 좁힌다 — 카드로 연 묵상은 열람 기록(feature_log meditation-kakao)에 남는다(T23 고침 1)
+  ONLY: '카카오 연결 정보로 교회가 저장하는 것은 이 다섯(과 그것을 처리한 시각 · 어린이 부서는 켤 때 받은 보호자 확인 시각)뿐',
+  // 연결 판을 열면(켜기 전에도) 카카오 SDK(t1.kakaocdn.net)를 받는다(js/kakao-memo.js renderKmPanel → kmSdkLoad → pshKakaoLoad) — 📤 보내기 판과 같은 말(T23 고침 1)
+  SDK: '카카오 기능을 불러오느라',
+  SDK_PANEL: '⚙️ 설정에서 연결 판을 여실 때',
+  GONE: '통째로 빠',              // 카카오 쪽에서 거두면 그 목록에서 앱이 빠진다(GATE.revokeDropsApp)
+  KEEP_LINK: '앱 연결은 끊지 않',  // 우리 [끄기]는 앱 연결을 끊지 않는다(관문 Step 10) — 5항
+  LOG: '열람 기록에 남아요',      // 카드로 연 묵상(?w=kmed → meditation-kakao) — 앱 안 카톡 묵상 절
   NICK: '카카오가 별명 동의를 함께 물을 수 있으나',
   DROP: '저장하지 않고 바로 버',
   SENT_LEFT: '이미 보낸 메시지는 카톡에 남고 교회가 지울 수 없',
@@ -63,9 +73,10 @@ const K = {
 };
 // 옛 보호자 확인(카카오 항목이 없던 안내)만으로 켤 수 있다는 말 — (가)로 풀린 뒤에는 쓰지 않는다
 const OLD_OK = ['바로 켤', '바로 켜', '다시 받지 않', '그대로 켤'];
-const REVOKE = GATE.oneItemRevoke ? '『카카오톡 메시지 전송』 동의만 거두' : '「연결 끊기」 하셔도';
+const REVOKE = GATE.oneItemRevoke ? '『카카오톡 메시지 전송』 동의를 거두시면' : '「연결 끊기」 하셔도';
 const APP = '『' + GATE.appName + '』';
-const BAD = ['카카오 연결까지 지워', '카톡 알림', '카카오톡 알림', '알려 드려요', '알려드려요', '내일 새벽 5시부터', '연결도 끊', '어드민', '이 기능을 쓰지 않', '연결하지 않'];
+// 「동의만 거두」 · 「끄신 뒤에도 그 목록에는」 — 관문 Step 8(거두면 앱째 빠짐)과 어긋난 옛 글(T23 고침 1)
+const BAD = ['카카오 연결까지 지워', '카톡 알림', '카카오톡 알림', '알려 드려요', '알려드려요', '내일 새벽 5시부터', '연결도 끊', '어드민', '이 기능을 쓰지 않', '연결하지 않', '동의만 거두', '끄신 뒤에도 그 목록에는'];
 const MARK = ['카톡으로 묵상 받기', '카카오 회원번호', '카카오 연결 정보', '나와의 채팅', '카카오톡 메시지 전송'];
 const ENDS = ['</li>', '</tr>', '</p>', '</section>'];
 // 카톡 묵상 이야기를 하는 덩어리(목록 한 줄 · 표 한 줄 · 문단 하나)만
@@ -80,24 +91,27 @@ test('⓪ 관문 값(GATE)이 채워져 있다 — 0단계 km-stage0.md · 관�
   assert.ok(GATE.appName.length > 0 && !GATE.appName.includes('『'), 'appName 은 『 』 없이 이름만');
   assert.equal(typeof GATE.nickAsked, 'boolean');
   assert.equal(typeof GATE.oneItemRevoke, 'boolean');
+  assert.equal(typeof GATE.revokeDropsApp, 'boolean');
 });
 
 test('① 세 자리가 같은 말 — 다섯 · 이 다섯뿐 · 받아도 버림 · 나와의 채팅 · 이름·소속 없음 · 앱 이름 · 끄면 바로 지움 · 카카오 쪽 거두기 · 두 달 · 남는 메시지 · 별명 동의는 관문대로', () => {
   for (const [where, s] of PLACES) {
     const t = kmChunks(s).map(plain).join(' | ');
-    const must = { FIVE: K.FIVE, ONLY: K.ONLY, DROP: K.DROP, CHAT: K.CHAT, NO_NAME: K.NO_NAME, OFF: K.OFF, WHERE: K.WHERE, TWO_MONTHS: K.TWO_MONTHS, SENT_LEFT: K.SENT_LEFT, APP, REVOKE };
+    const must = { FIVE: K.FIVE, ONLY: K.ONLY, DROP: K.DROP, CHAT: K.CHAT, NO_NAME: K.NO_NAME, OFF: K.OFF, WHERE: K.WHERE, TWO_MONTHS: K.TWO_MONTHS, SENT_LEFT: K.SENT_LEFT, APP, REVOKE, SDK: K.SDK, SDK_PANEL: K.SDK_PANEL };
     for (const [k, w] of Object.entries(must)) assert.ok(t.includes(w), where + ' 에 ' + k + '(' + w + ') 가 없다');
     assert.equal(t.includes(K.NICK), GATE.nickAsked, where + ' — 별명 동의 문장은 관문 ②에서 뜰 때만(GATE.nickAsked=' + GATE.nickAsked + ')');
+    assert.equal(t.includes(K.GONE), GATE.revokeDropsApp, where + ' — 카카오 쪽에서 거두면 목록에서 앱이 빠진다는 말은 관문대로(GATE.revokeDropsApp=' + GATE.revokeDropsApp + ')');
   }
 });
 
 test('② 공개 방침 — 1항 · 2항(카카오 줄) · 3항 · 4항(건수만) · 5항(앱 끄기 먼저) · 지워지는 것 · 6항(보호자 확인을 마친 어린이도 · 카카오 안내 전 확인이면 한 번 더 받은 뒤에 · 옛 확인으로 바로 켠다는 말 없음 · 다른 소속 만 14세 미만도 보호자와 함께 · 보호자가 끄거나 지울 수 있음) · 마지막 수정', () => {
   const s1 = plain(cut(privacy, '<h2>1. 무엇을 모으나</h2>', '<h2>2. 어디에 보관하나</h2>', '1항'));
   assert.ok(s1.includes(K.FIVE) && s1.includes(K.ONLY), '1항 표에 모으는 것 다섯과 「이 다섯뿐」이 없다');
+  assert.ok(s1.includes('카톡 묵상 카드로 연 묵상'), '1항 열람 기록 예시에 「카톡 묵상 카드로 연 묵상」(?w=kmed → meditation-kakao)이 없다');
   const p2 = cut(privacy, '<h2>2. 어디에 보관하나</h2>', '<h2>3. 얼마나 보관하나</h2>', '2항');
   const row = p2.split('</tr>').map(plain).find((r) => r.includes('카톡으로 묵상 받기'));
   assert.ok(row, '2항 표에 카카오(카톡으로 묵상 받기) 줄이 없다');
-  for (const w of ['그날의 묵상', K.CHAT, K.NO_NAME, APP]) assert.ok(row.includes(w), '2항 카카오 줄에 ' + w + ' 가 없다');
+  for (const w of ['그날의 묵상', K.CHAT, K.NO_NAME, APP, K.SDK_PANEL, '켜지 않고 닫으셔도', K.SDK + ' 접속 IP·기기(브라우저) 정보']) assert.ok(row.includes(w), '2항 카카오 줄에 ' + w + ' 가 없다');
   const s3 = plain(cut(privacy, '<h2>3. 얼마나 보관하나</h2>', '<h2>4. 누가 볼 수 있나</h2>', '3항'));
   for (const w of [K.TWO_MONTHS, K.OFF, K.SENT_LEFT]) assert.ok(s3.includes(w), '3항에 ' + w + ' 가 없다');
   const s4 = cut(privacy, '<h2>4. 누가 볼 수 있나</h2>', '<h2 id="delete">', '4항').split('</li>').map(plain).find((x) => x.includes('카톡으로 묵상 받기'));
@@ -107,6 +121,9 @@ test('② 공개 방침 — 1항 · 2항(카카오 줄) · 3항 · 4항(건수�
   const iRev = s5.indexOf(REVOKE);
   assert.ok(iOff >= 0 && iRev > iOff, '5항 — 「앱에서 끄기」를 카카오 쪽 거두기보다 먼저 안내해야 한다');
   assert.ok(s5.includes(K.SENT_LEFT), '5항에 「이미 보낸 메시지는 남는다」가 없다');
+  // 거두기 줄 — 카카오 쪽에서 거두면 목록에서 앱째 빠짐(관문 Step 8) · 앱에서 끄면 앱 연결은 남아 있을 수 있음(관문 Step 10 · 이미 끊김이었으면 없다)
+  const rev = s5.slice(iRev);
+  assert.ok(rev.includes(K.GONE) && rev.includes(K.KEEP_LINK) && rev.includes('남아 있을 수 있습니다'), '5항 거두기 줄 — 「통째로 빠」 · 「앱 연결은 끊지 않」 · 「남아 있을 수 있습니다」가 없다');
   const del = plain(cut(privacy, '<th>지워지는 것</th>', '</table>', '5항 지워지는 것 표'));
   assert.ok(del.includes('카카오 연결 정보'), '지워지는 것 표에 카카오 연결 정보가 없다');
   const s6 = cut(privacy, '<h2 id="children">', '<h2>7. 문의</h2>', '6항').split('</li>').map(plain).find((x) => x.includes('카톡으로 묵상 받기'));
@@ -126,7 +143,7 @@ test('③ 앱 안 안내(renderPrivacyInfo) — 수집 항목 · 「카톡으로
   const sec = (h) => plain(cut(PI, h, '</section>', 'renderPrivacyInfo'));
   assert.ok(sec('<h3>수집 항목</h3>').includes(K.FIVE), '수집 항목에 카톡 묵상 다섯이 없다');
   const km = sec('<h3>「카톡으로 묵상 받기」</h3>');
-  for (const w of [K.CHAT, K.NO_NAME, APP, K.OFF, REVOKE, K.WHERE, K.SENT_LEFT, K.TWO_MONTHS, '알림 소리는 나지 않아요', K.KIDS, K.KIDS_AGAIN]) assert.ok(km.includes(w), '「카톡으로 묵상 받기」 절에 ' + w + ' 가 없다');
+  for (const w of [K.CHAT, K.NO_NAME, APP, K.OFF, REVOKE, K.WHERE, K.SENT_LEFT, K.TWO_MONTHS, '알림 소리는 나지 않아요', K.KIDS, K.KIDS_AGAIN, K.SDK, K.SDK_PANEL, K.GONE, K.LOG]) assert.ok(km.includes(w), '「카톡으로 묵상 받기」 절에 ' + w + ' 가 없다');
   for (const w of OLD_OK) assert.ok(!km.includes(w), '「카톡으로 묵상 받기」 절이 옛 보호자 확인으로 충분하다고 한다: ' + w);
   assert.ok(km.includes(K.AGE), '「카톡으로 묵상 받기」 절에 「' + K.AGE + '」(나이를 모르니 다른 소속 어린이도 보호자와 함께)가 없다');
   assert.ok(sec('<h3>이용 목적</h3>').includes('카톡으로 묵상 받기'), '이용 목적에 카톡 묵상이 없다');
@@ -139,7 +156,7 @@ test('④ 도움말(renderHelp 🔒) — 카톡 묵상 한 줄이 다섯 · 끄�
   const li = HELP.split('</li>').find((x) => x.includes('카톡으로 묵상 받기'));
   assert.ok(li, '도움말 🔒 절에 카톡으로 묵상 받기 줄이 없다');
   const t = plain(li);
-  for (const w of [K.FIVE, K.ONLY, K.DROP, K.CHAT, K.NO_NAME, APP, K.OFF, REVOKE, K.WHERE, K.TWO_MONTHS, K.SENT_LEFT]) assert.ok(t.includes(w), '도움말 카톡 묵상 줄에 ' + w + ' 가 없다');
+  for (const w of [K.FIVE, K.ONLY, K.DROP, K.CHAT, K.NO_NAME, APP, K.OFF, REVOKE, K.WHERE, K.TWO_MONTHS, K.SENT_LEFT, K.SDK, K.SDK_PANEL, K.GONE]) assert.ok(t.includes(w), '도움말 카톡 묵상 줄에 ' + w + ' 가 없다');
   assert.ok(HELP.indexOf('카톡으로 묵상 받기') < HELP.indexOf('<b>변경·삭제</b>'), '카톡 묵상 줄은 「변경·삭제」 앞에 둔다');
 });
 

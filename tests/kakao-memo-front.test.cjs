@@ -434,7 +434,8 @@ test('⑤b 보호자 확인 판 — guardian-renew 면 판(보관 다섯) · 「
   const h = P.kmGuardianHtml();
   assert.equal(h.indexOf('<div class="km-panel">'), 0);
   for (const s of ['<p>카톡으로 묵상 받기를 켜면 교회가 아래를 보관해요.</p>',
-    '<p><b>카카오 회원번호 · 메시지를 보내는 권한 토큰(암호화해 보관) · 연결한 때 · 보낸 날 · 끊긴 때</b></p>',
+    '<p><b>카카오 회원번호 · 메시지를 보내는 권한 토큰(암호화해 보관) · 연결한 때 · 보낸 날 · 끊긴 때와 그 까닭</b></p>',   // 방침 1항 · 6항과 같은 다섯(T23 고침 1)
+    '<p>보호자(부모님)께서 확인하신 때도 함께 기록해요.</p>',   // 이 단추가 kakao_memo_links.guardian_ok_at 을 남긴다(kmFinish p_guardian)
     '<p>이름 · 소속은 카톡으로 보내지 않아요. 앱 설정에서 언제든 끌 수 있고, 끄면 교회 서버의 연결 정보를 바로 지워요.</p>',
     '<p>보호자(부모님)께서 읽고 아래 단추를 눌러 주세요.</p>']) assert.ok(h.includes(s), s);
   assert.ok(h.includes('보호자(부모님)'));
