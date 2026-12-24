@@ -601,4 +601,55 @@ test('⑰ index.ts 이음 — import · case 넷(한 줄에 하나) · 내부 �
   assert.ok(fs.readFileSync(path.join(__dirname, '..', 'supabase', 'feature_log.sql'), 'utf8').includes('--     meditation-kakao'), 'feature_log.sql 머리 표에 meditation-kakao');
 });
 
+// ── 최종 검토 고침 A(서버) ──
+test('⑱ kmFinish 교환 실패 — 서버 로그 한 줄에 카카오 error · error_code · HTTP 상태만(code · state · 토큰 · user_id · 회원번호 · 카카오 설명 글 없음) · 성도님께는 그대로 exchange(최종 검토 server-3)', async () => {
+  const cases = [
+    [{ status: 401, body: { error: 'invalid_client', error_code: 'KOE010', error_description: 'Bad client credentials' } }, ['status=401', 'error=invalid_client', 'error_code=KOE010']],
+    [{ status: 400, body: { error: 'invalid_grant', error_code: 'KOE303', error_description: 'Redirect URI mismatch.' } }, ['status=400', 'error_code=KOE303']],
+    [{ throw: 'timeout' }, ['status=0', 'err=timeout']],
+    [{ status: 200, body: { access_token: 'at_x', scope: 'talk_message' } }, ['status=200']],
+  ];
+  for (const [bad, want] of cases) {
+    const st = mkSt({ kakao: { exchange: () => bad } });
+    const state = await stateOf(st, UID, 'kakao');
+    const r = J(await fin(st, { code: 'code-SECRET-1', state }));
+    assert.deepEqual(r, { ok: false, error: 'exchange', env: 'kakao' }, '성도님께 돌려주는 오류 이름은 그대로');
+    assert.equal(st.warns.length, 1, JSON.stringify(st.warns));
+    const line = st.warns[0];
+    assert.ok(line.startsWith('kmFinish exchange'), line);
+    for (const w of want) assert.ok(line.includes(w), w + ' — ' + line);
+    for (const w of ['code-SECRET-1', state, 'at_x', 'rt_', UID, String(KAKAO_ID), ENV.KAKAO_MEMO_CLIENT_SECRET, ENV.KAKAO_MEMO_REST_KEY, 'Bad client', 'Redirect URI'])
+      assert.ok(!line.includes(w), '로그에 ' + w + ' — ' + line);
+    assert.ok(!UUID_ANY.test(line), '로그에 uuid 꼴 — ' + line);
+  }
+  // 성공은 로그를 남기지 않는다
+  const st = mkSt();
+  assert.equal(J(await fin(st, { code: 'c', state: await stateOf(st, UID, 'kakao') })).ok, true);
+  assert.deepEqual(st.warns, []);
+});
+
+test('⑲ kmFinish — 같은 카카오가 다른 계정의 끊긴 줄에 있으면 그 줄을 지우고 새 연결(SQL kakao_memo_link · 가짜도 같은 말) · 끊기지 않았으면 linked-elsewhere(최종 검토 server-4)', async () => {
+  let st = mkSt();
+  await mkLink(st, UID2, 'rt_b', { kakao_id: KAKAO_ID, broken_at: new Date(st.t - 86400000).toISOString(), broken_reason: 'scope' });
+  let r = J(await fin(st, { code: 'c', state: await stateOf(st, UID, 'kakao') }));
+  assert.deepEqual(r, { ok: true, env: 'kakao', welcome: true });
+  assert.ok(!st.tables.kakao_memo_links.some((x) => x.user_id === UID2), '끊긴 남의 줄은 지웠다');
+  assert.equal(st.tables.kakao_memo_links.find((x) => x.user_id === UID).kakao_id, KAKAO_ID);
+  assert.ok(st.fetches.every((f) => !f.url.includes('/revoke/')), '남의 줄을 지우며 철회를 부르지 않는다(그 토큰은 이미 끊겼다)');
+  st = mkSt();
+  await mkLink(st, UID2, 'rt_b', { kakao_id: KAKAO_ID });
+  r = J(await fin(st, { code: 'c', state: await stateOf(st, UID, 'kakao') }));
+  assert.deepEqual(r, { ok: false, error: 'linked-elsewhere', env: 'kakao' });
+  assert.ok(st.tables.kakao_memo_links.some((x) => x.user_id === UID2));
+  noUnlink(st);
+});
+
+test('⑳ pushHistory — 카톡 묵상 회차 줄(mode kakao-daily)은 빼고 · mode 가 빈 옛 줄은 그대로 · 두 질의(body 칸 있음 · 없음) 모두 · 감시는 push_log 를 직접(최종 검토 server-8)', () => {
+  const f = fnOf('pushHistory');
+  const qs = f.split('db.from("push_log")').slice(1);
+  assert.equal(qs.length, 2, 'pushHistory 의 push_log 질의는 둘');
+  for (const q of qs) assert.ok(q.includes('.or("mode.is.null,mode.neq.kakao-daily")'), q);
+  assert.ok(INDEX.includes('.eq("mode", "kakao-daily")'), '감시는 kakao-daily 줄을 그대로 읽는다');
+});
+
 // ── (다음 Task 의 시험은 이 줄 위에 덧붙인다) ──

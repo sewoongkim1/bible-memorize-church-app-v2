@@ -24,7 +24,7 @@ module.exports = function makeFakes(F, J) {
     return Object.assign({
       t: T0, step: 0, env: Object.assign({}, ENV), pin: null, testers: [], testersThrow: false, dbFail: null, rpcFail: {},
       tables: { app_config: [{ key: 'kakaoMemoOpen', value: 'on' }], users: [user(UID), user(UID2)], kakao_memo_links: [], push_log: [] },
-      dblog: [], updates: [], fetches: [], kakao: {}, medArgs: [], claimArgs: [], cleanArgs: null, cleaned: 0,
+      dblog: [], updates: [], fetches: [], kakao: {}, medArgs: [], claimArgs: [], cleanArgs: null, cleaned: 0, warns: [],
       med: { ok: true, ready: true, date: '2027-01-11', dayLabel: '월', heading: '말씀 앞에 서는 아침', message: '묵상 글', question: '오늘 무엇을 내려놓을까요?', sermonTitle: '시험 설교', usingPrev: false },
     }, extra || {});
   }
@@ -90,6 +90,9 @@ module.exports = function makeFakes(F, J) {
       const L = T.kakao_memo_links, now = new Date(st.t).toISOString();
       if (name === 'kakao_memo_link') {
         st.linkArgs = args;
+        // 같은 카카오가 다른 계정의 끊긴 줄에 있으면 그 줄을 지우고 새 연결 · 끊기지 않았으면 linked-elsewhere(최종 검토 server-4)
+        const gone = L.filter((r) => !(r.kakao_id === args.p_kakao_id && r.user_id !== args.p_user && r.broken_at != null));
+        L.splice(0, L.length, ...gone);
         if (L.some((r) => r.kakao_id === args.p_kakao_id && r.user_id !== args.p_user)) return { data: 'linked-elsewhere', error: null };
         const cur = L.find((r) => r.user_id === args.p_user);
         const set = { kakao_id: args.p_kakao_id, token_enc: args.p_enc, token_iv: args.p_iv, key_ver: args.p_ver, connected_at: now, last_ok_at: now, updated_at: now, broken_at: null, broken_reason: null, claimed_at: null };
@@ -114,7 +117,8 @@ module.exports = function makeFakes(F, J) {
     return { from, rpc };
   }
   // ── 가짜 카카오 — 주소별 응답 · 부른 차례 기록 · st.step 만큼 시계를 민다 ──
-  //   응답 { status, body } · 던지기 { throw: 'timeout' | 'network' }. 토큰 글자: refresh 'rt_…' → access 'at_rt_…'.
+  //   응답 { status, body } · 던지기 { throw: 'timeout' | 'network' | 'reset' (+ msg) }. 토큰 글자: refresh 'rt_…' → access 'at_rt_…'.
+  //   던짐 글은 Deno fetch 꼴 — network = 연결 전(요청이 안 갔다) · reset = 요청을 보낸 뒤 끊김(도착을 모른다) · msg 를 주면 그 글(최종 검토 daily-2).
   const KAKAO = () => ({
     refresh: (rt) => ({ status: 200, body: { token_type: 'bearer', access_token: 'at_' + rt, expires_in: 21599 } }),
     exchange: () => ({ status: 200, body: { token_type: 'bearer', access_token: 'at_new', refresh_token: 'rt_new', scope: 'talk_message', expires_in: 21599, refresh_token_expires_in: 5183999 } }),
@@ -137,7 +141,12 @@ module.exports = function makeFakes(F, J) {
       else if (u === KAPI + '/v2/api/talk/memo/default/send') r = h.send(auth, new URLSearchParams(body).get('template_object'));
       else if (u === KAPI + '/v2/user/revoke/scopes') r = h.revoke(auth, body);
       else throw new Error('가짜 fetch 가 모르는 주소: ' + u);
-      if (r && r.throw) { const e = new Error(r.throw); e.name = r.throw === 'timeout' ? 'TimeoutError' : 'TypeError'; throw e; }
+      if (r && r.throw) {
+        const head = 'error sending request for url (' + u + '): ';
+        const msg = r.msg || (r.throw === 'network' ? head + 'client error (Connect): tcp connect error: Connection refused (os error 111)'
+          : r.throw === 'reset' ? head + 'client error (SendRequest): connection closed before message completed' : r.throw);
+        const e = new Error(msg); e.name = r.throw === 'timeout' ? 'TimeoutError' : 'TypeError'; throw e;
+      }
       if (r && r.bodyTimeout) return { status: r.status || 200, json: async () => { const e = new Error('body'); e.name = 'TimeoutError'; throw e; } };   // 응답 머리는 왔고 본문을 읽다 한도가 다함
       return { status: r.status || 200, json: async () => J(r.body || {}) };
     };
@@ -150,6 +159,7 @@ module.exports = function makeFakes(F, J) {
       ministryTesterIds: async () => { if (st.testersThrow) throw new Error('x'); return new Set(st.testers); },
       getTodayMeditation: async (b) => { st.medArgs.push(J(b)); if (st.medThrow) throw new Error('x'); return J(st.med); },
       fetch: mkFetch(st), env: envOf(st), now: () => st.t,
+      warn: (...a) => { st.warns.push(a.map(String).join(' ')); },   // 서버 로그(운영은 console.warn) — 시험이 로그에 새면 안 되는 것을 본다
       kstDay: (iso) => new Date(new Date(iso).getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10),
     }, over || {});
   }

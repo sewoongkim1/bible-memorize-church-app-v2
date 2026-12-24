@@ -312,6 +312,7 @@ test('⑤ 토큰 갱신 나누기 — 설계 표 한 줄 = 시험 한 줄 · HTT
     [R(503, { error: 'server_error' }), 'temp server_error'],
     [R(0, null, 'timeout'), 'temp timeout'],
     [R(0, null, 'network'), 'temp network'],
+    [R(0, null, 'lost'), 'temp lost'],   // 보낸 뒤 끊겼을 수 있는 던짐 — 갱신은 그대로 일시(최종 검토 daily-2)
     [R(200, {}), 'system http200'],
     [R(400, null), 'system http400'],
   ];
@@ -335,6 +336,7 @@ test('⑤ 보내기 나누기 — 설계 표 한 줄 = 시험 한 줄 · 보내�
     [R(503, { code: -9798 }), 'temp -9798'],
     [R(502, null), 'temp http502'],
     [R(0, null, 'network'), 'temp network'],
+    [R(0, null, 'lost'), 'unknown lost'],   // 연결 전이 확실하지 않은 던짐 — 도착을 모른다 = 보낸 것으로(두 통보다 하루 빠짐 · 최종 검토 daily-2)
     [R(0, null, 'timeout'), 'unknown timeout'],
     [R(400, { msg: 'template', code: -2 }), 'other -2'],
     [R(400, { code: -3 }), 'other -3'],
@@ -345,6 +347,24 @@ test('⑤ 보내기 나누기 — 설계 표 한 줄 = 시험 한 줄 · 보내�
   assert.equal(K(P.kmClassifySend(R(200, { code: -401 }))), 'person/token -401', 'HTTP 상태가 아니라 code 로');
   assert.equal(K(P.kmClassifySend(R(401, { code: -2 }))), 'other -2', '401 이어도 code 가 -2 면 끊김이 아니다');
   assert.equal(K(P.kmClassifySend(R(400, { code: '-402' }))), 'person/scope -402', '글자로 온 code 도 숫자로 읽는다');
+});
+
+test('⑤ fetch 던짐 나누기 kmThrowKind — 연결 전으로 확실한 꼴만 network · 한도는 timeout · 그 밖(보낸 뒤 끊김 · reset)은 lost(최종 검토 daily-2)', () => {
+  const E = (name, message) => { const e = new Error(message); e.name = name; return e; };
+  const head = 'error sending request for url (https://kapi.kakao.com/v2/api/talk/memo/default/send): ';
+  assert.equal(P.kmThrowKind(E('TimeoutError', 'x')), 'timeout');
+  assert.equal(P.kmThrowKind(E('AbortError', 'x')), 'timeout');
+  for (const m of ['client error (Connect): tcp connect error: Connection refused (os error 111)',
+    'client error (Connect): dns error: failed to lookup address information: Name or service not known',
+    'error trying to connect: tcp connect error: Connection refused (os error 111)',
+    'error trying to connect: dns error: failed to lookup address information: nodename nor servname provided',
+    'Connection refused (os error 61)'])
+    assert.equal(P.kmThrowKind(E('TypeError', head + m)), 'network', m);
+  for (const m of ['client error (SendRequest): connection closed before message completed', 'connection error: connection reset',
+    'connection error: Connection reset by peer (os error 104)', 'network', ''])
+    assert.equal(P.kmThrowKind(E('TypeError', head + m)), 'lost', m || '(빈 글)');
+  assert.equal(P.kmThrowKind(null), 'lost', '모르는 던짐은 lost');
+  assert.equal(P.kmThrowKind('dns error'), 'network', '글자로 던져도 본다');
 });
 
 test('⑤ 차단기 — 처리한 분이 10명 이상일 때만 · 처음 10명 가운데 「사람 끊김」 5명 이상', () => {
@@ -374,6 +394,12 @@ test('⑤ note — 키 열 그대로 · 있을 때만 system · breaker · other
   assert.equal(P.kmRunNote({ cleanfail: 1 }), zero + ' · cleanfail:1', '정리 실패는 있을 때만');
   assert.equal(P.kmNoteGet(P.kmRunNote({ cleanfail: true }), 'cleanfail'), '1');
   assert.equal(P.kmNoteGet(zero, 'cleanfail'), '', '없으면 빈 글');
+  // 최종 검토 고침 A — 풀 수 없어 끊김으로 적은 줄 수(decrypt) · 시간 한도로 잡기 고리를 멈춤(budget)은 있을 때만
+  assert.equal(P.kmRunNote({ decrypt: 2 }), zero + ' · decrypt:2');
+  assert.equal(P.kmRunNote({ budget: 1 }), zero + ' · budget:1');
+  assert.equal(P.kmRunNote({ budget: true }), zero + ' · budget:1');
+  assert.equal(P.kmRunNote({ decrypt: 0, budget: 0 }), zero, '0 이면 싣지 않는다');
+  assert.equal(P.kmRunNote({ cleanfail: 1, decrypt: 1, budget: 1, othercode: { '-2': 1 } }), zero + ' · cleanfail:1 · decrypt:1 · budget:1 · othercode:-2=1');
   assert.equal(P.kmNoteGet(n, 'remaining'), '5');
   assert.equal(P.kmNoteGet(n, 'system'), 'KOE010');
   assert.equal(P.kmNoteGet(zero, 'system'), '', '없으면 빈 글');
@@ -450,11 +476,39 @@ test('⑥ kmMonitorProblems — 규칙 하나씩 · 건수만', () => {
   }
 });
 
+test('⑥ kmMonitorProblems — 시간 한도(budget:1) · 풀 수 없어 끊김(decrypt:N) · DB 쓰기 코드(guardian-del · broken-write)(최종 검토 고침 A)', () => {
+  const one = (rows, links) => MON({ gate: true, links: links == null ? 5 : links, rows });
+  // 잡기 고리가 시간 한도로 멈춘 마지막 회차 — remaining 0 이어도 경보 하나(아직 잡지 않은 분이 있을 수 있다)
+  const bud = one([ROW({ sent: 20, total: 20 }, { budget: 1 }), ROW({ sent: 20, total: 20 }, { run: 'b', budget: 1 })]);
+  assert.equal(bud.length, 1, bud.join(' / '));
+  assert.ok(has(bud, '시간 한도') && has(bud, '있을 수'), bud[0]);
+  // remaining 과 budget 이 함께면 경보는 한 번
+  const both = one([ROW({ sent: 15, total: 20 }, { run: 'b', remaining: 5, budget: 1 })]);
+  assert.equal(both.length, 1, both.join(' / '));
+  assert.ok(has(both, '5명'));
+  // 앞 회차만 시간 한도였고 뒤 회차가 다 했으면 조용
+  assert.deepEqual(one([ROW({ sent: 20, total: 20 }, { budget: 1 }), ROW({ sent: 3, total: 3 }, { run: 'b' })]), []);
+  // decrypt:N — 두 회차를 합쳐 한 번
+  const dec = one([ROW({ sent: 8, total: 10 }, { decrypt: 2 }), ROW({ sent: 1, total: 2 }, { run: 'b', decrypt: 1 })]);
+  assert.equal(dec.length, 1, dec.join(' / '));
+  assert.ok(has(dec, '3줄') && has(dec, '다시 연결'), dec[0]);
+  // 끊김으로 적은 줄은 보낼 연결 수에서 빠진다 — 연결이 0 이 되어도 알린다
+  assert.equal(MON({ gate: true, links: 0, rows: [ROW({ sent: 0, total: 1 }, { decrypt: 1 })] }).length, 1);
+  // DB 쓰기 코드는 카카오 콘솔이 아니라 DB · api 로그를 보라고
+  for (const code of ['guardian-del', 'broken-write']) {
+    const m = one([ROW({ sent: 1, total: 2 }, { state: 'system', system: code })]);
+    assert.ok(has(m, code) && has(m, 'DB') && !has(m, '카카오 콘솔'), code + ': ' + m.join(' / '));
+  }
+  // 하나도 못 푼 회차(system:decrypt — 키 문제)는 그대로 api 시크릿 쪽
+  assert.ok(has(one([ROW({ total: 2 }, { state: 'system', system: 'decrypt' })]), 'api 시크릿'));
+  for (const s of [...bud, ...both, ...dec]) assert.ok(s.startsWith('💬 카톡 묵상 —'), s);
+});
+
 test('⑦ 이름표 — 구역 B 가 내놓는 이름이 순수 구간에 모두 export 돼 있다(T10~T14 가 기댄다)', () => {
   const want = ['KM_CONFIG_KEY', 'KM_BATCH', 'KM_CONCURRENCY', 'KM_FETCH_TIMEOUT_MS', 'KM_RUN_BUDGET_MS', 'KM_DESC_MAX', 'KM_STATE_TTL_MS', 'KM_BREAKER', 'KM_ENVS',
     'KM_SITE', 'KM_KAUTH', 'KM_KAPI', 'KM_IMG', 'KM_BG', 'KM_BG_OPEN', 'kmGate', 'kmDoor', 'kmEnv', 'kmConf', 'kmB64', 'kmUnB64', 'kmB64u', 'kmUnB64u', 'kmDeriveKey',
     'kmSealState', 'kmOpenState', 'kmSealToken', 'kmOpenToken', 'kmAuthUrl', 'kmRevokeForm', 'kmYmdDay', 'kmDayBg', 'kmDesc', 'kmFeedTemplate', 'kmWelcomeTemplate',
-    'kmClassifyRefresh', 'kmClassifySend', 'kmBreaker', 'kmRunNote', 'kmNoteGet', 'kmMonitorProblems', 'kmGuardianBlocked', 'kmGuardianRenewable', 'KM_GUARDIAN_SINCE', 'kmLatestIso'];
+    'kmClassifyRefresh', 'kmClassifySend', 'kmThrowKind', 'kmBreaker', 'kmRunNote', 'kmNoteGet', 'kmMonitorProblems', 'kmGuardianBlocked', 'kmGuardianRenewable', 'KM_GUARDIAN_SINCE', 'kmLatestIso'];
   for (const n of want) assert.ok(NAMES.includes(n), n + ' 가 순수 구간에 export 돼 있지 않다');
   assert.equal(P.KM_GUARDIAN_SINCE, '', 'T24 가 운영에 방침이 나간 때로 채우기 전에는 빈 값(= 어린 부서 모두 막힘 — 모름은 닫힘)');
 });

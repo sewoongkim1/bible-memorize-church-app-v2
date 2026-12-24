@@ -17,6 +17,8 @@
 //   ⑩ 보호자 확인 안 한 어린 부서가 됐으면 철회 + 줄 삭제 · ⑩c since(KM_GUARDIAN_SINCE · 시험은 deps.guardianSince) 앞의 옛 확인도 같다(T20c) ·
 //      ⑩d 판정은 users.guardian_ok_at 과 줄의 guardian_ok_at(카톡 판 확인) 가운데 늦은 것 · users 는 읽기만(T20c 고친 판)
 //   ⑪ 기록 · 파일 꼴 — push_log 에 uuid · 토큰 없음 · mode kakao-daily · dailyPushContent · latestVerse 를 부르지 않는다
+//   ⑫~⑯ 최종 검토 고침 A — 보호자 줄 지우기 실패 guardian-del · 끊김 표시 실패 broken-write · 0줄은 changed 로만 / 잡기 고리 시간 한도 budget:1 /
+//      보내기 던짐(연결 전만 일시 · 그 밖은 모름) / 보낸 뒤 iv 가 바뀌면 user_id 로 sent_on / 풀 수 없는 줄은 그 줄만 끊김(decrypt) · 하나도 못 풀면 system:decrypt
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), nodeCrypto = require('node:crypto');
@@ -277,7 +279,7 @@ test('⑦ 시스템 오류 — 회차 멈춤 · 토큰 그대로 · system: · �
   assert.equal(note(r, 'system'), 'send-5');
   assert.ok(st.tables.kakao_memo_links.every((x) => x.broken_at === null), '-5 는 사람 끊김이 아니다');
   st = mkSt(); await people(st, 2);
-  row(st, pid(1)).token_enc = 'AAAA';   // 풀 수 없는 토큰(키가 바뀜)
+  for (const x of st.tables.kakao_memo_links) x.token_enc = 'AAAA';   // 한 줄도 풀 수 없음(키가 바뀜) — 한 줄만 못 풀면 ⑯
   r = J(await daily(st));
   assert.equal(r.state, 'system');
   assert.equal(note(r, 'system'), 'decrypt');
@@ -346,6 +348,7 @@ test('⑨ 시간 한도 — 한 분을 시작하기 전마다 본다 · 시작 �
   assert.equal(left.length, remaining);
   assert.ok(left.every((x) => x.claimed_at), '남은 분은 잡힌 채(10분 뒤 05:20 회차가 다시 잡는다)');
   assert.equal(st.claimArgs.length, 1, '시간이 다하면 새로 잡지 않는다');
+  assert.equal(note(r, 'budget'), '', '사람 사이에서 멈춘 것은 remaining 으로 센다 — 잡기 고리 첫머리가 아니다(⑬)');
 });
 
 test('⑩ 보호자 확인 안 한 어린 부서가 됐으면 talk_message 철회 + 줄 삭제(guardian) · 보내지 않음 · 연결 끊기 아님', async () => {
@@ -440,4 +443,143 @@ test('⑪ push_log 한 줄 — mode kakao-daily · 칸 · 건수만(uuid · 토�
   assert.equal(J(await daily(st)).sent, 1, '기록을 못 남겨도 회차는 끝까지');
   assert.ok(!CODE.includes('dailyPushContent') && !CODE.includes('latestVerse'), '주일 전체발송 길을 부르지 않는다');
   assert.ok(!SRC.includes('mode: "daily"'), 'mode 는 kakao-daily 만');
+});
+
+// ── 최종 검토 고침 A(서버 · 매일 회차) ──
+test('⑫ 보호자 줄 지우기 실패는 guardian 이 아니라 system:guardian-del(한 번 더 해 본 뒤) · 끊김 표시 실패는 broken-write · 끊김 표시 0줄은 changed 로만(broken 과 두 번 세지 않음)', async () => {
+  let tries = 0;
+  let st = mkSt({ dbFail: (q) => { if (q.table === 'kakao_memo_links' && q.op === 'delete') { tries++; return true; } return false; } });
+  await people(st, 2);
+  st.tables.users.find((u) => u.id === pid(1)).type = '교회학교';
+  let r = J(await daily(st));
+  assert.equal(tries, 2, '지우기는 한 번 더 해 본다');
+  assert.equal(note(r, 'guardian'), '0', '못 지웠으면 guardian 으로 세지 않는다');
+  assert.equal(note(r, 'system'), 'guardian-del');
+  assert.equal(r.state, 'system');
+  assert.equal(r.ok, false);
+  assert.ok(row(st, pid(1)), '줄은 남았다(다음 회차가 다시 철회 + 지우기)');
+  // 끊김 표시 쓰기가 두 번 실패 → system:broken-write · broken 에 넣지 않는다(note 와 DB 가 같게)
+  tries = 0;
+  st = mkSt({ kakao: { refresh: () => ({ status: 400, body: { error: 'invalid_grant', error_code: 'KOE322' } }) },
+    dbFail: (q) => { if (q.op === 'update' && q.patch && 'broken_at' in q.patch) { tries++; return true; } return false; } });
+  await people(st, 1);
+  r = J(await daily(st));
+  assert.equal(tries, 2, '끊김 표시는 한 번 더 해 본다');
+  assert.equal(note(r, 'system'), 'broken-write');
+  assert.equal(note(r, 'broken'), '0');
+  assert.equal(r.state, 'system');
+  assert.equal(row(st, pid(1)).broken_at, null);
+  // 끊김 표시가 0줄(그사이 다시 연결 · iv 가 바뀜) → changed 하나 · broken 0 · failed 0
+  let st2;
+  st2 = mkSt({ kakao: { refresh: () => { row(st2, pid(1)).token_iv = 'iv-relinked'; return { status: 400, body: { error: 'invalid_grant', error_code: 'KOE322' } }; } } });
+  await people(st2, 1);
+  r = J(await daily(st2));
+  assert.deepEqual([note(r, 'broken'), note(r, 'changed'), note(r, 'system')], ['0', '1', '']);
+  assert.equal(r.failed, 0);
+  assert.equal(r.state, 'ran');
+});
+
+test('⑬ 시간 한도가 잡기 고리 첫머리에서 걸리면 note budget:1 — 아직 잡지 않은 분이 있을 수 있다(remaining 은 잡힌 분만 센다)', async () => {
+  let n = 0, st;
+  st = mkSt({ kakao: { send: () => { if (++n === F.KM_BATCH) st.t += F.KM_RUN_BUDGET_MS * 2; return { status: 200, body: { result_code: 0 } }; } } });   // 첫 배치 마지막 보내기에서 시간이 다함
+  await people(st, F.KM_BATCH + 5);
+  const r = J(await daily(st, { run: 'b' }));
+  assert.equal(r.sent, F.KM_BATCH);
+  assert.equal(r.total, F.KM_BATCH, '두 번째 배치는 잡지 않았다');
+  assert.equal(st.claimArgs.length, 1);
+  assert.equal(note(r, 'remaining'), '0', '잡혔지만 시작 못 한 분은 없다');
+  assert.equal(note(r, 'budget'), '1', '잡기 고리를 시간 한도로 멈췄다');
+  assert.equal(r.state, 'ran');
+  assert.equal(st.tables.kakao_memo_links.filter((x) => x.sent_on === null).length, 5, '잡지 않은 다섯 분은 그날 못 받는다 — 감시가 알려야');
+  // 다 보낸 회차에는 budget 이 없다
+  const st2 = mkSt(); await people(st2, F.KM_BATCH + 5);
+  assert.equal(note(J(await daily(st2)), 'budget'), '');
+});
+
+test('⑭ 보내기에서 fetch 가 던짐 — 연결 전(tcp connect · dns)만 일시(잡힌 채 · 05:20 회차) · 보낸 뒤 끊김(reset)은 모름 = 보낸 것으로 · 토큰 갱신의 던짐은 그대로 일시', async () => {
+  const bySend = {
+    'Bearer at_rt_1': { throw: 'network' },
+    'Bearer at_rt_2': { throw: 'reset' },
+    'Bearer at_rt_3': { throw: 'network', msg: 'error sending request for url (x): client error (Connect): dns error: failed to lookup address information' },
+  };
+  const st = mkSt({ kakao: {
+    refresh: (rt) => (rt === 'rt_4' ? { throw: 'reset' } : { status: 200, body: { access_token: 'at_' + rt } }),
+    send: (auth) => bySend[auth] || { status: 200, body: { result_code: 0 } },
+  } });
+  await people(st, 4);
+  let r = J(await daily(st));
+  assert.deepEqual([note(r, 'temp'), note(r, 'unknown')], ['3', '1'], r.note);
+  assert.equal(row(st, pid(2)).sent_on, TODAY, '보낸 뒤 끊김 — 도착을 모른다 = 보낸 것으로(두 통 막기)');
+  assert.equal(row(st, pid(2)).claimed_at, null);
+  for (const i of [1, 3, 4]) {
+    assert.equal(row(st, pid(i)).sent_on, null, i + ' 일시');
+    assert.ok(row(st, pid(i)).claimed_at, i + ' 잡힌 채');
+  }
+  // 05:20 회차 — 일시였던 분은 다시 보내고 · 모름이었던 분(2)에게는 두 번째를 보내지 않는다
+  st.t += 20 * 60000;
+  st.kakao = {};
+  r = J(await daily(st, { run: 'b' }));
+  assert.equal(r.sent, 3);
+  assert.equal(sends(st).filter((f) => f.auth === 'Bearer at_rt_2').length, 1, '같은 날 두 통이 가지 않는다');
+});
+
+test('⑮ 보낸 뒤 sent_on 쓰기가 0줄(그사이 다시 연결 · token_iv 가 바뀜)이면 user_id 로만 sent_on 을 한 번 더 — 05:20 회차가 같은 날 두 번 보내지 않는다', async () => {
+  let st;
+  st = mkSt({ kakao: { send: (auth) => {
+    if (auth === 'Bearer at_rt_1') Object.assign(row(st, pid(1)), { token_iv: 'iv-relinked', claimed_at: null, connected_at: new Date(st.t).toISOString() });   // 다른 기기에서 「다시 연결」을 마침(sent_on 은 그대로 · 잡기 비움)
+    return { status: 200, body: { result_code: 0 } };
+  } } });
+  await people(st, 1);
+  let r = J(await daily(st));
+  assert.equal(r.sent, 1);
+  assert.equal(note(r, 'system'), '');
+  assert.equal(row(st, pid(1)).sent_on, TODAY, 'iv 없이 sent_on 만 적었다');
+  assert.equal(row(st, pid(1)).token_iv, 'iv-relinked', '새 연결의 토큰은 그대로');
+  st.t += 20 * 60000;
+  r = J(await daily(st, { run: 'b' }));
+  assert.equal(r.total, 0, '05:20 회차가 다시 잡지 않는다');
+  assert.equal(sends(st).length, 1);
+  // 줄이 지워졌으면(그사이 끄기) 0줄 — 괜찮다 · 되살리지 않는다
+  let st2;
+  st2 = mkSt({ kakao: { send: () => { st2.tables.kakao_memo_links.splice(0); return { status: 200, body: { result_code: 0 } }; } } });
+  await people(st2, 1);
+  r = J(await daily(st2));
+  assert.equal(r.sent, 1);
+  assert.equal(note(r, 'system'), '');
+  assert.equal(st2.tables.kakao_memo_links.length, 0);
+});
+
+test('⑯ 풀 수 없는 줄 — 이번 회차에 푼 줄이 있으면 그 줄만 끊김(decrypt) · 회차는 이어 간다 · note decrypt:N · 하나도 못 풀면 system:decrypt(끊김 표시 없음 · 토큰 그대로)', async () => {
+  let st = mkSt(); await people(st, 3);
+  row(st, pid(1)).token_enc = 'AAAA';   // 이 줄만 못 푼다(옛 판 키를 일찍 지움 · 합치기 경합)
+  let r = J(await daily(st));
+  assert.equal(r.state, 'ran');
+  assert.equal(r.ok, true);
+  assert.equal(note(r, 'system'), '');
+  assert.equal(note(r, 'decrypt'), '1');
+  assert.equal(note(r, 'broken'), '0', '카카오 쪽 끊김(broken)과 따로 센다');
+  assert.equal(r.sent, 2, '나머지 분은 보낸다');
+  assert.equal(r.failed, 1);
+  assert.equal(row(st, pid(1)).broken_reason, 'decrypt');
+  assert.ok(row(st, pid(1)).broken_at);
+  assert.equal(row(st, pid(1)).claimed_at, null);
+  assert.ok(!sends(st).some((f) => f.auth === 'Bearer at_rt_1'));
+  // 못 푼 줄이 맨 앞이고 한 배치(20명)를 넘어도 뒤 분들이 받는다 · 같은 회차에 다시 잡히지 않는다
+  st = mkSt(); await people(st, F.KM_BATCH + 3);
+  row(st, pid(1)).token_enc = 'AAAA';
+  r = J(await daily(st));
+  assert.equal(r.sent, F.KM_BATCH + 2);
+  assert.equal(r.total, F.KM_BATCH + 3, '못 푼 줄을 두 번 잡지 않는다');
+  assert.equal(note(r, 'decrypt'), '1');
+  // 하나도 못 풂 — 키 문제: system:decrypt · 끊김 표시 없음 · 토큰 그대로 · 아무에게도 안 보냄
+  st = mkSt(); await people(st, 3);
+  st.env.KAKAO_MEMO_ENC_KEY = nodeCrypto.randomBytes(32).toString('base64');   // 지금 판 키를 바꿨다(판은 그대로)
+  const snap = JSON.stringify(st.tables.kakao_memo_links);
+  r = J(await daily(st));
+  assert.equal(r.state, 'system');
+  assert.equal(r.ok, false);
+  assert.equal(note(r, 'system'), 'decrypt');
+  assert.equal(note(r, 'decrypt'), '');
+  assert.equal(JSON.stringify(st.tables.kakao_memo_links.map((x) => [x.token_enc, x.token_iv, x.broken_at])), JSON.stringify(JSON.parse(snap).map((x) => [x.token_enc, x.token_iv, x.broken_at])));
+  assert.deepEqual(sends(st), []);
 });

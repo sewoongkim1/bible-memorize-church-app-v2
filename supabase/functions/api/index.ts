@@ -1318,12 +1318,16 @@ async function pushHistory(b: any) {
   const err = adminError(b); if (err) return { ok: false, error: err };
   const lim = Math.min(200, Math.max(1, Number(b.limit) || 60));
   // body 컬럼이 있으면 함께, 없으면(구 스키마) 제목·수량만
+  //   💬 카톡 묵상 회차 줄(mode "kakao-daily" · 하루 두 줄 · 문이 닫혀도)은 알림 발송 이력이 아니다 — 빼고 보인다(교회 어드민 「📣 알림 현황」도 이 액션을 거친다 · 최종 검토 server-8).
+  //   mode 가 빈 옛 줄은 그대로(neq 만 쓰면 null 줄까지 빠진다). 감시(monitor)는 push_log 를 직접 읽어 kakao-daily 줄을 본다.
   let { data, error } = await db.from("push_log")
     .select("sent_at,mode,title,body,sent,failed,total")
+    .or("mode.is.null,mode.neq.kakao-daily")
     .order("sent_at", { ascending: false }).limit(lim);
   if (error) {
     ({ data } = await db.from("push_log")
       .select("sent_at,mode,title,sent,failed,total")
+      .or("mode.is.null,mode.neq.kakao-daily")
       .order("sent_at", { ascending: false }).limit(lim));
   }
   return { ok: true, rows: data ?? [] };
