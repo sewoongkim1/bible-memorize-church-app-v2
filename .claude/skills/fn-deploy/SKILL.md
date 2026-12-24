@@ -1,6 +1,7 @@
 ---
 name: fn-deploy
 description: 성경암송 Edge Function(api·mcp)을 배포 가드 `tools/deploy-fn.py` 로 개발 → localhost·스모크 → 운영 → 운영 스모크 차례로 올린다. "api 배포해줘", "함수 올려줘", "Edge Function 배포", "서버 고친 것 운영에", "supabase functions deploy" 같은 요청이나, `supabase/functions/` 를 고친 작업을 마무리할 때 사용. 화면(app.js·style.css) 배포는 이 스킬이 아니라 release.
+disable-model-invocation: true
 ---
 
 # Edge Function 배포 (fn-deploy)

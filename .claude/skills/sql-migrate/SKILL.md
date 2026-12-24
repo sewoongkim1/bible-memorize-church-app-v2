@@ -1,6 +1,7 @@
 ---
 name: sql-migrate
 description: 성경암송 Supabase 에 SQL(마이그레이션·함수·크론)을 넣는다 — 개발(ktpwthwqzgcqcrmsafdo) 먼저 → 확인 → 운영(xnomlgydifiqiybervtf), 반복 실행 안전하게, 새 표면 RLS·revoke, 사용자 표면 member_merge, 코드와의 배포 순서까지. "SQL 돌려줘", "마이그레이션 넣어줘", "운영 DB 에 반영", "칸 추가", "함수 고쳐서 DB 에", "supabase/*.sql 적용" 같은 요청에 사용. 새 표를 처음 설계할 때는 new-table 도 함께.
+disable-model-invocation: true
 ---
 
 # SQL 넣기 (sql-migrate)

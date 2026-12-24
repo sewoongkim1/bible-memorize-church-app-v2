@@ -28,11 +28,11 @@
 ## 개발 · 배포 (자세한 것 `docs/notes/dev-deploy.md`)
 - **스택:** Vanilla JS PWA(프레임워크 없음 · `index.html` + `app.js` 대형 단일 파일 + `sw.js`) · GitHub Pages 배포(push→Actions · repo `sewoongkim1/bible-memorize-church-app-v2` · 도메인 gocheok.onlybible.kr).
 - **운영은 `gocheok.onlybible.kr` 하나**, 그 밖의 주소는 모두 개발 DB(`js/config.js` 가 고른다 · 화면에 「개발 DB」 띠).
-- **화면:** localhost 확인 → `python tools/bump.py`(손으로 고치지 말 것) → 커밋·푸시=배포 → 이번 판 표식 확인. 차례는 스킬 `release`.
+- **화면:** localhost 확인 → `python tools/bump.py`(손으로 고치지 말 것) → 커밋·푸시=배포 → 이번 판 표식 확인. 차례는 스킬 `release` — 친구가 `/release` 로 시작한다.
 - ⚠️ `bump.py` 는 `?v=` 캐시태그 · 스플래시 판 · `APP_BUILD` 를 함께 올린다(하나를 빠뜨리면 옛 파일이 브라우저에 남는다). 판 번호는 항상 **소수점 3자리**(`v3.000 → v3.001`).
 - ⚠️ 새 글자색을 `--navy`·`--gold`·`--green`·`--error`·`var(--white)` 로 쓰면 `.dark` 짝을 같이 둔다.
-- **Edge Function:** 개발 먼저 · `tools/deploy-fn.py` 로만(Supabase CLI 로 직접 올리기 금지) — 스킬 `fn-deploy`.
-- **SQL:** 개발 먼저 · 운영은 되돌릴 수 없다 — 스킬 `sql-migrate`.
+- **Edge Function:** 개발 먼저 · `tools/deploy-fn.py` 로만(Supabase CLI 로 직접 올리기 금지) — 스킬 `fn-deploy`(친구가 `/fn-deploy` 로 시작한다).
+- **SQL:** 개발 먼저 · 운영은 되돌릴 수 없다 — 스킬 `sql-migrate`(친구가 `/sql-migrate` 로 시작한다).
 - **깨진 판은 배포되지 않는다:** `python tools/preflight.py`(Actions · pre-push 훅). 준비물이 필요한 검사는 넣지 말 것.
 
 ## 여러 세션 · 협업 (자세한 것 `docs/notes/dev-deploy.md`)

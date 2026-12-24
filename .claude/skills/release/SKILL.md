@@ -1,6 +1,7 @@
 ---
 name: release
 description: 성경암송 앱(gocheok.onlybible.kr) 화면을 고친 뒤 운영에 내보내고 배포를 확인한다 — bump → preflight → 경로 지정 커밋 → 푸시 → Actions 대기 → 「이번 판에만 있는 표식」 확인. "배포해줘", "올려줘", "푸시해줘", "bump 하고 올려", "릴리스" 같은 요청이나, app.js·style.css·index.html·js/*.js 를 고친 작업을 마무리할 때 사용. Edge Function(api) 배포는 이 스킬이 아니라 tools/deploy-fn.py.
+disable-model-invocation: true
 ---
 
 # 화면 배포 (release)

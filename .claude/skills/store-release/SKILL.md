@@ -1,6 +1,7 @@
 ---
 name: store-release
 description: 성경암송 네이티브 앱 껍데기를 스토어에 낸다 — 아이폰(ios-app/ · MARKETING_VERSION 앱·위젯 × Debug·Release 네 곳 · Codemagic → TestFlight → 심사 · 껍데기 판 표식 확인)과 안드로이드(android-app/ TWA · versionCode · bundleProdRelease · 서명 키 커밋 금지 · assetlinks 옛 줄 유지) · 나간 날 켤 스위치. "아이폰 새 빌드", "TestFlight 올려", "앱스토어 제출", "플레이스토어 업데이트", "안드로이드 새 판", "위젯 판 출시", "versionCode 올려" 같은 요청에 사용. 웹 화면만 고친 것은 스토어가 필요 없다 — release.
+disable-model-invocation: true
 ---
 
 # 스토어 출시 (store-release)
