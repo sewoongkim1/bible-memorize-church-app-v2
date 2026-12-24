@@ -4,7 +4,7 @@
 카톡은 매일 여시지만 앱 알림은 안 켜신 분들(특히 어르신)께, 묵상이 준비된 날 새벽마다 「오늘의 묵상」 카드를 각자의 카카오톡 **「나와의 채팅」**에 놓아 드린다. 카드 단추로 오늘의 묵상 창을 연다.
 - 지금 앱 알림을 받는 분은 적다(구독 약 35명 · 활동자 225명 가운데 27명 — 2026-09 분석). 카톡은 거의 모두 쓰신다.
 - 친구가 정한 것(2026-12-24): ① 대상 = 모두(알림 못 켜신 분 · 알림 받는 분의 보관본 · 가족에게 「전달」하기 쉽게) ② **새벽 5시 고정**(고르는 칸 없음) ③ 연결 자리 = **오늘의 묵상 창 + 설정 + 첫 화면 안내 띠**(연결한 분께는 숨김) ④ 카드 = **그날 묵상 그림 + 묵상 제목 + 오늘의 질문 + 「묵상 펴 보기」 단추**.
-- 설계가 대신 정한 것(친구 확인 필요): 어린 부서(보호자 확인 대상)는 연결하지 않음 · 묵상이 준비 안 된 날은 보내지 않음 · 받을 시각을 고르는 칸 없음.
+- 설계가 대신 정한 것(친구 확인 필요): 어린 부서(보호자 확인 대상)는 **보호자 확인을 마친 분만** 연결(친구 12-24 「모두 사용할 수 있게」 · 기도노트와 같다) · 묵상이 준비 안 된 날은 보내지 않음 · 받을 시각을 고르는 칸 없음.
 
 ## 12-24 시험에서 안 것 (카카오 데모 앱 · 친구 계정)
 - 「나에게 보내기」 텍스트·피드 카드 모두 도착 · webp 그림(`img/share/card-christmas-1.webp`) 폰에서 잘 보임.
@@ -118,10 +118,10 @@ kakao_memo_links
 **코드만 먼저 main 에 들어가도 아무 일이 없어야 한다**: 문 값이 없으면 닫힘, 표가 없으면 읽기 오류를 `off`/`closed` 로 조용히 삼킨다(다른 세션의 운영 api 배포에 실려 나가도 안전).
 
 ### 액션과 앞단
-| 액션 | 받는 것 | user_id 꼴·사람 | 문 `kakaoMemoOpen` | 어린 부서 | 확인 번호 | 돌려주는 것 |
+| 액션 | 받는 것 | user_id 꼴·사람 | 문 `kakaoMemoOpen` | 어린 부서(보호자 확인 안 한 분) | 확인 번호 | 돌려주는 것 |
 |---|---|---|---|---|---|---|
 | `kmStatus` | user_id | ✓ | ✗(줄이 있으면 문과 상관없이) | ✗ | ✗ | `{ok, link: on\|off\|broken}` 만 |
-| `kmStart` | user_id · env · device | ✓ | ✓ | **✓ 막음**(`guardian_ok_at` 과 **상관없이** — ptFront 와 다름) | ✓ `lifeError` | `{ok, url}` |
+| `kmStart` | user_id · env · device | ✓ | ✓ | **✓ 막음**(`guardian_ok_at` 없을 때만 — ptFront 와 같다) | ✓ `lifeError` | `{ok, url}` |
 | `kmFinish` | code · state · error | state 의 uid 로 | ✓ | ✓ 막음 | ✗(사파리에는 기기 표식이 없다 — 확인 번호는 kmStart 에서 봤다) | `{ok, env, welcome}` |
 | `kmOff` | user_id | ✓ | ✗ | ✗ | ✗(남이 끄는 피해는 「안 받게 됨」뿐) | `{ok}` |
 | `internalKakaoMemoDaily` | — | — | 안에서 봄 | 안에서 봄 | — | 회차 집계 |
@@ -136,7 +136,7 @@ kakao_memo_links
 3. 시크릿이 없으면 `no-key` 로 끝(push_log 의 「묵상 준비 중」 `not-ready` 와 다른 이름).
 4. 글: **`getTodayMeditation({})`**(날짜 없이 = 오늘 KST · 앱 묵상 창 · 위젯과 같은 규칙 — `tests/widget-parity.py`). `ready:false` 면 아무에게도 안 보내고 `not-ready`. ⚠️ `dailyPushContent` · `latestVerse` 는 손대지 않는다(주일 전체발송 사고 경고 · 메모리 latest-verse-utc-bug-is-false).
 5. 그림: 앱 `medDayLook`(app.js — 그날의 배경)과 같은 고르기를 서버로 옮긴 `kmDayBg(dayNumber)` — 800일 동안 같은 그림을 고르는지 시험이 맞댄다.
-6. 잡기: `kakao_memo_claim(오늘, KM_BATCH=20, …)` → 잡은 분들의 users 줄을 읽어 **어린 부서가 됐으면** `talk_message` 동의 철회(실패해도 계속 · 연결 끊기 아님) + 줄 삭제(`guardian`) → 나머지를 동시 `KM_CONCURRENCY=5` 로: 복호화 → 토큰 갱신(**한 회차에 한 사람 한 번** — 재시도로 같은 분 토큰을 몰아 갱신하지 않게) → (새 refresh token 이면 먼저 저장) → 피드 보내기 → 아래 표로 나누기. 카카오 fetch 마다 `AbortSignal.timeout(KM_FETCH_TIMEOUT_MS=8000)`. **한 분을 시작하기 전마다** 시간을 보고, `KM_RUN_BUDGET_MS=100000` 이 지나면 새로 시작하지 않는다(잡혔지만 시작 못 한 분은 `claimed_at` 이 10분 뒤 풀려 05:20 회차가 잡는다 — 함수가 150초에 죽어도 마찬가지).
+6. 잡기: `kakao_memo_claim(오늘, KM_BATCH=20, …)` → 잡은 분들의 users 줄을 읽어 **보호자 확인 안 한 어린 부서가 됐으면** `talk_message` 동의 철회(실패해도 계속 · 연결 끊기 아님) + 줄 삭제(`guardian`) → 나머지를 동시 `KM_CONCURRENCY=5` 로: 복호화 → 토큰 갱신(**한 회차에 한 사람 한 번** — 재시도로 같은 분 토큰을 몰아 갱신하지 않게) → (새 refresh token 이면 먼저 저장) → 피드 보내기 → 아래 표로 나누기. 카카오 fetch 마다 `AbortSignal.timeout(KM_FETCH_TIMEOUT_MS=8000)`. **한 분을 시작하기 전마다** 시간을 보고, `KM_RUN_BUDGET_MS=100000` 이 지나면 새로 시작하지 않는다(잡혔지만 시작 못 한 분은 `claimed_at` 이 10분 뒤 풀려 05:20 회차가 잡는다 — 함수가 150초에 죽어도 마찬가지).
 7. 끝에 push_log 한 줄(③ 참고).
 
 ### 카카오 결과 나누기 (HTTP 상태가 아니라 kauth 의 `error`·`error_code`, kapi 의 `code` 로)
@@ -175,7 +175,7 @@ kakao_memo_links
 - 확인 메시지(연결 직후 · 텍스트 템플릿 200자 안 · link 필수): 「✅ 카톡으로 묵상 받기가 켜졌어요. 이제부터 묵상이 준비된 날 새벽 5시 무렵 오늘의 묵상이 이 『나와의 채팅』에 와요. 알림 소리는 나지 않아요. 끄기: 앱 설정 > 카톡으로 묵상 받기」 · 단추 「앱 열기」(`/`).
 
 ## 화면 (기도노트 선례 — 문 · 상태 · 띠 판정은 app.js, 판은 `js/kakao-memo.js` 지연 싣기)
-- **app.js**: 문(`kakaoMemoOpen` — `PUBLIC_CONFIG_KEYS` · 캐시 · `refreshKakaoMemoOpen` · 시작 때 refresh 줄은 **맨 끝에** 붙인다 — `tests/relay-front.test.cjs` 가 줄 순서를 본다) · `kmVisible() = (on || (test && ministryTesterCached())) && !어린 부서` · 계정마다 상태 캐시(`km-state::{uid}`: on · off · broken · 없음=모름) · 설정 칸 · 묵상 창 단추 · 첫 화면 띠 · `getWidgetTarget` 의 `kmed`.
+- **app.js**: 문(`kakaoMemoOpen` — `PUBLIC_CONFIG_KEYS` · 캐시 · `refreshKakaoMemoOpen` · 시작 때 refresh 줄은 **맨 끝에** 붙인다 — `tests/relay-front.test.cjs` 가 줄 순서를 본다) · `kmVisible() = (on || (test && ministryTesterCached())) && (어린 부서가 아님 또는 보호자 확인을 마침)` · 계정마다 상태 캐시(`km-state::{uid}`: on · off · broken · 없음=모름) · 설정 칸 · 묵상 창 단추 · 첫 화면 띠 · `getWidgetTarget` 의 `kmed`.
 - **`js/kakao-memo.js`**(`LAZY_JS.kakaoMemo` · `tests/lazy-load.test.cjs`): 연결 판 · 끄기 확인 판 · `kmStatus` 부르기. index.html 에 동기 스크립트를 더하지 않는다.
 - 칸이 보이는 조건: `kmVisible()` **또는** 상태 캐시가 on · broken(문이 닫혀도 · 명단에서 빠져도 이미 연결한 분은 끌 수 있게).
 - 상태는 설정 · 묵상 창을 열 때, 첫 화면을 그릴 때(앱 시작에 한 번), 앱이 다시 보일 때 `kmStatus` 로 새로 받는다. **모르면 단추를 보이지 않는다**(잘못된 「꺼짐」 안내를 하지 않게).
@@ -199,7 +199,7 @@ kakao_memo_links
 | 어디 | 코드 | 성도님께 보이는 말 |
 |---|---|---|
 | kmStart | `closed` · `no-user` | 「지금은 연결할 수 없어요」(칸은 대개 숨겨져 있다) |
-| kmStart · kmFinish | `guardian` | 「어린이·청소년 부서는 이 기능을 쓰지 않아요」 |
+| kmStart · kmFinish | `guardian` | 「보호자(부모님) 확인을 마친 뒤에 쓸 수 있어요」 |
 | kmStart | `pin-needed` · `pin-locked` | 기존 확인 번호 판 · 기존 잠김 문구 |
 | kmStart · kmFinish | `no-key` | 「준비 중이에요. 잠시 뒤 다시 해 주세요」 |
 | 콜백 | 성공 `welcome:true` | 「✅ 연결됐어요. 방금 카톡 『나와의 채팅』에 확인 메시지를 보냈어요」 |
@@ -254,7 +254,7 @@ SQL 운영(**표 먼저**) → api 운영 배포 · 시크릿 → 크론 SQL →
 **거두는 법**(정책 제재 · 그만둘 때): 문 닫기(그날부터 안 보냄) → `internalKakaoMemoPurge {all:true}`(모두 `talk_message` 동의 철회 → 줄 삭제 · 철회가 안 되거나 실패해도 줄은 지움 · ⚠️ 연결 끊기 아님 — 담당자의 어드민 로그인 연결을 지키려고) → 크론 둘 내리기 → 시크릿 지우기 → 전용 REST 키를 만들었으면 그 키만 지우기(콘솔 · 친구 · Supabase 가 쓰는 키 · 동의항목 닉네임 등은 손대지 않음 · `talk_message` 는 [사용 안 함]으로) → 방침 세 자리에서 문장 걷기 · 공지. 제재 통보가 오면 그날 이 차례로 거두고, 어드민 로그인 · 📤 공유가 멈췄는지 친구에게 바로 알린다.
 
 ## 시험
-- 순수(node:vm · `tools/preflight.py` 의 PURE_TESTS 에 등록): state 암호화 · 복호화 · 15분 · 되쓰기(iat < connected_at) · 용도 섞임 · 다른 줄 암호문 거절 · env 허용 목록 · 카드 만들기(제목 · 60자 · 이름 없음) · 결과 나누기 표의 모든 줄 · 차단기 · 어린 부서(`guardian_ok_at` 있어도 거절) · 문 판정 · 빈 명단 = 아무도 없음 · `kmDayBg` ↔ app.js `medDayLook` 800일 · `kmMonitorProblems` · 방침 세 자리 대조 · 화면 문구 금지 낱말 · 콜백 페이지 고정 표(textContent) · 인가 주소에 늘 `scope=talk_message` · 철회 요청 본문이 `talk_message` 하나뿐 · ⚠️ `kakao-memo.ts` 에 `/v1/user/unlink` · `/v1/user/logout` 주소 글자가 없음(①).
+- 순수(node:vm · `tools/preflight.py` 의 PURE_TESTS 에 등록): state 암호화 · 복호화 · 15분 · 되쓰기(iat < connected_at) · 용도 섞임 · 다른 줄 암호문 거절 · env 허용 목록 · 카드 만들기(제목 · 60자 · 이름 없음) · 결과 나누기 표의 모든 줄 · 차단기 · 보호자 확인 안 한 어린 부서 거절(`guardian_ok_at` 있으면 통과) · 문 판정 · 빈 명단 = 아무도 없음 · `kmDayBg` ↔ app.js `medDayLook` 800일 · `kmMonitorProblems` · 방침 세 자리 대조 · 화면 문구 금지 낱말 · 콜백 페이지 고정 표(textContent) · 인가 주소에 늘 `scope=talk_message` · 철회 요청 본문이 `talk_message` 하나뿐 · ⚠️ `kakao-memo.ts` 에 `/v1/user/unlink` · `/v1/user/logout` 주소 글자가 없음(①).
 - SQL(개발 · BEGIN…ROLLBACK): 공개 키로 표 · `kakao_memo_claim` · `kakao_memo_link` 를 찔러 401/42501 · 같은 날 두 번 안 잡힘 · 10분 지난 잡기는 다시 잡힘 · `p_all=false` 빈 배열 = 0명 · `linked-elsewhere` · 다시 연결 때 `sent_on` 유지 · 정리(끊김 7일 · 보내기 없이 60일 — 한 번도 못 보낸 줄은 connected_at 기준) · 합치기(개발 전용 파일).
 - 개발 한 바퀴 · 운영 실기기 — 위 관문과 같다.
 
@@ -322,3 +322,4 @@ SQL 운영(**표 먼저**) → api 운영 배포 · 시크릿 → 크론 SQL →
 25. 3단계 설명서 한 줄은 `guide/` 가 아니라 앱 안 📖 `MANUAL` 「매일 묵상」 장(`get steps()` · `km-manual`).
 26. 관문 ③ 실패(카카오 SDK 간편로그인) · 관문 ④ 실패(PC 카톡용 JPG 사본) · 「로그인 시 앱 자동 연결」 사용안함(`/v1/user/signup`) · 전용 REST 키 추가 실패(Supabase 가 쓰는 키에 리다이렉트만 더해 함께 쓰기)의 길은 구현 계획에서 만들지 않는다 — 그때는 멈추고 친구와 다시 정한다(새 작은 계획).
 27. push_log note 키는 `save-fail` 이 아니라 `savefail` · monitor 는 차단기(`breaker:1`)와 state `no-key` · `tester-read-fail` 줄에도 경보한다.
+28. 어린 부서(needsGuardian)는 보호자 확인(users.guardian_ok_at)을 마친 분만 연결 · 받기 — 친구 2026-12-24 「모두 사용할 수 있게」 · 기도노트 ptFront 와 같은 판정(kmGuardianBlocked) · 확인 안 한 분은 guardian 「보호자(부모님) 확인을 마친 뒤에 쓸 수 있어요」 · 매일 회차는 확인 안 한 어린 부서 줄만 철회 + 삭제.

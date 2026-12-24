@@ -13,7 +13,7 @@
 //      (tests/kakao-memo-pure.test.cjs ① 이 두 주소 글자가 없는지 본다).
 //   ⚠️ user_id · 카카오 토큰(access · refresh) · 카카오 회원번호는 어떤 응답 · 로그 · push_log 에도 싣지 않는다.
 //   ⚠️ 이 기능은 「알림」이 아니다(copy-truth) — 「나와의 채팅」 방에 와 있는 묵상 · 알림 소리는 나지 않는다.
-//   앞단(액션마다 다르다 — KM_FRONT · T10): kmStatus · kmOff = user_id 꼴 · 사람(문 ✗) / kmStart = 꼴 · 사람 · 문 · 어린 부서(guardian_ok_at 과 상관없이) · 확인 번호 /
+//   앞단(액션마다 다르다 — KM_FRONT · T10): kmStatus · kmOff = user_id 꼴 · 사람(문 ✗) / kmStart = 꼴 · 사람 · 문 · 보호자 확인 안 한 어린 부서(guardian_ok_at 없음 — 기도노트 ptFront 와 같다) · 확인 번호 /
 //         kmFinish = state 의 uid 로 문 · 사람 · 어린 부서(확인 번호 ✗). 문이 없거나 표가 없으면 닫힘 · off 로 조용히(코드만 먼저 main 에 들어가도 아무 일이 없게).
 // ============================================================
 
@@ -398,6 +398,11 @@ export function kmMonitorProblems(v) {
   return out;
 }
 
+// 막힘 판정 하나 — 어린 부서(needsGuardian)이면서 보호자 확인(guardian_ok_at)이 없는 분. 앞단 · 매일 회차가 같은 판정(친구 12-24 「모두 사용할 수 있게」)
+export function kmGuardianBlocked(user, needsGuardian) {
+  return !!(user && needsGuardian(user) && !user.guardian_ok_at);
+}
+
 // ── 카톡 묵상 — 순수 함수 (여기까지) ──
 // ── 카톡 묵상 — 처리 함수 ──
 //   index.ts 의 switch 가 case 넷(kmStatus · kmStart · kmFinish · kmOff)을 모아 kmAction(body.action, body, KM_DEPS) 하나로 부른다.
@@ -408,7 +413,7 @@ export function kmMonitorProblems(v) {
 //   ⚠️ 끄기 · 정리 · 거두기는 모두 talk_message 동의 철회(kmRevoke) + 우리 줄 삭제다 — 카카오 연결을 끊는 주소 · 로그아웃 주소는 이 파일에 글자로도 없다.
 export const KM_ACTION_NAMES = ["kmStatus", "kmStart", "kmFinish", "kmOff"];
 
-// 액션별 앞단(스펙 「액션과 앞단」 표 · 스펙과 다른 점 5) — door: 문 kakaoMemoOpen · guardian: 어린 부서(guardian_ok_at 과 상관없이 막는다) · pin: 확인 번호(lifeError)
+// 액션별 앞단(스펙 「액션과 앞단」 표 · 스펙과 다른 점 5) — door: 문 kakaoMemoOpen · guardian: 보호자 확인 안 한 어린 부서(guardian_ok_at 없음 — 기도노트 ptFront 와 같다) · pin: 확인 번호(lifeError)
 //   kmStatus · kmOff 는 문과 상관없이 돈다(이미 연결한 분이 문이 닫혀도 · 명단에서 빠져도 끌 수 있게) · 끄기에 확인 번호를 묻지 않는다(남이 끄는 피해는 「안 받게 됨」뿐).
 //   kmFinish 는 사파리에 기기 표식이 없어 확인 번호를 보지 않는다(kmStart 에서 봤다) — uid 는 state 에서 온다.
 const KM_FRONT = {
@@ -446,7 +451,7 @@ async function kmFront(name, rawUid, b, deps) {
   const r = await deps.db.from("users").select("id,type,bu,grade,guardian_ok_at").eq("id", uid).maybeSingle();
   if (r.error) return { error: "db" };
   if (!r.data) return { error: "no-user" };
-  if (rule.guardian && deps.needsGuardian(r.data)) return { error: "guardian" };
+  if (rule.guardian && kmGuardianBlocked(r.data, deps.needsGuardian)) return { error: "guardian" };
   if (rule.pin) {
     const le = await deps.lifeError(b);
     if (le) return { error: le };
@@ -702,7 +707,7 @@ export async function kmPurge(b, deps) {
 //   ③ 시크릿 없음 no-key ④ 글 getTodayMeditation({}) — ready:false 면 not-ready(⚠️ dailyPushContent · latestVerse 는 부르지 않는다)
 //   ⑤ 그림 kmDayBg(kmYmdDay(date)) · 카드 kmFeedTemplate ⑥ 잡기 kakao_memo_claim(오늘, 20, …)을 비거나 덜 찰 때까지 → 사람마다(동시 KM_CONCURRENCY)
 //   ⑦ push_log 한 줄(mode "kakao-daily" · 건수만 · 기록 실패는 회차를 멈추지 않는다).
-//   사람마다: 줄이 없음(그사이 꺼짐) 건너뜀 → 어린 부서면 철회 + 줄 삭제(guardian) → 풀기(못 풀면 시스템 오류 · 토큰 그대로) → 갱신 한 번
+//   사람마다: 줄이 없음(그사이 꺼짐) 건너뜀 → 보호자 확인 안 한 어린 부서면 철회 + 줄 삭제(guardian) → 풀기(못 풀면 시스템 오류 · 토큰 그대로) → 갱신 한 번
 //   → 새 refresh token 이거나 옛 판(key_ver) 줄이면 지금 판으로 먼저 저장(실패면 한 번 더 · 또 실패면 savefail · 보내지 않음 · 0줄이면 changed) → 보내기 → 결과 표대로
 //   (성공 sent_on — 못 적으면 한 번 더 · 또 못 적으면 system:sent-write 로 멈춤 · 사람 끊김 broken_at · 시스템 회차 멈춤 · 일시 잡힌 채 · 모름 보낸 것으로 · 그 밖 줄 그대로).
 //   갱신에 성공했으면 보내기가 끊김 · 일시 · 그 밖으로 끝나도 last_ok_at 을 적는다(스펙 「마지막으로 토큰 갱신에 성공한 때」). 쓰기는 모두 kmCas(비교 후 바꾸기).
@@ -806,7 +811,7 @@ export async function kmDaily(b, deps) {
   };
   const one = async (uid, row, user) => {
     if (!row) return { kind: "skip" };                     // 잡기와 읽기 사이에 꺼졌다
-    if (user && deps.needsGuardian(user)) {                // 어린 부서가 됐다 — 철회 + 줄 삭제(연결 끊기 아님)
+    if (kmGuardianBlocked(user, deps.needsGuardian)) {      // 보호자 확인 안 한 어린 부서가 됐다 — 철회 + 줄 삭제(연결 끊기 아님)
       const access = await kmAccessForRevoke(deps, conf, row, uid);
       if (access) await kmRevoke(deps, access);
       await deps.db.from(KM_LINKS).delete().eq("user_id", uid).eq("token_iv", row.token_iv);

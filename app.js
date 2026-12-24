@@ -831,7 +831,7 @@ function kmVisible() {
   const u = loadUser();
   if (!u || !u.user_id) return false;
   const v = kmCached();
-  return (v === "on" || (v === "test" && ministryTesterCached())) && !needsGuardian(u);
+  return (v === "on" || (v === "test" && ministryTesterCached())) && (!needsGuardian(u) || guardianOk(u));
 }
 function kmState() {
   const u = loadUser();

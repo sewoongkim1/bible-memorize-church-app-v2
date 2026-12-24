@@ -62,10 +62,13 @@ test('⑩ 액션 열 · 앞단 — kmStatus · kmOff 는 문과 상관없이 · 
   // 어린 부서 — guardian_ok_at 이 있어도 막는다(기도노트 ptFront 와 다름) · kmStatus · kmOff 는 막지 않는다
   const child = { id: UID, type: '교회학교', bu: '유년부', grade: '1', guardian_ok_at: '2026-12-01T00:00:00Z' };
   st = mkSt(); st.tables.users = [child];
-  assert.deepEqual(J(await start(st)), { ok: false, error: 'guardian' }, '보호자 확인을 마친 어린 부서도 막는다');
+  assert.equal(J(await start(st)).ok, true, '보호자 확인을 마친 어린 부서는 통과(기도노트 ptFront 와 같다)');
+  const kid = { id: UID, type: '교회학교', bu: '유년부', grade: '1', guardian_ok_at: null };
+  st = mkSt(); st.tables.users = [kid];
+  assert.deepEqual(J(await start(st)), { ok: false, error: 'guardian' }, '보호자 확인 안 한 어린 부서는 막는다');
   assert.equal(J(await act(st, 'kmStatus', { user_id: UID })).ok, true);
   assert.equal(J(await act(st, 'kmOff', { user_id: UID })).ok, true);
-  st = mkSt({ pin: 'pin-needed' }); st.tables.users = [child];
+  st = mkSt({ pin: 'pin-needed' }); st.tables.users = [kid];
   assert.equal(J(await start(st)).error, 'guardian', '어린 부서가 확인 번호보다 먼저');
   // 확인 번호 — kmStart 만
   for (const pin of ['pin-needed', 'pin-locked']) {
@@ -275,7 +278,9 @@ test('⑭ kmFinish 차례 — no-key · denied(env) · bad-state · expired(15�
   st = mkSt(); st.tables.users = [];
   assert.deepEqual(J(await fin(st, { code: 'c1', state: good })), { ok: false, error: 'no-user', env: 'kakao' });
   st = mkSt(); st.tables.users = [{ id: UID, type: '교회학교', bu: '중등부', grade: '1', guardian_ok_at: '2026-12-01T00:00:00Z' }];
-  assert.deepEqual(J(await fin(st, { code: 'c1', state: good })), { ok: false, error: 'guardian', env: 'kakao' }, '보호자 확인을 마쳐도 막는다');
+  assert.notEqual(J(await fin(st, { code: 'c1', state: good })).error, 'guardian', '보호자 확인을 마친 어린 부서는 다음 단계로');
+  st = mkSt(); st.tables.users = [{ id: UID, type: '교회학교', bu: '중등부', grade: '1', guardian_ok_at: null }];
+  assert.deepEqual(J(await fin(st, { code: 'c1', state: good })), { ok: false, error: 'guardian', env: 'kakao' }, '보호자 확인 안 한 어린 부서는 막는다');
   // 여기까지는 카카오를 부르지 않는다
   assert.deepEqual(st.fetches, []);
   // 확인 번호는 보지 않는다(사파리에는 기기 표식이 없다)

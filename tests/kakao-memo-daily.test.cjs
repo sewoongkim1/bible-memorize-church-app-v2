@@ -347,7 +347,7 @@ test('⑨ 시간 한도 — 한 분을 시작하기 전마다 본다 · 시작 �
   assert.equal(st.claimArgs.length, 1, '시간이 다하면 새로 잡지 않는다');
 });
 
-test('⑩ 어린 부서가 됐으면 talk_message 철회 + 줄 삭제(guardian) · 보내지 않음 · 연결 끊기 아님', async () => {
+test('⑩ 보호자 확인 안 한 어린 부서가 됐으면 talk_message 철회 + 줄 삭제(guardian) · 보내지 않음 · 연결 끊기 아님', async () => {
   const st = mkSt(); await people(st, 2);
   st.tables.users.find((u) => u.id === pid(1)).type = '교회학교';
   const r = J(await daily(st));
@@ -360,6 +360,17 @@ test('⑩ 어린 부서가 됐으면 talk_message 철회 + 줄 삭제(guardian) 
   assert.equal(rv[0].auth, 'Bearer at_rt_1');
   assert.equal(rv[0].body, 'scopes=' + encodeURIComponent('["talk_message"]'));
   assert.ok(!sends(st).some((f) => f.auth === 'Bearer at_rt_1'), '어린 부서에는 보내지 않는다');
+  noUnlink(st);
+});
+
+test('⑩b 보호자 확인을 마친 어린 부서는 보통처럼 보낸다(guardian 0)', async () => {
+  const st = mkSt(); await people(st, 2);
+  const u = st.tables.users.find((x) => x.id === pid(1));
+  u.type = '교회학교'; u.guardian_ok_at = '2026-12-01T00:00:00Z';
+  const r = J(await daily(st));
+  assert.equal(note(r, 'guardian'), '0');
+  assert.equal(r.sent, 2);
+  assert.ok(row(st, pid(1)), '줄이 그대로');
   noUnlink(st);
 });
 

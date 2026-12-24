@@ -440,4 +440,12 @@ test('⑦ 이름표 — 구역 B 가 내놓는 이름이 순수 구간에 모두
   for (const n of want) assert.ok(NAMES.includes(n), n + ' 가 순수 구간에 export 돼 있지 않다');
 });
 
+test('kmGuardianBlocked — 보호자 확인 안 한 어린 부서만 막는다(친구 12-24)', () => {
+  const ng = (u) => !!(u && u.type === '교회학교');
+  assert.equal(P.kmGuardianBlocked({ type: '교구' }, ng), false, '어른');
+  assert.equal(P.kmGuardianBlocked({ type: '교회학교' }, ng), true, '어린 부서 + 확인 없음');
+  assert.equal(P.kmGuardianBlocked({ type: '교회학교', guardian_ok_at: '2026-12-01T00:00:00Z' }, ng), false, '어린 부서 + 확인 있음');
+  assert.equal(P.kmGuardianBlocked(null, ng), false, '사람 없음');
+});
+
 // ── (다음 Task 의 시험은 이 줄 위에 덧붙인다) ──

@@ -56,6 +56,7 @@ function kmCtx(o, extraFns) {
   c.document = { querySelector: (q) => (o.home && q === '.todo-go' ? {} : null), getElementById: (id) => els[id] || null };
   c.loadUser = () => cur.user;
   c.needsGuardian = (p) => !!(p && p.kid);
+  c.guardianOk = (p) => !!(p && p.kidOk);   // app.js guardianOk 의 대역 — 보호자 확인을 마친 분
   c.ministryTesterCached = () => !!o.tester;
   c.renderSummary = () => { calls.push('summary'); };
   c.appAlert = (m) => { calls.push(['alert', m]); return Promise.resolve(); };
@@ -131,7 +132,9 @@ test('② 문 · 상태 캐시 · 칸 판정 — 「모름」은 닫힘 · 어�
   assert.equal(vis({ ls: { 'kakaoMemoOpen:v1': 'test' } }), false, '🧪 명단 밖');
   for (const v of ['', 'true', 'yes', 'ON']) assert.equal(vis({ ls: { 'kakaoMemoOpen:v1': v } }), false, '닫힘: ' + v);
   assert.equal(vis({}), false, '캐시 없음 = 모름 = 닫힘');
-  assert.equal(vis({ ls: { 'kakaoMemoOpen:v1': 'on' }, user: { user_id: 'u1', name: '가', kid: true } }), false, '어린 부서는 문이 열려도 안 보인다');
+  assert.equal(vis({ ls: { 'kakaoMemoOpen:v1': 'on' }, user: { user_id: 'u1', name: '가', kid: true } }), false, '보호자 확인 안 한 어린 부서는 문이 열려도 안 보인다');
+  assert.equal(vis({ ls: { 'kakaoMemoOpen:v1': 'on' }, user: { user_id: 'u1', name: '가', kid: true, kidOk: true } }), true, '보호자 확인을 마친 어린 부서는 보인다');
+  assert.match(read('app.js').match(/function kmVisible\(\) \{[\s\S]*?\n\}/)[0], /needsGuardian\(u\) \|\| guardianOk\(u\)/, 'kmVisible 이 guardianOk 를 본다');
   assert.equal(vis({ ls: { 'kakaoMemoOpen:v1': 'on' }, user: null }), false, '로그인 전');
 
   // 상태 · 칸
@@ -364,7 +367,7 @@ test('⑤ 연결 판 → 시작 — 판 글 · 카카오 주소만 · 두 번 �
   await E.c.kmDoStart(false);
   assert.ok(E.calls.includes('refreshOpen'), 'closed — 문 캐시를 새로 받는다(다음에 칸이 사라진다)');
   assert.deepEqual(E.alerts, ['지금은 연결할 수 없어요']);
-  for (const [code, want] of [['guardian', '어린이·청소년 부서는 이 기능을 쓰지 않아요'], ['no-key', '준비 중이에요. 잠시 뒤 다시 해 주세요'],
+  for (const [code, want] of [['guardian', '보호자(부모님) 확인을 마친 뒤에 쓸 수 있어요'], ['no-key', '준비 중이에요. 잠시 뒤 다시 해 주세요'],
     ['HTTP 500', '잠시 뒤 다시 해 주세요'], ['<img src=x onerror=alert(1)>', '잠시 뒤 다시 해 주세요']]) {
     E = kmjEnv({ starts: [ERR(code)] });
     await E.c.kmDoStart(false);
