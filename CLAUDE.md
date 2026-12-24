@@ -17,6 +17,7 @@
 - 🎓 💌 **말씀카드** — ⚠️ `// ⟪card-data⟫` 는 통째로 갈아 끼운다 → `occasion-card.md`
 - ✍️ **릴레이 성경쓰기** — ⚠️ 절 고르기는 SQL `relay_claim` · 본문 SQL 커밋 금지 · 따라 치기에 `readOnly` 금지 → `relay.md`
 - 💬 **「내게 주시는 말씀」 AI 에이전트** — ⚠️ AI 부르는 시험 전에 친구께 수를 → `sermon-agent.md`
+- 💬 **카톡으로 묵상 받기**(문 `kakaoMemoOpen`) — ⚠️ 카카오 연결 끊기(`/v1/user/unlink`) 금지(이 앱 연결 전체를 지운다) · 끄기는 `talk_message` 철회 + 줄 삭제 · 토큰 · 회원번호 응답 금지 → `kakao-memo.md`
 - **디자인**(A안 운영 중 · 화면별 롤백 상수 `*_LAYOUT`) — ⚠️ 구절 띠(`.test-ref-sticky`)에는 아무것도 넣지 말 것(아이폰 앱이 읽는다) → `design-refresh.md`
 - **사역신청(2027)** · 🔔 새 신청 알림(app_config `ministryApplyNotify` — ⚠️ `ministryAdmins` 아님) → `ministry-2027.md` 「🔔 새 신청 알림」
 - 📝 **헌금내역조회동의서** — ⚠️ 성도님 앱에 취소 없음 · 기록에 `user_id` 없음 · 맞대기는 SQL `oc_key` · 관리는 교회 어드민 「선거」 → `offering-consent.md`

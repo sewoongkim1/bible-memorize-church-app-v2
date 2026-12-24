@@ -21,6 +21,7 @@
 | 🧑‍🤝‍🧑 성경 인물 찾기(2026-12-22 · 문 `PEOPLE_LIVE` 닫힘 + 🧪 · `js/bible-people.js` · ⚠️ CC BY-SA 출처 문구 지우지 말 것 · 개역개정 본문 금지) | `docs/notes/bible-people.md` |
 | **성도님 앱 — 묵상 · 기도 · 함께 · 첫 화면** | |
 | 매일 묵상 · **📤 보내기**(`MED_SHARE_OPEN`) · 🌿 날마다 배경(`MED_BG_OPEN` · 글자는 그림에 안 넣는다) | `docs/notes/meditation.md` · `docs/notes/prayer-book.md` 끝 「🌿 오늘의 묵상도 보내기」 |
+| 💬 **카톡으로 묵상 받기**(문 `kakaoMemoOpen` · 카카오 앱 1639122 「성경말씀 암송 (고척교회)」 — 개발 · 운영이 같은 앱 · ⚠️ 카카오 연결 끊기(`/v1/user/unlink`) 금지 — 끄기 · 정리는 `talk_message` 동의 철회 + 줄 삭제 · 토큰 · 회원번호는 응답 금지) | `docs/notes/kakao-memo.md` |
 | 가정 축복 기도문 · **📤 보내기**(`PRAY_SHARE_OPEN` · ⚠️ 옛 이름 `PRAY_SHARE_PUBLIC` 금지 · 공유는 미리 만든 Blob 으로) | `docs/notes/prayer-book.md` 끝 「2026-11 보내기」 |
 | 📿 **나의 기도제목 2027**(문 `prayerTopicsOpen` · 본인만 · ⚠️ 응답에 `user_id` 금지 · 변경 액션도 전체 목록을 돌려줌 · 지우면 정말 지움 — 방침이 그 말에 기댐) | `docs/notes/prayer-topics.md` |
 | 🎓 💌 **말씀카드**(수험생 · 기념일 · 철 카드 — 문 `CARD_SHARE_OPEN`·`CARD_MORE_OPEN`·`CARD_TOPICS_OPEN` · 기간 `cardSeasons` · ⚠️ `// ⟪card-data⟫` 는 통째로 갈아 끼운다) | `docs/notes/occasion-card.md` |
