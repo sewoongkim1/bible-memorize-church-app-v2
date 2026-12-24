@@ -5,7 +5,7 @@
 // 사고: 12/24 아침 한 분이 51구절을 다 쓰셨는데 11·12·16번이 서버에 없었다(진도 progress · 기록 challenge_log 둘 다).
 //   앱이 저장을 한 번만 시도하고, 실패하면 그 기록을 그대로 잃었다(기기에는 「마침」으로 남아 화면은 멀쩡하다).
 // 고침: ① 앱 — 실패한 저장을 기기의 「못 보낸 기록」(save-outbox:v1)에 두고 다시 보낸다
-//       ② 서버 — 기록마다 고유 번호(cid)를 받아 두 번 넣지 않고, 다시 온 기록은 쓴 시각(at)으로 넣는다(이레 안의 것만)
+//       ② 서버 — 기록마다 고유 번호(cid)를 받아 두 번 넣지 않고, 다시 온 기록은 쓴 시각(at)으로 넣는다(이틀 안의 것만 · 이레까지는 도착한 날로 받는다)
 // app.js·index.ts 는 require() 할 수 없어 두 표식 사이만 잘라 vm 에서 돌린다(본보기 tests/board-report.test.cjs).
 // 읽을 것: docs/notes/save-outbox.md
 const { test } = require('node:test');
@@ -43,7 +43,7 @@ const END = '// ── 못 보낸 기록 — 순수 함수 (여기까지) ──
 const tsSlice = cut(TS, START, END, 'index.ts');
 assert.ok(!/:\s*(any|string|number|boolean|Record|Set)\b/.test(tsSlice),
   'index.ts 못 보낸 기록 순수 구간에 타입 표기가 들어왔다 — node:vm 이 못 돌린다');
-const srv = vm.runInContext(tsSlice + '\n;({ SAVE_LATE_MAX_MS, SAVE_LATE_BACK_MS, SAVE_LATE_AHEAD_MS, saveCidOf, saveLateOf, saveWhyOf })', vm.createContext({}));
+const srv = vm.runInContext(tsSlice + '\n;({ SAVE_LATE_MAX_MS, SAVE_LATE_BACK_MS, SAVE_LATE_AHEAD_MS, saveCidOf, saveLateOf, saveWhyOf, saveIsCidDup })', vm.createContext({}));
 
 // ── 앱(app.js) ──
 const appSlice = cut(APP, START, END, 'app.js');
@@ -102,7 +102,19 @@ test('서버 — saveProgress · challenge 가 같은 넣기 함수(challengeLog
   assert.match(sp, /if \(b\.late\)[\s\S]*?from\("progress"\)\.select\("stage"\)/, 'saveProgress 가 늦게 온 기록으로 진도를 낮출 수 있다');
   const ins = fnBody(TS, 'async function challengeLogInsert(');
   assert.match(ins, /23505/, '같은 cid 가 동시에 두 번 와도(탭 둘) 한 줄만 — 고유 색인 위반은 「이미 있음」');
-  assert.match(ins, /challenge_log_user_cid_uq/, '「이미 있음」은 cid 색인에서 난 23505 만 — 다른 제약 위반까지 삼키면 안 들어간 기록에 ok 가 나간다');
+  // 「이미 있음」은 cid 색인에서 난 23505 만 — 다른 제약 위반까지 삼키면 안 들어간 기록에 ok 가 나간다
+  assert.match(ins, /const isCidDup = \(e: any\) => saveIsCidDup\(e, cur\.cid\);/);
+  assert.match(ins, /if \(isCidDup\(error\)\) return "dup";\n  if \(error && \(error as any\)\.code !== "23505" && fallbackMode/, '23505 는 방식 되돌리기 길로 보내지 않는다');
+  assert.ok(!/code === "23505"\) return "dup"/.test(ins), '23505 를 제약 구분 없이 「이미 있음」으로 답한다');
+  const dupMsg = 'duplicate key value violates unique constraint "challenge_log_user_cid_uq"';
+  assert.equal(srv.saveIsCidDup({ code: '23505', message: dupMsg }, 'c1234567'), true);
+  assert.equal(srv.saveIsCidDup({ code: '23505', message: 'x', details: 'challenge_log_user_cid_uq' }, 'c1234567'), true);
+  assert.equal(srv.saveIsCidDup({ code: '23505', message: 'duplicate key value violates unique constraint "challenge_log_pkey"' }, 'c1234567'), false, '기본키 충돌은 「이미 있음」이 아니다');
+  assert.equal(srv.saveIsCidDup({ code: '23505', message: dupMsg }, undefined), false, 'cid 를 싣지 않은 줄은 cid 색인에 걸릴 수 없다');
+  assert.equal(srv.saveIsCidDup({ code: '23514', message: dupMsg }, 'c1234567'), false);
+  assert.equal(srv.saveIsCidDup(null, 'c1234567'), false);
+  // 이틀~이레 늦은 암송 줄(late.at = null)이 progress.updated_at(not null)에 null 을 넣으면 500 → 이레 뒤 버려진다
+  assert.match(sp, /updated_at: late && late\.at \? late\.at : new Date\(\)\.toISOString\(\)/, 'saveProgress 가 이틀 넘게 늦은 기록의 진도 시각을 비워 넣는다');
   assert.match(ins, /if \(late\.at\) cur\.created_at = late\.at/, '이틀 넘게 늦은 기록은 created_at 을 싣지 않는다(서버 시각)');
   assert.match(ins, /delete cur\.cid/, '칸(cid · late_min)이 아직 없는 DB 에서도 기록은 들어가야 한다');
   assert.ok(!/user_id|cid/.test((/console\.log\("late-save"[^\n]*/.exec(TS) || [''])[0].replace('"late-save"', '')),
@@ -133,7 +145,7 @@ test('앱 — 못 보낸 기록함: 이레 넘은 것 · 깨진 것은 버리고
   assert.equal(kept.length, app.SAVE_OUTBOX_MAX);
   assert.equal(kept[0].p.verse_no, 5, '오래된 앞쪽 다섯을 버린다');
   assert.deepEqual(J(app.saveOutboxTrim('garbage', NOW)), []);
-  assert.equal(app.SAVE_OUTBOX_KEEP_MS, srv.SAVE_LATE_MAX_MS, '앱이 두는 기간 = 서버가 쓴 시각을 받는 기간');
+  assert.equal(app.SAVE_OUTBOX_KEEP_MS, srv.SAVE_LATE_MAX_MS, '앱이 두는 기간 = 서버가 늦은 기록으로 받아 주는 기간');
 });
 
 test('앱 — 실패 까닭: 시간 초과 · 서버 응답(http + 번호) · 통신 끊김', () => {
@@ -192,8 +204,10 @@ test('앱 — 저장 부름은 20초에 끊고(멈춘 요청이 기록을 붙잡
   assert.match(f, /keepalive: true/, '화면이 닫혀도 보내던 저장은 끝까지 가게');
   assert.match(f, /Promise\.race\(/, 'AbortController 가 없는 옛 기기도 기다리기를 그만둔다(안 그러면 다시 보내기가 멈춘다)');
   assert.ok(app.SAVE_SENDING_MS > 20000, '「보내는 중」으로 보는 시간이 저장 부름의 시간 제한(20초)보다 길어야 같은 줄을 겹쳐 보내지 않는다');
-  assert.match(API, /saveProgress: \(user_id, verse_no, stage, mode, lang, x\) => supaCall\("saveProgress", \{ user_id, verse_no, stage, mode, lang, \.\.\.\(x \|\| \{\}\) \}, SAVE_CALL_OPTS\)/);
-  assert.match(API, /challenge: \(user_id, verse_no, mode, score, x\) => supaCall\("challenge", \{ user_id, verse_no, mode, score, \.\.\.\(x \|\| \{\}\) \}, x \? SAVE_CALL_OPTS : undefined\)/);
+  // 다시 보내기(late)는 keepalive 없이 — 처음 보내기가 keepalive 때문에 실패하는 옛 브라우저도 이 길로는 들어간다
+  assert.match(API, /const SAVE_RETRY_OPTS = \{ timeoutMs: 20000 \};/);
+  assert.match(API, /saveProgress: \(user_id, verse_no, stage, mode, lang, x\) => supaCall\("saveProgress", \{ user_id, verse_no, stage, mode, lang, \.\.\.\(x \|\| \{\}\) \}, x && x\.late \? SAVE_RETRY_OPTS : SAVE_CALL_OPTS\)/);
+  assert.match(API, /challenge: \(user_id, verse_no, mode, score, x\) => supaCall\("challenge", \{ user_id, verse_no, mode, score, \.\.\.\(x \|\| \{\}\) \}, x \? \(x\.late \? SAVE_RETRY_OPTS : SAVE_CALL_OPTS\) : undefined\)/);
 });
 
 // ── 보내기 흐름 — 기록함 구간 전체를 가짜 통신 · 가짜 저장소로 돌린다 ──
@@ -203,7 +217,7 @@ function harness(userId) {
   const store = new Map();
   const calls = [];
   const h = {
-    store, calls, timers: [], status: [], todayReloads: 0,
+    store, calls, timers: [], status: [], todayReloads: 0, user: userId,
     behave: () => ({ ok: true }),   // (action, x, args) → 값 또는 던질 오류
   };
   const call = (action) => (...args) => {
@@ -217,13 +231,19 @@ function harness(userId) {
     localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => { store.set(k, String(v)); } },
     setTimeout: (fn, ms) => { h.timers.push(ms); return h.timers.length; },
     clearTimeout() {},
-    loadUser: () => (userId ? { user_id: userId } : null),
+    loadUser: () => (h.user ? { user_id: h.user } : null),
     saveSyncStatus: (state, msg) => h.status.push([state, msg]),
     loadTodayCount: () => { h.todayReloads++; },
     api: { saveProgress: call('saveProgress'), challenge: call('challenge') },
   });
   h.fn = vm.runInContext(src + '\n;({ saveRecNew, saveOutboxAdd, saveOutboxDone, saveOutboxPut, saveOutboxRehome, saveOutboxFlush, saveOutboxLoad, SAVE_OUTBOX_KEY })', ctx);
   h.list = () => J(h.fn.saveOutboxLoad());
+  // 다른 분이 남긴 줄을 기록함에 심는다(saveOutboxPut 은 지금 로그인한 분의 줄만 새로 넣는다)
+  h.seed = (u, verse, a) => {
+    const r = { ...h.fn.saveRecNew(u, a || 'saveProgress', a === 'challenge' ? { verse_no: verse, mode: 'typing' } : { verse_no: verse, stage: 3, mode: 'typing', lang: 'ko' }), why: 'net', s: 0 };
+    store.set(h.fn.SAVE_OUTBOX_KEY, JSON.stringify(h.fn.saveOutboxLoad().concat([r])));
+    return r;
+  };
   return h;
 }
 const netErr = () => new TypeError('Failed to fetch');
@@ -317,28 +337,51 @@ test('흐름 — 이레 넘은 줄은 누구 것이든 보낼 때 실제로 지�
   assert.equal(h.list().length, 0, '앞사람의 낡은 줄(계정 번호가 든 줄)이 기기에 남았다');
   assert.deepEqual(h.calls.map((c) => c.verse), [12]);
   const m = harness('new');
-  m.fn.saveOutboxPut(m.fn.saveRecNew('old', 'saveProgress', { verse_no: 11, stage: 3, mode: 'typing', lang: 'ko' }), netErr());
-  m.fn.saveOutboxPut(m.fn.saveRecNew('other', 'saveProgress', { verse_no: 12, stage: 3, mode: 'typing', lang: 'ko' }), netErr());
+  m.seed('old', 11); m.seed('other', 12);
+  m.timers.length = 0;
   m.fn.saveOutboxRehome('old', 'new');
   assert.deepEqual(m.list().map((r) => r.u), ['new', 'other'], '다른 분의 줄은 건드리지 않는다');
+  assert.deepEqual(m.timers, [1000], '옮긴 줄을 곧 보내게 때를 잡는다');
   await m.fn.saveOutboxFlush();
   assert.deepEqual(m.calls.map((c) => c.verse), [11]);
+  // 보내는 도중에 번호가 바뀌었다(느린 로그인 답) — 끝에서 「남았나」를 새 번호로 세어 다음 때를 잡는다
+  const g = harness('old');
+  g.seed('old', 11);
+  g.behave = () => { g.user = 'new'; g.fn.saveOutboxRehome('old', 'new'); throw httpErr(500); };   // 옛 번호는 서버가 500(없는 계정)
+  g.timers.length = 0;
+  await g.fn.saveOutboxFlush();
+  assert.deepEqual(g.list().map((r) => r.u), ['new'], '옮긴 번호가 보내기 뒤처리에서 되돌아갔다');
+  assert.ok(g.timers.length >= 2 && g.timers[g.timers.length - 1] > 0, '합치기 도중이던 줄의 다음 보내기 때가 안 잡혔다');
   assert.match(fnBody(APP, 'function applyServerUser(previous, data) {'), /data\.merged_from === previous\.user_id &&\s*typeof saveOutboxRehome === "function"\) saveOutboxRehome\(previous\.user_id, data\.user_id\)/);
 });
 
 test('「내 정보 지우기」가 기록함을 지운다(줄마다 계정 번호가 들어 있다)', () => {
   const f = fnBody(APP, 'function clearPersonalData() {');
   assert.match(f, new RegExp('"' + app.SAVE_OUTBOX_KEY + '"'), 'clearPersonalData 의 지울 목록에 기록함 키가 없다');
+  // 지운 뒤에, 가고 있던 저장이 뒤늦게 실패해도 줄을 되살리지 않는다(앞사람 계정 번호가 기기에 다시 남는다)
+  const h = harness('u1');
+  const rec = h.fn.saveRecNew('u1', 'saveProgress', { verse_no: 11, stage: 3, mode: 'typing', lang: 'ko' });
+  h.fn.saveOutboxAdd(rec);
+  h.store.delete(h.fn.SAVE_OUTBOX_KEY); h.user = null;          // 「내 정보 지우기」
+  assert.equal(h.fn.saveOutboxPut(rec, netErr()), false);
+  assert.equal(h.list().length, 0, '지운 기록함에 앞사람 줄이 되살아났다');
+  h.user = 'u2';                                                 // 다음 분이 로그인한 뒤에 실패가 도착해도 같다
+  assert.equal(h.fn.saveOutboxPut(rec, netErr()), false);
+  assert.equal(h.list().length, 0);
+  // 먼저 적기를 못 했던(저장소가 잠깐 막힌) 내 줄은 실패했을 때 넣는다
+  h.user = 'u1';
+  assert.equal(h.fn.saveOutboxPut(rec, netErr()), true);
+  assert.deepEqual(h.list().map((r) => r.u), ['u1']);
 });
 
 test('흐름 — 다른 분의 기록은 보내지 않고 남겨 둔다 · 로그인 전에는 아무것도 하지 않는다', async () => {
   const h = harness('u2');
-  h.fn.saveOutboxPut(h.fn.saveRecNew('u1', 'saveProgress', { verse_no: 11, stage: 3, mode: 'typing', lang: 'ko' }), netErr());
+  h.seed('u1', 11);
   await h.fn.saveOutboxFlush();
   assert.equal(h.calls.length, 0);
   assert.equal(h.list().length, 1);
   const out = harness(null);
-  out.fn.saveOutboxPut(out.fn.saveRecNew('u1', 'saveProgress', { verse_no: 11, stage: 3, mode: 'typing', lang: 'ko' }), netErr());
+  out.seed('u1', 11);
   await out.fn.saveOutboxFlush();
   assert.equal(out.calls.length, 0);
 });

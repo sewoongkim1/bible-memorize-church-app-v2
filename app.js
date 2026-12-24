@@ -2662,7 +2662,7 @@ function postProgress(no, stage, mode, lang) {
 //   고침: 암송(postProgress) · 도전·복습(postChallenge) 저장을 보내기 전에 기기의 「못 보낸 기록」(localStorage save-outbox:v1)에 먼저 적고,
 //         서버가 받았다고 답하면 지운다. 답을 못 받은 줄(실패 · 답이 오기 전에 앱이 닫힘)은 남아서 다시 보내진다.
 //         다시 보내는 때 — 실패한 뒤 8초 · 30초 · 2분 · 5분마다 / 다른 저장이 성공한 직후 / 통신이 돌아왔을 때 / 앱으로 돌아왔을 때 / 앱을 열 때.
-//   서버(api saveProgress · challenge): 기록마다 고유 번호 cid 로 두 번 넣지 않고, 다시 온 것(late)은 쓴 시각 at 으로 넣는다(이레 안).
+//   서버(api saveProgress · challenge): 기록마다 고유 번호 cid 로 두 번 넣지 않고, 다시 온 것(late)은 쓴 시각 at 으로 넣는다(이틀 안 — 그보다 늦게 온 것은 도착한 날로 · 이레까지 받는다).
 //   ⚠️ 기록함의 줄에는 계정 번호(u)가 들어 있다 — 화면 · 오류 글 · 서버 로그에 내보내지 않는다. 다른 분으로 로그인하면 그분 것만 보낸다.
 //      「내 정보 지우기」(clearPersonalData)가 기록함을 통째로 지운다(키 이름을 그 함수에 글자로 적었다 — 바꾸면 함께).
 //   ⚠️ 버리는 것은 넷뿐이다 — 서버가 받음 · 이레 넘음 · 300줄 넘음 · 서버가 「이 기록은 안 받는다」(4xx)를 여덟 번.
@@ -2670,7 +2670,7 @@ function postProgress(no, stage, mode, lang) {
 //   ⚠️ 아래 「순수 함수」 구간은 시험이 잘라 node:vm 에서 돌린다 — 화면(document) · localStorage · 다른 함수를 쓰지 않는다.
 // ── 못 보낸 기록 — 순수 함수 (여기부터) ──
 const SAVE_OUTBOX_KEY = "save-outbox:v1";
-const SAVE_OUTBOX_KEEP_MS = 7 * 86400000;   // 이레 — 서버가 쓴 시각을 받는 기간(SAVE_LATE_MAX_MS)과 같다. 넘으면 버린다
+const SAVE_OUTBOX_KEEP_MS = 7 * 86400000;   // 이레 — 서버가 늦은 기록으로 받아 주는 기간(SAVE_LATE_MAX_MS)과 같다. 넘으면 버린다(쓴 날로 세어 주는 폭은 이틀 — 서버 SAVE_LATE_BACK_MS)
 const SAVE_OUTBOX_MAX = 300;                // 넘으면 오래된 것부터 버린다
 const SAVE_OUTBOX_REJECTS = 8;              // 서버가 「안 받는다」(4xx)고 이만큼 답한 줄은 버린다(더 보내도 같다)
 const SAVE_SENDING_MS = 30000;              // 방금 보내기 시작한 줄은 이 동안 다시 보내지 않는다(저장 부름은 20초에 끊긴다 — js/api.js SAVE_CALL_OPTS)
@@ -2740,6 +2740,12 @@ function saveOutboxPut(rec, e) {
   const why = saveFailWhy(e);
   const now = saveOutboxLoad();
   const had = now.some((q) => q && q.cid === rec.cid);
+  if (!had) {
+    // 먼저 적은 줄이 없다 — 보내는 사이 「내 정보 지우기」가 기록함을 비웠을 수 있다. 지금 로그인한 분의 줄일 때만 다시 넣는다
+    //   (안 그러면 지운 뒤에 앞사람 계정 번호가 든 줄이 되살아난다 · 2026-12-24 검증).
+    const cu = loadUser();
+    if (!cu || cu.user_id !== rec.u) return false;
+  }
   const next = had ? now.map((q) => (q && q.cid === rec.cid ? { ...q, why, s: 0 } : q)) : now.concat([{ ...rec, why, s: 0 }]);
   const ok = saveOutboxStore(saveOutboxTrim(next, Date.now()));
   if (ok) saveOutboxFlushSoon(saveRetryDelay(_saveFlushStep));
@@ -2749,7 +2755,9 @@ function saveOutboxPut(rec, e) {
 function saveOutboxRehome(fromId, toId) {
   if (!fromId || !toId || fromId === toId) return;
   const now = saveOutboxLoad();
-  if (now.some((q) => q && q.u === fromId)) saveOutboxStore(now.map((q) => (q && q.u === fromId ? { ...q, u: toId } : q)));
+  if (!now.some((q) => q && q.u === fromId)) return;
+  saveOutboxStore(now.map((q) => (q && q.u === fromId ? { ...q, u: toId } : q)));
+  saveOutboxFlushSoon(1000);   // 옮긴 줄을 곧 보낸다(옛 번호로는 못 보내고 있었다)
 }
 function saveOutboxFlushSoon(ms) {
   if (_saveFlushTimer) clearTimeout(_saveFlushTimer);
@@ -2795,7 +2803,8 @@ async function saveOutboxFlush() {
     saveSyncStatus("success", `못 보냈던 기록 ${sent}건을 서버에 저장했습니다.`);
     try { loadTodayCount(u); } catch (_) {}   // 「오늘 N회」를 서버 수로 다시 맞춘다
   }
-  const left = saveOutboxTrim(saveOutboxLoad(), Date.now()).some((r) => r.u === u.user_id);
+  const cu = loadUser();   // 보내는 사이 회원 합치기로 번호가 바뀌었을 수 있다(saveOutboxRehome) — 처음 잡은 번호로 세면 남은 줄을 못 본다
+  const left = !!cu && saveOutboxTrim(saveOutboxLoad(), Date.now()).some((r) => r.u === cu.user_id);
   if (!left) { _saveFlushStep = 0; return; }
   _saveFlushStep = sent && !cut ? 0 : _saveFlushStep + 1;
   saveOutboxFlushSoon(saveRetryDelay(_saveFlushStep));

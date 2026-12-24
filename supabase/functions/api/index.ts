@@ -3186,6 +3186,11 @@ function saveWhyOf(b) {
   const w = b && b.why;
   return typeof w === "string" && /^[a-z0-9]{1,12}$/.test(w) ? w : "";
 }
+// 고유 제약 위반(23505)이 cid 색인에서 난 것인가 — 그때만 「이미 있음」이다(hasCid = 넣으려던 줄에 cid 가 실려 있었나).
+//   ⚠️ 다른 고유 제약(기본키 시퀀스가 어긋난 사고 등)까지 삼키면 기록이 안 들어갔는데 ok 가 나간다.
+function saveIsCidDup(e, hasCid) {
+  return !!e && e.code === "23505" && !!hasCid && /challenge_log_user_cid_uq/.test(String(e.message || "") + String(e.details || ""));
+}
 // ── 못 보낸 기록 — 순수 함수 (여기까지) ──
 
 // 다시 온 기록이 이미 들어와 있는가 — cid 칸이 아직 없는 DB 에서는 「없다」로 본다(넣는 쪽이 되돌리기 길을 탄다).
@@ -3211,8 +3216,8 @@ async function challengeLogInsert(row: any, b: any, fallbackMode: string | null)
     error = (await db.from("challenge_log").insert(cur)).error;
   }
   // 같은 cid 가 거의 동시에 두 번(탭 둘 · 끊긴 줄 알았던 첫 요청) — cid 고유 색인이 막았다 = 이미 있음.
-  //   ⚠️ cid 색인에서 난 것만 「이미 있음」이다 — 다른 고유 제약(기본키 시퀀스가 어긋난 사고 등)까지 삼키면 기록이 안 들어갔는데 ok 가 나간다.
-  const isCidDup = (e: any) => !!e && e.code === "23505" && !!cur.cid && /challenge_log_user_cid_uq/.test(String(e.message ?? "") + String(e.details ?? ""));
+  //   ⚠️ cid 색인(challenge_log_user_cid_uq)에서 난 것만 「이미 있음」이다 — 판정은 순수 함수 saveIsCidDup(시험이 돌려 본다).
+  const isCidDup = (e: any) => saveIsCidDup(e, cur.cid);
   if (isCidDup(error)) return "dup";
   if (error && (error as any).code !== "23505" && fallbackMode && fallbackMode !== cur.mode) {
     cur.mode = fallbackMode;

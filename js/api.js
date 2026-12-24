@@ -48,6 +48,8 @@ async function supaCall(action, payload = {}, opts) {
   }
 }
 const SAVE_CALL_OPTS = { timeoutMs: 20000, keepalive: true };
+// 다시 보내기(late)는 keepalive 없이 — 아주 옛 크로미움은 「keepalive + 사전 요청」을 거절해 처음 보내기가 늘 실패할 수 있다. 그때도 이 길로는 들어간다.
+const SAVE_RETRY_OPTS = { timeoutMs: 20000 };
 
 // 흘려받기(2026-11-20 · 💬 「내게 주시는 말씀」 에이전트 — docs/superpowers/specs/2026-11-20-sermon-agent-design.md §1)
 //   서버가 한 줄에 JSON 하나씩(NDJSON · content-type application/x-ndjson) 흘려보내면 받는 대로 onEvent(줄) — 끝나면 { ok:true }.
@@ -129,11 +131,11 @@ async function sermonCall(action, payload = {}) {
 const api = {
   // 식별→진도·복습 동기화. u = {type, gu, mok, bu, grade, name}
   login: (u) => supaCall("login", u),
-  saveProgress: (user_id, verse_no, stage, mode, lang, x) => supaCall("saveProgress", { user_id, verse_no, stage, mode, lang, ...(x || {}) }, SAVE_CALL_OPTS),   // x = { cid } 또는 다시 보낼 때 { cid, at, late, why }(app.js 못 보낸 기록)
+  saveProgress: (user_id, verse_no, stage, mode, lang, x) => supaCall("saveProgress", { user_id, verse_no, stage, mode, lang, ...(x || {}) }, x && x.late ? SAVE_RETRY_OPTS : SAVE_CALL_OPTS),   // x = { cid } 또는 다시 보낼 때 { cid, at, late, why }(app.js 못 보낸 기록)
   saveHeart: (user_id, verse_no, hearted, lang) => supaCall("saveHeart", { user_id, verse_no, hearted, lang }),   // 내 마음에 두었나이다 체크/해제
   getConfig: (key) => supaCall("getConfig", { key }),                    // 앱 설정 읽기(공개 키)
   saveConfig: (pw, key, value) => supaCall("saveConfig", { pw, key, value }),   // 앱 설정 저장(관리자)
-  challenge: (user_id, verse_no, mode, score, x) => supaCall("challenge", { user_id, verse_no, mode, score, ...(x || {}) }, x ? SAVE_CALL_OPTS : undefined),   // x 는 saveProgress 와 같다(긴 본문 활동은 x 없이 — 지금처럼)
+  challenge: (user_id, verse_no, mode, score, x) => supaCall("challenge", { user_id, verse_no, mode, score, ...(x || {}) }, x ? (x.late ? SAVE_RETRY_OPTS : SAVE_CALL_OPTS) : undefined),   // x 는 saveProgress 와 같다(긴 본문 활동은 x 없이 — 지금처럼)
   advanceReview: (user_id, verse_no) => supaCall("advanceReview", { user_id, verse_no }),
   ranking: (from, to, includeLearn, me) => supaCall("ranking", { from, to, includeLearn, me }),   // 날짜(YYYY-MM-DD), includeLearn=학습 포함, me=내 user_id(응원 표시용)
   guRanking: (from, to) => supaCall("guRanking", { from, to }),   // 교구별 순위 { ok, list:[{rank,gu,count,people,avg}] }
