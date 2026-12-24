@@ -13,7 +13,7 @@
 > - 개발 = 같은 앱의 **두 번째 REST 키 「카톡 묵상 개발」** — 테스트 앱 없음(카카오가 비즈 앱 전환 뒤에만 허락한다).
 > - ⚠️ 동의는 키가 아니라 **앱 단위**다 — 개발에서 끄면 같은 카카오 계정의 운영 받기도 끊긴다(Global Constraints).
 > - 어린 부서는 **보호자 확인(`guardian_ok_at`)을 마친 뒤** 연결 · 받기를 쓴다(T20b · `kmGuardianBlocked`).
-> - ⚠️ 열린 결정(친구 답 대기): 이 기능 전에 보호자 확인을 마친 어린이(그때 읽은 안내에는 카카오 항목이 없었다)에게 보호자 확인을 다시 받을지 — (가) 다시 받는다 / (나) 받지 않고 6항은 단정하지 않는 글만. 답 전에는 T25 🧪 · T26 모두에게 앞에서 멈춘다(T23 Step 1).
+> - ✅ 풀린 결정(친구 12-24 「한 번 더 받기」 = (가)): 이 기능 전에 보호자 확인을 마친 어린이(그때 읽은 안내에는 카카오 항목이 없었다)는 켤 때 카카오 항목이 든 보호자 확인 판을 한 번 더 거친다 — T20c(`KM_GUARDIAN_SINCE` · `kakao_memo_links.guardian_ok_at` · `users` 는 읽기만). since 는 T24 Step 10b 에서 방침이 운영에 나간 시각으로 채운다(빈 값이면 어린 부서는 모두 막힘).
 > - T0~T20 본문은 그때 기록 — 옛 앱 · 옛 어린 부서 규칙이 남아 있어도 코드가 원본이다 · T21~T26 은 이 사실에 맞춰 고쳤다.
 
 ## Global Constraints
@@ -115,7 +115,7 @@
 |---|---|
 | 표 | `public.kakao_memo_links` — `user_id uuid primary key references users(id) on delete cascade` · `kakao_id bigint not null unique` · `token_enc text not null` · `token_iv text not null` · `key_ver smallint not null default 1` · `connected_at timestamptz not null default now()` · `last_ok_at timestamptz not null default now()` · `claimed_at timestamptz` · `sent_on date` · `broken_at timestamptz` · `broken_reason text`(`token` · `scope` · `not-talk-user` 만) · `updated_at timestamptz not null default now()` |
 | SQL 함수 ① | `public.kakao_memo_claim(p_day date, p_limit int, p_all boolean, p_only uuid[]) returns uuid[]` — `broken_at is null` · `sent_on is distinct from p_day` · (`claimed_at is null` 또는 `claimed_at < now() - interval '10 minutes'`) · (`p_all` 또는 `user_id = any(coalesce(p_only, '{}'))`) 인 줄을 `for update skip locked` 로 `p_limit` 개 → `claimed_at = now()` → user_id 배열. **`p_all = false` 에 빈 · null `p_only` = 아무도 없음** |
-| SQL 함수 ② | `public.kakao_memo_link(p_user uuid, p_kakao_id bigint, p_enc text, p_iv text, p_ver smallint) returns text` → `'ok'` · `'linked-elsewhere'`(그 카카오가 다른 계정 줄에 있으면 · unique 충돌도 같은 값 · 아무것도 안 바꿈) — 넣거나 덮어쓰기 규칙은 「스펙과 다른 점」 2 |
+| SQL 함수 ② | `public.kakao_memo_link(p_user uuid, p_kakao_id bigint, p_enc text, p_iv text, p_ver smallint, p_guardian timestamptz default null) returns text` → `'ok'` · `'linked-elsewhere'`(그 카카오가 다른 계정 줄에 있으면 · unique 충돌도 같은 값 · 아무것도 안 바꿈) — 넣거나 덮어쓰기 규칙은 「스펙과 다른 점」 2 · **T20c(12-24) 여섯째 인자 `p_guardian`**: 새 줄은 그 값 · 있는 줄은 `greatest` 로 `kakao_memo_links.guardian_ok_at` · 옛 다섯 인자 꼴은 drop(아래 T1 본문은 그때 꼴 그대로 둔 기록) |
 | SQL 함수 ③ | `public.kakao_memo_cleanup(p_today date) returns int` — `broken_at < now() - interval '7 days'` 인 줄 · `coalesce(sent_on, (connected_at at time zone 'Asia/Seoul')::date) < p_today - 60` 인 줄을 지우고 지운 수 |
 | 권한 | 표 · 함수 셋 모두 Global Constraints 그대로(RLS · revoke public/anon/authenticated · service_role · invoker · search_path) |
 | 크론의 쓰기 | 모두 **비교 후 바꾸기** `update … where user_id = $1 and token_iv = $읽은값` — insert · upsert 금지 · 0줄이면 그분은 건너뜀(`changed`) · 모듈 도우미 `kmCas(deps, uid, iv, patch)` |
@@ -7457,27 +7457,29 @@ bash tests/kakao-memo-smoke.sh dev 2>&1 | tail -5
 
 ## Task 22: 개발 관문 ①~④ — 실제 카카오로 한 바퀴 · 결과에 따른 고침 · 시험 설교 지우기
 
-**왜:** 스펙 1단계 「관문(모두 통과해야 2단계)」. 카카오 쪽에서 메시지 동의만 거뒀을 때 회차가 정말 `-402`(scope)로 끊김을 알아내는지, 처음 연결하는 분 동의 화면에 무엇이 붙는지, 폰에서 비밀번호 없이 동의 화면까지 가는지, PC 카톡이 webp 그림을 보이는지 — 이 넷이 방침 문장(T23)과 결과 나누기 표의 근거다. 개발은 **운영과 같은 앱(1639122 「성경말씀 암송 (고척교회)」)의 개발 REST 키 「카톡 묵상 개발」**이다 — 테스트 앱이 없어 멤버 초대 · 합류도 없다. 시험 계정은 친구 · 가족 한 분의 카카오 계정 그대로다.
+**왜:** 스펙 1단계 「관문(모두 통과해야 2단계)」. 카카오 쪽에서 메시지 동의만 거뒀을 때 회차가 정말 `-402`(scope)로 끊김을 알아내는지, 처음 연결하는 분 동의 화면에 무엇이 붙는지, 폰에서 비밀번호 없이 동의 화면까지 가는지, PC 카톡이 webp 그림을 보이는지 — 이 넷이 방침 문장(T23)과 결과 나누기 표의 근거다. 개발은 **운영과 같은 앱(1639122 「성경말씀 암송 (고척교회)」)의 개발 REST 키 「카톡 묵상 개발」**이다 — 테스트 앱이 없어 멤버 초대 · 합류도 없다. 시험 계정은 친구 · 가족 한 분의 카카오 계정 그대로다. 어린 부서 막힘(`KM_GUARDIAN_SINCE` 가 빈 값인 지금은 개발에서도 어린 부서가 모두 막힌다 — 결정 파일 `.superpowers/sdd/km-guardian-decision.md`)은 카카오 메시지 없이 개발 어린이 시험 계정 「카톡시험어린이」로 본다(Step 5b · 그 계정은 T25 Step 1b 가 다시 쓴다).
 
 **Files:**
-- Create(저장소 밖): `$SP/km-dev-internal.sh` · `$SP/km-dev-door-test.sql` · `$SP/km-dev-door-on.sql` · `$SP/km-dev-door-restore.sql` · `$SP/km-dev-links.sql` · `$SP/km-dev-reset-sent.sql` · `$SP/km-gates.md`(관문 결과 — T23 · T24 가 읽는다)
+- Create(저장소 밖): `$SP/km-dev-internal.sh` · `$SP/km-dev-door-test.sql` · `$SP/km-dev-door-on.sql` · `$SP/km-dev-door-restore.sql` · `$SP/km-dev-links.sql` · `$SP/km-dev-reset-sent.sql` · `$SP/km-dev-child.sql`(Step 5b · T25 Step 1b 도 쓴다) · `$SP/km-gates.md`(관문 결과 — T23 · T24 가 읽는다)
 - Modify(관문 결과가 갈릴 때만 · 실패 시험부터): `js/kakao-memo.js`(끈 뒤 문구 · 연결 판 앱 이름 한 줄) · `tests/kakao-memo-front.test.cjs`(끝에 블록 덧붙임)
 
 **Interfaces:**
-- Consumes: T21 개발 시크릿 다섯(같은 앱의 개발 키 「카톡 묵상 개발」 값) · 가족 한 분의 카카오 계정(이 앱에 한 번도 연결된 적 없는 — 멤버 초대 필요 없음) · 커밋 b34ef1d · T20b(`eac9b82` · `17e7222` — Step 0 에서 개발에 올린다) · `tools/deploy-fn.py`(`api --dev --allow-ahead` · `--dry-run`) · `tests/kakao-memo-smoke.sh`(T15) · T15 개발 시험 설교(id `km-dev-sermon` — 머리 이름표 · T15 의 SQL 이 다른 id 를 쓰면 Step 4 에서 그 id 로 맞춘다) · T15 의 `$SP/km-dev-sermon-drop.sql`(지우기 — Step 18 에서 그대로 돌린다) · T16 `kakao/` 콜백 · T17~T19 화면(`kmVisible()` · `#med-km` · `#km-setting` · `#km-set-on` · `#km-set-off` · `renderKmPanel` · `kmConfirmOff`) · 액션 `kmStart` · `kmFinish` · `kmOff` · `internalKakaoMemoDaily {run:"a"}` · `internalKakaoMemoPurge`(키 확인용 — 대상 없으면 `bad-target`) · 표 `kakao_memo_links`(`sent_on` · `claimed_at` · `broken_at` · `broken_reason`) · push_log `mode = 'kakao-daily'` · note 키(`state` · `broken`).
-- Produces: 개발 api 최신 판(Step 0) · `$SP/km-gates.md` 의 칸 `appName`(동의 화면에 보인 앱 이름 — 운영과 같은 앱이라 곧 운영 이름) · `nickAsked` · `oneItemRevoke` · `menuPath` · `scope402` · `offRevokes` · `offRevokesFirst` · `revocable` · `meFields` · `phoneNoPw` · `pcWebp` · (갈림이면) 고친 커밋 · 개발 시험 설교 지움 · 개발 문 원래 값.
+- Consumes: T21 개발 시크릿 다섯(같은 앱의 개발 키 「카톡 묵상 개발」 값) · 가족 한 분의 카카오 계정(이 앱에 한 번도 연결된 적 없는 — 멤버 초대 필요 없음) · 커밋 b34ef1d · T20b(`eac9b82` · `17e7222`) · T20c(`c570bee` · `99e6993` · `1c4b574` — 보호자 확인 다시 받기 · 개발 DB SQL 은 T20c 에서 이미 다시 넣음) — 코드는 Step 0 에서 개발에 올린다 · `KM_GUARDIAN_SINCE`(`supabase/functions/api/kakao-memo.ts` · 지금 빈 값 = 어린 부서 모두 `guardian` · T24 Step 10b 에서 채운다) · 결정 파일 `.superpowers/sdd/km-guardian-decision.md`(지시문과 부딪히면 이것이 맞다) · `tools/deploy-fn.py`(`api --dev --allow-ahead` · `--dry-run`) · `tests/kakao-memo-smoke.sh`(T15) · T15 개발 시험 설교(id `km-dev-sermon` — 머리 이름표 · T15 의 SQL 이 다른 id 를 쓰면 Step 4 에서 그 id 로 맞춘다) · T15 의 `$SP/km-dev-sermon-drop.sql`(지우기 — Step 18 에서 그대로 돌린다) · T16 `kakao/` 콜백 · T17~T19 화면(`kmVisible()` · `#med-km` · `#km-setting` · `#km-set-on` · `#km-set-off` · `renderKmPanel` · `kmConfirmOff`) · 액션 `kmStart` · `kmFinish` · `kmOff` · `internalKakaoMemoDaily {run:"a"}` · `internalKakaoMemoPurge`(키 확인용 — 대상 없으면 `bad-target`) · 표 `kakao_memo_links`(`sent_on` · `claimed_at` · `broken_at` · `broken_reason`) · push_log `mode = 'kakao-daily'` · note 키(`state` · `broken`).
+- Produces: 개발 api 최신 판(Step 0) · `$SP/km-gates.md` 의 칸 `appName`(동의 화면에 보인 앱 이름 — 운영과 같은 앱이라 곧 운영 이름) · `nickAsked` · `oneItemRevoke` · `menuPath` · `scope402` · `offRevokes` · `offRevokesFirst` · `revocable` · `meFields` · `phoneNoPw` · `pcWebp` · `childBlocked`(Step 5b) · (갈림이면) 고친 커밋 · 개발 시험 설교 지움 · 개발 문 원래 값 · 개발 어린이 시험 계정 「카톡시험어린이」(교회학교 · 초등부 · 3학년 · 보호자 체크 · `http://127.0.0.1:8765/` 에 로그인된 채 — **지우지 않는다** · T25 Step 1b 가 옛 확인 어린이로 다시 쓴다).
 
-- [ ] **Step 0: 개발 api 다시 올리기 — b34ef1d(감시 배선) · T20b(어린 부서) 포함**(스킬 `fn-deploy` · `tools/deploy-fn.py` 로만 · **개발만 — 운영 금지**)
+- [ ] **Step 0: 개발 api 다시 올리기 — b34ef1d(감시 배선) · T20b(어린 부서) · T20c(보호자 확인 다시 받기) 포함**(스킬 `fn-deploy` · `tools/deploy-fn.py` 로만 · **개발만 — 운영 금지**)
 
-개발 api 는 아직 T15 때 코드다. b34ef1d(매일 감시 — 정리 실패 경보) · T20b(`eac9b82` · `17e7222` — 보호자 확인을 마친 어린 부서도 연결 · 받기)가 개발에 안 올라갔다 — 관문은 올라간 코드로 돈다.
-⚠️ **컨트롤러 먼저(이 Task 를 맡기기 전):** 12-24 사실 맞추기 고침(설계서 · 계획서 · `supabase/functions/api/kakao-memo.ts` · `js/kakao-memo.js` · `supabase/kakao_memo.sql` 주석 · `tests/kakao-memo-api.test.cjs` · `tests/kakao-memo-fakes.cjs` · `tests/kakao-memo-front.test.cjs` · `tests/kakao-memo-pure.test.cjs`)이 아직 커밋되지 않았다. `node --test tests/kakao-memo-*.test.cjs` 가 fail 0 · `python tools/preflight.py` 통과인지 본 뒤 그 경로만 지정해 커밋한다(`git add -A` 금지 · 커밋 직전 `git diff --cached --stat`). 그래야 아래 `status` 가 빈다.
+개발 api 는 아직 T15 때 코드다. b34ef1d(매일 감시 — 정리 실패 경보) · T20b(`eac9b82` · `17e7222` — 보호자 확인을 마친 어린 부서도 연결 · 받기) · T20c(`c570bee` · `99e6993` · `1c4b574` — 옛 보호자 확인은 `guardian-renew` · 카톡 판 확인은 `kakao_memo_links.guardian_ok_at` 에 · `users` 는 읽기만 · `KM_GUARDIAN_SINCE` 빈 값이면 어린 부서 모두 `guardian`)가 개발에 안 올라갔다 — 관문은 올라간 코드로 돈다.
+**개발 DB 는 T20c 에서 이미 다시 넣었다**(결정 파일 · 12-24 컨트롤러 확인: 칸 `kakao_memo_links.guardian_ok_at` 있음 · 함수 `kakao_memo_link` 는 여섯 인자 꼴만 · anon/authenticated 실행 ✗ · service_role ✓ · 개발 합치기 시험 통과). 그래서 **Step 0 은 api 다시 올리기뿐**이다 — SQL 은 다시 넣지 않는다.
+⚠️ **컨트롤러 먼저(이 Task 를 맡기기 전):** 12-24 사실 맞추기 고침은 `b6e07a6` · `7e788b3`, T20c 는 위 세 커밋으로 이미 들어갔다. 작업 트리에 그 뒤 고침(주석 · 설계서 · 계획서 등)이 남아 있으면 `node --test tests/kakao-memo-*.test.cjs` 가 fail 0 · `python tools/preflight.py` 통과인지 본 뒤 그 경로만 지정해 커밋한다(`git add -A` 금지 · 커밋 직전 `git diff --cached --stat`). 그래야 아래 `status` 가 빈다.
 
 먼저 커밋 안 한 변경이 없는지 본다(함수 배포는 작업 트리를 올린다 — 커밋 안 한 줄이 그대로 개발에 실린다):
 ```bash
 git -C C:/Projects/v2-wt/kakao-memo status --short
-git -C C:/Projects/v2-wt/kakao-memo merge-base --is-ancestor b34ef1d HEAD && git -C C:/Projects/v2-wt/kakao-memo merge-base --is-ancestor eac9b82 HEAD && echo "두 커밋 들어 있음"
+git -C C:/Projects/v2-wt/kakao-memo merge-base --is-ancestor b34ef1d HEAD && git -C C:/Projects/v2-wt/kakao-memo merge-base --is-ancestor eac9b82 HEAD && git -C C:/Projects/v2-wt/kakao-memo merge-base --is-ancestor 1c4b574 HEAD && echo "세 커밋 들어 있음"
+grep -n 'export const KM_GUARDIAN_SINCE' C:/Projects/v2-wt/kakao-memo/supabase/functions/api/kakao-memo.ts
 ```
-기대: `status` 빈 출력(`.superpowers/` 는 git 이 무시한다) · `두 커밋 들어 있음`. **`status` 에 한 줄이라도 나오면 멈추고 컨트롤러에게**(남의 변경일 수 있다 — stash · checkout · reset 하지 않는다).
+기대: `status` 빈 출력(`.superpowers/` 는 git 이 무시한다) · `세 커밋 들어 있음`(b34ef1d · T20b · T20c 끝 커밋) · `export const KM_GUARDIAN_SINCE = "";`(빈 값 — 채워져 있으면 멈추고 컨트롤러에게: since 는 T24 Step 10b 에서만 채운다). **`status` 에 한 줄이라도 나오면 멈추고 컨트롤러에게**(남의 변경일 수 있다 — stash · checkout · reset 하지 않는다).
 
 ```bash
 cd C:/Projects/v2-wt/kakao-memo && python tools/deploy-fn.py api --dev --allow-ahead --dry-run 2>&1 | grep -E "배포 가드|더해지는|빠지는|막음|경고|✗|[$] supabase|dry-run —"
@@ -7492,7 +7494,7 @@ cd C:/Projects/v2-wt/kakao-memo && bash tests/kakao-memo-smoke.sh dev 2>&1 | tai
 
 - [ ] **Step 1: 친구에게 몇 통이 갈지 먼저 알린다**
 
-친구에게 한글로: 「개발 관문에서 실제 카톡 메시지가 **4통** 갑니다 — 친구 카톡 『나와의 채팅』에 3통(처음 연결 확인 메시지 1 · 오늘의 묵상 카드 1 · 다시 연결 확인 메시지 1), 가족 한 분 카톡 『나와의 채팅』에 확인 메시지 1통. 끄기 · 메시지 동의를 거둔 뒤의 회차 · 폰 시험은 메시지가 가지 않습니다(글을 고쳐 다시 연결해 보시면 그때마다 1통 더). 운영과 같은 카카오 앱의 개발 키라 메시지에도 「성경말씀 암송 (고척교회)」 이름이 보입니다. 운영은 아직 열리지 않아 운영 받기에는 영향이 없고, 교회 어드민 카카오 로그인은 다른 앱이라 상관없습니다. 가족 한 분은 카카오 계정만 있으면 됩니다(멤버 초대 · 가입 필요 없음) — PC 앞에 함께 계실 때(관문 ②) 한 번 더 불러 주세요.」 답을 받은 뒤 다음 Step.
+친구에게 한글로: 「개발 관문에서 실제 카톡 메시지가 **4통** 갑니다 — 친구 카톡 『나와의 채팅』에 3통(처음 연결 확인 메시지 1 · 오늘의 묵상 카드 1 · 다시 연결 확인 메시지 1), 가족 한 분 카톡 『나와의 채팅』에 확인 메시지 1통. 끄기 · 메시지 동의를 거둔 뒤의 회차 · 폰 시험 · 개발 어린이 계정이 막히는지 보는 확인(Claude 가 이 PC 크롬으로 · 카카오로 넘어가지 않음)은 메시지가 가지 않습니다(글을 고쳐 다시 연결해 보시면 그때마다 1통 더). 운영과 같은 카카오 앱의 개발 키라 메시지에도 「성경말씀 암송 (고척교회)」 이름이 보입니다. 운영은 아직 열리지 않아 운영 받기에는 영향이 없고, 교회 어드민 카카오 로그인은 다른 앱이라 상관없습니다. 가족 한 분은 카카오 계정만 있으면 됩니다(멤버 초대 · 가입 필요 없음) — PC 앞에 함께 계실 때(관문 ②) 한 번 더 불러 주세요.」 답을 받은 뒤 다음 Step.
 (내역: 친구 Step 6 · 7 · 9 · 가족 Step 11. 갈림 ㉣ 으로 Step 6 부터 다시 하거나 Step 17 에서 다시 연결하면 그만큼 더.)
 
 - [ ] **Step 2: 개발 문 지금 값을 적어 두고 `"test"` 로 연다(개발 DB 만 · 파일로)**
@@ -7502,7 +7504,7 @@ SP="C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad"
 supabase db query --workdir "$SP/supa-dev" --linked "select count(*) as users from public.users"
 supabase db query --workdir "$SP/supa-dev" --linked "select value from public.app_config where key = 'kakaoMemoOpen'"
 ```
-기대: users **스물 남짓**(200 을 넘으면 link 가 운영이다 — 멈춘다). 문 값 0행(T15 가 닫힌 채 두었다) 또는 한 행 — **그 결과를 `$SP/km-gates.md` 맨 위에 「개발 문 처음 값: …」으로 적어 둔다**(Step 18 에서 되돌린다).
+기대: users **백 아래**(12-24 컨트롤러 확인 82 · Step 5b 가 시험 계정 하나를 더한다 · 200 을 넘으면 link 가 운영이다 — 멈춘다). 문 값 0행(T15 가 닫힌 채 두었다) 또는 한 행 — **그 결과를 `$SP/km-gates.md` 맨 위에 「개발 문 처음 값: …」으로 적어 둔다**(Step 18 에서 되돌린다).
 
 Write 도구로 세 파일을 만든다(한글 SQL 은 파일로 — 도구 함정 ④):
 
@@ -7560,7 +7562,7 @@ sleep 2; netstat -ano | grep -E ':8765 .*LISTENING' | awk '{print $NF}' | head -
 cat "C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad/km-8765.pid"
 curl -s -o /dev/null -w "%{http_code} " http://localhost:8765/ ; curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8765/kakao/
 ```
-기대: PID 한 줄 · `200 200`. ⚠️ 브라우저 주소는 **`http://localhost:8765/`**(127.0.0.1 로 열면 카카오 리다이렉트 글자가 안 맞는다).
+기대: PID 한 줄 · `200 200`. ⚠️ 브라우저 주소는 **`http://localhost:8765/`**(127.0.0.1 로 열면 콜백이 localhost 로 돌아와 기기 저장이 갈린다 — 리다이렉트는 시크릿 `KAKAO_MEMO_REDIRECT` 글자 그대로라 연결 자체는 끝날 수 있다).
 
 - [ ] **Step 4: 개발 내부 액션 도우미 · 건수만 보는 SQL 을 만든다(Write 도구)**
 
@@ -7630,12 +7632,62 @@ curl -s -X POST "$BASE" -H "Content-Type: application/json" -H "apikey: $PUB" -H
 
 친구에게: 「PC 크롬에서 `http://localhost:8765/` 를 열고(위에 「개발 DB」 띠) 친구 개발 계정으로 로그인 → ⚙️ 설정에 **「💬 카톡으로 묵상 받기」** 칸이 보이나요? 오늘의 묵상 창(🌿 매일 묵상)에도 **「💬 카톡으로 매일 받기」** 단추가 보이나요?」
 
-기대: 둘 다 보인다. **안 보이면** 친구 개발 계정이 개발 🧪 명단(`ministryTesters`)에 없는 것이다 — 개발 DB 에는 시험 계정뿐이므로 개발 문을 `"on"` 으로 연다(그 사실을 `km-gates.md` 에 적는다):
+⚠️ **먼저 신원 — 친구 개발 계정의 로그인 신원은 어린 부서가 아니어야 한다**(교회학교 영아부 · 유아부 · 유치부 · 유년부 · 초등부 · 사랑부 · 중등부 1·2학년이 아님 — 교구 · 청년부 · 고등부 · 그 부서 교사 신원은 괜찮다). `KM_GUARDIAN_SINCE` 가 빈 값인 지금은 개발에서도 어린 부서가 **모두** 막힌다 — 그 신원이면 보호자 확인 전엔 칸이 안 보이고(아래 「🧪 명단」 갈림으로 잘못 읽힌다), 확인을 마쳤어도 kmStart 가 `guardian` 을 돌려 관문 ① · ② 가 카카오와 상관없는 까닭(「보호자(부모님) 확인을 마친 뒤에 쓸 수 있어요」)으로 떨어진다. 친구에게 그 계정의 소속을 여쭈어 어린 부서면 **어린 부서가 아닌 개발 신원으로 다시 로그인**해 달라고 한다. 이 신원을 Step 6~12(가족 단계 Step 11 포함)에서 그대로 쓴다.
+
+기대: 둘 다 보인다. **안 보이면**(신원이 어린 부서가 아닌데도) 친구 개발 계정이 개발 🧪 명단(`ministryTesters`)에 없는 것이다 — 개발 DB 에는 시험 계정뿐이므로 개발 문을 `"on"` 으로 연다(그 사실을 `km-gates.md` 에 적는다):
 ```bash
 SP="C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad"
 supabase db query --workdir "$SP/supa-dev" --linked -f "$SP/km-dev-door-on.sql"
 ```
 그 뒤 친구가 앱을 새로 고쳐 칸이 보이는지 다시 본다.
+
+- [ ] **Step 5b: 어린 부서 막힘 — 개발 어린이 시험 계정 「카톡시험어린이」(카카오 메시지 없음 · 컨트롤러가 이 PC 크롬으로 · 개발 DB)**
+
+`KM_GUARDIAN_SINCE` 가 빈 값인 지금은 **보호자 확인을 마친 어린이도 모두 막혀야** 한다(결정 파일 · T20c — 화면 입구는 보이지만 서버 kmStart 가 `guardian`). 카카오로 넘어가지 않으니 메시지 수(4통)는 그대로다. 이 계정은 **지우지 않고 T25 Step 1b 에서 다시 쓴다** — 앱 전체 보호자 확인 시각(`users.guardian_ok_at` · 처음 한 번만 적히고 다시 로그인해도 바뀌지 않는다)이 since 앞이라 그때 「옛 확인」 어린이가 된다.
+- 신원(T25 도 이것으로 다시 로그인한다): 교회학교 · **초등부** · **3학년** · 이름 **「카톡시험어린이」** · 보호자 체크.
+- 주소: **`http://127.0.0.1:8765/`** — Step 3 서버 그대로지만 주소(origin)가 달라 기기 저장이 따로다. 같은 크롬의 `localhost:8765` 에 로그인한 친구 개발 계정이 풀리지 않는다(`js/config.js` 는 `gocheok.onlybible.kr` 밖은 모두 개발 DB). 리다이렉트는 시크릿 글자 그대로라 127.0.0.1 에서 시작해도 카카오로 가면 연결이 끝날 수 있다 — 이 Step 은 서버가 `guardian` 으로 먼저 막으니 카카오로 가지 않아야 하고, 가면 셋째 갈림대로 동의하지 않는다.
+
+Write 도구로 `$SP/km-dev-child.sql`(건수만 — user_id · 카카오 칸은 고르지 않는다 · 한글 SQL 은 파일로):
+```sql
+-- 개발 어린이 시험 계정 「카톡시험어린이」를 건수로만 본다(계획 T22 Step 5b · T25 Step 1b) — user_id · 카카오 칸은 고르지 않는다
+do $$ begin
+  if (select count(*) from public.users) > 200 then raise exception 'users 가 200 을 넘는다 — 운영일 수 있어 멈춘다'; end if;
+end $$;
+select (select count(*) from public.users u where u.name = '카톡시험어린이') as child_rows,
+       (select count(*) from public.users u where u.name = '카톡시험어린이' and u.bu = '초등부' and u.guardian_ok_at is not null) as guardian_ok,
+       (select count(*) from public.kakao_memo_links k join public.users u on u.id = k.user_id where u.name = '카톡시험어린이') as km_links;
+```
+
+개발 문을 이 Step 동안만 `"on"` 으로 둔다(어린이 계정은 🧪 명단이 아니다 — `"test"` 면 입구가 안 보이고 서버도 `closed`):
+```bash
+SP="C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad"
+supabase db query --workdir "$SP/supa-dev" --linked "select value from public.app_config where key = 'kakaoMemoOpen'"
+supabase db query --workdir "$SP/supa-dev" --linked -f "$SP/km-dev-child.sql"
+```
+기대: 문 `"test"`(Step 2) 또는 `"on"`(Step 5 갈림) · `child_rows 0 · guardian_ok 0 · km_links 0`(`child_rows 1` 이면 앞서 만든 같은 계정 — 그대로 쓴다). 문이 `"test"` 일 때만:
+```bash
+SP="C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad"
+supabase db query --workdir "$SP/supa-dev" --linked -f "$SP/km-dev-door-on.sql"
+```
+기대: `kakaoMemoOpen | "on"`. (이미 `"on"` 이었으면 건너뛰고, 끝에서 되돌리지도 않는다.)
+
+이 PC 크롬(전역 지침 — `list_connected_browsers` 로 이 PC 를 고른 뒤) 새 탭에서:
+1. `http://127.0.0.1:8765/` — 위에 「개발 DB」 띠 → 로그인 화면에서 교회학교 · 초등부 · 3학년 · 「카톡시험어린이」 → 보호자 체크(「보호자(부모님)가 함께 확인했어요.」) → 들어간다.
+2. 새로 고침 → ⚙️ 설정에 「💬 카톡으로 묵상 받기」 칸 · 🌿 매일 묵상 창에 「💬 카톡으로 매일 받기」 단추가 **보인다**(어린 부서는 앱 전체 보호자 확인이 있어야 입구가 보인다 — `kmVisible`).
+3. 설정 [켜기] → 연결 판 [카카오로 연결하기] → 「보호자(부모님) 확인을 마친 뒤에 쓸 수 있어요」 글(서버 `guardian` — since 빈 값) → [확인]으로 닫는다.
+4. 그동안 **보호자 확인 판**(제목 「💬 보호자(부모님) 확인」)은 **안** 뜨고 · 확인 번호 판도 안 뜨고(어린 부서 판정이 확인 번호보다 먼저) · 주소는 그대로 `127.0.0.1:8765`(카카오로 넘어가지 않는다).
+5. 로그아웃하지 않고 탭만 닫는다(T25 Step 1b 가 같은 주소로 다시 연다).
+
+```bash
+SP="C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad"
+supabase db query --workdir "$SP/supa-dev" --linked -f "$SP/km-dev-child.sql"
+supabase db query --workdir "$SP/supa-dev" --linked -f "$SP/km-dev-door-test.sql"   # 위에서 문이 "test" 였을 때만
+```
+기대: `child_rows 1 · guardian_ok 1 · km_links 0` · `kakaoMemoOpen | "test"`. `km-gates.md` 의 `childBlocked` 에 「예」.
+갈림(모두 문을 먼저 되돌리고 **멈추고 컨트롤러에게**):
+- 2 에서 입구가 안 보임 → `guardian_ok 0` 이면 보호자 체크를 빠뜨렸다(같은 신원으로 다시 로그인) · `1` 인데도 안 보이면 `kmVisible` 이 어긋남.
+- 3 에서 **보호자 확인 판**이 뜸 → 개발 api 의 since 가 빈 값이 아니다(Step 0 이 올린 판이 아님) — **「닫기」만** 누른다(「보호자(부모님)가 확인했어요」 금지 — 확인 번호 뒤 카카오로 넘어간다).
+- 3 에서 카카오 화면으로 넘어감 → 개발 api 에 T20c 가 없다(T20b 까지는 확인을 마친 어린이를 통과시킨다) 또는 판정이 어긋남. **동의하지 말고 탭을 닫는다** — 이 PC 크롬의 카카오 계정(친구)으로 동의하면 개발 어린이 계정에 친구 카카오가 이어지고 확인 메시지가 한 통 더 간다.
 
 - [ ] **Step 6: 관문 ① 앞 — 👤 친구가 연결한다(확인 메시지 1통)**
 
@@ -7645,7 +7697,7 @@ supabase db query --workdir "$SP/supa-dev" --linked -f "$SP/km-dev-door-on.sql"
 SP="C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad"
 supabase db query --workdir "$SP/supa-dev" --linked -f "$SP/km-dev-links.sql"
 ```
-기대: 콜백 화면 성공 문구 · 확인 메시지 도착 · `rows 1 live 1 sent_today 0`. 콜백이 「잠시 뒤 다시 해 주세요」 · 「준비 중이에요」로 끝나면 **멈춘다**(`no-key` 면 T21 Step 6 의 이름 다섯 · `exchange` 면 개발 키 「카톡 묵상 개발」의 리다이렉트 `http://localhost:8765/kakao/` · 시크릿 ON 을 친구와 다시 — 그래도 안 되면 `/v2/user/me` 의 `property_keys` 거절일 수 있다 → 「갈림 표」 ㉣).
+기대: 콜백 화면 성공 문구 · 확인 메시지 도착 · `rows 1 live 1 sent_today 0`. 콜백이 「잠시 뒤 다시 해 주세요」 · 「준비 중이에요」로 끝나면 **멈춘다**(`no-key` 면 T21 Step 6 의 이름 다섯 · `exchange` 면 개발 키 「카톡 묵상 개발」의 리다이렉트 `http://localhost:8765/kakao/` · 시크릿 ON 을 친구와 다시 — 그래도 안 되면 `/v2/user/me` 의 `property_keys` 거절일 수 있다 → 「갈림 표」 ㉣). 연결 판 뒤 카카오로 가지 않고 「보호자(부모님) 확인을 마친 뒤에 쓸 수 있어요」가 뜨면 친구 개발 신원이 어린 부서다(since 빈 값이라 막힘) — Step 5 의 ⚠️ 대로 어린 부서가 아닌 신원으로 다시 로그인한 뒤 이 Step 을 다시.
 
 - [ ] **Step 7: 관문 ① — 손으로 회차 한 번 · 카드 도착(카드 1통) · 관문 ④ PC 카톡 그림**
 
@@ -7705,7 +7757,9 @@ supabase db query --workdir "$SP/supa-dev" --linked -f "$SP/km-dev-links.sql"
 
 - [ ] **Step 11: 관문 ② — 👤 가족 한 분(이 앱에 처음 연결 · 앱 멤버 아님)으로 한 바퀴(확인 메시지 1통)**
 
-가족 한 분이 PC 앞에 계실 때(멤버 초대 · 카카오 디벨로퍼스 가입 없이 카카오 계정 그대로). 같은 앱이라 이 한 바퀴가 「앱 멤버가 아닌 계정에게 권한 신청 없이 나에게 보내기가 되는가」도 보여 준다(확인 메시지가 오면 예 — T25 ㉠ 은 운영에서 한 번 더 보는 가벼운 단계). 친구에게: 「크롬 **새 시크릿 창**에서 `http://localhost:8765/` → 친구 개발 계정으로 로그인 → 설정 [켜기] → [카카오로 연결하기] → 카카오 로그인 화면에서 **가족분 카카오계정**으로 로그인 → 동의 화면이 뜨면 **캡처**해 주세요(무엇무엇을 묻는지 · 「필수」 표시 · 앱 이름) → 동의 → 콜백 성공 문구 · 가족분 카톡 『나와의 채팅』에 확인 메시지가 왔나요? → 다시 설정에서 [끄기]. 캡처는 대화창에 올려 주셔도 됩니다(키 · 이메일 칸이 보이면 가려서).」
+가족 한 분이 PC 앞에 계실 때(멤버 초대 · 카카오 디벨로퍼스 가입 없이 카카오 계정 그대로). 같은 앱이라 이 한 바퀴가 「앱 멤버가 아닌 계정에게 권한 신청 없이 나에게 보내기가 되는가」도 보여 준다(확인 메시지가 오면 예 — T25 ㉠ 은 운영에서 한 번 더 보는 가벼운 단계). ⚠️ **가족 단계의 개발 로그인 신원도 어린 부서가 아니어야 한다** — 앱 로그인은 Step 5 에서 확인한 친구 개발 계정(어린 부서가 아닌 신원)으로 하고, 카카오 로그인만 가족분 계정으로 한다(가족분 나이 · 소속과 상관없이 · 가족분 소속으로 개발 신원을 새로 만들지 않는다). `KM_GUARDIAN_SINCE` 가 빈 값이라 어린 부서 신원이면 kmStart 가 `guardian` 을 돌려 카카오 동의 화면까지 가지 못하고, 관문 ② 가 카카오와 상관없는 까닭으로 떨어진다. 「보호자(부모님) 확인을 마친 뒤에 쓸 수 있어요」가 뜨면 신원을 바꿔 이 Step 을 다시 한다.
+
+친구에게: 「크롬 **새 시크릿 창**에서 `http://localhost:8765/` → 친구 개발 계정(아까 칸이 보였던 그 신원 — 어린 부서 신원 말고)으로 로그인 → 설정 [켜기] → [카카오로 연결하기] → 카카오 로그인 화면에서 **가족분 카카오계정**으로 로그인 → 동의 화면이 뜨면 **캡처**해 주세요(무엇무엇을 묻는지 · 「필수」 표시 · 앱 이름) → 동의 → 콜백 성공 문구 · 가족분 카톡 『나와의 채팅』에 확인 메시지가 왔나요? → 다시 설정에서 [끄기]. 캡처는 대화창에 올려 주셔도 됩니다(키 · 이메일 칸이 보이면 가려서).」
 
 ```bash
 SP="C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad"
@@ -7745,6 +7799,7 @@ supabase db query --workdir "$SP/supa-dev" --linked -f "$SP/km-dev-links.sql"
 | phoneNoPw | ⓐ 예/아니오 · ⓑ 예/아니오 · 동의 누름 예/아니오 | 관문 ③ · 「동의 누름」은 T25 Step 5 ① |
 | pcWebp | 보인다 / 안 보인다 | 관문 ④ |
 | 카드 단추가 간 곳 | 운영 묵상 창 / 카카오 쪽 | Step 7 |
+| childBlocked | 예 / 아니오(입구 보임 · 「보호자(부모님) 확인을 마친 뒤에 쓸 수 있어요」 · 보호자 확인 판 안 뜸 · 카카오로 안 감 · km_links 0) | Step 5b · since 빈 값 · 개발 어린이 시험 계정 「카톡시험어린이」(초등부 3학년 · `127.0.0.1:8765` · 남겨 둠 — T25 Step 1b) |
 ```
 
 친구에게 한글로 이 표를 보낸다. **갈림 표에 걸린 칸이 있으면** 다음 Step 에서 그 줄대로.
@@ -7888,28 +7943,29 @@ taskkill //PID "$(cat "$SP/km-8765.pid")" //F
 netstat -ano | grep -E ':8765 .*LISTENING' || echo "8765 비어 있음"
 ```
 기대: 링크 `rows 0`(남은 줄이 있으면 먼저 `bash "$SP/km-dev-internal.sh" '{"action":"internalKakaoMemoPurge","all":true}'` → `remaining 0`) · `left_rows 0` · `door_rows 0`(Step 2 에서 한 행이었으면 restore 대신 그 값으로 문을 다시 쓴다) · `8765 비어 있음`. **내가 띄운 PID 만** 끈다.
+개발 어린이 시험 계정 「카톡시험어린이」 · `$SP/km-dev-child.sql` · `$SP/km-dev-door-on.sql` · `$SP/km-dev-door-restore.sql` 은 **지우지 않는다**(T25 Step 1b 가 다시 쓴다 · 그 계정은 개발 연결 0줄 — Step 5b 의 `km_links 0`).
 
 - [ ] **Step 19: 친구에게 알린다**
 
-친구에게 한글로: 관문 표(`km-gates.md`) · 갈림이 있었으면 고친 커밋 · 「시험 설교 지움 · 개발 문 닫음 · 개발 DB 연결 0줄」 · 다음은 T23(개인정보 안내 세 자리 — **스토어 심사 중인 판이 있는지** 먼저 여쭘).
+친구에게 한글로: 관문 표(`km-gates.md` · `childBlocked` 포함) · 갈림이 있었으면 고친 커밋 · 「시험 설교 지움 · 개발 문 닫음 · 개발 DB 연결 0줄 · 개발 어린이 시험 계정 「카톡시험어린이」는 T25 에서 보호자 확인 판을 보려고 남겨 둠」 · 다음은 T23(개인정보 안내 세 자리 — **스토어 심사 중인 판이 있는지** 먼저 여쭘).
 
 ---
 
 ## Task 23: 개인정보 안내 세 자리 — 대조 시험과 같은 커밋(🧪 열기 전) · 스토어 판단 줄
 
-**왜:** 스펙 「개인정보 안내 세 자리」. 이 기능은 새로 **카카오 회원번호와 메시지를 보내는 권한 토큰**을 모으고 **카카오**로 그날의 묵상을 보낸다 — 모으는 것을 하나라도 빠뜨리면 스토어 반려 사유이자 성도님께 사실이 아닌 말이다(CLAUDE.md 「개인정보」). 보호자 확인을 마친 어린이 부서도 쓰므로(T20b) 방침 6항(보호자 동의)에도 넣는다. 세 자리(`privacy/index.html` · `renderPrivacyInfo` · `renderHelp` 🔒)와 대조 시험을 **한 커밋**에, 문을 🧪 로 열기 **전에** 둔다. 문장은 관문 결과(T21 · T22)대로만 쓴다(copy-truth — 확인 안 된 카카오 화면 모습은 쓰지 않는다).
+**왜:** 스펙 「개인정보 안내 세 자리」. 이 기능은 새로 **카카오 회원번호와 메시지를 보내는 권한 토큰**을 모으고 **카카오**로 그날의 묵상을 보낸다 — 모으는 것을 하나라도 빠뜨리면 스토어 반려 사유이자 성도님께 사실이 아닌 말이다(CLAUDE.md 「개인정보」). 보호자 확인을 마친 어린이 부서도 쓰고(T20b), 카카오 항목이 든 안내 전에 보호자 확인을 마친 어린이는 켤 때 보호자 확인을 한 번 더 받으므로(T20c · 친구 12-24 (가)) 방침 6항(보호자 동의)과 앱 안 안내에 그 말을 넣고, 로그인 화면 요약 글에도 「카톡으로 묵상 받기」를 넣는다(since 뒤의 앱 전체 보호자 확인이 카카오 항목을 덮게 — Step 7 A5). 세 자리(`privacy/index.html` · `renderPrivacyInfo` · `renderHelp` 🔒)와 대조 시험을 **한 커밋**에, 문을 🧪 로 열기 **전에** 둔다. 문장은 관문 결과(T21 · T22)대로만 쓴다(copy-truth — 확인 안 된 카카오 화면 모습은 쓰지 않는다).
 
 **Files:**
 - Create: `tests/kakao-memo-privacy.test.cjs`
 - Modify: `privacy/index.html`(1항 표 · 2항 표 · 3항 · 4항 · 5항 내가 할 수 있는 것 · 지워지는 것 표 · 6항 보호자 · 마지막 수정)
-- Modify: `app.js` — `renderPrivacyInfo`(수집 항목 · 새 절 「카톡으로 묵상 받기」 · 이용 목적 · 보관 기간) · `renderHelp` 🔒 절(「변경·삭제」 앞 한 줄)
+- Modify: `app.js` — `renderPrivacyInfo`(수집 항목 · 새 절 「카톡으로 묵상 받기」 · 이용 목적 · 보관 기간) · 로그인 화면 `privacy-box` 요약 글(「게시판·알림·이벤트」 목록에 「카톡으로 묵상 받기」) · `renderHelp` 🔒 절(「변경·삭제」 앞 한 줄)
 - Modify: `tests/store-review.test.cjs`(T4 가 「아직 부르지 않음」에 둔 카카오 두 주소를 `OUTBOUND_IN_POLICY` 로)
 - Modify: `tools/preflight.py`(`PURE_TESTS`)
 - Modify: `자료/store/README.md`(사이트로 안 나감 — 플레이 판단 한 줄 · 아이폰 담당자 확인 한 줄)
 
 **Interfaces:**
 - Consumes: `$SP/km-stage0.md` 1(앱 이름) · `$SP/km-gates.md`(`nickAsked` · `oneItemRevoke` · `menuPath`) · 스킬 `copy-truth` · 선례 `tests/offering-consent-privacy.test.cjs`(`fnSlice`) · `tests/store-review.test.cjs` 의 `OUTBOUND_IN_POLICY`(이름 `name` 이 든 2항 줄에 `sends` 가 있어야) · T4 가 `OUTBOUND_NO_MEMBER_DATA` 에 더한 네 줄.
-- Produces: 시험 상수 `GATE = { appName, nickAsked, oneItemRevoke }` · 핵심 문구 `K.FIVE`(「카카오 회원번호·메시지를 보내는 권한 토큰(암호화해 보관)·연결한 때·보낸 날·끊긴 때와 그 까닭」) · `K.ONLY`(「이 다섯(과 그것을 처리한 시각)뿐」) · `K.NICK` · `K.DROP` · `K.SENT_LEFT` · `K.TWO_MONTHS` · `K.OFF` · `K.CHAT` · `K.NO_NAME` · `K.WHERE` · `K.KIDS`(「보호자(부모님) 확인을 마친 뒤에」) · 금지 낱말 `BAD` · 2항 줄 이름 「카톡으로 묵상 받기」 · 보내는 것 「그날의 묵상」 · `OUTBOUND_IN_POLICY['kauth.kakao.com' | 'kapi.kakao.com'] = { name: '카톡으로 묵상 받기', sends: '그날의 묵상' }` · `PURE_TESTS += ["tests/kakao-memo-privacy.test.cjs"]`.
+- Produces: 시험 상수 `GATE = { appName, nickAsked, oneItemRevoke }` · 핵심 문구 `K.FIVE`(「카카오 회원번호·메시지를 보내는 권한 토큰(암호화해 보관)·연결한 때·보낸 날·끊긴 때와 그 까닭」) · `K.ONLY`(「이 다섯(과 그것을 처리한 시각 · 어린이 부서는 켤 때 받은 보호자 확인 시각)뿐」 — 카톡 판 보호자 확인은 `kakao_memo_links.guardian_ok_at` 에 남으니 「다섯뿐」만으로는 거짓) · `K.NICK` · `K.DROP` · `K.SENT_LEFT` · `K.TWO_MONTHS` · `K.OFF` · `K.CHAT` · `K.NO_NAME` · `K.WHERE` · `K.KIDS`(「보호자(부모님) 확인을 마친 뒤에」) · `K.KIDS_AGAIN`(「보호자(부모님) 확인을 한 번 더 받」 — 6항 · 앱 안 안내 카톡 절) · 옛 확인으로 충분하다는 말 `OLD_OK` · 금지 낱말 `BAD` · 2항 줄 이름 「카톡으로 묵상 받기」 · 보내는 것 「그날의 묵상」 · `OUTBOUND_IN_POLICY['kauth.kakao.com' | 'kapi.kakao.com'] = { name: '카톡으로 묵상 받기', sends: '그날의 묵상' }` · `PURE_TESTS += ["tests/kakao-memo-privacy.test.cjs"]`.
 
 - [ ] **Step 1: 👤 친구 — 스토어 심사 중인 판이 있는지 먼저 묻는다(메모리 `no-policy-changes-during-play-review`)**
 
@@ -7918,9 +7974,9 @@ netstat -ano | grep -E ':8765 .*LISTENING' || echo "8765 비어 있음"
 **답: 없음(12-24 · 친구)** → 아래 「없다」 갈래로 진행한다.
 
 - **없다** → 이 Task 를 지금 하고, T24 가 함께 올린다.
-- **있다** → 이 Task 의 Step 2~13 을 **심사가 끝난 뒤** 한다(그동안 T24 는 이 커밋 없이 진행 — `store-review` 는 T4 의 「아직 부르지 않음」 두 줄로 초록이다). 심사가 끝나면 이 Task 를 하고 `python tools/bump.py` → 경로 커밋 → 푸시 → 라이브 표식(T24 Step 10 꼴)까지 따로 낸다. ⚠️ **T25(🧪 열기)는 이 커밋이 운영에 나간 뒤에만.**
+- **있다** → 이 Task 의 Step 2~13 을 **심사가 끝난 뒤** 한다(그동안 T24 는 이 커밋 없이 진행 — `store-review` 는 T4 의 「아직 부르지 않음」 두 줄로 초록이다). 심사가 끝나면 이 Task 를 하고 `python tools/bump.py` → 경로 커밋 → 푸시 → 라이브 표식(T24 Step 10 꼴) → T24 Step 10b(①~⑦ — since 채우기 · 개발 api · 운영 api 다시)까지 따로 낸다. ⚠️ **T25(🧪 열기)는 이 커밋이 운영에 나간 뒤에만.**
 
-⚠️ **열린 결정(친구 답 대기):** 이 기능 전에 보호자 확인을 마친 어린이(그때 읽은 안내에는 카카오 항목이 없었다)에게 카카오 항목이 든 안내로 보호자 확인을 **다시 받을지** — (가) 다시 받는다(새 일 · 이 계획 밖) / (나) 다시 받지 않고, 6항은 「보호자 동의를 받고 모은다」고 단정하지 않는 글(P7)로만 둔다. 이 Task 는 (나)의 글로 진행해도 된다(문장 하나하나는 어느 쪽이든 참). 다만 `kmGuardianBlocked` 는 `guardian_ok_at` 이 언제 찍혔든 통과시키니, **친구 답 전에는 T25 🧪 열기 · T26 모두에게 열기 앞에서 멈춘다.**
+✅ **풀린 결정(친구 12-24 · (가) 「한 번 더 받기」 · 기준 `.superpowers/sdd/km-guardian-decision.md`):** 이 기능 전에 보호자 확인을 마친 어린이(그때 읽은 안내에는 카카오 항목이 없었다)는 카톡 묵상을 켤 때 카카오 항목이 든 **보호자 확인 판**을 한 번 더 거친다 — **T20c 에서 구현했다**: 판은 `js/kakao-memo.js`(「💬 보호자(부모님) 확인」) · 기준 시각은 `supabase/functions/api/kakao-memo.ts` 의 `KM_GUARDIAN_SINCE`(빈 값이면 어린 부서(`needsGuardian`)는 모두 막힘 · 미래여도 막힘) · 판에서 받은 확인은 `kakao_memo_links.guardian_ok_at` 에 따로 적고 기존 표 `users` 는 **읽기만**(`users.guardian_ok_at` 은 고치지 않는다) · 끄면 줄째 지워져 카톡 판 확인도 함께 지워진다(다시 켜면 판이 다시 뜬다). `KM_GUARDIAN_SINCE` 는 **T24 Step 10b** 에서 이 Task 의 방침(6항 카톡 묵상 보호자 문장 `K.KIDS_AGAIN`)이 운영에 나간 것을 Step 10 에서 확인한 시각을 다음 정시로 올려 채운다 — 이 Task 는 since 를 건드리지 않는다. 그래서 이 Task 의 글은 (가)대로 쓴다: 6항(P7) · 앱 안 안내 카톡 절(Step 7 A2)에 「한 번 더 받은 뒤에 켤 수 있다」를 넣고, 옛 확인으로 바로 켤 수 있다는 말은 쓰지 않는다 · 로그인 화면 요약 글에 「카톡으로 묵상 받기」를 넣는다(Step 7 A5 — 보호자 체크가 「위 안내를 함께 읽어 주세요」라서, since 뒤의 앱 전체 보호자 확인이 카카오 항목을 덮으려면 요약에 이름이 보여야 한다). ⚠️ 어린이 문장은 since 가 비었을 때(모두 막힘) · 채운 뒤(옛 확인 어린이에게 판) · 끈 뒤 다시 켤 때 모두 참이도록 「…보여 드리고 보호자(부모님) 확인을 한 번 더 받은 뒤에 켤 수 있습니다」(조건) 꼴로 쓴다 — 「켜시면 … 보여 드립니다」처럼 판이 반드시 뜬다고 약속하는 꼴로 쓰지 않는다(since 가 비었거나 미래면 판 대신 그냥 막힌다).
 
 - [ ] **Step 2: 관문 값 셋을 읽는다**
 
@@ -7985,7 +8041,7 @@ const PLACES = [['privacy/index.html', privacy], ['app.js renderPrivacyInfo', PI
 
 const K = {
   FIVE: '카카오 회원번호·메시지를 보내는 권한 토큰(암호화해 보관)·연결한 때·보낸 날·끊긴 때와 그 까닭',
-  ONLY: '이 다섯(과 그것을 처리한 시각)뿐',
+  ONLY: '이 다섯(과 그것을 처리한 시각 · 어린이 부서는 켤 때 받은 보호자 확인 시각)뿐',   // 카톡 판 보호자 확인은 kakao_memo_links.guardian_ok_at 에 남는다(T20c)
   NICK: '카카오가 별명 동의를 함께 물을 수 있으나',
   DROP: '저장하지 않고 바로 버',
   SENT_LEFT: '이미 보낸 메시지는 카톡에 남고 교회가 지울 수 없',
@@ -7995,7 +8051,10 @@ const K = {
   NO_NAME: '이름·소속은 넣지 않',
   WHERE: '연결된 서비스 관리',
   KIDS: '보호자(부모님) 확인을 마친 뒤에',
+  KIDS_AGAIN: '보호자(부모님) 확인을 한 번 더 받',   // 카카오 항목이 든 안내 전에 확인을 마친 어린이(친구 12-24 (가) · T20c 보호자 확인 판 · KM_GUARDIAN_SINCE)
 };
+// 옛 보호자 확인(카카오 항목이 없던 안내)만으로 켤 수 있다는 말 — (가)로 풀린 뒤에는 쓰지 않는다
+const OLD_OK = ['바로 켤', '바로 켜', '다시 받지 않', '그대로 켤'];
 const REVOKE = GATE.oneItemRevoke ? '『카카오톡 메시지 전송』 동의만 거두' : '「연결 끊기」 하셔도';
 const APP = '『' + GATE.appName + '』';
 const BAD = ['카카오 연결까지 지워', '카톡 알림', '카카오톡 알림', '알려 드려요', '알려드려요', '내일 새벽 5시부터', '연결도 끊', '어드민', '이 기능을 쓰지 않', '연결하지 않'];
@@ -8024,7 +8083,7 @@ test('① 세 자리가 같은 말 — 다섯 · 이 다섯뿐 · 받아도 버�
   }
 });
 
-test('② 공개 방침 — 1항 · 2항(카카오 줄) · 3항 · 4항(건수만) · 5항(앱 끄기 먼저) · 지워지는 것 · 6항(보호자 확인을 마친 어린이도 · 보호자가 끄거나 지울 수 있음) · 마지막 수정', () => {
+test('② 공개 방침 — 1항 · 2항(카카오 줄) · 3항 · 4항(건수만) · 5항(앱 끄기 먼저) · 지워지는 것 · 6항(보호자 확인을 마친 어린이도 · 카카오 안내 전 확인이면 한 번 더 받은 뒤에 · 옛 확인으로 바로 켠다는 말 없음 · 보호자가 끄거나 지울 수 있음) · 마지막 수정', () => {
   const s1 = plain(cut(privacy, '<h2>1. 무엇을 모으나</h2>', '<h2>2. 어디에 보관하나</h2>', '1항'));
   assert.ok(s1.includes(K.FIVE) && s1.includes(K.ONLY), '1항 표에 모으는 것 다섯과 「이 다섯뿐」이 없다');
   const p2 = cut(privacy, '<h2>2. 어디에 보관하나</h2>', '<h2>3. 얼마나 보관하나</h2>', '2항');
@@ -8045,19 +8104,21 @@ test('② 공개 방침 — 1항 · 2항(카카오 줄) · 3항 · 4항(건수�
   const s6 = cut(privacy, '<h2 id="children">', '<h2>7. 문의</h2>', '6항').split('</li>').map(plain).find((x) => x.includes('카톡으로 묵상 받기'));
   assert.ok(s6, '6항에 카톡으로 묵상 받기 줄이 없다');
   for (const w of [K.KIDS, '쓸 수 있습니다', '카카오 회원번호', '끄시거나']) assert.ok(s6.includes(w), '6항 카톡 묵상 줄에 ' + w + ' 가 없다');
-  // 옛 보호자 확인(카카오 항목이 없던 안내)을 마친 아이도 바로 켤 수 있다 — 「이 정보도 보호자 동의를 받고 모은다」고 단정하지 않는다
-  assert.ok(!s6.includes('보호자 동의를 받고'), '6항 카톡 묵상 줄이 카카오 정보의 보호자 동의를 단정한다');
+  // 옛 보호자 확인(카카오 항목이 없던 안내)만 마친 아이는 켤 때 보호자 확인을 한 번 더 받는다(친구 12-24 (가) · T20c 보호자 확인 판 · KM_GUARDIAN_SINCE) — 옛 확인으로 바로 켤 수 있다고 쓰지 않는다
+  assert.ok(s6.includes(K.KIDS_AGAIN), '6항 카톡 묵상 줄에 「' + K.KIDS_AGAIN + '」(카카오 안내 전 확인을 마친 어린이는 한 번 더)가 없다');
+  for (const w of OLD_OK) assert.ok(!s6.includes(w), '6항 카톡 묵상 줄이 옛 보호자 확인으로 충분하다고 한다: ' + w);
   const m = privacy.match(/마지막 수정: ([0-9]{4})년 ([0-9]{1,2})월 ([0-9]{1,2})일/);
   assert.ok(m, '마지막 수정 날짜를 못 찾았다');
   const ymd = Number(m[1]) * 10000 + Number(m[2]) * 100 + Number(m[3]);
   assert.ok(ymd >= 20261224, '마지막 수정 날짜를 고치지 않았다: ' + m[0]);
 });
 
-test('③ 앱 안 안내(renderPrivacyInfo) — 수집 항목 · 「카톡으로 묵상 받기」 절 · 이용 목적 · 보관 기간 · 카톡 공유 문장은 그대로', () => {
+test('③ 앱 안 안내(renderPrivacyInfo) — 수집 항목 · 「카톡으로 묵상 받기」 절(어린이는 확인 뒤 · 카카오 안내 전 확인이면 한 번 더) · 이용 목적 · 보관 기간 · 카톡 공유 문장은 그대로', () => {
   const sec = (h) => plain(cut(PI, h, '</section>', 'renderPrivacyInfo'));
   assert.ok(sec('<h3>수집 항목</h3>').includes(K.FIVE), '수집 항목에 카톡 묵상 다섯이 없다');
   const km = sec('<h3>「카톡으로 묵상 받기」</h3>');
-  for (const w of [K.CHAT, K.NO_NAME, APP, K.OFF, REVOKE, K.WHERE, K.SENT_LEFT, K.TWO_MONTHS, '알림 소리는 나지 않아요', K.KIDS]) assert.ok(km.includes(w), '「카톡으로 묵상 받기」 절에 ' + w + ' 가 없다');
+  for (const w of [K.CHAT, K.NO_NAME, APP, K.OFF, REVOKE, K.WHERE, K.SENT_LEFT, K.TWO_MONTHS, '알림 소리는 나지 않아요', K.KIDS, K.KIDS_AGAIN]) assert.ok(km.includes(w), '「카톡으로 묵상 받기」 절에 ' + w + ' 가 없다');
+  for (const w of OLD_OK) assert.ok(!km.includes(w), '「카톡으로 묵상 받기」 절이 옛 보호자 확인으로 충분하다고 한다: ' + w);
   assert.ok(sec('<h3>이용 목적</h3>').includes('카톡으로 묵상 받기'), '이용 목적에 카톡 묵상이 없다');
   const keep = sec('<h3>보관 기간</h3>');
   assert.ok(keep.includes(K.TWO_MONTHS) && keep.includes(K.OFF), '보관 기간에 「두 달 안에」 · 「바로 지워」가 없다');
@@ -8092,6 +8153,12 @@ test('⑥ 스토어 — 바깥 주소 표에서 카카오 두 주소가 방침 2
   assert.ok(rd.split('카톡으로 묵상 받기').length - 1 >= 2, '자료/store/README.md 에 플레이 판단 줄 · 아이폰 확인 줄이 없다');
   assert.ok(rd.includes('tests/kakao-memo-privacy.test.cjs'), '판단 줄이 이 시험을 가리키지 않는다');
 });
+
+test('⑦ 로그인 화면 요약(privacy-box)에 「카톡으로 묵상 받기」 · 「자세히 보기」와 보호자 확인 화면의 「개인정보 안내 자세히 보기」는 앱 안 안내(renderPrivacyInfo)를 연다 — since 뒤의 앱 전체 보호자 확인이 카카오 항목을 덮는 근거', () => {
+  const box = plain(cut(app, '<div class="privacy-box">', '</p>', '로그인 화면 privacy-box'));
+  assert.ok(box.includes('카톡으로 묵상 받기'), '로그인 화면 요약 글에 「카톡으로 묵상 받기」가 없다 — 보호자 체크(「위 안내를 함께 읽어 주세요」)가 카카오 항목을 덮지 못한다');
+  for (const id of ['privacy-more', 'gd-more']) assert.ok(app.includes('getElementById("' + id + '").addEventListener("click", () => renderPrivacyInfo('), id + ' 가 앱 안 안내(renderPrivacyInfo)를 열지 않는다 — 「위 안내」에 카톡 묵상 절이 빠진다');
+});
 ```
 
 - [ ] **Step 4: 시험을 돌려 실패를 본다**
@@ -8100,7 +8167,7 @@ test('⑥ 스토어 — 바깥 주소 표에서 카카오 두 주소가 방침 2
 cd C:/Projects/v2-wt/kakao-memo
 node --test tests/kakao-memo-privacy.test.cjs 2>&1 | grep -E "^# (pass|fail)"
 ```
-기대: `# pass 1` · `# fail 6`(⓪ 만 통과 — 아직 어디에도 카톡 묵상 안내가 없다).
+기대: `# pass 1` · `# fail 7`(⓪ 만 통과 — 아직 어디에도 카톡 묵상 안내가 없다 · ⑦ 은 로그인 요약 글에 「카톡으로 묵상 받기」가 없어 실패).
 
 - [ ] **Step 5: `privacy/index.html` — 1항 · 2항 · 3항 · 4항 · 5항 · 지워지는 것 · 6항(Edit 일곱 번 · 찾을 글은 모두 **한 줄**이고 파일에 하나뿐)**
 
@@ -8118,7 +8185,7 @@ P1 · 1항 표(나의 기도노트 줄 다음) — 찾을 글:
     <td><b>카톡으로 묵상 받기 연결 정보</b><br>(카카오 회원번호·메시지를 보내는 권한 토큰(암호화해 보관)·연결한 때·보낸 날·끊긴 때와 그 까닭)</td>
     <td><b>「카톡으로 묵상 받기」를 켜신 분만</b></td>
     <td>묵상이 준비된 날 새벽 5시 무렵 그날의 묵상 카드를 켜신 분의 카카오톡 「나와의 채팅」으로 보내기 위해<br>
-      교회가 저장하는 것은 이 다섯(과 그것을 처리한 시각)뿐입니다. 카카오가 별명 등을 함께 보내 주더라도 저장하지 않고 바로 버립니다.</td>
+      교회가 저장하는 것은 이 다섯(과 그것을 처리한 시각 · 어린이 부서는 켤 때 받은 보호자 확인 시각)뿐입니다. 카카오가 별명 등을 함께 보내 주더라도 저장하지 않고 바로 버립니다.</td>
 ```
 
 P2 · 2항 표(카카오톡 공유 줄 다음) — 찾을 글:
@@ -8181,13 +8248,14 @@ P6 · 지워지는 것 표 — 찾을 글:
       카카오 연결 정보(카톡으로 묵상 받기 · 이미 보낸 메시지는 카톡에 남습니다)<br>
 ```
 
-P7 · 6항 보호자(보호자 확인을 마친 어린이도 쓴다 · 보관하는 연결 정보 · 보호자가 끄거나 지울 수 있다 — 「위 부서」는 앱의 `needsGuardian` 과 같은 부서다 · ⚠️ 「그 정보도 보호자 동의를 받고 모은다」고 쓰지 않는다: 보호자 확인 화면의 안내에 카카오 항목이 없던 때 확인을 마친 아이도 바로 켤 수 있다) — 찾을 글:
+P7 · 6항 보호자(보호자 확인을 마친 어린이도 쓴다 · 카카오 항목이 든 안내 전에 확인을 마친 어린이는 보관할 연결 정보를 보고 보호자 확인을 한 번 더 받은 뒤에 켠다(친구 12-24 (가) · T20c 보호자 확인 판) · 보관하는 연결 정보 · 보호자가 끄거나 지울 수 있다 — 「위 부서」는 앱의 `needsGuardian` 과 같은 부서다 · ⚠️ 옛 확인으로 바로 켤 수 있다는 말은 쓰지 않는다 · 「…받은 뒤에 켤 수 있습니다」는 조건 문장이라 since 가 비었을 때(모두 막힘) · 채운 뒤(옛 확인 어린이에게 판) · 끈 뒤 다시 켤 때(카톡 판 확인도 지워져 판이 다시 뜬다) 모두 참이다 · 보관하는 연결 정보 목록과 「보호자께서는 5항의 방법으로…」 줄은 그대로) — 찾을 글:
 ```text
   <li>보호자께서는 5항의 방법으로 아이의 기록을 보여 달라거나 지워 달라고 요청하실 수 있습니다.</li>
 ```
 바꿀 글:
 ```text
   <li>위 부서의 어린이도 보호자(부모님) 확인을 마친 뒤에 <b>카톡으로 묵상 받기</b>를 쓸 수 있습니다.
+    개인정보 안내에 카톡으로 묵상 받기가 들어가기 전에 보호자 확인을 마쳤다면, 보관할 카카오 연결 정보가 무엇인지 보여 드리고 보호자(부모님) 확인을 한 번 더 받은 뒤에 켤 수 있습니다.
     켜시면 연결 정보(카카오 회원번호·메시지를 보내는 권한 토큰(암호화해 보관)·연결한 때·보낸 날·끊긴 때와 그 까닭 — 1항)를 보관하고, 보호자께서는 5항의 방법으로 언제든 끄시거나 지워 달라고 요청하실 수 있습니다.</li>
   <li>보호자께서는 5항의 방법으로 아이의 기록을 보여 달라거나 지워 달라고 요청하실 수 있습니다.</li>
 ```
@@ -8210,7 +8278,7 @@ PY
 ```
 기대: `마지막 수정 → 2026-12-2x`(오늘). 그사이 다른 판이 날짜를 바꿔 `old` 가 없으면 `grep -n "마지막 수정:" privacy/index.html` 로 지금 글을 보고 `old` 를 그 글로 바꿔 다시 돌린다.
 
-- [ ] **Step 7: `app.js` `renderPrivacyInfo` — 수집 항목 · 새 절 · 이용 목적 · 보관 기간(Edit 네 번)**
+- [ ] **Step 7: `app.js` `renderPrivacyInfo` — 수집 항목 · 새 절 · 이용 목적 · 보관 기간 + 로그인 화면 요약 글(Edit 다섯 번 · A5 가 요약 글)**
 
 A1 · 수집 항목 — 찾을 글:
 ```text
@@ -8218,7 +8286,7 @@ A1 · 수집 항목 — 찾을 글:
 ```
 바꿀 글:
 ```text
-            <li><b>카톡으로 묵상 받기</b>를 켜신 분만 — 카카오 회원번호·메시지를 보내는 권한 토큰(암호화해 보관)·연결한 때·보낸 날·끊긴 때와 그 까닭 <small>(교회가 저장하는 것은 이 다섯(과 그것을 처리한 시각)뿐이에요 · 카카오가 별명 등을 함께 보내 주더라도 저장하지 않고 바로 버려요)</small></li>
+            <li><b>카톡으로 묵상 받기</b>를 켜신 분만 — 카카오 회원번호·메시지를 보내는 권한 토큰(암호화해 보관)·연결한 때·보낸 날·끊긴 때와 그 까닭 <small>(교회가 저장하는 것은 이 다섯(과 그것을 처리한 시각 · 어린이 부서는 켤 때 받은 보호자 확인 시각)뿐이에요 · 카카오가 별명 등을 함께 보내 주더라도 저장하지 않고 바로 버려요)</small></li>
             <li>기기 식별용 임의 ID (알림을 켤 때만)</li>
 ```
 
@@ -8230,7 +8298,7 @@ A2 · 「이번 주 말씀」 카카오톡 보내기 절 다음 · 「이용 목
 ```text
           <h3>「카톡으로 묵상 받기」</h3>
           <ul>
-            <li><b>카톡으로 묵상 받기</b>를 켜시면 묵상이 준비된 날 새벽 5시 무렵 그날의 묵상 카드(묵상 그림·묵상 제목·오늘의 질문(없는 날은 묵상 글 앞부분))를 <b>카카오</b>를 거쳐 카카오톡 「나와의 채팅」으로 보내요. 카드에 이름·소속은 넣지 않아요. 알림 소리는 나지 않아요. 보호자 확인이 필요한 어린이 부서는 보호자(부모님) 확인을 마친 뒤에 쓸 수 있어요.</li>
+            <li><b>카톡으로 묵상 받기</b>를 켜시면 묵상이 준비된 날 새벽 5시 무렵 그날의 묵상 카드(묵상 그림·묵상 제목·오늘의 질문(없는 날은 묵상 글 앞부분))를 <b>카카오</b>를 거쳐 카카오톡 「나와의 채팅」으로 보내요. 카드에 이름·소속은 넣지 않아요. 알림 소리는 나지 않아요. 보호자 확인이 필요한 어린이 부서는 보호자(부모님) 확인을 마친 뒤에 쓸 수 있어요. 개인정보 안내에 카톡으로 묵상 받기가 들어가기 전에 보호자 확인을 마쳤다면, 보관할 카카오 연결 정보가 무엇인지 보여 드리고 보호자(부모님) 확인을 한 번 더 받은 뒤에 켤 수 있어요.</li>
             <li>카톡으로 묵상 받기를 연결하시면 카카오의 『성경말씀 암송 (고척교회)』 앱에 연결돼요. 메시지를 보내는 권한 토큰은 교회 서버에 암호화해 보관하고, 연결 정보는 어느 화면에도 나오지 않아요.</li>
             <li><b>카톡으로 묵상 받기</b> 끄기는 <b>⚙️ 설정</b>에서 — 교회 서버의 연결 정보가 바로 지워져요. 이미 보낸 메시지는 카톡에 남고 교회가 지울 수 없어요.</li>
             <li>카카오톡 설정 &gt; 카카오계정 &gt; 연결된 서비스 관리 &gt; 『성경말씀 암송 (고척교회)』에서 『카카오톡 메시지 전송』 동의만 거두셔도 교회 서버는 더 보내지 못하고, 남은 연결 정보는 두 달 안에 저절로 지워져요.</li>
@@ -8260,7 +8328,18 @@ A4 · 보관 기간 — 찾을 글:
           <p><b>카톡으로 묵상 받기</b> 연결 정보는 켜 두신 동안 보관해요. 앱에서 끄시면 교회 서버의 연결 정보가 바로 지워지고, 카카오 쪽에서 동의를 거두시면 교회 서버는 더 보내지 못하고 남은 연결 정보는 두 달 안에 저절로 지워져요. 이미 보낸 메시지는 카톡에 남고 교회가 지울 수 없어요.</p>
 ```
 
+A5 · 로그인 화면 `privacy-box` 요약 글(`renderEntryScreen` 안 · `renderPrivacyInfo` 밖) — 「자세히 보기」(`#privacy-more`)는 `renderPrivacyInfo(renderEntryScreen)` 로 **앱 안 안내**를 연다(공개 방침 `privacy/` 가 아니다 · 보호자 확인 화면 `renderGuardianCheck` 의 「개인정보 안내 자세히 보기」 `#gd-more` 도 `renderPrivacyInfo`). 보호자 체크가 「보호자께서 위 안내를 함께 읽어 주세요」라서, since 뒤의 앱 전체 보호자 확인이 카카오 항목을 덮으려면 요약 글에 「카톡으로 묵상 받기」가 보여야 하고 「자세히 보기」가 여는 곳(A2 절)에 그 내용이 있어야 한다(시험 ⑦). 근처 주석 「⚠️ 글자는 하나도 안 바꾼다」(디자인 개편 감싸기)는 디자인이 글을 바꾸지 말라는 뜻이다 — 이 고침은 copy-truth 로 하는 내용 고침이고 Step 1 답(심사 중인 판 없음)을 거쳤다. 찾을 글(한 줄 · 하나뿐):
+```text
+            게시판·알림·이벤트 등을 쓰실 때 더 모으는 것과 「오늘의 찬양」(유튜브) 안내는
+```
+바꿀 글:
+```text
+            게시판·알림·이벤트·카톡으로 묵상 받기 등을 쓰실 때 더 모으는 것과 「오늘의 찬양」(유튜브) 안내는
+```
+
 - [ ] **Step 8: `app.js` `renderHelp` 🔒 절 — 「변경·삭제」 앞 한 줄(Edit)**
+
+도움말 🔒 의 카톡 줄은 어린이(6항) 이야기를 하지 않는다 — 「한 번 더 받은 뒤에 켤 수 있다」는 6항(P7)과 앱 안 안내 카톡 절(Step 7 A2) 두 곳에 있다(시험 ② ③). 도움말에 어린이 문장을 더하면 「옛 확인으로 바로 켤 수 있다」는 뜻의 말은 넣지 않는다.
 
 찾을 글:
 ```text
@@ -8268,7 +8347,7 @@ A4 · 보관 기간 — 찾을 글:
 ```
 바꿀 글:
 ```text
-            <li><b>카톡으로 묵상 받기</b>(켜신 분만): 카카오 회원번호·메시지를 보내는 권한 토큰(암호화해 보관)·연결한 때·보낸 날·끊긴 때와 그 까닭을 저장해요 — 교회가 저장하는 것은 이 다섯(과 그것을 처리한 시각)뿐이에요. 카카오가 별명 등을 함께 보내 주더라도 저장하지 않고 바로 버려요. 묵상이 준비된 날 새벽 그날의 묵상 카드를 <b>카카오</b>를 거쳐 카카오톡 「나와의 채팅」으로 보내요(이름·소속은 넣지 않아요 · 카카오의 『성경말씀 암송 (고척교회)』 앱에 연결돼요). 끄기는 ⚙️ 설정에서 — 교회 서버의 연결 정보가 바로 지워져요. 카카오톡 설정 &gt; 카카오계정 &gt; 연결된 서비스 관리 &gt; 『성경말씀 암송 (고척교회)』에서 『카카오톡 메시지 전송』 동의만 거두셔도 교회 서버는 더 보내지 못하고, 남은 연결 정보는 두 달 안에 저절로 지워져요. 이미 보낸 메시지는 카톡에 남고 교회가 지울 수 없어요.</li>
+            <li><b>카톡으로 묵상 받기</b>(켜신 분만): 카카오 회원번호·메시지를 보내는 권한 토큰(암호화해 보관)·연결한 때·보낸 날·끊긴 때와 그 까닭을 저장해요 — 교회가 저장하는 것은 이 다섯(과 그것을 처리한 시각 · 어린이 부서는 켤 때 받은 보호자 확인 시각)뿐이에요. 카카오가 별명 등을 함께 보내 주더라도 저장하지 않고 바로 버려요. 묵상이 준비된 날 새벽 그날의 묵상 카드를 <b>카카오</b>를 거쳐 카카오톡 「나와의 채팅」으로 보내요(이름·소속은 넣지 않아요 · 카카오의 『성경말씀 암송 (고척교회)』 앱에 연결돼요). 끄기는 ⚙️ 설정에서 — 교회 서버의 연결 정보가 바로 지워져요. 카카오톡 설정 &gt; 카카오계정 &gt; 연결된 서비스 관리 &gt; 『성경말씀 암송 (고척교회)』에서 『카카오톡 메시지 전송』 동의만 거두셔도 교회 서버는 더 보내지 못하고, 남은 연결 정보는 두 달 안에 저절로 지워져요. 이미 보낸 메시지는 카톡에 남고 교회가 지울 수 없어요.</li>
             <li><b>변경·삭제</b>: 이름·소속은
 ```
 
@@ -8347,7 +8426,7 @@ cd C:/Projects/v2-wt/kakao-memo
 node --test tests/kakao-memo-privacy.test.cjs 2>&1 | grep -E "^# (pass|fail)"
 node --test tests/store-review.test.cjs tests/offering-consent-privacy.test.cjs tests/pt-privacy.test.cjs tests/kakao-memo-front.test.cjs 2>&1 | grep -E "^# (pass|fail)"
 ```
-기대: `# pass 7` · `# fail 0` / 이웃 `# fail 0`(store-review 의 「개인정보 2항」 시험이 이제 2항 「카톡으로 묵상 받기」 줄에서 「그날의 묵상」을 찾는다).
+기대: `# pass 8` · `# fail 0` / 이웃 `# fail 0`(store-review 의 「개인정보 2항」 시험이 이제 2항 「카톡으로 묵상 받기」 줄에서 「그날의 묵상」을 찾는다).
 
 `tools/preflight.py` Edit — 찾을 글(T17 이 넣은 줄 · 없으면 `grep -n "PURE_TESTS +=" tools/preflight.py | tail -1` 의 줄 뒤):
 ```text
@@ -8382,33 +8461,36 @@ git commit -m "docs(privacy): 카톡으로 묵상 받기 — 개인정보 안내
 
 모으는 것 다섯(카카오 회원번호 · 암호화한 권한 토큰 · 연결한 때 · 보낸 날 · 끊긴 때와 까닭) · 2항 카카오 줄 ·
 앱에서 끄기 먼저 · 카카오 쪽 거두기 · 두 달 안에 저절로 지움 · 이미 보낸 메시지는 남음 ·
-6항 보호자 확인을 마친 어린이도 쓰고 보호자가 끄거나 지울 수 있음.
+6항 보호자 확인을 마친 어린이도 쓰고, 카카오 항목이 든 안내 전에 확인을 마친 어린이는
+보호자 확인을 한 번 더 받은 뒤에 켬(친구 12-24 (가) · T20c 보호자 확인 판) · 보호자가 끄거나 지울 수 있음.
+로그인 화면 요약 글에 「카톡으로 묵상 받기」(보호자 체크가 읽는 「위 안내」에 카카오 항목이 들게).
 store-review 바깥 주소 표: kauth · kapi 를 방침 2항 줄로 옮김.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 git show --stat HEAD | tail -8
 ```
-기대: 여섯 파일만(`app.js` 의 차이는 `renderPrivacyInfo` 네 자리 · `renderHelp` 한 줄뿐 — `git diff --cached -U0 -- app.js | grep -c '^+'` 가 열 남짓). 푸시는 T24(심사 중이면 Step 1 의 차례).
+기대: 여섯 파일만(`app.js` 의 차이는 `renderPrivacyInfo` 네 자리 · 로그인 화면 요약 글 한 줄 · `renderHelp` 한 줄뿐 — `git diff --cached -U0 -- app.js | grep -c '^+'` 가 열 남짓). 푸시는 T24(심사 중이면 Step 1 의 차례).
 
 ---
 
 ## Task 24: 운영 반영(문 닫힘) — SQL 표 먼저 · 화면 · 방침 푸시 · api · 시크릿 · 크론 · 보안 점검 · 문서
 
-**왜:** 스펙 2단계 앞부분 · CLAUDE.md 「배포 순서」 — 새 표 + 새 액션은 **표 먼저**. `tools/deploy-fn.py api --prod` 는 작업 트리가 `origin/main` 과 같아야만 올리므로 차례는 **문서 커밋 → origin/main 합치기 → 운영 SQL(표 · 합치기) → 공개 키로 찌르기 → bump · 푸시(문 닫힘) → 라이브 표식 → api 운영 배포 → 운영 암호화 키 · 시크릿 → 크론 → 스모크 · 보안 점검**이다. 문은 이 Task 내내 **닫혀 있다**(문 값 없음 = 닫힘 — 성도님 화면에는 아무것도 안 보이고, 크론은 `state:closed` 한 줄만 남긴다).
+**왜:** 스펙 2단계 앞부분 · CLAUDE.md 「배포 순서」 — 새 표 + 새 액션은 **표 먼저**. `tools/deploy-fn.py api --prod` 는 작업 트리가 `origin/main` 과 같아야만 올리므로 차례는 **문서 커밋 → origin/main 합치기 → 운영 SQL(표 · 합치기) → 공개 키로 찌르기 → bump · 푸시(문 닫힘) → 라이브 표식(방침 포함) → **since 채우기(`KM_GUARDIAN_SINCE` · 커밋 · 바로 푸시 · 개발 api — Step 10b)** → api 운영 배포 → 운영 암호화 키 · 시크릿 → 크론 → 스모크 · 보안 점검**이다. 문은 이 Task 내내 **닫혀 있다**(문 값 없음 = 닫힘 — 성도님 화면에는 아무것도 안 보이고, 크론은 `state:closed` 한 줄만 남긴다).
 
 **Files:**
 - Create: `docs/notes/kakao-memo.md`
 - Modify: `docs/notes/README.md`(색인 한 줄) · `CLAUDE.md`(「⚠️ 가 걸린 자리」 한 줄 — 「스펙과 다른 점」 19) · `docs/notes/backend-api.md`(액션 · 표 · 시크릿 · 기계 호출자) · `docs/backlog.md`(6장 한 줄)
 - Modify(도구가): `python tools/bump.py` 가 고치는 판 번호 · `?v=` · `APP_BUILD`
+- Modify(Step 10b): `supabase/functions/api/kakao-memo.ts`(`KM_GUARDIAN_SINCE` 한 줄) · `tests/kakao-memo-api.test.cjs` · `tests/kakao-memo-daily.test.cjs` · `tests/kakao-memo-pure.test.cjs`(「since 가 비면」 단언을 운영 상수와 떼기 · ⑦ 은 채운 꼴을 본다 — since 한 줄만 바꾸면 이 시험들이 깨져 preflight 가 푸시를 막는다)
 - 이 PC · 커밋 안 됨: `.env` 에 `KAKAO_MEMO_ENC_KEY_PROD`(Claude 가 만듦 · 값 안 찍음) · `$SP/km-enc-key.py` · `$SP/kakao_memo_cron.prod.sql`(주소 자리표를 채운 사본) · `$SP/km-pushlog.sql`
 
 **Interfaces:**
 - Consumes: 가지 `feat/kakao-memo`(T1~T23) · `$SP/supa-prod`(users 사백 넘음) · `supabase/kakao_memo.sql` · `supabase/member_merge.sql` · `supabase/kakao_memo_cron.sql`(자리표 `YOUR_API_URL` · 크론 `kakao-memo-5` `'0 20 * * *'` · `kakao-memo-5b` `'20 20 * * *'` · Vault `edu_remind_service_key`) · `$SP/km-secrets.py`(T21) · `.env` `KAKAO_MEMO_REST_KEY_PROD` · `KAKAO_MEMO_CLIENT_SECRET_PROD`(👤 T21) · `tests/kakao-memo-smoke.sh prod` · `tests/smoke-readonly.sh` · `C:/Projects/church-admin/supabase/sql/check-authenticated-exposure.sql` · `tools/security-check.py --only AE` · `tools/sql-applied.py` · `$SP/km-stage0.md` · `$SP/km-gates.md`.
-- Produces: 운영 DB `kakao_memo_links` · `kakao_memo_claim` · `kakao_memo_link` · `kakao_memo_cleanup` · 합치기 갱신 · 운영 화면(문 닫힘) · 방침(T23 이 들어갔으면) · 운영 api km 액션 여섯 · 운영 시크릿 **다섯**(`KAKAO_MEMO_REST_KEY` · `KAKAO_MEMO_CLIENT_SECRET` · `KAKAO_MEMO_REDIRECT` · `KAKAO_MEMO_ENC_KEY` · `KAKAO_MEMO_KEY_VER` — `KAKAO_MEMO_ENC_KEY_PREV` 는 키를 바꿀 때만) · 크론 둘 · `docs/notes/kakao-memo.md` 와 색인 · push_log `kakao-daily` `state:closed`(다음 날 아침).
+- Produces: 운영 DB `kakao_memo_links`(칸 `guardian_ok_at` 포함) · `kakao_memo_claim` · `kakao_memo_link`(여섯 인자 `(uuid, bigint, text, text, smallint, timestamptz)` · 옛 다섯 인자 꼴 없음) · `kakao_memo_cleanup` · 합치기 갱신 · main 과 운영 · 개발 api 의 `KM_GUARDIAN_SINCE`(Step 10b — 카카오 항목이 든 방침이 운영에 나간 뒤 다음 정시 · KST) · `$SP/km-gates.md` 끝 「운영 api since 반영: <since> · <커밋 해시>」 줄(Step 11 — 방침을 미뤘으면 Step 10b ⑦ · T25 Step 1b 가 본다) · 운영 화면(문 닫힘) · 방침(T23 이 들어갔으면) · 운영 api km 액션 여섯 · 운영 시크릿 **다섯**(`KAKAO_MEMO_REST_KEY` · `KAKAO_MEMO_CLIENT_SECRET` · `KAKAO_MEMO_REDIRECT` · `KAKAO_MEMO_ENC_KEY` · `KAKAO_MEMO_KEY_VER` — `KAKAO_MEMO_ENC_KEY_PREV` 는 키를 바꿀 때만) · 크론 둘 · `docs/notes/kakao-memo.md` 와 색인 · push_log `kakao-daily` `state:closed`(다음 날 아침).
 
 - [ ] **Step 1: 친구에게 알리고 시작한다(기다리지 않는다 — 메모리 `deploy-and-commit-autonomously`)**
 
-친구에게 한글로: 「카톡 묵상을 **문을 닫은 채** 운영에 올립니다 — 운영 DB 에 표 하나와 함수 셋(되돌릴 수 없음 · 비어 있는 새 표라 기존 기록에는 영향 없음), 화면(성도님께는 아무것도 안 보임), api, 시크릿, 새벽 크론 둘(문이 닫혀 있으니 「닫힘」 한 줄만 남김). T23 방침이 들어갔으면 방침도 함께 나갑니다.」
+친구에게 한글로: 「카톡 묵상을 **문을 닫은 채** 운영에 올립니다 — 운영 DB 에 표 하나와 함수 셋(되돌릴 수 없음 · 비어 있는 새 표라 기존 기록에는 영향 없음), 화면(성도님께는 아무것도 안 보임), api, 시크릿, 새벽 크론 둘(문이 닫혀 있으니 「닫힘」 한 줄만 남김). T23 방침이 들어갔으면 방침도 함께 나가고, 방침이 운영에 보인 뒤 다음 정시를 어린 부서 보호자 확인의 기준 시각으로 적어 한 번 더 푸시합니다(화면은 안 바뀜).」
 
 - [ ] **Step 2: `docs/notes/kakao-memo.md` 를 Write 도구로 만든다**
 
@@ -8421,9 +8503,10 @@ git show --stat HEAD | tail -8
 > 설계 `docs/superpowers/specs/2026-12-24-kakao-memo-daily-meditation-design.md` · 계획 `docs/superpowers/plans/2026-12-24-kakao-memo-daily-meditation.md`.
 
 ## ⚠️ 먼저 읽을 것
-- ⚠️ **카카오 연결 끊기(`/v1/user/unlink`) · 어드민 키 로그아웃(`/v1/user/logout`)을 절대 부르지 않는다.** 이 기능은 회원 앱 전용 카카오 앱 「성경말씀 암송 (고척교회)」(앱 ID 1639122)에 붙어 있다. 연결 끊기는 그 사람과 이 앱의 연결 전체를 지운다 — 동의 · 회원 앱이 앞으로 쓸 카카오 기능까지. 끄기는 `talk_message` 동의 철회만으로 충분하다. 끄기 · 보호자 확인 안 한 어린 부서 정리 · 계정 지우기 · 거두는 법은 모두 **`talk_message` 동의 철회(`POST /v2/user/revoke/scopes` · `scopes=["talk_message"]`) + 우리 줄 삭제**다. 순수 시험(`tests/kakao-memo-pure.test.cjs`)이 `kakao-memo.ts` 에 두 주소 글자가 없는지 본다.
+- ⚠️ **카카오 연결 끊기(`/v1/user/unlink`) · 어드민 키 로그아웃(`/v1/user/logout`)을 절대 부르지 않는다.** 이 기능은 회원 앱 전용 카카오 앱 「성경말씀 암송 (고척교회)」(앱 ID 1639122)에 붙어 있다. 연결 끊기는 그 사람과 이 앱의 연결 전체를 지운다 — 동의 · 회원 앱이 앞으로 쓸 카카오 기능까지. 끄기는 `talk_message` 동의 철회만으로 충분하다. 끄기 · 보호자 확인이 없거나 since 앞뿐인 어린 부서 정리 · 계정 지우기 · 거두는 법은 모두 **`talk_message` 동의 철회(`POST /v2/user/revoke/scopes` · `scopes=["talk_message"]`) + 우리 줄 삭제**다. 순수 시험(`tests/kakao-memo-pure.test.cjs`)이 `kakao-memo.ts` 에 두 주소 글자가 없는지 본다.
 - ⚠️ `user_id` · 카카오 토큰(access · refresh) · 카카오 회원번호는 **어떤 응답 · 로그 · push_log 에도** 싣지 않는다. refresh token 은 AES-GCM 암호문으로만 둔다(키는 DB 밖 — api 시크릿 · 원본은 이 PC `.env`).
 - ⚠️ 제재 위험을 안고 고른 길이다(친구 2026-12-24 「가」) — 카카오가 「서비스가 보내는 메시지」로 보고 제재하면 **앱 단위**라 이 앱(1639122)의 카카오 기능이 함께 멈춘다 — 📤 카톡 공유도 이 앱 JavaScript 키라면 함께(그 키가 이 앱 것인지는 모름). 교회 어드민 카카오 로그인은 다른 앱이라 상관없다. 통보가 오면 그날 「거두는 법」대로 거두고 친구에게 바로 알린다.
+- ⚠️ 어린 부서 보호자 확인의 기준 시각 `KM_GUARDIAN_SINCE`(`kakao-memo.ts` 한 줄)를 **비우거나 앞으로 당기지 않는다** — 비우면 어린 부서가 모두 막히고 이미 연결한 어린이 줄은 다음 회차가 철회 + 삭제한다 · 앞으로 당기면 카카오 항목이 없던 안내로 받은 확인을 인정하게 된다. api 는 파일 통째로 배포되니 값은 main 에 있어야 한다 → 아래 「어린 부서 보호자 확인(since)」.
 - ⚠️ 크론의 쓰기는 모두 **비교 후 바꾸기**(`update … where user_id = $1 and token_iv = $읽은값`) — insert · upsert 금지(끄거나 다시 연결한 줄을 되살리지 않게).
 - ⚠️ 개발은 **같은 앱의 개발 REST 키 「카톡 묵상 개발」**(테스트 앱 없음 · 아무 카카오 계정으로 시험 · 회원번호는 운영과 같다) — 동의는 앱 단위라 개발에서 끄면 같은 계정의 운영 받기도 끊긴다(아래 「같은 앱을 개발 · 운영이 함께 쓴다」) · 개발 DB 에는 pg_cron 이 없어 회차는 손으로 부른다.
 - 문구(copy-truth): 「카톡 알림」 · 「카카오톡 알림」 · 「알려 드려요」 · 「알려드려요」 · 「내일 새벽 5시부터」 금지 · 「매일」에는 「묵상이 준비된 날」 · 「카카오 연결까지 지워요」 금지.
@@ -8434,17 +8517,28 @@ app_config `kakaoMemoOpen` — `"on"` 모두 · `"test"` 🧪 시험 참여자(`
 ## 어디에 무엇이
 | 무엇 | 자리 |
 |---|---|
-| 표 · 함수 셋 | `supabase/kakao_memo.sql` — `kakao_memo_links` · `kakao_memo_claim` · `kakao_memo_link` · `kakao_memo_cleanup`(service_role 만 · RLS · revoke) |
-| 계정 합치기 | `supabase/member_merge.sql`(네 자리 + 본체 — 둘 다 있으면 남는 쪽 줄(보낸 날은 늦은 날) · 한쪽만이면 옮기되 끊김(`token`) — 토큰 AAD 가 `user_id` 에 묶여 옮긴 암호문은 풀리지 않는다 · 성도님은 「다시 연결」) |
+| 표 · 함수 셋 | `supabase/kakao_memo.sql` — `kakao_memo_links`(칸 `guardian_ok_at` = 카톡 판에서 받은 보호자 확인 · 어린 부서만 · `users.guardian_ok_at` 과 따로) · `kakao_memo_claim` · `kakao_memo_link`(여섯 인자 `(uuid, bigint, text, text, smallint, timestamptz)` — 마지막 `p_guardian` 기본 null · 새 줄은 그 값 · 있는 줄은 늦은 것 · 옛 다섯 인자 꼴은 drop) · `kakao_memo_cleanup`(service_role 만 · RLS · revoke) |
+| 계정 합치기 | `supabase/member_merge.sql`(네 자리 + 본체 — 둘 다 있으면 남는 쪽 줄(보낸 날 · 카톡 판 보호자 확인 `guardian_ok_at` 은 늦은 것) · 한쪽만이면 옮기되 끊김(`token`) — 토큰 AAD 가 `user_id` 에 묶여 옮긴 암호문은 풀리지 않는다 · 성도님은 「다시 연결」) |
 | 크론(운영 전용) | `supabase/kakao_memo_cron.sql` — `kakao-memo-5`(KST 05:00 · `run:"a"`) · `kakao-memo-5b`(05:20 · `run:"b"`) · Vault `edu_remind_service_key` |
-| 서버 | `supabase/functions/api/kakao-memo.ts`(순수 구간 + 처리 구간) · `index.ts` 이음(case 여섯 · 감싸개 둘 · `KM_DEPS` · `PUBLIC_CONFIG_KEYS` · `FEATURES` `meditation-kakao` · monitor 점검) |
-| 화면 | `app.js`(문 캐시 · 상태 캐시 `km-state::` · 자리 셋: 묵상 창 `#med-km` · 설정 `#km-setting` · 첫 화면 띠 `#km-nudge`) · `js/kakao-memo.js`(연결 판 · 끄기 확인 판 · 지연 싣기) · 콜백 `kakao/index.html` + `kakao/kakao.js` · 딥링크 `?w=kmed` |
+| 서버 | `supabase/functions/api/kakao-memo.ts`(순수 구간 + 처리 구간 · 보호자 확인 기준 시각 `KM_GUARDIAN_SINCE`) · `index.ts` 이음(case 여섯 · 감싸개 둘 · `KM_DEPS` · `PUBLIC_CONFIG_KEYS` · `FEATURES` `meditation-kakao` · monitor 점검) |
+| 화면 | `app.js`(문 캐시 · 상태 캐시 `km-state::` · 자리 셋: 묵상 창 `#med-km` · 설정 `#km-setting` · 첫 화면 띠 `#km-nudge`) · `js/kakao-memo.js`(연결 판 · 끄기 확인 판 · 보호자 확인 판(`guardian-renew`) · 지연 싣기) · 콜백 `kakao/index.html` + `kakao/kakao.js` · 딥링크 `?w=kmed` |
 | 시험 | `tests/kakao-memo-*.test.cjs`(PURE_TESTS) · `tests/kakao-memo-smoke.sh [dev|prod]` · 개발 SQL `supabase/tests/kakao_memo_rules.dev.sql` · `supabase/tests/member_merge_kakao.dev.sql` |
 | 개인정보 | `privacy/` 1·2·3·4·5·6항(+ 지워지는 것 표) · `renderPrivacyInfo` · `renderHelp` 🔒 — 대조 `tests/kakao-memo-privacy.test.cjs`(GATE = 관문 결과) |
 | 발송 이력 | push_log `mode = 'kakao-daily'` · note `run:a · state:ran · cleaned:0 · broken:0 · temp:0 · unknown:0 · other:0 · guardian:0 · changed:0 · savefail:0 · remaining:0`(+ `system:` · `breaker:1` · `othercode:`) · 교회 어드민 발송 이력 이름 「카톡으로 묵상 받기 — 새벽 보내기」 |
 
 ## 액션
-`kmStatus {user_id}` → `{link:"on"|"off"|"broken"}` · `kmStart {user_id, env}` → `{url}`(문 · 보호자 확인 안 한 어린 부서 · 확인 번호) · `kmFinish {code, state, error}` → `{env, welcome}`(콜백 페이지가 부름) · `kmOff {user_id}` → `{ok:true}`(철회 + 줄 삭제) · `internalKakaoMemoDaily {run}` · `internalKakaoMemoPurge {user_id}|{all:true}` → `{removed, revoked, remaining}`(내부 둘은 헤더 `x-internal-key` = 서비스 키). 오류 코드 · 화면 문구는 설계 「결과 · 오류 → 화면 문구」.
+`kmStatus {user_id}` → `{link:"on"|"off"|"broken"}` · `kmStart {user_id, env, guardian}` → `{url}`(문 → 어린 부서 보호자 확인 → 확인 번호 · 오류 `guardian` = 확인 없음 · since 빈 값 · since 가 미래 / `guardian-renew` = since 앞의 옛 확인뿐 → 화면이 보호자 확인 판 → `guardian:true` 로 한 번 더 — 아래 「어린 부서 보호자 확인(since)」) · `kmFinish {code, state, error}` → `{env, welcome}`(콜백 페이지가 부름 · state 의 `g` 를 `kakao_memo_link` 의 `p_guardian` 으로) · `kmOff {user_id}` → `{ok:true}`(철회 + 줄 삭제) · `internalKakaoMemoDaily {run}` · `internalKakaoMemoPurge {user_id}|{all:true}` → `{removed, revoked, remaining}`(내부 둘은 헤더 `x-internal-key` = 서비스 키). 오류 코드 · 화면 문구는 설계 「결과 · 오류 → 화면 문구」.
+
+## 어린 부서 보호자 확인(since)
+- **since** = `kakao-memo.ts` 의 `KM_GUARDIAN_SINCE`(KST `+09:00` ISO 시각 · 값은 코드를 본다) — 카카오 회원번호 · 토큰 보관이 적힌 방침(6항 · 앱 안 안내)이 운영에 나간 뒤 **다음 정시**(T24 Step 10b 가 채움). 그보다 앞의 보호자 확인은 카카오 항목이 없던 안내로 받은 것이라 카톡 묵상에는 인정하지 않는다(친구 2026-12-24 「한 번 더 받기」).
+- 판정: 어린 부서(needsGuardian)는 `users.guardian_ok_at`(앱 전체 확인 · 로그인 때 체크) · `kakao_memo_links.guardian_ok_at`(카톡 판 확인) · state 의 `g`(kmStart → kmFinish 사이) 가운데 **가장 늦은 것이 since 와 같거나 뒤**여야 통과. kmStart · kmFinish · 매일 회차가 같은 판정이다.
+- **since 가 빈 값이면 어린 부서는 모두 막힌다**(`guardian` · 모름은 닫힘). since 가 미래여도 `guardian`(판을 띄우지 않음). since ≤ 지금이고 옛 확인뿐이면 kmStart 가 `guardian-renew` → 화면이 보호자 확인 판(「💬 보호자(부모님) 확인」)을 띄운다 → 「보호자(부모님)가 확인했어요」 → 확인 번호 → kmStart `guardian:true` → state 에 `g` → 카카오 동의 → kmFinish → `kakao_memo_link(…, p_guardian)` → 그 사람 줄의 `guardian_ok_at`. 「닫기」면 아무것도 쓰지 않고, 확인 번호를 통과하기 전에도 아무것도 쓰지 않는다.
+- `users` 는 **읽기만**(친구 원칙 「새 시스템은 기존 것을 손대지 않는다」) — 카톡 판에서 받은 확인은 `kakao_memo_links.guardian_ok_at` 에만 적는다.
+- 끄면(kmOff · 줄 삭제) 카톡 판 확인도 **함께 지워진다** — 옛 확인뿐인 어린이가 다시 켜면 판이 다시 뜬다.
+- 매일 회차: 막힌 어린이 줄은 `talk_message` 철회 + 줄 삭제(push_log note `guardian:N`).
+- 입구(`kmVisible` · app.js): 어린 부서는 앱 전체 보호자 확인(`guardianOk`)이 있어야 입구가 보인다 — 옛 확인 어린이는 입구가 보이고 누르면 판이 뜬다 · 확인 전 어린이는 입구가 안 보인다.
+- ⚠️ **since 를 앞으로 당기지 말 것**(그 사이 확인한 어린이는 카카오 항목 없는 안내를 읽었다) · 비우지 말 것(위 「먼저 읽을 것」). 문(`kakaoMemoOpen`)을 열 때는 since ≤ 지금이어야 다시 받기 판이 뜬다.
+- 방침의 카카오 부분을 크게 바꾸면, 바뀐 방침이 운영에 나간 뒤 다음 정시로 since 를 **뒤로 밀어** 모두에게 보호자 확인을 다시 받을 수 있다. ⚠️ 그때 확인이 새 since 앞뿐인 **이미 연결한 어린이 줄은 다음 회차가 철회 + 삭제한다**(다시 켜면 판) — 미는 것은 친구 뜻을 먼저 여쭌 뒤에.
 
 ## 카카오 앱 — 「성경말씀 암송 (고척교회)」(앱 ID 1639122)
 - 회원 앱 전용 · 회사명 고척교회 · 대표 도메인 `https://gocheok.onlybible.kr` · **비즈 앱 아님**(전환하지 않음) · Supabase Auth 가 쓰지 않는다. 동의 화면 · 카카오톡 「연결된 서비스 관리」에 보이는 이름이 이것이다(방침 세 자리의 『』 이름도).
@@ -8535,7 +8629,7 @@ select count(*) as links, count(*) filter (where broken_at is null) as live from
 (`$SP/km-gates.md` 의 표를 그대로)
 
 ## 상태
-- 2026-12 운영 반영(문 닫힘) — 표 · 함수 · 합치기 · api · 시크릿 다섯 · 크론 둘 · 방침(T23).
+- 2026-12 운영 반영(문 닫힘) — 표 · 함수 · 합치기 · api · 시크릿 다섯 · 크론 둘 · 방침(T23) · 보호자 확인 기준 `KM_GUARDIAN_SINCE`(T24 Step 10b · 값은 코드 — 이 기능 전에 보호자 확인을 마친 어린이는 켤 때 보호자 확인 판을 한 번 더 본다).
 - 다음: 🧪 열기(친구 뜻 · 날짜) → 첫 관문 ㉠㉡ · 실기기 다섯 · 사흘 → 모두에게.
 ````
 
@@ -8567,7 +8661,7 @@ select count(*) as links, count(*) filter (where broken_at is null) as live from
 ```
 바꿀 글:
 ```text
-💬 카톡으로 묵상 받기(2026-12 · `kakao-memo.ts` · `docs/notes/kakao-memo.md` · 문 app_config `kakaoMemoOpen`) kmStatus(`{user_id}` → `{link:"on"|"off"|"broken"}` · 문과 상관없이) · kmStart(`{user_id, env}` → `{url}` · 문 · 보호자 확인 안 한 어린 부서 · 확인 번호) · kmFinish(`{code, state, error}` — 콜백 페이지 `kakao/` 가 부름 · `{env, welcome}`) · kmOff(`{user_id}` · 문과 상관없이 · `talk_message` 철회 + 줄 삭제) · internalKakaoMemoDaily(`{run:"a"|"b"}` · 크론 05:00 · 05:20) · internalKakaoMemoPurge(`{user_id}` 또는 `{all:true}` → `{removed, revoked, remaining}`) — 내부 둘은 `x-internal-key`(서비스 키). ⚠️ 응답에 user_id · 토큰 · 카카오 회원번호 없음 · `/v1/user/unlink` 부르지 않음.
+💬 카톡으로 묵상 받기(2026-12 · `kakao-memo.ts` · `docs/notes/kakao-memo.md` · 문 app_config `kakaoMemoOpen`) kmStatus(`{user_id}` → `{link:"on"|"off"|"broken"}` · 문과 상관없이) · kmStart(`{user_id, env, guardian}` → `{url}` · 문 → 어린 부서 보호자 확인 → 확인 번호 · 오류 `guardian`(확인 없음 · since 빈 값 · since 가 미래) · `guardian-renew`(since 앞의 옛 확인뿐 → 화면이 보호자 확인 판 → `guardian:true` 로 한 번 더) · 기준 시각 `KM_GUARDIAN_SINCE` · users 는 읽기만) · kmFinish(`{code, state, error}` — 콜백 페이지 `kakao/` 가 부름 · `{env, welcome}` · state 의 `g` → `kakao_memo_link` `p_guardian`) · kmOff(`{user_id}` · 문과 상관없이 · `talk_message` 철회 + 줄 삭제) · internalKakaoMemoDaily(`{run:"a"|"b"}` · 크론 05:00 · 05:20) · internalKakaoMemoPurge(`{user_id}` 또는 `{all:true}` → `{removed, revoked, remaining}`) — 내부 둘은 `x-internal-key`(서비스 키). ⚠️ 응답에 user_id · 토큰 · 카카오 회원번호 없음 · `/v1/user/unlink` 부르지 않음.
 📿 나의 기도제목 2027(2026-12-21 · `pray-topics.ts`
 ```
 
@@ -8577,7 +8671,7 @@ select count(*) as links, count(*) filter (where broken_at is null) as live from
 ```
 바꿀 글:
 ```text
-💬 카톡으로 묵상 받기(2026-12 · `supabase/kakao_memo.sql` · `docs/notes/kakao-memo.md`) — `kakao_memo_links`(user_id pk · kakao_id unique · refresh token AES-GCM 암호문 · sent_on · broken_at/broken_reason) · 함수 셋 `kakao_memo_claim` · `kakao_memo_link` · `kakao_memo_cleanup`(service_role 만) · 크론 `kakao-memo-5` · `kakao-memo-5b`(`supabase/kakao_memo_cron.sql` · 운영 전용) · push_log mode `kakao-daily`.
+💬 카톡으로 묵상 받기(2026-12 · `supabase/kakao_memo.sql` · `docs/notes/kakao-memo.md`) — `kakao_memo_links`(user_id pk · kakao_id unique · refresh token AES-GCM 암호문 · sent_on · broken_at/broken_reason · guardian_ok_at = 카톡 판 보호자 확인(users 는 읽기만)) · 함수 셋 `kakao_memo_claim` · `kakao_memo_link`(여섯 인자 · 마지막 `p_guardian timestamptz` 기본 null) · `kakao_memo_cleanup`(service_role 만) · 크론 `kakao-memo-5` · `kakao-memo-5b`(`supabase/kakao_memo_cron.sql` · 운영 전용) · push_log mode `kakao-daily`.
 
 📿 나의 기도제목 2027(2026-12-21 · `supabase/prayer_topics.sql`
 ```
@@ -8656,7 +8750,7 @@ git diff origin/main --stat -- supabase/member_merge.sql supabase/kakao_memo.sql
 SP="C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad"
 supabase db query --workdir "$SP/supa-prod" --linked "select count(*) as users from public.users"
 ```
-기대: **사백이 넘는다**(운영). 스물 남짓이면 link 가 개발이다 — 멈춘다.
+기대: **사백이 넘는다**(운영). 백 아래면(개발 — 12-24 확인 82) link 가 개발이다 — 멈춘다.
 
 돌리기 전에 운영 적용 기록을 본다(`sql-applied.py` 는 기본이 **개발**이라 `--prod` 를 꼭 준다):
 ```bash
@@ -8669,13 +8763,14 @@ python tools/sql-applied.py status --prod 2>&1 | grep -E "kakao_memo|member_merg
 SP="C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad"
 supabase db query --workdir "$SP/supa-prod" --linked -f "C:/Projects/v2-wt/kakao-memo/supabase/kakao_memo.sql"
 supabase db query --workdir "$SP/supa-prod" --linked "select to_regclass('public.kakao_memo_links') as t, (select count(*) from pg_proc where proname in ('kakao_memo_claim','kakao_memo_link','kakao_memo_cleanup')) as fns, (select relrowsecurity from pg_class where oid = 'public.kakao_memo_links'::regclass) as rls, (select count(*) from public.kakao_memo_links) as rows_t"
+supabase db query --workdir "$SP/supa-prod" --linked "select (select count(*) from public.users) as users, exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'kakao_memo_links' and column_name = 'guardian_ok_at') as col, to_regprocedure('public.kakao_memo_link(uuid, bigint, text, text, smallint)') is null as old5_gone, has_function_privilege('anon', 'public.kakao_memo_link(uuid, bigint, text, text, smallint, timestamptz)', 'execute') as anon_x, has_function_privilege('authenticated', 'public.kakao_memo_link(uuid, bigint, text, text, smallint, timestamptz)', 'execute') as auth_x, has_function_privilege('service_role', 'public.kakao_memo_link(uuid, bigint, text, text, smallint, timestamptz)', 'execute') as svc_x"
 supabase db query --workdir "$SP/supa-prod" --linked -f "C:/Projects/v2-wt/kakao-memo/supabase/member_merge.sql"
 cd C:/Projects/v2-wt/kakao-memo
 python tools/sql-applied.py record supabase/kakao_memo.sql --prod
 python tools/sql-applied.py record supabase/member_merge.sql --prod
 python tools/sql-applied.py status --prod 2>&1 | grep -E "kakao_memo|member_merge"
 ```
-기대: 오류 없음 · `t=kakao_memo_links fns=3 rls=true rows_t=0` · 합치기 오류 없음 · `kakao_memo.sql` · `member_merge.sql` 두 파일 모두 **같음**(`kakao_memo_cron.sql` 은 Step 13 전이라 기록 없음이 맞다).
+기대: 오류 없음 · `t=kakao_memo_links fns=3 rls=true rows_t=0` · 둘째 질의(T20c 개발 확인과 같은 꼴) `users` **사백 넘음**(운영 — 백 아래면(개발 — 12-24 확인 82) 멈춘다) · `col` true(칸 `guardian_ok_at` 있음) · `old5_gone` true(다섯 인자 꼴 `kakao_memo_link(uuid, bigint, text, text, smallint)` 없음) · `anon_x` false · `auth_x` false · `svc_x` true(여섯 인자 꼴 `kakao_memo_link(uuid, bigint, text, text, smallint, timestamptz)` — 공개 역할은 못 부르고 service_role 만) — 여섯 인자 꼴이 없으면 이 질의가 오류로 멈춘다(그대로 멈추고 `kakao_memo.sql` 을 본다) · 합치기 오류 없음 · `kakao_memo.sql` · `member_merge.sql` 두 파일 모두 **같음**(`kakao_memo_cron.sql` 은 Step 13 전이라 기록 없음이 맞다).
 
 - [ ] **Step 7: 공개 키로 새 표 · 함수 셋을 찔러 본다 — 막혀 있어야 한다(표가 비어 있는 지금만)**
 
@@ -8685,7 +8780,7 @@ ANON="$(grep -o 'sb_publishable_oLtieT[^"]*' js/config.js | head -1)"
 B="https://xnomlgydifiqiybervtf.supabase.co/rest/v1"
 curl -s -w "\nHTTP %{http_code}\n" "$B/kakao_memo_links?select=*&limit=1" -H "apikey: $ANON" | tail -2
 curl -s -w "\nHTTP %{http_code}\n" -X POST "$B/rpc/kakao_memo_claim" -H "apikey: $ANON" -H "Content-Type: application/json" -d '{"p_day":"2000-01-01","p_limit":0,"p_all":false,"p_only":[]}' | tail -2
-curl -s -w "\nHTTP %{http_code}\n" -X POST "$B/rpc/kakao_memo_link" -H "apikey: $ANON" -H "Content-Type: application/json" -d '{"p_user":"00000000-0000-4000-8000-000000000000","p_kakao_id":1,"p_enc":"x","p_iv":"x","p_ver":1}' | tail -2
+curl -s -w "\nHTTP %{http_code}\n" -X POST "$B/rpc/kakao_memo_link" -H "apikey: $ANON" -H "Content-Type: application/json" -d '{"p_user":"00000000-0000-4000-8000-000000000000","p_kakao_id":1,"p_enc":"x","p_iv":"x","p_ver":1,"p_guardian":null}' | tail -2
 curl -s -w "\nHTTP %{http_code}\n" -X POST "$B/rpc/kakao_memo_cleanup" -H "apikey: $ANON" -H "Content-Type: application/json" -d '{"p_today":"2000-01-01"}' | tail -2
 ```
 기대: 넷 모두 `HTTP 401`(또는 403) · `42501` / `permission denied`. **`[]` + `HTTP 200` 이면 revoke 를 빠뜨렸다 — 바로 멈추고 `kakao_memo.sql` 의 revoke 줄을 본다**(본문은 실행돼도 아무 줄도 건드리지 않는 값이다).
@@ -8740,19 +8835,158 @@ curl -s "https://gocheok.onlybible.kr/privacy/" -o "$SP/km-privacy-live.html"; g
 ```
 기대: `APP_BUILD = "$V"` · `refreshKakaoMemoOpen` 1 이상 · `200 200` · `no-referrer` 1 · 방침 2 이상(T23 이 이 푸시에 들어갔을 때 — 심사 때문에 미뤘으면 0 이 맞다). ⚠️ 이전 판에도 있던 이름으로 확인하지 않는다.
 
+- [ ] **Step 10b: `KM_GUARDIAN_SINCE` 채우기 — 카카오 항목이 든 방침이 운영에 나간 뒤 다음 정시(친구 12-24 「한 번 더 받기」)**
+
+**왜:** 어린 부서(needsGuardian)는 `users.guardian_ok_at`(앱 전체 확인 · 읽기만) · `kakao_memo_links.guardian_ok_at`(카톡 판 확인) · state 의 `g` 가운데 가장 늦은 것이 since 와 같거나 뒤여야 켤 수 있다. since 앞의 확인은 카카오 항목이 없던 안내로 받은 것이라 켤 때 보호자 확인 판(`guardian-renew`)을 한 번 더 거친다. 지금은 빈 값 = 어린 부서 모두 막힘(새지는 않음). api 는 파일 통째로 배포되므로 값은 **main 에** 있어야 한다 — 없으면 다른 세션이 main 에서 api 를 올릴 때 since 가 빈 값으로 돌아간다(어린 부서 모두 막힘 — 새지는 않지만 고장). 그래서 커밋하고 **바로 푸시**한다.
+⚠️ since 를 방침이 나간 때보다 **앞으로** 두지 않는다(그 사이 확인한 어린이는 카카오 항목 없는 안내를 읽었다). 뒤로 미는 것은 안전하다(그 사이 확인한 어린이는 판을 한 번 더 볼 뿐 — 지금은 문이 닫혀 있어 연결된 줄도 없다).
+**방침을 미뤘으면(Step 10 방침 0 — 심사 때문에 T23 이 이 푸시에 없음) 이 Step 을 건너뛴다** — since 는 빈 값 그대로(어린 부서 모두 막힘 · 시험도 빈 값 그대로 통과) · 방침이 나간 판의 Step 10 확인 뒤에 이 Step 을 한다 · Step 15 보고에 「since 빈 값 — 어린 부서는 아직 켤 수 없음」. ⚠️ **나중에 이 Step 을 할 때(Step 11 이 이미 지남 — 그때 운영 api 는 since 빈 값으로 올라갔다)는 ⑥ 뒤에 ⑦ 운영 api 를 다시 올린다** — `git status --short`(빈 출력) → `python tools/deploy-fn.py api --prod --dry-run 2>&1 | tail -6`(「통과」) → `python tools/deploy-fn.py api --prod 2>&1 | tail -4` → `bash tests/kakao-memo-smoke.sh prod`(Step 14 꼴) → `$SP/km-gates.md` 끝에 「운영 api since 반영: <since> · <커밋 해시>」 한 줄(⑦ 의 명령). 이 한 줄이 없으면 T25 Step 1b 가 멈춘다(운영의 옛 확인 어린이가 판 대신 「보호자(부모님) 확인을 마친 뒤에 쓸 수 있어요」로 막혀, 6항 · 앱 안 안내 · T26 공지의 「한 번 더 받은 뒤에 켤 수 있습니다」가 사실이 아니게 된다).
+
+① 라이브 방침 6항을 다시 보고, 확인한 시각에서 since 를 셈한다:
+```bash
+SP="C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad"
+curl -s "https://gocheok.onlybible.kr/privacy/" -o "$SP/km-privacy-live.html"
+sed -n '/<h2 id="children">/,/<h2>7\. 문의<\/h2>/p' "$SP/km-privacy-live.html" | grep -c '카톡으로 묵상 받기'
+sed -n '/<h2 id="children">/,/<h2>7\. 문의<\/h2>/p' "$SP/km-privacy-live.html" | grep -c '보호자(부모님) 확인을 한 번 더 받'
+cd C:/Projects/v2-wt/kakao-memo
+V=$(grep -o 'app.js?v=[0-9a-z]*' index.html | head -1 | cut -d= -f2); echo "$V"
+curl -s "https://gocheok.onlybible.kr/app.js?v=$V" | grep -c '이벤트·카톡으로 묵상 받기'
+PYTHONIOENCODING=utf-8 python -c "from datetime import datetime, timedelta, timezone; k = timezone(timedelta(hours=9)); n = datetime.now(k); s = n.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1); print('확인한 때', n.isoformat(timespec='seconds')); print('since', s.isoformat())"
+```
+기대: 6항 구간 1 이상(라이브 방침 6항에 카톡 묵상 보호자 문장이 보인다 — 0 이면 몇 분 뒤 다시(캐시) · 그래도 0 이면 멈춘다) · 6항 「보호자(부모님) 확인을 한 번 더 받」(`K.KIDS_AGAIN` — since 의 근거 문장) 1 이상 · `V` 는 Step 10 과 같은 값(셸 변수는 이어지지 않아 같은 줄로 다시 셈) · 라이브 app.js 의 로그인 요약 글 「이벤트·카톡으로 묵상 받기」(T23 A5 — 보호자 체크가 가리키는 「위 안내」) 1 이상 — 앞의 둘과 함께 **셋 다 1 이상**(하나라도 0 이면 몇 분 뒤 다시, 그래도 0 이면 멈춘다) · `since 20..-..-..T..:00:00+09:00` 꼴(KST 정시 · 해는 실행한 날) — 확인한 때의 **다음 정시**(캐시가 새 판으로 바뀔 여유 · 문을 여는 T25 · T26 때 since ≤ 지금이어야 다시 받기 판이 뜨는데 정시 올림이면 넉넉하다). 이 since 글을 아래에 그대로 쓴다.
+
+② Edit 도구로 네 파일 · 여섯 자리(이 응답에는 Edit 만 — 커밋은 결과를 본 **다음 응답에서** · 도구 함정 ③). since 한 줄만 바꾸면 시험 넷이 깨진다(시험 시계가 2027-01-11 05:00 KST 로 고정이라 since 가 그 앞이면, 운영 상수가 빈 값이라고 기대던 「since 가 비면」 단언이 틀어진다 · ⑦ 은 `''` 를 단언) — 그 단언들에 빈 값을 deps 로 직접 주고, ⑦ 은 채운 꼴을 보게 바꾼다(그 뒤 누가 since 를 빈 값으로 되돌리면 preflight 가 막는다). 찾을 글은 모두 파일에 하나뿐(③ 만 둘 — `replace_all`). 찾을 글이 없으면 `grep -n "guardianSince: ''" tests/kakao-memo-*.test.cjs` 로 앞 Task 가 이미 고쳤는지 보고, 다른 꼴이면 멈추고 보고한다.
+
+`supabase/functions/api/kakao-memo.ts` — 찾을 글:
+```text
+export const KM_GUARDIAN_SINCE = "";
+```
+바꿀 글(`<since>` 는 ① 의 값 · 따옴표 안):
+```text
+export const KM_GUARDIAN_SINCE = "<since>";
+```
+
+`tests/kakao-memo-api.test.cjs` ① — 찾을 글:
+```text
+  assert.deepEqual(J(await start(st)), { ok: false, error: 'guardian' }, 'since 가 비면(KM_GUARDIAN_SINCE "") 확인을 마쳤어도 막힘 — 모름은 닫힘');
+```
+바꿀 글:
+```text
+  assert.deepEqual(J(await act(st, 'kmStart', { user_id: UID, env: 'kakao' }, { guardianSince: '' })), { ok: false, error: 'guardian' }, 'since 가 비면 확인을 마쳤어도 막힘 — 모름은 닫힘');
+```
+② — 찾을 글:
+```text
+  // since 빈 값(deps 에 없음 = KM_GUARDIAN_SINCE "") — 어린 부서는 모두 막힘
+```
+바꿀 글:
+```text
+  // since 빈 값(deps 에 빈 값을 직접 — 운영 상수 KM_GUARDIAN_SINCE 와 상관없이) — 어린 부서는 모두 막힘
+```
+③(`replace_all` · 두 곳) — 찾을 글 `start(st, { guardian: true }, {})` → 바꿀 글 `start(st, { guardian: true }, { guardianSince: '' })`.
+
+`tests/kakao-memo-daily.test.cjs` — 찾을 글(⑩c 끝 · 네 줄):
+```text
+  // since 를 안 주면(KM_GUARDIAN_SINCE "") 어린 부서는 확인 시각과 상관없이 정리 — 모름은 닫힘
+  st = mkSt(); await people(st, 2);
+  kid(1, '2026-12-30T00:00:00Z');
+  r = J(await daily(st));
+```
+바꿀 글:
+```text
+  // since 가 비면(deps 에 빈 값을 직접 — 운영 상수와 상관없이) 어린 부서는 확인 시각과 상관없이 정리 — 모름은 닫힘
+  st = mkSt(); await people(st, 2);
+  kid(1, '2026-12-30T00:00:00Z');
+  r = J(await daily(st, undefined, { guardianSince: '' }));
+```
+
+`tests/kakao-memo-pure.test.cjs`(⑦ 끝) — 찾을 글:
+```text
+  assert.equal(P.KM_GUARDIAN_SINCE, '', 'T24 가 운영에 방침이 나간 때로 채우기 전에는 빈 값(= 어린 부서 모두 막힘 — 모름은 닫힘)');
+```
+바꿀 글:
+```text
+  assert.match(P.KM_GUARDIAN_SINCE, /^20\d\d-\d\d-\d\dT\d\d:00:00\+09:00$/, 'KM_GUARDIAN_SINCE 는 카카오 항목이 든 방침이 운영에 나간 뒤 다음 정시(KST · T24 Step 10b) — 빈 값으로 돌아가면 어린 부서가 모두 막힌다');
+  assert.ok(!Number.isNaN(Date.parse(P.KM_GUARDIAN_SINCE)), 'KM_GUARDIAN_SINCE 가 시각으로 읽히지 않는다');
+```
+
+③ 확인(다음 응답 · 한 명령으로):
+```bash
+cd C:/Projects/v2-wt/kakao-memo
+grep -c 'KM_GUARDIAN_SINCE = ""' supabase/functions/api/kakao-memo.ts
+grep -n 'export const KM_GUARDIAN_SINCE' supabase/functions/api/kakao-memo.ts
+node --test tests/kakao-memo-*.test.cjs 2>&1 | grep -E "^# (tests|pass|fail)"
+PYTHONIOENCODING=utf-8 python tools/preflight.py 2>&1 | tail -3
+git status --short
+```
+기대: `0` · ① 의 since 한 줄 · `fail 0` · 「모두 통과」 · `M` 은 이 네 파일(`kakao-memo.ts` · 시험 셋)뿐. (이 지시문을 고칠 때(12-24) 스크래치 사본에서 since 를 2026-12-28 · 2027-01-05 · 2027-01-20 으로 채워 이 고침으로 80/80 통과 · since 빈 값이면 ⑦ 만 깨짐을 봤다.)
+
+④ 경로 지정 커밋(③ 을 본 다음 응답에서):
+```bash
+cd C:/Projects/v2-wt/kakao-memo
+git add -- supabase/functions/api/kakao-memo.ts
+git add -- tests/kakao-memo-api.test.cjs
+git add -- tests/kakao-memo-daily.test.cjs
+git add -- tests/kakao-memo-pure.test.cjs
+git diff --cached --stat
+git commit -m "chore(kakao-memo): KM_GUARDIAN_SINCE — 카카오 항목이 든 방침이 운영에 나간 시각(T24 Step 10b)
+
+시험 셋의 「since 가 비면」 단언은 빈 값을 deps 로 직접 준다(운영 상수와 떼기) · ⑦ 은 채운 꼴(KST 정시)을 본다.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+git show --stat HEAD | tail -6
+```
+기대: 네 파일만.
+
+⑤ **바로 푸시**(사이트 파일이 아니라 화면은 바뀌지 않는다 — bump 하지 않는다):
+```bash
+cd C:/Projects/v2-wt/kakao-memo
+git fetch -q origin && git log --oneline HEAD..origin/main | cat
+git push origin HEAD:main
+```
+기대: 첫 줄 비어 있음(아니면 `git merge origin/main` → ③ 의 시험 · preflight 다시 → 푸시) · pre-push preflight 통과(`--no-verify` 금지). Actions 가 돌아도 화면은 Step 9 판 그대로다(「Found 0 artifact」면 Step 9 의 꼴대로 한 번).
+
+⑥ 개발 api 도 같은 코드로(작업 트리를 통째로 올리므로 깨끗할 때만):
+```bash
+cd C:/Projects/v2-wt/kakao-memo
+git status --short
+python tools/deploy-fn.py api --dev --allow-ahead 2>&1 | tail -4
+```
+기대: 첫 줄 비어 있음 · 개발(`ktpwthwqzgcqcrmsafdo`)로 올렸다는 줄. 운영 api 는 Step 11 이 이 깨끗한 트리를 올린다(보통 차례 — ⑦ 은 하지 않는다).
+
+⑦ **나중에 이 Step 을 할 때만**(방침을 미뤄 Step 11 이 since 빈 값으로 이미 운영 api 를 올린 뒤 — 보통 차례에서는 건너뛰고 Step 11 이 같은 한 줄을 적는다). 운영 api 를 since 가 든 트리로 다시 올린다(스킬 `fn-deploy` · 작업 트리를 통째로 올리므로 깨끗할 때만):
+```bash
+cd C:/Projects/v2-wt/kakao-memo
+git status --short
+grep -n 'export const KM_GUARDIAN_SINCE' supabase/functions/api/kakao-memo.ts
+git fetch -q origin && git show origin/main:supabase/functions/api/kakao-memo.ts | grep -n 'export const KM_GUARDIAN_SINCE'
+python tools/deploy-fn.py api --prod --dry-run 2>&1 | tail -6
+```
+기대: 첫 줄 빈 출력 · 다음 두 줄이 ① 의 같은 since · 「통과」뿐(「막음 — origin/main 과 내용이 다르다」면 ⑤ 의 푸시 · `git fetch` 를 다시 본다). 하나라도 어긋나면 멈춘다.
+```bash
+SP="C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad"
+cd C:/Projects/v2-wt/kakao-memo
+python tools/deploy-fn.py api --prod 2>&1 | tail -4
+bash tests/kakao-memo-smoke.sh prod 2>&1 | tail -6
+S=$(grep -o 'KM_GUARDIAN_SINCE = "[^"]*"' supabase/functions/api/kakao-memo.ts | cut -d'"' -f2); [ -n "$S" ] && echo "운영 api since 반영: $S · $(git rev-parse --short HEAD)" >> "$SP/km-gates.md"; tail -1 "$SP/km-gates.md"
+```
+기대: 운영(`xnomlgydifiqiybervtf`)으로 올렸다는 줄(개발이라고 찍히면 멈춘다) · 스모크 `대상: 운영` · 마지막 줄 `실패 0`(Step 14 꼴 · ⚠️ `prod` 를 빼면 개발을 본다) · 끝 줄 `운영 api since 반영: 20..-..-..T..:00:00+09:00 · <커밋 해시>`(since 는 ① 의 값). Step 15 보고 4 는 「since 를 채웠다」 쪽으로 친구에게 따로 알린다.
+
 - [ ] **Step 11: 운영 함수 — 점검 → 배포(스킬 `fn-deploy`)**
 
 ```bash
 cd C:/Projects/v2-wt/kakao-memo
+grep -n 'export const KM_GUARDIAN_SINCE' supabase/functions/api/kakao-memo.ts
+git fetch -q origin && git show origin/main:supabase/functions/api/kakao-memo.ts | grep -n 'export const KM_GUARDIAN_SINCE'
 git status -s supabase/functions | head
 python tools/deploy-fn.py api --prod --dry-run 2>&1 | tail -6
 ```
-기대: 첫 줄 비어 있음 · 「통과」뿐. 「막음 — origin/main 과 내용이 다르다」면 Step 9 푸시 · `git fetch` 를 다시 본다.
+기대: 앞 두 줄이 같은 since — **빈 값이 아닌** `"20..-..-..T..:00:00+09:00"`(KST 정시 · 해는 Step 10b 를 한 날 — Step 10b 커밋이 작업 트리와 origin/main 에 다 들어 있다). 빈 값이면 Step 10b 로 돌아간다 — 방침을 미뤄 10b 를 건너뛴 때만 빈 값이 맞다(그대로 올리면 어린 부서는 모두 막힌 채 · Step 15 보고에 적는다 · 방침이 나간 뒤 10b 를 할 때 ⑦ 이 운영 api 를 다시 올린다). 셋째 줄 비어 있음 · 「통과」뿐. 「막음 — origin/main 과 내용이 다르다」면 Step 9 푸시 · `git fetch` 를 다시 본다.
 ```bash
+SP="C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad"
 cd C:/Projects/v2-wt/kakao-memo
 python tools/deploy-fn.py api --prod 2>&1 | tail -4
+S=$(grep -o 'KM_GUARDIAN_SINCE = "[^"]*"' supabase/functions/api/kakao-memo.ts | cut -d'"' -f2); [ -n "$S" ] && echo "운영 api since 반영: $S · $(git rev-parse --short HEAD)" >> "$SP/km-gates.md"; tail -1 "$SP/km-gates.md"
 ```
-기대: 운영(`xnomlgydifiqiybervtf`)으로 올렸다는 줄. 개발이라고 찍히면 멈춘다.
+기대: 운영(`xnomlgydifiqiybervtf`)으로 올렸다는 줄. 개발이라고 찍히면 멈춘다. 끝 줄 `운영 api since 반영: 20..-..-..T..:00:00+09:00 · <커밋 해시>`(Step 10b 의 since — T25 Step 1b 가 이 줄을 본다). since 가 빈 값이면(10b 를 건너뜀) 이 줄은 적히지 않는 것이 맞다 — 그때는 방침이 나간 뒤 Step 10b ⑦ 이 다시 올리고 적는다.
 
 - [ ] **Step 12: 운영 암호화 키를 만들고 시크릿 다섯을 넣는다(값 안 찍음)**
 
@@ -8820,7 +9054,8 @@ python tools/security-check.py --only AE 2>&1 | tail -6
 친구에게 한글로:
 1. 「운영자가 성도님 계정을 지울 때의 절차가 어디에 적혀 있나요(교회 어드민 `CLAUDE.md` 96줄 근처 · 다른 노트)? 그 자리에 『지우기 전에 `internalKakaoMemoPurge {user_id}`』 한 줄을 둘지 정해 주세요.」 → 답을 `docs/notes/kakao-memo.md` 「계정 지우기」 끝에 적는다(교회 어드민 저장소는 고치지 않는다 — 친구가 정하면 그 저장소 일로).
 2. 알릴 것 없음(해당 없음): 카톡 묵상은 교회 어드민 카카오 로그인과 **다른 앱**(1639122)이라 교회 어드민 `CLAUDE.md` 비상 절차 ④(카카오 시크릿 바꿀 곳) · `privacy.html` 과 상관없고, 0단계 8(동의 화면 방침 주소)은 「없음」(비즈 앱 아님)이다.
-3. 보고: 올린 커밋 수(`git log --oneline <옛 origin/main>..HEAD | wc -l`) · 판(`APP_BUILD`) · Step 6~7 · Step 10 표식 · 크론 둘 · 「문이 닫혀 있어 성도님께는 아직 안 보인다」 · 다음 T25(🧪 열기 — 뜻 · 날짜를 여쭘).
+3. 보고: 올린 커밋 수(`git log --oneline <옛 origin/main>..HEAD | wc -l`) · 판(`APP_BUILD`) · Step 6~7 · Step 10 표식 · Step 10b since · 크론 둘 · 「문이 닫혀 있어 성도님께는 아직 안 보인다」 · 다음 T25(🧪 열기 — 뜻 · 날짜를 여쭘).
+4. 어린 부서 보호자 확인: 「카카오 항목이 든 방침이 운영에 보인 것을 확인하고, 그 다음 정시 `<since>`(KST)를 보호자 확인의 기준 시각으로 적었습니다(main · 운영 · 개발 api 모두). 이 기능 전에 보호자 확인을 마친 어린이는 카톡 묵상을 켤 때 보호자 확인 판을 한 번 더 봅니다(그 확인은 카톡 묵상 연결에만 적히고, 끄면 함께 지워져 다시 켤 때 판이 다시 뜹니다).」 — Step 10b 를 건너뛰었으면(방침을 미룸) 대신 「기준 시각이 아직 빈 값이라 어린 부서는 카톡 묵상을 켤 수 없습니다 — 방침이 나간 뒤 채웁니다」.
 
 1 의 답을 노트에 적었으면 (Edit 결과를 본 **다음 응답에서** · 도구 함정 ③ — 그 전에 `git diff --cached --stat`) 경로 커밋(`git add -- docs/notes/kakao-memo.md` · `docs(kakao-memo): 계정 지우기 절차 자리`) → `git push origin HEAD:main`(문서만 — bump 없음).
 
@@ -8844,21 +9079,89 @@ supabase db query --workdir "$SP/supa-prod" --linked -f "$SP/km-pushlog.sql"
 
 ## Task 25: 🧪 문 열기 — 첫 관문 ㉠㉡ · 실기기 다섯 · 사흘 지켜보기
 
-**왜:** 스펙 2단계 뒷부분. 개발 · 운영이 같은 카카오 앱 「성경말씀 암송 (고척교회)」이라, **앱 멤버가 아닌 계정**에게 권한 신청 없이 「나에게 보내기」가 되는지는 개발 관문 ②(가족 계정)가 이미 보여 줬다 — 운영 🧪 성도님 계정으로 **한 번 더 확인**한다(㉠ · 가벼운 단계). 담당자가 연결 → 끄기를 해도 **📤 공유가 그대로**인지(㉡ · 같은 앱 JS 키일 수 있어서)도 가볍게 본다. 교회 어드민 카카오 로그인은 다른 앱이라 해당 없다. 막히면 문을 닫고 친구와 다시. 메모리 `confirm-go-live-scope-and-date` — 「켜 주세요」 ≠ 모두에게 지금.
+**왜:** 스펙 2단계 뒷부분. 개발 · 운영이 같은 카카오 앱 「성경말씀 암송 (고척교회)」이라, **앱 멤버가 아닌 계정**에게 권한 신청 없이 「나에게 보내기」가 되는지는 개발 관문 ②(가족 계정)가 이미 보여 줬다 — 운영 🧪 성도님 계정으로 **한 번 더 확인**한다(㉠ · 가벼운 단계). 담당자가 연결 → 끄기를 해도 **📤 공유가 그대로**인지(㉡ · 같은 앱 JS 키일 수 있어서)도 가볍게 본다. 교회 어드민 카카오 로그인은 다른 앱이라 해당 없다. 막히면 문을 닫고 친구와 다시. 메모리 `confirm-go-live-scope-and-date` — 「켜 주세요」 ≠ 모두에게 지금. 운영 문을 열기 전에, 이 기능 전에 보호자 확인을 마친 어린이(옛 확인)에게 **보호자 확인 판**이 뜨는지를 개발에서 카카오 메시지 · 연결 없이 본다(Step 1b — 옛 보호자 확인은 친구 12-24 답 (가) 「한 번 더 받기」 · 결정 파일 `.superpowers/sdd/km-guardian-decision.md`).
 
 **Files:**
 - Modify: `docs/notes/kakao-memo.md`(첫 관문 · 실기기 · 사흘 결과 · 상태) · `docs/backlog.md`(상태 줄)
 - (실기기에서 고칠 것이 나오면) 그 파일 + 시험 — 실패 시험부터 · release
 - Create(저장소 밖): `$SP/km-door-test-prod.sql` · `$SP/km-door-close-prod.sql` · `$SP/km-devices.md`
+- 다시 씀(저장소 밖 · T22 가 만든 것 — 없으면 T22 Step 2 · Step 5b 의 같은 글로 Write 도구로 다시): `$SP/km-dev-child.sql` · `$SP/km-dev-door-on.sql` · `$SP/km-dev-door-test.sql` · `$SP/km-dev-door-restore.sql`
 
 **Interfaces:**
-- Consumes: T24 운영(문 닫힘 · 크론 · 시크릿) · T23 방침이 **운영에 나감**(T24 Step 10 방침 2 이상 — 아니면 이 Task 를 하지 않는다) · `$SP/km-pushlog.sql` · `tests/kakao-memo-smoke.sh prod` · `tests/kakao-memo-privacy.test.cjs` 의 `GATE` · `$SP/km-gates.md`(`offRevokes` · `phoneNoPw` 의 「동의 누름」 — Step 5 ①) · 👤 친구 답 — 옛 보호자 확인을 다시 받을지 (가)/(나)(T23 Step 1 「열린 결정」 · 답 전에는 이 Task 를 하지 않는다 · (가)면 다시 받는 길이 생긴 뒤에) · 👤 친구 「🧪 로 연다」 뜻 · 날짜.
-- Produces: 운영 `kakaoMemoOpen = "test"` · 첫 관문 결과(㉠ 동의 화면 캡처 ↔ 관문 ② · 확인 메시지 도착 · ㉡ 📤 공유) · `$SP/km-devices.md`(실기기 다섯 · 카드가 닿는 곳) · 사흘 push_log `kakao-daily` `state:ran` · monitor 조용.
+- Consumes: T24 운영(문 닫힘 · 크론 · 시크릿) · T23 방침이 **운영에 나감**(T24 Step 10 방침 2 이상 — 아니면 이 Task 를 하지 않는다) · `$SP/km-pushlog.sql` · `tests/kakao-memo-smoke.sh prod` · `tests/kakao-memo-privacy.test.cjs` 의 `GATE` · `$SP/km-gates.md`(`offRevokes` · `phoneNoPw` 의 「동의 누름」 — Step 5 ①) · 옛 보호자 확인 — (가) 「한 번 더 받기」 12-24 풀림(T20c 다시 받는 길 · 결정 파일) · T24 Step 10b `KM_GUARDIAN_SINCE` 채움(빈 값 아님 · since ≤ 지금 — Step 1b 첫 명령으로 확인 · 개발 api 도 같은 코드 · 운영 api 도 실음 — `$SP/km-gates.md` 「운영 api since 반영」 줄 · Step 1b 첫 명령으로 확인) · T22 Step 5b 개발 어린이 시험 계정 「카톡시험어린이」(교회학교 · 초등부 · 3학년 · `http://127.0.0.1:8765/` · 앱 전체 보호자 확인이 since 앞 = 옛 확인) · 👤 친구 「🧪 로 연다」 뜻 · 날짜.
+- Produces: 개발 보호자 확인 판 결과(Step 1b · `$SP/km-gates.md` 끝 줄) · 운영 `kakaoMemoOpen = "test"` · 첫 관문 결과(㉠ 동의 화면 캡처 ↔ 관문 ② · 확인 메시지 도착 · ㉡ 📤 공유) · `$SP/km-devices.md`(실기기 다섯 · 카드가 닿는 곳) · 사흘 push_log `kakao-daily` `state:ran` · monitor 조용.
 
 - [ ] **Step 1: 👤 친구 — 뜻과 날짜를 확인받는다**
 
 친구에게: 「카톡 묵상을 **🧪 시험 참여자에게만** 열까요? 오늘 열면 🧪 분들의 묵상 창 · 설정에 단추가 보이고, 연결하신 분께 내일 새벽부터 카드가 갑니다. ㉠ 에 함께해 주실 🧪 성도님 한 분(카카오 앱 「성경말씀 암송 (고척교회)」에 연결된 적 없는 분 — 개발 시험에 쓰지 않은 카카오 계정)도 정해 주세요.」
 기대: 「🧪 로 · 오늘(또는 날짜)」 · ㉠ 성도님. 「모두에게」라고 하면 이 Task 를 먼저 하고 T26 은 따로라고 다시 말씀드린다.
+
+- [ ] **Step 1b: 개발에서 보호자 확인 판 보기 — 카카오 메시지 없음 · 연결 없음(컨트롤러가 이 PC 크롬으로 · 개발 DB · 운영 문을 열기 전에)**
+
+T24 Step 10b 가 `KM_GUARDIAN_SINCE` 를 채우고 개발 api 도 같은 코드로 올렸다(운영 api 는 T24 Step 11 — 방침을 미뤘으면 Step 10b ⑦ — 이 올리고 `$SP/km-gates.md` 에 「운영 api since 반영」 줄을 적었다). T22 Step 5b 에서 만든 개발 어린이 시험 계정 「카톡시험어린이」는 앱 전체 보호자 확인 시각이 since 앞이라 「옛 확인」이다 — 💬 를 누르면 서버가 `guardian-renew` 를 주고 화면이 **보호자 확인 판**을 띄워야 한다.
+
+먼저 since 가 채워져 있고 지금보다 앞인지(T26 도 이 확인에 기댄다):
+```bash
+SP="C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad"
+cd C:/Projects/v2-wt/kakao-memo
+node -e 'const m=require("fs").readFileSync("supabase/functions/api/kakao-memo.ts","utf8").match(/export const KM_GUARDIAN_SINCE = "([^"]*)";/); const v=m?m[1]:null; const t=Date.parse(v||""); console.log("since", v===null?"못 찾음":(v===""?"빈 값":v), "·", isNaN(t)?"시각 아님":(t<=Date.now()?"지금보다 앞(좋다)":"미래"));'
+grep -n '운영 api since 반영' "$SP/km-gates.md"
+```
+기대: `since 20..-..-..T..:00:00+09:00 · 지금보다 앞(좋다)`(KST 정시 · 해는 T24 Step 10b 를 한 날). `빈 값`(T24 Step 10b 를 안 함) · `미래`(그 시각이 지난 뒤에) · `못 찾음` · `시각 아님` 이면 **이 Task 를 멈춘다** — 빈 값이면 어린이는 모두 막히고, 미래면 판 대신 막힘 글이 나온다. 둘째 명령은 `운영 api since 반영: <since> · <커밋 해시>` 꼴 줄이 있고 그 since 가 첫 줄의 since 와 **같은 값**이어야 한다 — 줄이 없거나 since 가 다르면 **이 Task 를 멈춘다**(운영 api 가 since 를 싣지 않았을 수 있다 — 그러면 운영의 옛 확인 어린이가 판 대신 막힘 글을 본다 → 컨트롤러가 T24 Step 10b ⑦ 로 운영 api 를 다시 올린 뒤 이 Step 을 다시).
+
+개발 계정 · 문 · 포트를 본다:
+```bash
+SP="C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad"
+supabase db query --workdir "$SP/supa-dev" --linked "select count(*) as users from public.users"
+supabase db query --workdir "$SP/supa-dev" --linked "select value from public.app_config where key = 'kakaoMemoOpen'"
+supabase db query --workdir "$SP/supa-dev" --linked -f "$SP/km-dev-child.sql"
+netstat -ano | grep -E ':8765 .*LISTENING' || echo "8765 비어 있음"
+```
+기대: users 백 아래(200 을 넘으면 link 가 운영 — 멈춘다) · 문 값 0행(T22 Step 18 이 되돌린 값 — 한 행이면 그 값을 적어 두고 끝에서 그 값으로 되돌린다) · `child_rows 1 · guardian_ok 1 · km_links 0`(`child_rows 0` 이면 T22 Step 5b 를 건너뛴 것 — 지금 만들면 확인 시각이 since 뒤라 판이 안 뜬다 · `users` 는 고치지 않는다 → 멈추고 컨트롤러에게) · `8765 비어 있음`(누가 쓰고 있으면 멈추고 친구에게 그 PID 만 알린다).
+
+개발 문을 이 Step 동안만 `"on"`(어린이 계정은 🧪 명단이 아니다):
+```bash
+SP="C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad"
+supabase db query --workdir "$SP/supa-dev" --linked -f "$SP/km-dev-door-on.sql"
+```
+기대: `kakaoMemoOpen | "on"`.
+
+Bash 도구 `run_in_background: true` 로 서버를 띄운다(T22 Step 3 과 같다):
+```bash
+cd C:/Projects/v2-wt/kakao-memo && python -m http.server 8765 --bind 127.0.0.1
+```
+```bash
+sleep 2; netstat -ano | grep -E ':8765 .*LISTENING' | awk '{print $NF}' | head -1 > "C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad/km-8765.pid"
+cat "C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad/km-8765.pid"
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8765/
+```
+기대: PID 한 줄 · `200`.
+
+이 PC 크롬(전역 지침 — `list_connected_browsers` 로 이 PC 를 고른 뒤) 새 탭에서:
+1. `http://127.0.0.1:8765/`(T22 Step 5b 와 같은 주소) — 위에 「개발 DB」 띠 · 「카톡시험어린이」로 로그인된 채인지. 나가 있으면 같은 신원(교회학교 · 초등부 · 3학년 · 「카톡시험어린이」)으로 보호자 체크하고 다시 로그인한다 — 서버의 앱 전체 보호자 확인 시각(`users.guardian_ok_at`)은 비었을 때 한 번만 적혀 그대로 since 앞이다(옛 확인).
+2. 새로 고침 → ⚙️ 설정 「💬 카톡으로 묵상 받기」 칸이 보인다 → [켜기] → 연결 판 [카카오로 연결하기] → **보호자 확인 판**: 제목 「💬 보호자(부모님) 확인」 · 단추 「보호자(부모님)가 확인했어요」 · 「닫기」.
+3. 판 글을 읽어(`get_page_text` 등) 결정 파일 본문과 글자째 같은지 — 네 줄:
+   - 「카톡으로 묵상 받기를 켜면 교회가 아래를 보관해요.」
+   - 「카카오 회원번호 · 메시지를 보내는 권한 토큰(암호화해 보관) · 연결한 때 · 보낸 날 · 끊긴 때」
+   - 「이름 · 소속은 카톡으로 보내지 않아요. 앱 설정에서 언제든 끌 수 있고, 끄면 교회 서버의 연결 정보를 바로 지워요.」
+   - 「보호자(부모님)께서 읽고 아래 단추를 눌러 주세요.」
+4. **「닫기」** → 판이 닫히고 아무 일도 없다(확인 번호 판 · 알림 글 없음 · 주소 그대로 `127.0.0.1:8765`). 로그아웃하지 않고 탭을 닫는다.
+
+⚠️ **「보호자(부모님)가 확인했어요」는 누르지 않는다** — 누르면 확인 번호 → 카카오로 넘어간다. 이 PC 크롬의 카카오 계정(친구)이 이미 앱 1639122 에 동의해 있으면 카카오가 묻지 않고 바로 되돌아와(리다이렉트는 시크릿 `KAKAO_MEMO_REDIRECT` 글자 그대로라 127.0.0.1 로 열어도 막히지 않는다) **개발 어린이 계정에 친구 카카오가 연결**되고, 그것을 끄면(`kmOff` = `talk_message` 철회) 동의가 앱 단위라 **친구의 운영 받기까지 끊긴다**. 확인 → 확인 번호 → 카카오 → kmFinish 가 그 사람 줄(`kakao_memo_links.guardian_ok_at`)에 확인을 적는 길은 api 시험 ⑩b(`tests/kakao-memo-api.test.cjs`)가 덮는다(받기 쪽은 `tests/kakao-memo-daily.test.cjs` ⑩b).
+
+```bash
+SP="C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad"
+supabase db query --workdir "$SP/supa-dev" --linked -f "$SP/km-dev-child.sql"
+supabase db query --workdir "$SP/supa-dev" --linked -f "$SP/km-dev-door-restore.sql"   # 처음 값이 0행일 때 — 한 행이었으면 그 값으로(예 "test" 면 km-dev-door-test.sql)
+taskkill //PID "$(cat "$SP/km-8765.pid")" //F
+netstat -ano | grep -E ':8765 .*LISTENING' || echo "8765 비어 있음"
+```
+기대: `child_rows 1 · guardian_ok 1 · km_links 0`(「닫기」는 아무것도 쓰지 않는다 — 이 계정의 개발 `kakao_memo_links` 줄 0) · `door_rows 0`(또는 처음 값) · `8765 비어 있음`. **내가 띄운 PID 만** 끈다. `$SP/km-gates.md` 끝에 한 줄: 「T25 Step 1b 개발 보호자 확인 판: 뜸 · 글 같음 · 닫기 뒤 km_links 0」.
+갈림(모두 개발 문을 먼저 되돌리고 **운영 문을 열지 않고** 멈춘다 → 컨트롤러에게):
+- 판 대신 「보호자(부모님) 확인을 마친 뒤에 쓸 수 있어요」 글 → 개발 api 에 since 가 안 실렸다(T24 Step 10b 의 개발 배포를 빠뜨림) 또는 since 가 아직 미래 → 컨트롤러가 `git status` 를 본 뒤 `python tools/deploy-fn.py api --dev --allow-ahead` 로 다시 올리고 이 Step 을 다시.
+- 판 없이 확인 번호 판이나 카카오 화면이 나옴 → 이 계정의 확인 시각이 since 뒤이거나 판정이 어긋남 — **카카오 화면에서 동의하지 말고 탭을 닫는다**.
+- 입구가 안 보임 → 기기의 보호자 표시가 없다(다시 로그인할 때 보호자 체크를 빠뜨림) 또는 문 캐시 — 새로 고침 · 다시 로그인 뒤에도 안 보이면 멈춘다.
+- 판 글이 다르거나 `km_links` 가 0 이 아님 → 멈춘다.
 
 - [ ] **Step 2: 운영 문을 `"test"` 로(파일로 · users 사백 확인)**
 
@@ -8965,7 +9268,7 @@ gh run list --workflow monitor.yml --limit 1 --json conclusion,createdAt -q '.[0
 ```
 바꿀 글(날짜 · 결과는 그날 것으로 — `km-devices.md` 표와 ㉠㉡ 결과를 이 줄 아래 「🧪 결과」 절로 옮겨 적는다):
 ```text
-- 🧪 열림(kakaoMemoOpen "test") — 첫 관문 ㉠(앱 멤버 아닌 성도님 · 운영에서도 권한 신청 없이 나에게 보내기 됨) · ㉡(담당자 끄기 뒤 📤 공유 그대로) · 실기기 다섯 · 사흘 회차 통과.
+- 🧪 열림(kakaoMemoOpen "test") — 개발 보호자 확인 판(옛 확인 어린이 · 닫기 뒤 아무것도 안 씀) · 첫 관문 ㉠(앱 멤버 아닌 성도님 · 운영에서도 권한 신청 없이 나에게 보내기 됨) · ㉡(담당자 끄기 뒤 📤 공유 그대로) · 실기기 다섯 · 사흘 회차 통과.
 - 다음: 모두에게(친구 뜻 · 날짜) — 문 "on" · 설명서 한 줄 · 게시판 공지 · 교회 어드민 이름 한 줄.
 ```
 `docs/backlog.md` — 찾을 글:
@@ -9004,7 +9307,7 @@ git fetch -q origin && git merge origin/main && git push origin HEAD:main
 - Create(저장소 밖): `$SP/km-door-on-prod.sql` · `$SP/km-notice.md` · `$SP/km-copy-check.js`
 
 **Interfaces:**
-- Consumes: T25 사흘 통과 · 👤 친구 답 — 옛 보호자 확인 (가)/(나)(T23 Step 1 「열린 결정」 · 답 전에는 모두에게 열지 않는다) · 👤 친구 「모두에게 · 날짜」 · 👤 공지 문구 승인 · `kmVisible()`(T17) · `MANUAL` 「매일 묵상」 장 · 스킬 `copy-truth` · `release` · 교회 어드민 `PUSH_MODE` · `pushModeLabel`.
+- Consumes: T25 사흘 통과(Step 1b 개발 보호자 확인 판 포함) · 옛 보호자 확인 — (가) 12-24 풀림 · T24 Step 10b since 채움(빈 값 아님 · since ≤ 지금 · 결정 파일 `.superpowers/sdd/km-guardian-decision.md`) · 👤 친구 「모두에게 · 날짜」 · 👤 공지 문구 승인 · `kmVisible()`(T17) · `MANUAL` 「매일 묵상」 장 · 스킬 `copy-truth` · `release` · 교회 어드민 `PUSH_MODE` · `pushModeLabel`.
 - Produces: 운영 `kakaoMemoOpen = "on"` · `MANUAL` 「매일 묵상」 `get steps()`(문이 보일 때만 「💬 카톡으로 묵상 받기」 줄 · 표식 `km-manual`) · 게시판 공지 · 교회 어드민 `PUSH_MODE["kakao-daily"] = "카톡으로 묵상 받기 — 새벽 보내기"` · 노트 「주마다 보는 법」(T24 에 이미) · 상태.
 
 - [ ] **Step 1: 👤 친구 — 「모두에게 · 날짜」 확인**
@@ -9034,8 +9337,8 @@ bash tests/kakao-memo-smoke.sh prod 2>&1 | tail -4
 
 - [ ] **Step 3: 👤 띠 · 칸 확인**
 
-친구에게: 「🧪 아닌 계정(가족 폰)으로 앱을 다시 열어 주세요 — ① 첫 화면 「💬 오늘의 묵상을 카톡으로 받아 보세요」 띠 ② 묵상 창 · 설정 단추가 보이나요 ③ 이미 연결된 친구 폰에는 띠가 **안 보이나요** ④ 보호자 확인 대상 부서(영아부~초등부 · 사랑부 · 중등부 1·2학년) 계정이 있으면 — 보호자 확인을 마치지 않은 계정엔 셋 다 안 보이고, 마친 계정엔 보이나요? 중등부 3학년 · 고등부 계정은 확인 없이 바로 보이나요?」
-기대: ① ② 보임 · ③ 안 보임 · ④ 보호자 확인 대상(needsGuardian)이면서 확인 전인 계정엔 안 보임 · 확인을 마친 계정엔 보임 · 고등부 등 대상이 아닌 계정은 바로 보임(kmVisible = `!needsGuardian(u) || guardianOk(u)`). 어긋나면 `km-door-close-prod.sql` 로 닫고 T19 판정을 실패 시험부터.
+친구에게: 「🧪 아닌 계정(가족 폰)으로 앱을 다시 열어 주세요 — ① 첫 화면 「💬 오늘의 묵상을 카톡으로 받아 보세요」 띠 ② 묵상 창 · 설정 단추가 보이나요 ③ 이미 연결된 친구 폰에는 띠가 **안 보이나요** ④ 보호자 확인 대상 부서(영아부~초등부 · 사랑부 · 중등부 1·2학년) 계정이 있으면 — 앱 보호자 확인을 아직 안 한 계정엔 셋 다 안 보이나요? 이 기능 전에 보호자 확인을 마친 계정엔 보이고, [켜기] → [카카오로 연결하기]를 누르면 「💬 보호자(부모님) 확인」 판이 뜨나요(보기만 하시고 「닫기」)? 기준 시각 <since>(KST) 뒤에 보호자 확인을 마친 계정은 그 판 없이 확인 번호 판이 뜨나요(뜨면 번호를 넣지 말고 「닫기」 — 이미 확인 번호를 통과한 기기면 카카오로 바로 가니, 그 폰 카카오가 이 앱에 연결된 적 없는 계정일 때만 해 주세요 · 카카오 동의 화면이 뜨면 동의하지 말고 닫아 주세요)? 중등부 3학년 · 고등부 계정은 확인 없이 바로 보이나요?」
+기대: ① ② 보임 · ③ 안 보임 · ④ 어린 부서(needsGuardian) · 앱 전체 확인 전 → 입구 안 보임 / 이 기능 전에 확인을 마친 계정(앱 전체 확인이 since 앞 = 옛 확인) → 입구 보임 · 누르면 보호자 확인 판(서버 `guardian-renew`) / since 뒤에 확인한 계정 → 판 없이 확인 번호 · 카카오로(방침이 나간 때부터 since 사이에 확인한 계정은 판이 뜨는 것이 맞다 · 그 길은 api 시험 ⑩b 가 덮는다) / 고등부 등 대상이 아닌 계정은 바로 보임(입구는 kmVisible = `!needsGuardian(u) || guardianOk(u)` · 판은 서버 kmStart). 어긋나면 `km-door-close-prod.sql` 로 닫고 T19 판정(입구) · T20c 판정(판)을 실패 시험부터. 묻는 글의 `<since>` 는 묻기 전에 `grep -o 'KM_GUARDIAN_SINCE = "[^"]*"' C:/Projects/v2-wt/kakao-memo/supabase/functions/api/kakao-memo.ts` 의 값으로 채운다(시각만 — 친구가 읽기 쉽게 「○월 ○일 오후 ○시」 꼴로 써도 된다).
 
 - [ ] **Step 4: 설명서 한 줄 — 실패 시험부터(Write 도구로 블록 → 덧붙임)**
 
@@ -9169,7 +9472,8 @@ const text = fs.readFileSync(file, "utf8");
 // 「앱의 오늘 묵상이 열려요」 — 아이폰(앱이 있어도)은 사파리 · 앱 없는 안드로이드는 기본 브라우저 · 로그인 전이면 로그인 화면(스펙 「기기별로 닿는 곳」)이라 늘 참이 아니다
 // 「로그인 화면이 먼저」 — 로그인 전이면 ?w=kmed 를 지우고 로그인 화면에 떨어뜨린다(app.js getWidgetTarget · routeAfterLoad) · 로그인한 뒤 묵상 창으로 이어 가지 않는다
 const BAD = ["카톡 알림", "카카오톡 알림", "알려 드려요", "알려드려요", "내일 새벽 5시부터", "카카오 연결까지 지워", "연결도 끊", "위쪽에 있어요", "앱의 오늘 묵상이 열려요", "앱이 열려요", "로그인 화면이 먼저", "이 기능을 쓰지 않아요", "어린이·청소년 부서는"];
-const MUST = ["알림 소리는 나지 않아요", "묵상이 준비된 날", "나와의 채팅", "설정", "보호자 확인이 필요한 어린이 부서는 보호자(부모님) 확인을 마친 뒤에 쓸 수 있어요"];
+// 어린이 두 문장 — since(KM_GUARDIAN_SINCE)를 채운 뒤에만 공지한다(T24 Step 10b · since ≤ 지금): 확인 전 어린이는 막힘 · 개인정보 안내에 카톡 묵상이 들어가기 전의 확인(옛 확인)은 켤 때 보호자 확인 판 · 끈 뒤 다시 켜도 판이 다시 뜬다(카톡 판 확인은 끄면 지워진다) — 어느 경우에도 참
+const MUST = ["알림 소리는 나지 않아요", "묵상이 준비된 날", "나와의 채팅", "설정", "보호자 확인이 필요한 어린이 부서는 보호자(부모님) 확인을 마친 뒤에 쓸 수 있어요", "개인정보 안내에 카톡 묵상이 들어가기 전에 보호자 확인을 마쳤다면, 켤 때 보호자(부모님)께 카카오 연결 정보를 보여 드리고 한 번 더 확인을 받아요"];
 const bad = BAD.filter((w) => text.includes(w));
 const miss = MUST.filter((w) => !text.includes(w));
 console.log("금지 낱말:", bad.length ? bad.join(", ") : "없음");
@@ -9188,6 +9492,7 @@ process.exit(bad.length || miss.length ? 1 : 0);
 켜는 곳: 앱 🌿 매일 묵상 창의 「💬 카톡으로 매일 받기」, 또는 ⚙️ 설정의 「💬 카톡으로 묵상 받기」
 카카오 화면이 나오면 동의해 주세요. 끄기도 ⚙️ 설정에서 언제든 하실 수 있어요(이미 받은 메시지는 카톡에 남아요).
 보호자 확인이 필요한 어린이 부서는 보호자(부모님) 확인을 마친 뒤에 쓸 수 있어요.
+개인정보 안내에 카톡 묵상이 들어가기 전에 보호자 확인을 마쳤다면, 켤 때 보호자(부모님)께 카카오 연결 정보를 보여 드리고 한 번 더 확인을 받아요.
 ```
 ```bash
 SP="C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad"
