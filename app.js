@@ -2635,16 +2635,128 @@ function postProgress(no, stage, mode, lang) {
   if (!u || !u.user_id) return; // 첫 동기화 전이면 스킵(다음 로그인 때 서버 반영)
   bumpTodayCount(); // 오늘 N회 즉시 +1(서버 커밋 전에 실시간 반영)
   saveSyncStatus("saving", "통과 기록을 서버에 저장하고 있습니다.");
-  api.saveProgress(u.user_id, no, stage, mode, lang || verseLang(no))
+  const rec = saveRecNew(u.user_id, "saveProgress", { verse_no: no, stage, mode, lang: lang || verseLang(no) });
+  api.saveProgress(u.user_id, no, stage, mode, rec.p.lang, { cid: rec.cid })
     .then((d) => {
       saveSyncStatus("success", "방금 통과한 기록이 서버에 저장되었습니다.");
       maybeShowDailyMilestone(d);
+      saveOutboxFlushSoon(1000);   // 통신이 살아 있다 — 밀린 기록이 있으면 이때 보낸다
     })
-    .catch(() => {
-      unbumpTodayCount(); // 저장 실패 → 낙관적 +1 취소
-      saveSyncStatus("error", "서버 저장에 실패했습니다. 기록은 이 기기에 저장되어 있습니다.");
+    .catch((e) => {
+      unbumpTodayCount(); // 저장 실패 → 낙관적 +1 취소(다시 보내져 들어가면 서버 수로 다시 맞춘다 — saveOutboxFlush)
+      const kept = saveOutboxPut(rec, e);
+      saveSyncStatus("error", kept ? "서버 저장에 실패했습니다. 기록은 이 기기에 남겨 두었고, 잠시 뒤 다시 보냅니다."
+        : "서버 저장에 실패했습니다. 기록은 이 기기에 저장되어 있습니다.");
     });
 }
+
+// ── 못 보낸 기록 다시 보내기(2026-12-24 친구 「앞으로 빠지지 않으면 됩니다」 · docs/notes/save-outbox.md · 시험 tests/save-outbox.test.cjs) ──
+//   사고: 12/24 아침 한 분이 51구절을 다 쓰셨는데 셋이 서버에 없었다 — 저장을 한 번만 시도하고, 실패하면 그 기록을 그대로 잃었다
+//         (기기에는 「마침」으로 남아 화면은 멀쩡하고, 서버의 「오늘 N회」· 순위에서만 빠진다).
+//   고침: 암송(postProgress) · 도전·복습(postChallenge) 저장이 실패하면 기기의 「못 보낸 기록」(localStorage save-outbox:v1)에 넣고 다시 보낸다.
+//         다시 보내는 때 — 실패한 뒤 8초 · 30초 · 2분 · 5분마다 / 다른 저장이 성공한 직후 / 통신이 돌아왔을 때 / 앱으로 돌아왔을 때 / 앱을 열 때.
+//   서버(api saveProgress · challenge): 기록마다 고유 번호 cid 로 두 번 넣지 않고, 다시 온 것(late)은 쓴 시각 at 으로 넣는다(이레 안).
+//   ⚠️ 기록함의 줄에는 계정 번호(u)가 들어 있다 — 화면 · 오류 글 · 서버 로그에 내보내지 않는다. 다른 분으로 로그인하면 그분 것만 보낸다.
+//   ⚠️ 아래 「순수 함수」 구간은 시험이 잘라 node:vm 에서 돌린다 — 화면(document) · localStorage · 다른 함수를 쓰지 않는다.
+// ── 못 보낸 기록 — 순수 함수 (여기부터) ──
+const SAVE_OUTBOX_KEY = "save-outbox:v1";
+const SAVE_OUTBOX_KEEP_MS = 7 * 86400000;   // 이레 — 서버가 쓴 시각을 받는 기간(SAVE_LATE_MAX_MS)과 같다. 넘으면 버린다
+const SAVE_OUTBOX_MAX = 300;                // 넘으면 오래된 것부터 버린다
+const SAVE_OUTBOX_REJECTS = 8;              // 서버가 이만큼 거절한 줄은 버린다(더 보내도 같다 — 뒤의 줄을 막지 않게)
+const SAVE_RETRY_STEPS = [8000, 30000, 120000, 300000];
+// 기록마다 고유 번호 — 서버가 받는 꼴(글자·숫자·- 8~40자). 사람·기기를 가리키지 않는다.
+function saveNewCid(nowMs, rnd) {
+  return Math.floor(nowMs).toString(36) + "-" + Math.floor(rnd * 0xffffffffffff).toString(36).padStart(10, "0");
+}
+// 깨진 줄 · 이레 넘은 줄을 버리고, 가득 차면 오래된 앞쪽부터 버린다.
+function saveOutboxTrim(list, nowMs) {
+  if (!Array.isArray(list)) return [];
+  const ok = list.filter((r) => {
+    if (!r || typeof r.cid !== "string" || !r.u || !r.a || !r.p) return false;
+    const t = Date.parse(r.at);
+    return Number.isFinite(t) && nowMs - t <= SAVE_OUTBOX_KEEP_MS;
+  });
+  return ok.length > SAVE_OUTBOX_MAX ? ok.slice(ok.length - SAVE_OUTBOX_MAX) : ok;
+}
+// 실패한 까닭 — timeout(20초에 끊음) · http503(서버가 답은 했다) · net(통신이 끊김). js/api.js supaCall 이 e.timeout · e.status 를 싣는다.
+function saveFailWhy(e) {
+  if (e && e.timeout) return "timeout";
+  const s = Number(e && e.status);
+  return s ? "http" + s : "net";
+}
+function saveRetryDelay(step) {
+  return SAVE_RETRY_STEPS[Math.max(0, Math.min(Number(step) || 0, SAVE_RETRY_STEPS.length - 1))];
+}
+// ── 못 보낸 기록 — 순수 함수 (여기까지) ──
+
+let _saveFlushBusy = false;    // 보내는 중 — 겹쳐 보내지 않는다
+let _saveFlushTimer = null;
+let _saveFlushStep = 0;        // 연달아 못 보낸 횟수(간격을 늘린다)
+// 저장 한 건 — a: 서버 액션 · p: 보낼 값 · at: 쓴 시각(다시 보낼 때 서버가 이 시각으로 넣는다)
+function saveRecNew(userId, action, p) {
+  return { cid: saveNewCid(Date.now(), Math.random()), u: userId, a: action, p, at: new Date().toISOString(), rej: 0 };
+}
+function saveOutboxLoad() {
+  try { const l = JSON.parse(localStorage.getItem(SAVE_OUTBOX_KEY)); return Array.isArray(l) ? l : []; } catch { return []; }
+}
+function saveOutboxStore(list) {
+  try { localStorage.setItem(SAVE_OUTBOX_KEY, JSON.stringify(list)); return true; } catch { return false; }
+}
+// 실패한 기록을 기록함에 넣는다 → 넣었으면 true(시크릿 창처럼 저장이 막힌 기기는 false — 그때는 옛날처럼 기기 진도만 남는다)
+function saveOutboxPut(rec, e) {
+  rec.why = saveFailWhy(e);
+  const ok = saveOutboxStore(saveOutboxTrim(saveOutboxLoad().concat([rec]), Date.now()));
+  if (ok) saveOutboxFlushSoon(saveRetryDelay(_saveFlushStep));
+  return ok;
+}
+function saveOutboxFlushSoon(ms) {
+  if (_saveFlushTimer) clearTimeout(_saveFlushTimer);
+  _saveFlushTimer = setTimeout(saveOutboxFlush, Math.max(0, Number(ms) || 0));
+}
+async function saveOutboxFlush() {
+  _saveFlushTimer = null;
+  if (_saveFlushBusy) return;
+  const u = loadUser();
+  if (!u || !u.user_id || !window.api) return;
+  const mine = saveOutboxTrim(saveOutboxLoad(), Date.now()).filter((r) => r.u === u.user_id);
+  if (!mine.length) { _saveFlushStep = 0; return; }
+  _saveFlushBusy = true;
+  let sent = 0, cut = false;
+  try {
+    for (const r of mine) {   // 쓴 차례대로
+      const x = { cid: r.cid, at: r.at, late: 1, why: r.why || "" };
+      let gone = false, why = "";
+      try {
+        if (r.a === "challenge") await api.challenge(r.u, r.p.verse_no, r.p.mode, undefined, x);
+        else await api.saveProgress(r.u, r.p.verse_no, r.p.stage, r.p.mode, r.p.lang, x);
+        gone = true; sent++;
+      } catch (e) {
+        why = saveFailWhy(e);
+        // 서버가 답은 했는데 거절 — 여러 번 거절한 줄은 버린다(뒤의 줄을 막지 않게). 통신이 끊긴 것은 세지 않는다.
+        if (why.indexOf("http") === 0 && (Number(r.rej) || 0) + 1 >= SAVE_OUTBOX_REJECTS) gone = true;
+      }
+      // 기록함을 다시 읽어 고친다 — 보내는 사이에 새 실패가 들어왔을 수 있다.
+      const now = saveOutboxLoad();
+      saveOutboxStore(gone ? now.filter((q) => !q || q.cid !== r.cid)
+        : now.map((q) => (q && q.cid === r.cid ? { ...q, why, rej: (Number(q.rej) || 0) + (why.indexOf("http") === 0 ? 1 : 0) } : q)));
+      if (!gone && why.indexOf("http") !== 0) { cut = true; break; }   // 통신이 끊겼다 — 나머지도 같다
+    }
+  } finally {
+    _saveFlushBusy = false;
+  }
+  if (sent) {
+    saveSyncStatus("success", `못 보냈던 기록 ${sent}건을 서버에 저장했습니다.`);
+    try { loadTodayCount(u); } catch (_) {}   // 「오늘 N회」를 서버 수로 다시 맞춘다
+  }
+  const left = saveOutboxTrim(saveOutboxLoad(), Date.now()).some((r) => r.u === u.user_id);
+  if (!left) { _saveFlushStep = 0; return; }
+  _saveFlushStep = sent && !cut ? 0 : _saveFlushStep + 1;
+  saveOutboxFlushSoon(saveRetryDelay(_saveFlushStep));
+}
+// 통신이 돌아왔을 때 · 앱으로 돌아왔을 때 · 앱을 열고 조금 뒤(말씀 받기와 겹치지 않게) — 밀린 기록이 없으면 아무 일도 없다.
+window.addEventListener("online", () => saveOutboxFlushSoon(1000));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) saveOutboxFlushSoon(2000); });
+saveOutboxFlushSoon(6000);
 
 // ------------------------------------------------------------
 // 모달 확인 — 엔터 하나로 넘어가게 한다.
@@ -12358,19 +12470,23 @@ function postChallenge(verse, mode) {
   if (!u || !u.user_id) return Promise.resolve(null);
   bumpTodayCount(); // 오늘 N회 즉시 +1(도전·복습 완료)
   saveSyncStatus("saving", "도전 기록을 서버에 저장하고 있습니다.");
-  return api.challenge(u.user_id, verse.no, mode)
+  const rec = saveRecNew(u.user_id, "challenge", { verse_no: verse.no, mode });   // 실패하면 다시 보낸다(위 「못 보낸 기록 다시 보내기」)
+  return api.challenge(u.user_id, verse.no, mode, undefined, { cid: rec.cid })
     .then((d) => {
       saveSyncStatus("success", "도전 기록이 서버에 저장되었습니다.");
       maybeShowDailyMilestone(d);
+      saveOutboxFlushSoon(1000);   // 통신이 살아 있다 — 밀린 기록이 있으면 이때 보낸다
       const countEl = document.getElementById("cd-today-count");
       if (countEl && d && d.todayCount != null && Number.isFinite(Number(d.todayCount))) {
         countEl.textContent = `${d.todayCount}회`;
       }
       return d;
     })
-    .catch(() => {
-      unbumpTodayCount(); // 저장 실패 → 낙관적 +1 취소
-      saveSyncStatus("error", "도전 기록 서버 저장에 실패했습니다. 기록은 이 기기에 저장되어 있습니다.");
+    .catch((e) => {
+      unbumpTodayCount(); // 저장 실패 → 낙관적 +1 취소(다시 보내져 들어가면 서버 수로 다시 맞춘다)
+      const kept = saveOutboxPut(rec, e);
+      saveSyncStatus("error", kept ? "도전 기록 서버 저장에 실패했습니다. 기록은 이 기기에 남겨 두었고, 잠시 뒤 다시 보냅니다."
+        : "도전 기록 서버 저장에 실패했습니다. 기록은 이 기기에 저장되어 있습니다.");
       return null;
     });
 }
