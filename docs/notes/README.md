@@ -11,6 +11,7 @@
 | 지나온 길 · **다음 작업·남은 일** · 앞으로 계획 | `docs/backlog.md` |
 | **성도님 앱 — 암송 · 말씀** | |
 | 암송·도전·복습 화면, 카드 입력, 단계 완료 창 | `docs/notes/memorize-flow.md` |
+| **암송·도전·복습 저장**(2026-12-24 · 실패한 저장을 기기 기록함 `save-outbox:v1` 에 두고 다시 보낸다 · 고유 번호 `cid` — ⚠️ `challenge_log` 에 직접 넣지 말고 `challengeLogInsert` · 처음 보낸 기록에 기기 시각을 받지 말 것) | `docs/notes/save-outbox.md` |
 | 📚 네비게이토 — 화면 이름 **「주제별 성경암송」**(`js/navi.js` · 10/13 열림) · ⚠️ 구절 번호 판정 둘(`isPsalmNo`·`isNonWeeklyNo`) · 진도 언어 `nvLang` 을 꼭 넘긴다 | `docs/notes/navigators.md` |
 | 쉴만한 물가(시편·잠언·전도서 액자) | `docs/notes/psalm-still-waters.md` |
 | 영어(NIV) 모드 | `docs/notes/english-niv.md` |

@@ -130,5 +130,6 @@ python tools/deploy-fn.py api --prod --dry-run       #    검사만, 배포 명�
 성경암송·찬양·말씀 3앱이 공유하는 프로젝트. 이 앱은 Edge Function **`api`** 사용.
 - 배포: `python tools/deploy-fn.py api --prod`(속은 `supabase functions deploy api --no-verify-jwt --project-ref xnomlgydifiqiybervtf` — 직접 부르지 말 것 · 아래 「개발 · 배포」 · 스킬 `fn-deploy`)
 - **액션·테이블·시크릿 목록은 `docs/notes/backend-api.md`** — 원본은 `supabase/functions/api/index.ts` 의 `switch` 와 `supabase/schema.sql` 이다. 적어 둔 목록은 금세 낡으니 **다르면 코드가 맞다.**
+- ⚠️ **`challenge_log` 에 줄을 넣을 때는 `challengeLogInsert`**(2026-12-24 · 못 보낸 기록 다시 받기 — 고유 번호 `cid` 로 두 번 넣지 않고, 다시 온 것 `late` 만 쓴 시각 `at` 으로 · 칸 `cid`·`late_min` · `docs/notes/save-outbox.md`).
 - ⚠️ **순위·`mydays` 는 `challenge_log` 가 아니라 집계표 `daily_activity` 를 읽는다**(`daily-activity.sql` · 2,903ms → 516ms). 로그에 넣고 지우는 것은 트리거가 맞춰 주지만, **집계를 안 거치는 질의를 새로 짜면 숫자가 조용히 갈린다.** `monitor` 가 매일 `v2_activity_drift()` 로 대조한다.
 - ⚠️ **크론 여섯(아침 알림 넷 · 주일 말씀 · 주간 리포트)은 2026-10-12 부터 단계로 Vault 내부 키로 옮긴다**(`supabase/push_report_cron.sql` · api `INTERNAL_CRON_OK` · `cronOnly` — 내부 키 길은 본문을 크론의 꼴로 다시 만든다). **옛 크론 SQL 넷은 되살리지 말 것**(관리자 암호가 크론 명령에 다시 들어간다). 읽을 것 `docs/notes/backend-api.md`
