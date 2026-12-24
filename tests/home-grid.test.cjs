@@ -405,3 +405,25 @@ test('haApplyGrid — "solid" 일 때만 짝을 본다(haWatchPairs) · 묶음�
   assert.match(w, /typeof MutationObserver !== "function"/, '지켜보기가 없는 곳(시험 · 낡은 브라우저)에서도 던지지 않는다');
   assert.doesNotThrow(() => runGrid('solid'));
 });
+
+test('CSS — 격자 다듬기 덩이: 모든 규칙이 .ha-grid.ha-solid 아래 · 묶음 색 넷과 어두운 모드 짝 · color-mix 없음 · 3칸 모드에서는 나란히 놓지 않는다', () => {
+  const a = CSS.indexOf('/* 격자 다듬기(2026-12-24'), b = CSS.indexOf('/* ── 격자 다듬기 끝', a);
+  assert.ok(a >= 0 && b > a, '격자 다듬기 CSS 덩이(시작 · 끝 표시)를 못 찾았다');
+  const blk = CSS.slice(a, b);
+  const sels = [...blk.matchAll(/(^|\n)\s*([^\n{}@/\s][^{}]*)\{/g)].map((m) => m[2].trim());
+  assert.ok(sels.length >= 20, '규칙을 못 읽었다: ' + sels.length);
+  for (const s of sels) for (const one of s.split(',').map((x) => x.trim())) assert.match(one, /\.home-a\.ha-grid\.ha-solid/, '이 덩이의 규칙은 모두 .ha-grid.ha-solid 아래여야 한다("card" 로 돌리면 하나도 안 걸리게): ' + one);
+  assert.ok(!/color-mix/.test(blk), 'color-mix() 는 낡은 웹뷰가 모른다 — 색 값을 그대로 적는다');
+  assert.match(blk, /\.home-a\.ha-grid\.ha-solid \.ha-group \{[^}]*--hue-a: #51698f; --hue-b: #1a3a6b; --hue-ink: #fff;/, '기본(남색) 칸 색');
+  assert.match(blk, /\.home-a\.ha-grid\.ha-solid \.ha-group\[data-hue="gold"\] \{[^}]*--hue-a: #d5bd76; --hue-b: #c8a84b; --hue-ink: #1a2540;/, '금색 칸 · 남색 그림');
+  assert.match(blk, /\.home-a\.ha-grid\.ha-solid \.ha-group\[data-hue="green"\] \{[^}]*--hue-a: #5f855f; --hue-b: #2c5f2d;/);
+  assert.match(blk, /\.home-a\.ha-grid\.ha-solid \.ha-group\[data-hue="gray"\] \{[^}]*--hue-a: #828996; --hue-b: #5a6475;/);
+  assert.match(blk, /\.dark \.home-a\.ha-grid\.ha-solid \.ha-group \{/, '어두운 모드 짝(기본 남색)');
+  for (const h of ['gold', 'green', 'gray']) assert.match(blk, new RegExp('\\.dark \\.home-a\\.ha-grid\\.ha-solid \\.ha-group\\[data-hue="' + h + '"\\] \\{'), '어두운 모드 짝(' + h + ') — 빠지면 어두운 기본(남색)이 이 색을 덮는다');
+  assert.match(blk, /\.dark \.home-a\.ha-grid\.ha-solid \.ha-group-title \{/, '어두운 모드 짝(묶음 이름)');
+  assert.match(blk, /\.dark \.home-a\.ha-grid\.ha-solid \.ha-card \{/, '어두운 모드 짝(카드 바탕 걷기)');
+  assert.match(blk, /\.home-a\.ha-grid\.ha-solid \.ha-group\.ha-half \{ grid-column: auto; \}/, '짝은 한 칸씩');
+  const m = /@media \(max-width: 340px\) \{([\s\S]*?)\n\}/.exec(blk);
+  assert.ok(m && /\.ha-group\.ha-half \{ grid-column: 1 \/ -1; \}/.test(m[1]), '좁은 폰(3칸)에서는 나란히 놓지 않는다');
+  assert.match(blk, /html\[data-fs="xl"\] \.home-a\.ha-grid\.ha-solid \.ha-group\.ha-half \{ grid-column: 1 \/ -1; \}/, '글씨 아주 크게(3칸)에서는 나란히 놓지 않는다');
+});
