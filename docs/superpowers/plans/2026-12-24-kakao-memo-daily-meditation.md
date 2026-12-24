@@ -9482,7 +9482,8 @@ app_config `kakaoMemoOpen` — `"on"` 모두 · `"test"` 🧪 시험 참여자(`
 
 ## 시크릿 · 키
 - api 시크릿(개발 · 운영 따로): `KAKAO_MEMO_REST_KEY` · `KAKAO_MEMO_CLIENT_SECRET` · `KAKAO_MEMO_REDIRECT` · `KAKAO_MEMO_ENC_KEY`(32바이트 무작위 base64) · `KAKAO_MEMO_KEY_VER`(지금 `1`) · 선택 `KAKAO_MEMO_ENC_KEY_PREV`.
-- 원본은 이 PC `C:/Projects/bible-memorize-church-app-v2/.env` — `KAKAO_MEMO_REST_KEY_PROD/_DEV` · `KAKAO_MEMO_CLIENT_SECRET_PROD/_DEV`(친구) · `KAKAO_MEMO_ENC_KEY_PROD/_DEV`(Claude 가 만듦). ⚠️ **암호화 키를 잃으면 모든 연결을 다시 받아야 한다**(복호화 실패는 시스템 오류라 줄을 지우지 않는다 — 키를 되찾으면 이어진다) → `.env` 를 친구가 따로 보관한다.
+- 원본은 이 PC `C:/Projects/bible-memorize-church-app-v2/.env` — `KAKAO_MEMO_REST_KEY_PROD/_DEV` · `KAKAO_MEMO_CLIENT_SECRET_PROD/_DEV`(친구) · `KAKAO_MEMO_ENC_KEY_PROD/_DEV`(Claude 가 만듦). ⚠️ **암호화 키를 잃으면 모든 연결을 다시 받아야 한다**(한 판이 통째로 안 풀리면 회차는 그 줄들을 건너뛰기만 한다 — `system:decrypt` · `undec:N` · 토큰 그대로 · 키를 되찾으면 이어진다. 같은 판의 다른 줄이 더 많이 풀릴 때만 못 푼 줄을 끊김 `decrypt` 로 적는다) → `.env` 를 친구가 따로 보관한다.
+- ⚠️ `KAKAO_MEMO_ENC_KEY` 를 바꾸면 **`KAKAO_MEMO_KEY_VER` 도 함께 올리고** 옛 키를 `KAKAO_MEMO_ENC_KEY_PREV` 에 둔다(아래 절) — 판은 그대로 키만 바꾸면 그 뒤 연결한 분만 받고 나머지는 매일 건너뛴다.
 - 넣는 길: `python <스크래치>/km-secrets.py <ref> KAKAO_MEMO_REST_KEY=KAKAO_MEMO_REST_KEY_PROD …`(값은 그 명령 안에서만 · 이름만 찍는다 — 도우미 글은 계획 T21 Step 5). Supabase CLI 로 값을 명령줄에 쓰지 않는다.
 
 ### 암호화 키 바꾸기(KEY_VER 2)
@@ -9504,6 +9505,10 @@ update public.kakao_memo_links
    set broken_at = null, broken_reason = null, claimed_at = null, updated_at = now()
  where broken_at between timestamptz '2027-01-05 05:00:00+09' and timestamptz '2027-01-05 05:40:00+09';
 select count(*) as revived from public.kakao_memo_links where broken_at is null and updated_at > now() - interval '1 minute';
+```
+풀 수 없어 끊김(`decrypt`)으로 적힌 줄(감시 「N줄을 풀 수 없어 끊김으로 표시했습니다」)을 키 · 판 · PREV 를 바로잡은 뒤 되살리기(**7일 안** · 토큰은 그대로라 다음 회차가 다시 보낸다 · 그래도 못 풀면 다음 회차가 다시 적는다):
+```sql
+update public.kakao_memo_links set broken_at = null, broken_reason = null, claimed_at = null, updated_at = now() where broken_reason = 'decrypt' and broken_at > now() - interval '7 days';
 ```
 ⚠️ 성도님이 정말 카카오에서 거두신 줄(scope)도 그 창 안에 섞일 수 있다 — 되살려도 다음 회차가 다시 끊김으로 적을 뿐 메시지는 안 간다.
 
@@ -9543,6 +9548,7 @@ select count(*) as links, count(*) filter (where broken_at is null) as live from
 ### 경보가 오면
 1. **`remaining > 0`**(시간 한도로 남은 분이 있다): 친구께 몇 분께 지금 갈지 먼저 알린 뒤, 운영 api 에 `{"action":"internalKakaoMemoDaily","run":"b"}` 를 서비스 키(`x-internal-key`)로 **한 번** 부른다 — 계획 T22 의 `km-dev-internal.sh` 꼴에서 `REF` 만 운영(`xnomlgydifiqiybervtf`)으로 바꾼 사본으로(키는 `supabase projects api-keys --project-ref xnomlgydifiqiybervtf --reveal -o json` 의 `type=="secret"` 을 그 셸 안에서만 · 찍지 않는다). 이미 보낸 분은 `sent_on` 으로 건너뛴다. 응답의 `remaining` 이 0 인지 본다.
 2. **`system:` · 차단기(`breaker:1`)**: 회차가 스스로 멈췄다(카카오 장애 · 시크릿 · 복호화 등) — 위 「끊김 되살리기」 절과 카카오 콘솔(「카톡 묵상」 키 · 시크릿 사용 상태) · api 시크릿을 본다. 토큰은 지우지 않았으니 고치면 다음 회차가 잇는다.
+   - **「N줄을 풀 수 없어 건너뛰었습니다」**(`system:decrypt` · `undec:N` — 한 판이 통째로 안 풀림 · 끊김으로 적지 않았고 토큰은 그대로 · 다른 분은 받았다): api 시크릿 `KAKAO_MEMO_ENC_KEY` · `KAKAO_MEMO_KEY_VER` · `KAKAO_MEMO_ENC_KEY_PREV` 를 「암호화 키 바꾸기」 차례대로 바로잡는다 — 되돌리면 다음 회차부터 다시 받는다. **「N줄을 풀 수 없어 끊김으로 표시했습니다」**(`decrypt:N`)는 같은 판의 다른 줄은 풀린 경우다(계정 합치기 · 그 줄만 깨짐) — 시크릿 탓이었으면 위 decrypt 되살리기 한 줄.
 3. **`no-key`**: 운영 api 시크릿 다섯(`KAKAO_MEMO_REST_KEY` · `_CLIENT_SECRET` · `_REDIRECT` · `_ENC_KEY` · `_KEY_VER`)이 다 있는지 본다(`supabase secrets list --project-ref xnomlgydifiqiybervtf` — 이름만).
 4. **`tester-read-fail`**: 문이 `"test"` 인데 시험 참여자 명단을 못 읽었다 — app_config `ministryTesters` 를 본다.
 5. **줄 없음**(문이 열렸는데 그날 push_log 줄이 없다): 크론 둘(`kakao-memo-5` · `kakao-memo-5b`)이 있는지 · Vault `edu_remind_service_key` 가 있는지 본다(`net._http_response` 의 그 시각 응답도).

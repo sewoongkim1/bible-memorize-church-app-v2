@@ -400,6 +400,11 @@ test('⑤ note — 키 열 그대로 · 있을 때만 system · breaker · other
   assert.equal(P.kmRunNote({ budget: true }), zero + ' · budget:1');
   assert.equal(P.kmRunNote({ decrypt: 0, budget: 0 }), zero, '0 이면 싣지 않는다');
   assert.equal(P.kmRunNote({ cleanfail: 1, decrypt: 1, budget: 1, othercode: { '-2': 1 } }), zero + ' · cleanfail:1 · decrypt:1 · budget:1 · othercode:-2=1');
+  // 최종 검토 반영 — 풀 수 없어 건너뛰기만 한 줄 수(undec · 끊김 차단기에 걸림 · 토큰 그대로)는 있을 때만 · decrypt 다음
+  assert.equal(P.kmRunNote({ undec: 4 }), zero + ' · undec:4');
+  assert.equal(P.kmRunNote({ undec: 0 }), zero);
+  assert.equal(P.kmRunNote({ system: 'decrypt', decrypt: 1, undec: 3, budget: 1 }), zero + ' · system:decrypt · decrypt:1 · undec:3 · budget:1');
+  assert.equal(P.kmNoteGet(P.kmRunNote({ undec: 3 }), 'undec'), '3');
   assert.equal(P.kmNoteGet(n, 'remaining'), '5');
   assert.equal(P.kmNoteGet(n, 'system'), 'KOE010');
   assert.equal(P.kmNoteGet(zero, 'system'), '', '없으면 빈 글');
@@ -492,6 +497,8 @@ test('⑥ kmMonitorProblems — 시간 한도(budget:1) · 풀 수 없어 끊김
   const dec = one([ROW({ sent: 8, total: 10 }, { decrypt: 2 }), ROW({ sent: 1, total: 2 }, { run: 'b', decrypt: 1 })]);
   assert.equal(dec.length, 1, dec.join(' / '));
   assert.ok(has(dec, '3줄') && has(dec, '다시 연결'), dec[0]);
+  // 끊김(decrypt)은 같은 판에서 다른 줄이 풀렸을 때만 적는다(최종 검토 반영) — 살필 곳은 계정 합치기 · 되살리기 절(옛 판 키 PREV 는 이제 끊김의 원인이 아니다)
+  assert.ok(has(dec, '계정 합치기') && has(dec, '되살리기') && !has(dec, 'ENC_KEY_PREV'), dec[0]);
   // 끊김으로 적은 줄은 보낼 연결 수에서 빠진다 — 연결이 0 이 되어도 알린다
   assert.equal(MON({ gate: true, links: 0, rows: [ROW({ sent: 0, total: 1 }, { decrypt: 1 })] }).length, 1);
   // DB 쓰기 코드는 카카오 콘솔이 아니라 DB · api 로그를 보라고
@@ -499,9 +506,22 @@ test('⑥ kmMonitorProblems — 시간 한도(budget:1) · 풀 수 없어 끊김
     const m = one([ROW({ sent: 1, total: 2 }, { state: 'system', system: code })]);
     assert.ok(has(m, code) && has(m, 'DB') && !has(m, '카카오 콘솔'), code + ': ' + m.join(' / '));
   }
-  // 하나도 못 푼 회차(system:decrypt — 키 문제)는 그대로 api 시크릿 쪽
-  assert.ok(has(one([ROW({ total: 2 }, { state: 'system', system: 'decrypt' })]), 'api 시크릿'));
-  for (const s of [...bud, ...both, ...dec]) assert.ok(s.startsWith('💬 카톡 묵상 —'), s);
+  // 풀 수 없어 건너뛰기만 한 회차(system:decrypt · undec:N — 끊김 차단기에 걸림 · 다른 분은 보냈을 수 있다) — 「멈췄습니다」가 아니라 건너뛴 줄 수 · 살필 시크릿 셋
+  const skip = one([ROW({ sent: 1, total: 5 }, { state: 'system', system: 'decrypt', undec: 4 })]);
+  assert.equal(skip.length, 1, skip.join(' / '));
+  assert.ok(has(skip, '4줄') && has(skip, '건너뛰었습니다') && !has(skip, '멈췄습니다') && !has(skip, '끊김으로 표시했습니다'), skip[0]);
+  for (const w of ['KAKAO_MEMO_ENC_KEY', 'KAKAO_MEMO_KEY_VER', 'KAKAO_MEMO_ENC_KEY_PREV', 'api 시크릿', '토큰은 그대로']) assert.ok(has(skip, w), w + ': ' + skip[0]);
+  // 두 회차가 같은 줄을 건너뛰었으면 더하지 않고 큰 쪽(05:20 회차가 같은 줄을 다시 잡는다)
+  const skip2 = one([ROW({ sent: 1, total: 5 }, { state: 'system', system: 'decrypt', undec: 4 }), ROW({ sent: 0, total: 4 }, { run: 'b', state: 'system', system: 'decrypt', undec: 4 })]);
+  assert.ok(has(skip2, '4줄') && !has(skip2, '8줄'), skip2.join(' / '));
+  // undec 칸이 없는 옛 줄(system:decrypt 만)도 같은 글(줄 수 없이)
+  const old = one([ROW({ total: 2 }, { state: 'system', system: 'decrypt' })]);
+  assert.ok(has(old, '건너뛰었습니다') && has(old, 'api 시크릿') && !has(old, '멈췄습니다'), old.join(' / '));
+  // 다른 시스템 코드로 멈춘 회차에 건너뛴 줄이 함께면 두 글 모두(멈춤은 그 코드만)
+  const mix = one([ROW({ sent: 1, total: 5 }, { state: 'system', system: 'sent-write', undec: 2 })]);
+  assert.ok(has(mix, '멈췄습니다') && has(mix, 'sent-write') && has(mix, '2줄') && has(mix, '건너뛰었습니다'), mix.join(' / '));
+  assert.ok(!mix.some((s) => s.includes('멈췄습니다') && s.includes('decrypt')), mix.join(' / '));
+  for (const s of [...bud, ...both, ...dec, ...skip, ...old, ...mix]) assert.ok(s.startsWith('💬 카톡 묵상 —'), s);
 });
 
 test('⑦ 이름표 — 구역 B 가 내놓는 이름이 순수 구간에 모두 export 돼 있다(T10~T14 가 기댄다)', () => {

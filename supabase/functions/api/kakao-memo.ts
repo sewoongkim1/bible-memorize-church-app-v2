@@ -98,7 +98,8 @@ export async function kmDeriveKey(rawB64, purpose, ver) {
     base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
 // 판에 맞는 원본 키 — 지금 판이면 cur · 아니면 prev(없으면 "")
-//   ⚠️ KAKAO_MEMO_ENC_KEY_PREV 는 판을 바꾼 뒤 61일 넘게 둔다(정리가 옛 판 줄을 다 지울 때까지) — 일찍 지우면 옛 판 줄은 풀 수 없어 매일 회차가 끊김(decrypt)으로 표시한다(그분들은 다시 연결).
+//   ⚠️ KAKAO_MEMO_ENC_KEY_PREV 는 판을 바꾼 뒤 61일 넘게 둔다(정리가 옛 판 줄을 다 지울 때까지) — 일찍 지우면 옛 판 줄은 풀 수 없어 매일 회차가 건너뛴다(system:decrypt · undec:N · 토큰 그대로 — PREV 를 되돌리면 이어진다).
+//   ⚠️ KAKAO_MEMO_ENC_KEY 를 바꾸면 KAKAO_MEMO_KEY_VER 도 함께 올린다 — 판은 그대로 키만 바꾸면 그 뒤 연결한 줄만 풀리고 옛 줄은 건너뛴다(끊김 차단기가 막는다 · kmDaily 끝).
 function kmRawFor(ke, ver) {
   if (!ke || typeof ke !== "object") return "";
   return ver === ke.ver ? (ke.cur || "") : (ke.prev || "");
@@ -150,7 +151,7 @@ export async function kmSealToken(refresh, uid, ke) {
   const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: new TextEncoder().encode("km-token|" + ke.ver + "|" + uid) }, key, new TextEncoder().encode(refresh));
   return { enc: kmB64(new Uint8Array(ct)), iv: kmB64(iv), ver: ke.ver };
 }
-// 표 한 줄 → refresh token. 못 풀면 던진다 — 매일 회차는 그 줄을 건너뛰고 끝에서 가른다(푼 줄이 있으면 그 줄만 끊김 decrypt · 하나도 못 풀면 system:decrypt — 회차 멈춤 · 토큰 그대로).
+// 표 한 줄 → refresh token. 못 풀면 던진다 — 매일 회차는 그 줄을 건너뛰고 끝에서 판(key_ver)별로 가른다(같은 판에서 푼 줄이 더 많으면 그 줄만 끊김 decrypt · 아니면 건너뛰기만 system:decrypt · undec:N — 토큰 그대로).
 export async function kmOpenToken(row, uid, ke) {
   const r = row && typeof row === "object" ? row : {};
   const ver = Number(r.key_ver);
@@ -296,8 +297,9 @@ export function kmBreaker(kinds) {
   for (let i = 0; i < KM_BREAKER.first; i++) if (list[i] === "person") p++;
   return p >= KM_BREAKER.person;
 }
-// push_log note — "run:a · state:ran · cleaned:0 · … · remaining:0"(+ 있을 때만 system:{코드} · breaker:1 · cleanfail:1 · decrypt:{건수} · budget:1 · othercode:{코드}={건수}) · 건수 · 코드만 · 300자 안.
-//   decrypt = 풀 수 없어 끊김으로 적은 줄 수 · budget = 시간 한도로 잡기 고리를 멈춤(아직 잡지 않은 분이 있을 수 있다 — remaining 은 잡힌 분만 센다)(최종 검토 고침 A).
+// push_log note — "run:a · state:ran · cleaned:0 · … · remaining:0"(+ 있을 때만 system:{코드} · breaker:1 · cleanfail:1 · decrypt:{건수} · undec:{건수} · budget:1 · othercode:{코드}={건수}) · 건수 · 코드만 · 300자 안.
+//   decrypt = 풀 수 없어 끊김으로 적은 줄 수 · undec = 풀 수 없지만 끊김 차단기에 걸려 건너뛰기만 한 줄 수(토큰 그대로 · system:decrypt 와 함께) ·
+//   budget = 시간 한도로 잡기 고리를 멈춤(아직 잡지 않은 분이 있을 수 있다 — remaining 은 잡힌 분만 센다)(최종 검토 고침 A · 검토 반영).
 //   그 밖 코드 하나가 잡은 수(total)의 절반을 넘으면 system:other{코드} 를 붙인다 — 회차 ok 는 kmNoteGet(note, "system") · "breaker" 가 비었을 때만.
 export function kmRunNote(c) {
   const o = c && typeof c === "object" ? c : {};
@@ -318,6 +320,7 @@ export function kmRunNote(c) {
   if (o.breaker === true || o.breaker === 1) parts.push("breaker:1");
   if (o.cleanfail === true || o.cleanfail === 1) parts.push("cleanfail:1");
   if (num(o.decrypt)) parts.push("decrypt:" + num(o.decrypt));
+  if (num(o.undec)) parts.push("undec:" + num(o.undec));
   if (o.budget === true || o.budget === 1) parts.push("budget:1");
   return parts.concat(ocParts).join(" · ").slice(0, 300);
 }
@@ -379,10 +382,11 @@ export function kmMonitorProblems(v) {
   const cleanMsg = rowsAll.some((r) => kmNoteGet(typeof r.note === "string" ? r.note : "", "cleanfail") === "1")
     ? ["💬 카톡 묵상 — 정리(끊긴 줄 7일 · 오래된 줄 60일 지우기)가 실패했어요 — 살필 곳: DB 함수 kakao_memo_cleanup · api 로그"] : [];
   // 풀 수 없어 끊김으로 적은 줄(decrypt:N · 최종 검토 daily-5) — 오늘 회차들을 합쳐 한 번. 적은 줄은 끊김이라 연결 수에서 빠지니 연결 수 · 문과 상관없이 알린다(실제로 적었을 때만 note 에 붙는다)
+  //   끊김은 같은 판(key_ver)에서 다른 줄이 더 많이 풀렸을 때만 적는다(차단기 · 검토 반영) — 키 · 판 · PREV 를 잘못 넣은 경우는 아래 「건너뛰었습니다」(undec)로 온다. 그래서 여기 살필 곳은 그 줄 쪽이다.
   let decN = 0;
   for (const r of rowsAll) { const d = Math.floor(Number(kmNoteGet(typeof r.note === "string" ? r.note : "", "decrypt"))); if (isFinite(d) && d > 0) decN += d; }
   const always = cleanMsg.concat(decN > 0
-    ? ["💬 카톡 묵상 — " + decN + "줄을 풀 수 없어 끊김으로 표시했습니다(그분들은 앱에서 다시 연결해야 받습니다) — 살필 곳: api 시크릿 KAKAO_MEMO_ENC_KEY_PREV(판을 바꾼 뒤 61일 안에 지웠는지) · 계정 합치기 · api 로그"] : []);
+    ? ["💬 카톡 묵상 — " + decN + "줄을 풀 수 없어 끊김으로 표시했습니다(같은 판의 다른 줄은 풀렸습니다 · 그분들은 앱에서 다시 연결해야 받습니다) — 살필 곳: 계정 합치기 · api 로그(잘못 끊겼으면 7일 안에 docs/notes/kakao-memo.md 「끊김 되살리기」)"] : []);
   if (o.gate !== true) return always;
   if (o.readError) return ["💬 카톡 묵상 — 연결 · 회차 기록을 읽지 못했습니다(kakao_memo_links · push_log) — 표가 있는지 · api 로그를 확인하세요"].concat(always);
   const links = Math.floor(Number(o.links));
@@ -404,15 +408,22 @@ export function kmMonitorProblems(v) {
   }
   const out = [];
   // system: 칸에는 회차를 멈춘 코드와, kmRunNote 가 붙인 other{코드}(그 밖 코드 하나가 잡은 수의 절반을 넘음 · 회차는 끝까지 돌았다)가 함께 온다 — 글을 가른다
-  const hard = sys.filter((c) => c.indexOf("other") !== 0), many = sys.filter((c) => c.indexOf("other") === 0);
+  //   decrypt 는 회차를 멈추지 않는다(풀 수 없는 줄만 건너뛰고 다른 분은 보냈을 수 있다 · 검토 반영) — 「멈췄습니다」에서 빼고 건너뛴 줄 수(undec)로 따로 알린다
+  const hard = sys.filter((c) => c.indexOf("other") !== 0 && c !== "decrypt"), many = sys.filter((c) => c.indexOf("other") === 0);
+  // 건너뛴 줄 수 — 05:20 회차가 같은 줄을 다시 잡으니 더하지 않고 큰 쪽 · undec 칸이 없는 옛 줄(system:decrypt 만)이면 줄 수 없이
+  let undecN = 0;
+  for (const r of rows) undecN = Math.max(undecN, num(kmNoteGet(noteOf(r), "undec")));
+  const undecMsg = undecN > 0 || sys.indexOf("decrypt") >= 0
+    ? ["💬 카톡 묵상 — " + (undecN > 0 ? undecN + "줄을" : "몇 줄을") + " 풀 수 없어 건너뛰었습니다(끊김으로 적지 않았고 토큰은 그대로입니다 · 다른 분은 보냈을 수 있습니다) — 살필 곳: api 시크릿 KAKAO_MEMO_ENC_KEY · KAKAO_MEMO_KEY_VER · KAKAO_MEMO_ENC_KEY_PREV(키를 되돌리면 다음 회차부터 다시 받습니다)"] : [];
   if (hard.length) {
-    // 살필 곳을 코드에 맞춘다 — door-read · med · claim · read · sent-write · guardian-del · broken-write · throw 는 DB · 코드 쪽(카카오 콘솔을 볼 일이 아니다) · 그 밖(KOE… · refresh-… · send-5 · decrypt)은 카카오 콘솔 · api 시크릿
+    // 살필 곳을 코드에 맞춘다 — door-read · med · claim · read · sent-write · guardian-del · broken-write · throw 는 DB · 코드 쪽(카카오 콘솔을 볼 일이 아니다) · 그 밖(KOE… · refresh-… · send-5)은 카카오 콘솔 · api 시크릿
     const dbStops = ["door-read", "med", "claim", "read", "sent-write", "guardian-del", "broken-write", "throw"];
     const where = [];
     if (hard.some((c) => dbStops.indexOf(c) < 0)) where.push("카카오 콘솔 · api 시크릿");
     if (hard.some((c) => dbStops.indexOf(c) >= 0)) where.push("DB · api 로그");
     out.push("💬 카톡 묵상 — 시스템 오류로 회차가 멈췄습니다(코드 " + hard.join(", ") + ") — 살필 곳: " + where.join(" / ") + "(토큰은 그대로 있습니다)");
   }
+  out.push(...undecMsg);
   if (many.length) out.push("💬 카톡 묵상 — 같은 카카오 오류가 잡은 수의 절반을 넘었습니다(코드 " + many.join(", ") + ") — 카드 템플릿(kmFeedTemplate) · 그림 주소 · api 로그를 확인하세요(회차는 끝까지 돌았습니다)");
   out.push(...always);
   if (breaker) out.push("💬 카톡 묵상 — 처음 10명 가운데 5명 이상이 끊김으로 나와 회차를 멈췄습니다(차단기) — 카카오 쪽에서 바뀐 것이 있는지 확인하세요");
@@ -835,20 +846,21 @@ export async function kmPurge(b, deps) {
 //   → 새 refresh token 이거나 옛 판(key_ver) 줄이면 지금 판으로 먼저 저장(실패면 한 번 더 · 또 실패면 savefail · 보내지 않음 · 0줄이면 changed) → 보내기 → 결과 표대로
 //   (성공 sent_on — 못 적으면 한 번 더 · 또 못 적으면 system:sent-write 로 멈춤 · 0줄(그사이 다시 연결)이면 user_id 로만 sent_on · 사람 끊김 broken_at · 시스템 회차 멈춤 · 일시 잡힌 채 · 모름 보낸 것으로 · 그 밖 줄 그대로).
 //   끊김 표시: 못 적으면 한 번 더 · 또 못 적으면 system:broken-write(멈춤) · 0줄(그사이 끄기 · 다시 연결)이면 changed 로만 센다(note 의 broken = 끊김으로 적은 줄 수).
-//   풀 수 없는 줄(최종 검토 daily-5): 이번 회차에 푼 줄이 하나라도 있으면(키는 맞다) 끝에서 그 줄들만 끊김(decrypt · note decrypt:N · 그분들은 다시 연결) · 하나도 못 풀었으면 system:decrypt(키 문제 — 끊김 표시 없음 · 토큰 그대로).
+//   풀 수 없는 줄(최종 검토 daily-5 · 검토 반영): 끝에서 판(key_ver)별로 가른다 — 그 판에서 이번 회차에 푼 줄이 있고 못 푼 수가 푼 수보다 적으면 그 줄들만 끊김(decrypt · note decrypt:N · 그분들은 다시 연결) ·
+//     아니면 건너뛰기만(system:decrypt · note undec:N · 끊김 표시 없음 · 토큰 그대로 — 키 · 판 · PREV 를 잘못 넣었을 수 있다. 키를 되돌리면 다 살아난다).
 //   갱신에 성공했으면 보내기가 끊김 · 일시 · 그 밖으로 끝나도 last_ok_at 을 적는다(스펙 「마지막으로 토큰 갱신에 성공한 때」). 쓰기는 모두 kmCas(비교 후 바꾸기).
 //   차단기: 처음 KM_BREAKER.first 명 가운데 KM_BREAKER.person 명 이상이 사람 끊김이면 그 끊김 표시를 하지 않고 멈춘다(state breaker · note breaker:1 — system: 은 달지 않는다). 처리한 분이 KM_BREAKER.first 명이 안 되면 판정하지 않고 끊김을 모두 표시한다. ① 정리가 실패하면 note cleanfail:1(회차는 계속).
 //   시간: 한 분을 시작하기 전마다 보고 KM_RUN_BUDGET_MS 가 지나면 새로 시작하지 않는다(잡혔지만 시작 못 한 분 = remaining · claimed_at 이 10분 뒤 풀려 05:20 회차가 잡는다).
 //     잡기 고리 첫머리에서 한도가 다하면 note budget:1 — 아직 잡지 않은 분이 있을 수 있다(마지막 회차면 감시가 알린다 · 최종 검토 daily-1).
 //   → { ok, run, state, total, sent, failed, note } — ok = note 에 system: · breaker: 가 없고 state 가 no-key · tester-read-fail 이 아님 · failed = 사람 끊김 + 그 밖 + savefail + 풀 수 없어 끊김
-//   경보는 kmMonitorProblems 가 note 로 가른다 — system:{코드}(door-read · med · claim · read · decrypt · refresh-… · send… · sent-write · guardian-del · broken-write · throw · other{코드}) · breaker:1 · decrypt:N · budget:1 · state no-key · tester-read-fail 은 각각 한 번씩만 울린다.
+//   경보는 kmMonitorProblems 가 note 로 가른다 — system:{코드}(door-read · med · claim · read · decrypt · refresh-… · send… · sent-write · guardian-del · broken-write · throw · other{코드}) · breaker:1 · decrypt:N · undec:N · budget:1 · state no-key · tester-read-fail 은 각각 한 번씩만 울린다.
 export async function kmDaily(b, deps) {
   const body = b && typeof b === "object" ? b : {};
   const t0 = deps.now();
   const today = deps.kstDay(new Date(t0).toISOString());
   const c = {
     run: body.run === "b" ? "b" : "a", state: "ran", cleaned: 0, broken: 0, temp: 0, unknown: 0, other: 0,
-    guardian: 0, changed: 0, savefail: 0, remaining: 0, system: "", breaker: 0, othercode: {}, decrypt: 0, budget: 0,
+    guardian: 0, changed: 0, savefail: 0, remaining: 0, system: "", breaker: 0, othercode: {}, decrypt: 0, undec: 0, budget: 0,
   };
   let title = "", total = 0, sent = 0;
   const done = async () => {
@@ -913,8 +925,8 @@ export async function kmDaily(b, deps) {
   const held = [];           // 차단기 창(처음 KM_BREAKER.first 명)을 지나기 전의 끊김 표시
   let stop = "";             // "system" · "breaker" — 새로 시작하지 않는다
   let cleared = false;       // 차단기 창을 지났다 — 그 뒤의 끊김은 바로 표시한다
-  let opened = 0;            // 이번 회차에 푼 줄 수 — 키가 맞는지 가른다(daily-5)
-  const undec = [];          // 풀 수 없었던 줄 { uid, iv } — 끝에서 가른다
+  const opened = {};         // 판(key_ver)별로 이번 회차에 푼 줄 수 — 그 판의 키가 맞는지 가른다(daily-5 · 검토 반영)
+  const undec = [];          // 풀 수 없었던 줄 { uid, iv, ver } — 끝에서 판별로 가른다
   // 끊김 표시 하나 → true = 적었다. DB 오류면 한 번 더 · 그래도 못 적으면 system:broken-write(회차를 멈추고 감시가 알린다 — sent-write 와 같은 규칙) ·
   //   0줄(그사이 끄기 · 다시 연결)이면 changed 로만 센다 — 받는 쪽은 broken · decrypt 에 넣지 않는다(한 분을 두 번 세지 않게 · note 와 DB 가 같게).
   const markBroken = async (x) => {
@@ -961,9 +973,10 @@ export async function kmDaily(b, deps) {
     try {
       refresh = await kmOpenToken(row, uid, conf.ke);
     } catch (_) {
-      return { kind: "decrypt", uid, iv: row.token_iv };   // 이 줄만 못 푼다 — 이번 회차는 건너뛴다(잡힌 채라 같은 회차에 다시 잡히지 않는다) · 끝에서 가른다
+      return { kind: "decrypt", uid, iv: row.token_iv, ver: String(row.key_ver) };   // 이 줄만 못 푼다 — 이번 회차는 건너뛴다(잡힌 채라 같은 회차에 다시 잡히지 않는다) · 끝에서 판별로 가른다
     }
-    opened++;
+    const kv = String(row.key_ver);
+    opened[kv] = (opened[kv] || 0) + 1;
     const t = await kmRefresh(deps, conf, refresh);
     if (t.kind === "person") return { kind: "person", reason: t.reason || "token", uid, iv: row.token_iv };
     if (t.kind === "system") return { kind: "system", code: "refresh-" + kmSafeCode(t.code) };
@@ -1050,11 +1063,19 @@ export async function kmDaily(b, deps) {
     if (kinds.length && kmBreaker(kinds)) { stop = stop || "breaker"; c.breaker = 1; held.splice(0); }   // 10명 이상이고 처음 10명 가운데 5명 이상 끊김이면 표시하지 않는다
     else { const h = held.splice(0); for (const y of h) await markPerson(y); }
   }
-  // 풀 수 없는 줄 — 이번 회차에 푼 줄이 하나라도 있으면 키는 맞다 → 그 줄들만 끊김(decrypt · 그분들은 다시 연결 · 7일 뒤 정리) ·
-  //   하나도 못 풀었으면 키 문제 → system:decrypt(회차 멈춤 · 끊김 표시 없음 · 토큰 그대로 · 감시: api 시크릿)
+  // 풀 수 없는 줄 — 판(key_ver)별로 가른다(끊김 차단기 · 검토 반영). 그 판에서 ① 이번 회차에 푼 줄이 있고 ② 못 푼 수 < 푼 수 이면 그 판의 키는 맞다 →
+  //   그 줄들만 끊김(decrypt · 그분들은 다시 연결 · 7일 뒤 정리). 아니면 키 · 판 · PREV 를 잘못 넣었을 수 있다(예: 판은 그대로 ENC_KEY 만 바꾼 뒤 한 분이 연결 —
+  //   새 키 줄 하나만 풀린다) → 끊김으로 적지 않고 건너뛰기만(system:decrypt · note undec:N · 토큰 그대로 · 키를 되돌리면 다 살아난다 · 감시: api 시크릿).
+  //   회차를 멈추지 않는다 — 이 판정은 끝에서 하니 풀린 분께는 이미 보냈다(state 만 system · note 에 system:decrypt).
   if (undec.length) {
-    if (opened > 0) { for (const y of undec.splice(0)) if (await markBroken({ uid: y.uid, iv: y.iv, reason: "decrypt" })) c.decrypt++; }
-    else { if (!stop) stop = "system"; if (!c.system) c.system = "decrypt"; }
+    const miss = {};
+    for (const y of undec) miss[y.ver] = (miss[y.ver] || 0) + 1;
+    const keyOk = (v) => (opened[v] || 0) > 0 && miss[v] < opened[v];
+    for (const y of undec.splice(0)) {
+      if (keyOk(y.ver)) { if (await markBroken({ uid: y.uid, iv: y.iv, reason: "decrypt" })) c.decrypt++; }
+      else c.undec++;
+    }
+    if (c.undec) { if (!stop) stop = "system"; if (!c.system) c.system = "decrypt"; }
   }
   if (stop === "breaker") c.state = "breaker";
   else if (stop === "system") c.state = "system";

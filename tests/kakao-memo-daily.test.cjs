@@ -19,6 +19,7 @@
 //   ⑪ 기록 · 파일 꼴 — push_log 에 uuid · 토큰 없음 · mode kakao-daily · dailyPushContent · latestVerse 를 부르지 않는다
 //   ⑫~⑯ 최종 검토 고침 A — 보호자 줄 지우기 실패 guardian-del · 끊김 표시 실패 broken-write · 0줄은 changed 로만 / 잡기 고리 시간 한도 budget:1 /
 //      보내기 던짐(연결 전만 일시 · 그 밖은 모름) / 보낸 뒤 iv 가 바뀌면 user_id 로 sent_on / 풀 수 없는 줄은 그 줄만 끊김(decrypt) · 하나도 못 풀면 system:decrypt
+//      ⑯b 끊김(decrypt)의 차단기 — 같은 판에서 푼 줄이 있고 못 푼 수가 더 적을 때만 · 아니면 건너뛰기만(system:decrypt · undec:N · 토큰 그대로)
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), nodeCrypto = require('node:crypto');
@@ -551,13 +552,14 @@ test('⑮ 보낸 뒤 sent_on 쓰기가 0줄(그사이 다시 연결 · token_iv 
 
 test('⑯ 풀 수 없는 줄 — 이번 회차에 푼 줄이 있으면 그 줄만 끊김(decrypt) · 회차는 이어 간다 · note decrypt:N · 하나도 못 풀면 system:decrypt(끊김 표시 없음 · 토큰 그대로)', async () => {
   let st = mkSt(); await people(st, 3);
-  row(st, pid(1)).token_enc = 'AAAA';   // 이 줄만 못 푼다(옛 판 키를 일찍 지움 · 합치기 경합)
+  row(st, pid(1)).token_enc = 'AAAA';   // 이 줄만 못 푼다(합치기 경합 꼴 — 같은 판의 다른 줄은 풀린다)
   let r = J(await daily(st));
   assert.equal(r.state, 'ran');
   assert.equal(r.ok, true);
   assert.equal(note(r, 'system'), '');
   assert.equal(note(r, 'decrypt'), '1');
   assert.equal(note(r, 'broken'), '0', '카카오 쪽 끊김(broken)과 따로 센다');
+  assert.equal(note(r, 'undec'), '', '건너뛰기만 한 줄 없음');
   assert.equal(r.sent, 2, '나머지 분은 보낸다');
   assert.equal(r.failed, 1);
   assert.equal(row(st, pid(1)).broken_reason, 'decrypt');
@@ -580,6 +582,54 @@ test('⑯ 풀 수 없는 줄 — 이번 회차에 푼 줄이 있으면 그 줄�
   assert.equal(r.ok, false);
   assert.equal(note(r, 'system'), 'decrypt');
   assert.equal(note(r, 'decrypt'), '');
+  assert.equal(note(r, 'undec'), '3', '풀지 못해 건너뛴 줄 수');
   assert.equal(JSON.stringify(st.tables.kakao_memo_links.map((x) => [x.token_enc, x.token_iv, x.broken_at])), JSON.stringify(JSON.parse(snap).map((x) => [x.token_enc, x.token_iv, x.broken_at])));
   assert.deepEqual(sends(st), []);
+});
+
+test('⑯b 풀 수 없는 줄의 차단기 — 그 줄의 판(key_ver)에서 이번 회차에 푼 줄이 있고 · 못 푼 수가 푼 수보다 적을 때만 끊김(decrypt) · 아니면 건너뛰기만(system:decrypt · undec:N · 토큰 그대로)', async () => {
+  const brokenSnap = (st, skip) => JSON.stringify(st.tables.kakao_memo_links.filter((x) => !skip.includes(x.user_id)).map((x) => [x.user_id, x.token_enc, x.token_iv, x.key_ver, x.broken_at]));
+  const join = async (st, i) => {   // 그 뒤에 연결한 분 — 지금 시크릿으로 봉한다(kmFinish 와 같은 kmSealToken · conf.ke)
+    st.tables.users.push({ id: pid(i), type: '교구', bu: '', grade: '', guardian_ok_at: null });
+    await mkLink(st, pid(i), 'rt_' + i);
+  };
+  // ⓐ 판(KEY_VER)은 그대로 두고 ENC_KEY 만 다른 값으로 바꿈 → 누가 연결 → 옛 키 줄 여럿 + 새 키 줄 하나: 끊김 0 · system:decrypt · 새 키 줄은 받는다
+  let st = mkSt(); await people(st, 4);
+  st.env.KAKAO_MEMO_ENC_KEY = nodeCrypto.randomBytes(32).toString('base64');
+  await join(st, 5);
+  let snap = brokenSnap(st, [pid(5)]);
+  let r = J(await daily(st));
+  assert.equal(r.state, 'system');
+  assert.equal(r.ok, false);
+  assert.equal(note(r, 'system'), 'decrypt');
+  assert.equal(note(r, 'decrypt'), '', '끊김으로 적지 않는다(키를 되돌리면 다 살아난다)');
+  assert.equal(note(r, 'undec'), '4');
+  assert.equal(r.sent, 1, '풀린 줄(새 키)은 보낸다');
+  assert.ok(sends(st).some((f) => f.auth === 'Bearer at_rt_5'));
+  assert.ok(st.tables.kakao_memo_links.every((x) => x.broken_at === null && x.broken_reason == null));
+  assert.equal(brokenSnap(st, [pid(5)]), snap, '옛 키 줄의 토큰 · 끊김 그대로');
+  // ⓑ 판을 올리며 PREV 를 틀리게 넣음 → 새 판 줄은 풀려도 옛 판 줄은 끊지 않는다 · 같은 새 판 안에서 소수만 못 풀면 그 줄만 끊는다(판별로 가른다)
+  st = mkSt(); await people(st, 3);
+  Object.assign(st.env, { KAKAO_MEMO_KEY_VER: '2', KAKAO_MEMO_ENC_KEY: nodeCrypto.randomBytes(32).toString('base64'), KAKAO_MEMO_ENC_KEY_PREV: nodeCrypto.randomBytes(32).toString('base64') });
+  for (const i of [4, 5, 6]) await join(st, i);
+  row(st, pid(6)).token_enc = 'AAAA';   // 새 판 줄 셋 가운데 하나만 못 푼다(합치기 경합 꼴)
+  snap = brokenSnap(st, [pid(4), pid(5), pid(6)]);
+  r = J(await daily(st));
+  assert.equal(r.state, 'system');
+  assert.equal(note(r, 'system'), 'decrypt');
+  assert.equal(note(r, 'undec'), '3', '옛 판 줄 셋은 건너뛰기만');
+  assert.equal(note(r, 'decrypt'), '1', '새 판에서 못 푼 한 줄만 끊김');
+  assert.equal(r.sent, 2);
+  assert.equal(row(st, pid(6)).broken_reason, 'decrypt');
+  assert.equal(brokenSnap(st, [pid(4), pid(5), pid(6)]), snap, '옛 판 줄 그대로');
+  // ⓒ 같은 판에서 못 푼 수 = 푼 수(1:1) — 적지 않으면 끊지 않는다
+  st = mkSt(); await people(st, 2);
+  row(st, pid(1)).token_enc = 'AAAA';
+  r = J(await daily(st));
+  assert.equal(note(r, 'system'), 'decrypt');
+  assert.equal(note(r, 'undec'), '1');
+  assert.equal(note(r, 'decrypt'), '');
+  assert.equal(r.sent, 1);
+  assert.equal(row(st, pid(1)).broken_at, null);
+  assert.equal(row(st, pid(1)).token_enc, 'AAAA');
 });

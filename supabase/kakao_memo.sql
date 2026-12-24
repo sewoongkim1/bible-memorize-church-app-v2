@@ -55,7 +55,8 @@ grant all on public.kakao_memo_links to service_role;
 --   표가 이미 있는 DB(개발)에도 붙도록 create table 이 아니라 칸 더하기로 둔다(여러 번 돌려도 안전).
 alter table public.kakao_memo_links add column if not exists guardian_ok_at timestamptz;
 
--- 끊김 까닭 'decrypt'(최종 검토 고침 A · 12-24) — 키는 맞는데 그 줄만 풀 수 없을 때(옛 판 키를 일찍 지움 · 합치기 경합) 매일 회차가 그 줄만 끊김으로 적는다(그분은 다시 연결).
+-- 끊김 까닭 'decrypt'(최종 검토 고침 A · 12-24) — 같은 판(key_ver)의 다른 줄은 더 많이 풀리는데 그 줄만 풀 수 없을 때(합치기 경합 · 그 줄만 깨짐) 매일 회차가 그 줄만 끊김으로 적는다(그분은 다시 연결).
+--   키 · 판 · PREV 를 잘못 넣어 한 판이 통째로 안 풀리면 끊지 않고 건너뛰기만 한다(api kmDaily 끝의 차단기 · system:decrypt · undec:N · 토큰 그대로).
 --   표가 이미 있는 DB(개발)에도 붙도록 CHECK 를 지우고 다시 단다(여러 번 돌려도 안전 · 이름은 Postgres 가 칸 CHECK 에 붙이는 기본 이름).
 --   허용 목록은 세 곳 — 이 CHECK · api(kakao-memo.ts 의 person 이유 · reason: "decrypt") · 화면은 까닭을 보이지 않는다(kmStatus 는 on · off · broken 만).
 alter table public.kakao_memo_links drop constraint if exists kakao_memo_links_broken_reason_check;
