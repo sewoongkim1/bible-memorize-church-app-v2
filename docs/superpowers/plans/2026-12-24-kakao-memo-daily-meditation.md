@@ -9442,7 +9442,7 @@ git show --stat HEAD | tail -8
 - ⚠️ 어린 부서 보호자 확인의 기준 시각 `KM_GUARDIAN_SINCE`(`kakao-memo.ts` 한 줄)를 **비우거나 앞으로 당기지 않는다** — 비우면 어린 부서가 모두 막히고(`closed` 「지금은 연결할 수 없어요」) 이미 연결한 어린이 줄은 다음 회차가 철회 + 삭제한다 · 앞으로 당기면 카카오 항목이 없던 안내로 받은 확인을 인정하게 된다. api 는 파일 통째로 배포되니 값은 main 에 있어야 한다 → 아래 「어린 부서 보호자 확인(since)」.
 - ⚠️ 크론의 쓰기는 모두 **비교 후 바꾸기**(`update … where user_id = $1 and token_iv = $읽은값`) — insert · upsert 금지(끄거나 다시 연결한 줄을 되살리지 않게).
 - ⚠️ 개발은 **같은 앱의 개발 REST 키 「카톡 묵상 개발」**(테스트 앱 없음 · 아무 카카오 계정으로 시험 · 회원번호는 운영과 같다) — 동의는 앱 단위라 개발에서 끄면 같은 계정의 운영 받기도 끊긴다(아래 「같은 앱을 개발 · 운영이 함께 쓴다」) · 개발 DB 에는 pg_cron 이 없어 회차는 손으로 부른다.
-- 문구(copy-truth): 「카톡 알림」 · 「카카오톡 알림」 · 「알려 드려요」 · 「알려드려요」 · 「내일 새벽 5시부터」 금지 · 「매일」에는 「묵상이 준비된 날」 · 「카카오 연결까지 지워요」 금지.
+- 문구(copy-truth): 「카톡 알림」 · 「카카오톡 알림」 · 「알려 드려요」 · 「알려드려요」 · 「내일 새벽 5시부터」 금지 · 「매일」에는 「묵상이 준비된 날」 · 「카카오 연결까지 지워요」 금지 · 「언제든」 금지(끄는 칸은 문 · 연결 상태 · 어린 부서 확인에 따라 안 보일 수 있다 — 최종 검토 고침 B · T26 공지 검사 BAD 목록에도 있다).
 
 ## 문
 app_config `kakaoMemoOpen` — `"on"` 모두 · `"test"` 🧪 시험 참여자(`ministryTesters`) · 그 밖(없음 · 빈 값 · `"off"` · 읽기 실패 · 명단 읽기 실패)은 **닫힘**. 서버도 같은 문(`closed` · `kakao-memo.ts` `kmGate` · `kmDoor`). `kmStatus` · `kmOff` 는 문과 상관없이 돈다(이미 연결한 분은 문이 닫혀도 끌 수 있게). 문을 닫으면 **그날부터** 회차가 안 보낸다(`state:closed`). 닫는 SQL 은 아래 「거두는 법」 1. 문 값 확인은 `EXPECT_DOOR=closed|test|on bash tests/kakao-memo-smoke.sh prod`(다르면 실패로 센다).
@@ -9467,6 +9467,7 @@ app_config `kakaoMemoOpen` — `"on"` 모두 · `"test"` 🧪 시험 참여자(`
 - **since** = `kakao-memo.ts` 의 `KM_GUARDIAN_SINCE`(KST `+09:00` ISO 시각 · 값은 코드를 본다) — 카카오 회원번호 · 토큰 보관이 적힌 방침(6항 · 앱 안 안내)을 라이브에서 확인한 때 **+ 6시간 뒤 첫 정시**(T24 Step 10b 가 채움 · 푸시 전부터 열려 있던 옛 창이 옛 안내로 받은 확인을 새 확인으로 치지 않게 여유를 둔다). 그보다 앞의 보호자 확인은 카카오 항목이 없던 안내로 받은 것이라 카톡 묵상에는 인정하지 않는다(친구 2026-12-24 「한 번 더 받기」).
 - 판정: 어린 부서(needsGuardian)는 `users.guardian_ok_at`(앱 전체 확인 · 로그인 때 체크) · `kakao_memo_links.guardian_ok_at`(카톡 판 확인) · state 의 `g`(kmStart → kmFinish 사이) 가운데 **가장 늦은 것이 since 와 같거나 뒤**여야 통과. kmStart · kmFinish · 매일 회차가 같은 판정이다.
 - **since 를 못 쓰면(빈 값 · 시각 아님 · 지금보다 뒤 — `kmSinceReady`) 어린 부서는 확인 기록과 상관없이 모두 막힌다** — kmStart · kmFinish 모두 `closed`(「지금은 연결할 수 없어요」 · 판을 띄우지 않음 · 줄을 읽지 않음 · T23 고침 3 F1 — 「보호자 확인을 마친 뒤에」는 이미 확인을 마친 어린이에게 거짓이라 쓰지 않는다) · 매일 회차는 철회 + 삭제(모름은 닫힘). since ≤ 지금이면: 확인이 아예 없는 어린이는 `guardian`(「보호자(부모님) 확인을 마친 뒤에 쓸 수 있어요」 — 이 판은 앱 전체 보호자 확인을 대신하지 않는다) · 옛 확인뿐이면 kmStart 가 `guardian-renew` → 화면이 보호자 확인 판(「💬 보호자(부모님) 확인」)을 띄운다 → 「보호자(부모님)가 확인했어요」 → 확인 번호 → kmStart `guardian:true` → state 에 `g` → 카카오 동의 → kmFinish → `kakao_memo_link(…, p_guardian)` → 그 사람 줄의 `guardian_ok_at`. 「닫기」면 아무것도 쓰지 않고, 확인 번호를 통과하기 전에도 아무것도 쓰지 않는다.
+- 보호자 확인 판 글은 `js/kakao-memo.js` 의 `kmGuardianHtml`(보관하는 것 · 보관 기간 · 「확인하지 않으셔도 다른 기능은 그대로」 · 📄 전체 안내 링크 — 최종 검토 고침 B front-6) · 어린 부서는 서버가 동의 주소를 준 뒤에만 카카오 SDK 를 받는다(`kmKid` — 고침 B privacy-2).
 - `users` 는 **읽기만**(친구 원칙 「새 시스템은 기존 것을 손대지 않는다」) — 카톡 판에서 받은 확인은 `kakao_memo_links.guardian_ok_at` 에만 적는다.
 - 끄면(kmOff · 줄 삭제) 카톡 판 확인도 **함께 지워진다** — 옛 확인뿐인 어린이가 다시 켜면 판이 다시 뜬다.
 - 매일 회차: 막힌 어린이 줄은 `talk_message` 철회 + 줄 삭제(push_log note `guardian:N`).
@@ -9577,7 +9578,7 @@ select count(*) as links, count(*) filter (where broken_at is null) as live from
 경보는 monitor(07:12 · `kmMonitorProblems`)가 낸다 — 문이 열려 있고 연결이 있을 때 줄 없음 · `system:` · 차단기(`breaker:1`) · 회차 `state` 가 `no-key` · `tester-read-fail` · 보낸 수 0 · 마지막 줄의 `remaining > 0` 또는 `budget:1` · 끊김이 많음(최소 3 · 30%) · 풀 수 없어 건너뜀(`system:decrypt` · `undec:N`). 문 · 연결 수와 상관없이: 정리 실패(`cleanfail:1`) · 풀 수 없어 끊김(`decrypt:N`). `system:` 코드 가운데 `guardian-del`(어린 부서 줄 지우기 실패) · `broken-write`(끊김 표시 실패) · `sent-write` · `door-read` · `med` · `claim` · `read` · `throw` 는 살필 곳이 DB · api 로그다.
 
 ### 경보가 오면
-1. **`remaining > 0` · `budget:1`**(시간 한도로 남은 분이 있다 — `budget:1` 은 잡기 고리가 한도로 멈춰 아직 잡지 못한 분이 있을 수 있다는 뜻이고 `remaining` 은 잡힌 분만 센다): 친구께 몇 분께 지금 갈지 먼저 알린 뒤, 운영 api 에 `{"action":"internalKakaoMemoDaily","run":"b"}` 를 서비스 키(`x-internal-key`)로 **한 번** 부른다 — 계획 T22 의 `km-dev-internal.sh` 꼴에서 `REF` 만 운영(`xnomlgydifiqiybervtf`)으로 바꾼 사본으로(키는 `supabase projects api-keys --project-ref xnomlgydifiqiybervtf --reveal -o json` 의 `type=="secret"` 을 그 셸 안에서만 · 찍지 않는다). 이미 보낸 분은 `sent_on` 으로 건너뛴다. 응답의 `remaining` 이 0 인지 본다 — ⚠️ `remaining` 0 이어도 응답 note 에 `budget:1` 이 있으면 아직 잡지 못한 분이 남았을 수 있다 → 한 번 더 부른다(`budget:1` 이 없을 때까지).
+1. **`remaining > 0` · `budget:1`**(시간 한도로 남은 분이 있다 — `budget:1` 은 잡기 고리가 한도로 멈춰 아직 잡지 못한 분이 있을 수 있다는 뜻이고 `remaining` 은 잡힌 분만 센다): 친구께 몇 분께 지금 갈지 먼저 알린 뒤, 운영 api 에 `{"action":"internalKakaoMemoDaily","run":"b"}` 를 서비스 키(`x-internal-key`)로 **한 번** 부른다 — 계획 T22 의 `km-dev-internal.sh` 꼴에서 `REF` 를 운영(`xnomlgydifiqiybervtf`)으로 바꾸고 `$HOME/.church-admin/dev.env` 를 읽는 줄을 지운 사본으로(그 줄이 남으면 개발 서비스 키가 운영 요청 머리에 실린다 · 실패 글의 「개발 api」도 「운영 api」로)(키는 `supabase projects api-keys --project-ref xnomlgydifiqiybervtf --reveal -o json` 의 `type=="secret"` 을 그 셸 안에서만 · 찍지 않는다). 이미 보낸 분은 `sent_on` 으로 건너뛴다. 응답의 `remaining` 이 0 인지 본다 — ⚠️ `remaining` 0 이어도 응답 note 에 `budget:1` 이 있으면 아직 잡지 못한 분이 남았을 수 있다 → 한 번 더 부른다(`budget:1` 이 없을 때까지).
 2. **`system:` · 차단기(`breaker:1`)**: 회차가 스스로 멈췄다(카카오 장애 · 시크릿 · DB 쓰기(`guardian-del` · `broken-write` · `sent-write`) 등 — 복호화는 회차를 멈추지 않는다, 아래 줄) — 위 「끊김 되살리기」 절과 카카오 콘솔(「카톡 묵상」 키 · 시크릿 사용 상태) · api 시크릿 · DB · api 로그를 본다. 토큰은 지우지 않았으니 고치면 다음 회차가 잇는다.
    - **「N줄을 풀 수 없어 건너뛰었습니다」**(`system:decrypt` · `undec:N` — 같은 판(key_ver)에서 이번 회차에 푼 줄이 없거나 못 푼 수 ≥ 푼 수 · 끊김으로 적지 않았고 토큰은 그대로 · 회차는 멈추지 않아 다른 분은 받았을 수 있다): 먼저 api 시크릿 `KAKAO_MEMO_ENC_KEY` · `KAKAO_MEMO_KEY_VER` · `KAKAO_MEMO_ENC_KEY_PREV` 를 「암호화 키 바꾸기」 차례대로 바로잡는다 — 되돌리면 다음 회차부터 다시 받는다. 키가 맞다면(최근에 키 · 판을 바꾸지 않았고 그 판의 다른 줄은 받는다) 연결이 적어 차단기가 끊김을 막은 것이다 — 그 줄만 깨졌을 수 있다(계정 합치기 경합) → 그분께 앱에서 끄고 다시 연결해 달라고 부탁한다(경보 글에도 이 갈래가 있다 · 누구인지는 경보에 없다 — 05:20 회차 뒤 운영 SQL(읽기만) `select u.name, l.key_ver, l.claimed_at from public.kakao_memo_links l join public.users u on u.id = l.user_id where l.broken_at is null and l.sent_on is distinct from (now() at time zone 'Asia/Seoul')::date and l.claimed_at > now() - interval '12 hours'` — 일시 오류로 못 받은 분도 섞인다 · 이름은 친구에게만). **「N줄을 풀 수 없어 끊김으로 표시했습니다」**(`decrypt:N`)는 같은 판의 다른 줄은 풀린 경우다(계정 합치기 · 그 줄만 깨짐) — 시크릿 탓이었으면 위 decrypt 되살리기 한 줄.
 3. **`no-key`**: 운영 api 시크릿 다섯(`KAKAO_MEMO_REST_KEY` · `_CLIENT_SECRET` · `_REDIRECT` · `_ENC_KEY` · `_KEY_VER`)이 다 있는지 본다(`supabase secrets list --project-ref xnomlgydifiqiybervtf` — 이름만).
@@ -9747,9 +9748,17 @@ curl -s -w "\nHTTP %{http_code}\n" -X POST "$B/rpc/kakao_memo_cleanup" -H "apike
 ```
 기대: 넷 모두 `HTTP 401`(또는 403) · `42501` / `permission denied`. **`[]` + `HTTP 200` 이면 revoke 를 빠뜨렸다 — 바로 멈추고 `kakao_memo.sql` 의 revoke 줄을 본다**(본문은 실행돼도 아무 줄도 건드리지 않는 값이다).
 
-- [ ] **Step 8: 판 올리기 — 방침 「마지막 수정」 날 · `python tools/bump.py` 한 번(스킬 `release`)**
+- [ ] **Step 8: 판 올리기 — origin/main 합치기 → 방침 「마지막 수정」 날 → `python tools/bump.py` 한 번(스킬 `release`)**
 
-먼저 방침 꼬리 날짜(머리 1 · 보호자가 보는 날짜 = 카카오 항목이 운영에 나간 날):
+먼저 합친다 — 방침 날짜를 고치기 **전에**(`privacy/index.html` 은 다른 세션도 고친다 · 고친 채 합치면 「local changes would be overwritten」로 멈추고, 합친 뒤 날짜가 바뀌었으면 앞서 견준 값이 낡는다 · 최종 검토 고침 C 검토):
+```bash
+cd C:/Projects/v2-wt/kakao-memo
+git status --short
+git fetch origin && git merge origin/main
+```
+기대: 첫 줄 비어 있음(작업 트리 깨끗 — 아니면 그 파일이 무엇인지 보고 멈춤) · 합치기 성공. 부딪히면 출력을 읽고 풀어(남의 헝크는 그대로 두고 우리 헝크만 얹는다) 합치기 커밋.
+
+그다음 방침 꼬리 날짜(머리 1 · 보호자가 보는 날짜 = 카카오 항목이 운영에 나간 날):
 ```bash
 cd C:/Projects/v2-wt/kakao-memo
 PYTHONIOENCODING=utf-8 python -c "from datetime import datetime, timedelta, timezone; d = datetime.now(timezone(timedelta(hours=9))); print(d.strftime('%Y-%m-%d'), '→ 마지막 수정:', str(d.year) + '년', str(d.month) + '월', str(d.day) + '일')"
@@ -9758,7 +9767,6 @@ grep -n '마지막 수정' privacy/index.html
 기대: 둘째 줄의 날짜가 첫 줄 끝 「마지막 수정: …」과 같으면 그대로 둔다. 다르면 Edit 도구로 `privacy/index.html` 의 그 줄(찾을 글은 grep 이 보인 줄 그대로 — 12-25 지금 `  마지막 수정: 2026년 12월 24일<br><br>`)에서 날짜만 첫 줄의 날로 바꾸고(`<br><br>` 그대로) `node --test tests/kakao-memo-privacy.test.cjs 2>&1 | grep -E "^# (pass|fail)"` 가 `# fail 0`(시험 ② 는 ≥ 20261224). ⚠️ Step 1 의 심사 답으로 방침을 미룬 푸시면 고치지 않는다. ⚠️ `TZ=Asia/Seoul date` 는 쓰지 않는다(이 PC Git Bash 는 UTC 날을 준다 — 12-25 확인).
 ```bash
 cd C:/Projects/v2-wt/kakao-memo
-git fetch origin && git merge origin/main
 python tools/bump.py
 git status --short
 git diff -U0 -- index.html app.js | grep '^[-+]' | grep -v '^+++\|^---' | head -30
@@ -10348,7 +10356,7 @@ EXPECT_DOOR=on bash tests/kakao-memo-smoke.sh prod 2>&1 | grep -E "^대상|^문 
 
 - [ ] **Step 3: 👤 칸 확인(띠는 숨김)**
 
-친구에게: 「🧪 아닌 계정(가족 폰)으로 앱을 다시 열어 주세요 — ① ⚙️ 설정에 「💬 카톡으로 묵상 받기」 칸이 보이나요(「꺼져 있어요」 · [켜기]) ② 묵상 창과 첫 화면에는 **안 보이나요**(12-24 친구 결정 — 설정 하나) ③ 이미 연결된 친구 폰 — 설정 칸이 「켜져 있어요」 · [끄기] 로 보이나요 ④ 보호자 확인 대상 부서(영아부~초등부 · 사랑부 · 중등부 1·2학년) 계정이 있으면 — 앱 보호자 확인을 아직 안 한 계정엔 설정 칸도 안 보이나요? 이 기능 전에 보호자 확인을 마친 계정엔 보이고, [켜기] → [카카오로 연결하기]를 누르면 「💬 보호자(부모님) 확인」 판이 뜨나요(보기만 하시고 「닫기」)? 기준 시각 <since>(KST) 뒤에 보호자 확인을 마친 계정은 그 판 없이 확인 번호 판이 뜨나요(뜨면 번호를 넣지 말고 「닫기」 — 이미 확인 번호를 통과한 기기면 카카오로 바로 가니, 그 폰 카카오가 이 앱에 연결된 적 없는 계정일 때만 해 주세요 · 카카오 동의 화면이 뜨면 동의하지 말고 닫아 주세요)? 중등부 3학년 · 고등부 계정은 확인 없이 바로 보이나요?」
+친구에게: 「🧪 아닌 계정(가족 폰)으로 앱을 다시 열어 주세요 — ① ⚙️ 설정에 「💬 카톡으로 묵상 받기」 칸이 보이나요(「꺼져 있어요」 · [켜기]) ② 묵상 창과 첫 화면에는 **안 보이나요**(12-24 친구 결정 — 설정 하나) ③ 이미 연결된 친구 폰 — 설정 칸이 「켜져 있어요」 · [끄기] 로 보이나요 ④ 보호자 확인 대상 부서(영아부~초등부 · 사랑부 · 중등부 1·2학년) 계정이 있으면 — 앱 보호자 확인을 아직 안 한 계정엔 설정 칸도 안 보이나요? 이 기능 전에 보호자 확인을 마친 계정엔 보이고, [켜기] → [카카오로 연결하기]를 누르면 「💬 보호자(부모님) 확인」 판이 뜨나요(보기만 하시고 「닫기」)? 기준 시각 <since>(KST) 뒤에 보호자 확인을 마친 계정은 그 판 없이 확인 번호 판이 뜨나요(뜨면 번호를 넣지 말고 「닫기」 — 이미 확인 번호를 통과한 기기면 그 판 없이 두 번째 판(폰 「💬 카카오톡에서 동의하기」 · [카카오톡 열기] / PC 「💬 카카오에서 동의하기」 · [카카오 화면 열기])이 뜨니 거기서도 단추를 누르지 말고 「닫기」 — 그 단추를 누르면 이미 이 앱에 동의한 카카오는 곧바로 연결되고 확인 메시지가 갑니다 · 그래서 그 폰 카카오가 이 앱에 연결된 적 없는 계정일 때만 해 주세요 · 혹시 카카오 동의 화면이 뜨면 동의하지 말고 닫아 주세요)? 중등부 3학년 · 고등부 계정은 확인 없이 바로 보이나요?」
 기대: ① 보임 · ② 안 보임(보이면 `KM_ENTRY_MED` · `KM_ENTRY_HOME` 이 `false` 인지 — T22c) · ③ 켜짐으로 보임 · ④ 어린 부서(needsGuardian) · 앱 전체 확인 전 → 입구 안 보임 / 이 기능 전에 확인을 마친 계정(앱 전체 확인이 since 앞 = 옛 확인) → 입구 보임 · 누르면 보호자 확인 판(서버 `guardian-renew`) / since 뒤에 확인한 계정 → 판 없이 확인 번호 · 카카오로(방침이 나간 때부터 since 사이에 확인한 계정은 판이 뜨는 것이 맞다 · 그 길은 api 시험 ⑩b 가 덮는다) / 고등부 등 대상이 아닌 계정은 바로 보임(입구는 kmVisible = `!needsGuardian(u) || guardianOk(u)` · 판은 서버 kmStart). 어긋나면 `km-door-close-prod.sql` 로 닫고 T19 판정(입구) · T20c 판정(판)을 실패 시험부터. 묻는 글의 `<since>` 는 묻기 전에 `grep -o 'KM_GUARDIAN_SINCE = "[^"]*"' C:/Projects/v2-wt/kakao-memo/supabase/functions/api/kakao-memo.ts` 의 값으로 채운다(시각만 — 친구가 읽기 쉽게 「○월 ○일 오후 ○시」 꼴로 써도 된다).
 
 - [ ] **Step 4: 설명서 한 줄 — 실패 시험부터(Write 도구로 블록 → 덧붙임)**
