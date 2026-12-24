@@ -532,7 +532,8 @@ test('⑦ 이름표 — 구역 B 가 내놓는 이름이 순수 구간에 모두
     'kmSealState', 'kmOpenState', 'kmSealToken', 'kmOpenToken', 'kmAuthUrl', 'kmRevokeForm', 'kmYmdDay', 'kmDayBg', 'kmDesc', 'kmFeedTemplate', 'kmWelcomeTemplate',
     'kmClassifyRefresh', 'kmClassifySend', 'kmThrowKind', 'kmBreaker', 'kmRunNote', 'kmNoteGet', 'kmMonitorProblems', 'kmGuardianBlocked', 'kmGuardianRenewable', 'KM_GUARDIAN_SINCE', 'kmLatestIso'];
   for (const n of want) assert.ok(NAMES.includes(n), n + ' 가 순수 구간에 export 돼 있지 않다');
-  assert.equal(P.KM_GUARDIAN_SINCE, '', 'T24 가 운영에 방침이 나간 때로 채우기 전에는 빈 값(= 어린 부서 모두 막힘 — 모름은 닫힘)');
+  assert.match(P.KM_GUARDIAN_SINCE, /^20\d\d-\d\d-\d\dT\d\d:00:00\+09:00$/, 'KM_GUARDIAN_SINCE 는 카카오 항목이 든 방침이 운영에 나간 때(라이브에서 확인한 때 + 6시간 뒤 첫 정시 · KST · T24 Step 10b) — 빈 값으로 돌아가면 어린 부서가 모두 막힌다');
+  assert.ok(!Number.isNaN(Date.parse(P.KM_GUARDIAN_SINCE)), 'KM_GUARDIAN_SINCE 가 시각으로 읽히지 않는다');
 });
 
 // ── ⑧ 어린 부서 보호자 확인(T20c · 친구 12-24 「한 번 더 받기」) ──

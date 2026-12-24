@@ -394,10 +394,10 @@ test('⑩c 옛 보호자 확인(since 앞)의 어린 부서 줄은 철회 + 줄 
   assert.ok(sends(st).some((f) => f.auth === 'Bearer at_rt_2'), '새 확인에는 보낸다');
   assert.ok(!st.updates.some((x) => x.table === 'users'), '회차는 보호자 확인 날짜를 고치지 않는다');
   noUnlink(st);
-  // since 를 안 주면(KM_GUARDIAN_SINCE "") 어린 부서는 확인 시각과 상관없이 정리 — 모름은 닫힘
+  // since 가 비면(deps 에 빈 값을 직접 — 운영 상수와 상관없이) 어린 부서는 확인 시각과 상관없이 정리 — 모름은 닫힘
   st = mkSt(); await people(st, 2);
   kid(1, '2026-12-30T00:00:00Z');
-  r = J(await daily(st));
+  r = J(await daily(st, undefined, { guardianSince: '' }));
   assert.equal(note(r, 'guardian'), '1');
   assert.equal(r.sent, 1);
   assert.ok(!row(st, pid(1)));
