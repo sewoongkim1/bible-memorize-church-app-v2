@@ -219,6 +219,8 @@ PURE_TESTS += ["tests/kakao-memo-daily.test.cjs"]
 PURE_TESTS += ["tests/kakao-memo-callback.test.cjs"]
 # 💬 카톡 묵상(2026-12-24) — 앱 화면: 문(kakaoMemoOpen · 「모름」은 닫힘) · 사람별 상태 캐시 · ?w=kmed · meditation-kakao · 공용 기기 지우기 · api 메서드 셋(T18 판 · T19 자리 셋 · CSS 가 이어 붙인다)
 PURE_TESTS += ["tests/kakao-memo-front.test.cjs"]
+# 💬 카톡으로 묵상 받기 — 개인정보 안내 세 자리(privacy/ · renderPrivacyInfo · renderHelp 🔒)가 같은 말 · 스토어 바깥 주소 표(2026-12 · 계획 T23)
+PURE_TESTS += ["tests/kakao-memo-privacy.test.cjs"]
 
 print("\n[3] 순수 함수 검사 (node --test)")
 for t in PURE_TESTS:

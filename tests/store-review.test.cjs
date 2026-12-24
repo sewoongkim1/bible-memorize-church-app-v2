@@ -470,6 +470,9 @@ const OUTBOUND_IN_POLICY = {
   'api.voyageai.com': { name: 'Voyage AI', sends: '질문 글' },
   'api.resend.com': { name: 'Resend', sends: '이름·소속' },
   'api.push.apple.com': { name: 'Apple 푸시', sends: '알림 등록 정보' },
+  // 💬 카톡으로 묵상 받기(2026-12 · 계획 T23) — 켜신 분의 카카오 권한 토큰으로 그날의 묵상 카드를 보낸다(이름 · 소속은 넣지 않음) · 방침 2항 「카카오(카톡으로 묵상 받기)」 줄
+  'kauth.kakao.com': { name: '카톡으로 묵상 받기', sends: '그날의 묵상' },
+  'kapi.kakao.com': { name: '카톡으로 묵상 받기', sends: '그날의 묵상' },
 };
 const OUTBOUND_NO_MEMBER_DATA = {
   'gocheok.onlybible.kr': '우리 주소(알림에 싣는 링크 글자)',
@@ -478,10 +481,6 @@ const OUTBOUND_NO_MEMBER_DATA = {
   'www.youtube.com': '설교 영상 주소 글자(요청이 아니다)',
   'generativelanguage.googleapis.com': '말씀 그림(담당자 전용 · contentError) — 구절과 담당자가 쓴 장면만',
   'api.github.com': '설교 올리기 워크플로 깨우기(담당자 전용) — 작업 번호만',
-  // 💬 카톡 묵상(2026-12-24 · 계획 T4) — 문 kakaoMemoOpen 이 닫히고 api 시크릿(KAKAO_MEMO_*)이 없는 동안은 부르지 않는다.
-  //   ⚠️ T23(개인정보 세 자리 · 문을 🧪 로 열기 **전**)에서 이 두 줄을 OUTBOUND_IN_POLICY 로 옮기고 방침 2항 표에 카카오 줄(무엇이 가는지)을 더한다.
-  'kauth.kakao.com': '카톡 묵상 인가 · 토큰 갱신 — 문이 닫히고 시크릿이 없는 동안은 부르지 않음(T23 에서 OUTBOUND_IN_POLICY 로)',
-  'kapi.kakao.com': '카톡 묵상 보내기 · 동의 철회 — 문이 닫히고 시크릿이 없는 동안은 부르지 않음(T23 에서 OUTBOUND_IN_POLICY 로)',
 };
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 test('개인정보 2항 — 서버가 성도님 정보를 보내는 바깥 서비스가 표에 모두 있고, 무엇이 가는지도 적혀 있다', () => {
