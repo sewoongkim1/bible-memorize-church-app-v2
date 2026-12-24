@@ -41,6 +41,7 @@ function kmPanelHtml(ctx) {
     '<p>알림 소리는 나지 않아요. 카톡 「나와의 채팅」 방에서 보실 수 있어요.</p>' +
     '<p>카카오가 『카카오톡 메시지 전송』 동의를 물으면 동의해 주세요.</p>' +
     '<p>끄기는 앱 설정에서 언제든 할 수 있어요.</p>' +
+    '<p>만 14세 미만이면 보호자(부모님)와 함께 켜 주세요.</p>' +   // 모든 분(친구 12-24 「가」) — 앱은 나이를 묻지 않고 로그인 때 고른 소속(needsGuardian)으로만 어린이를 가린다
     (tip ? '<p class="km-panel-tip">' + kmEsc(tip) + '</p>' : '') +
     '</div>';
 }
@@ -58,7 +59,7 @@ function kmGuardianHtml() {
 //   ⚠️ 동의 뒤 저절로 돌아오는지는 기기마다 다르다(12-24 안드로이드 크롬 · 삼성 인터넷은 저절로 돌아옴 확인 · 아이폰은 모름 — T25) — 글은 어느 경우에도 사실인 말로.
 //   SDK 는 1초 × 600번 code 를 묻는다(10분).
 //   PC 는 SDK 도 카카오톡이 아니라 계정 로그인 화면으로 간다(SDK isSupportEasyLogin = 폰만) — 카카오톡을 약속하지 않고 링크도 두지 않는다(같은 길).
-//   noSdk(T22c) = 폰인데 SDK 를 못 받음(K 없음) — 단추가 곧 서버 주소(카카오 계정 로그인 화면이 나올 수 있다)라 카카오톡을 약속하지 않고 작은 링크도 두지 않는다.
+//   noSdk(T22c) = 폰인데 SDK 길을 못 씀(SDK 를 못 받음 · 받았어도 서버 주소에서 redirect_uri · state 를 못 풂 — kmAuthParts null) — 단추가 곧 서버 주소(카카오 계정 로그인 화면이 나올 수 있다)라 카카오톡을 약속하지 않고 작은 링크도 두지 않는다.
 function kmTalkHtml(ctx, url) {
   var c = ctx || {};
   var lines = c.pc ? ['컴퓨터에서는 카카오 계정 로그인 화면이 나올 수 있어요. 그때는 카카오 계정과 비밀번호로 로그인해 주세요.']   // 「폰에서 하시면 더 쉬워요.」는 연결 판 tip 에 이미 있다
@@ -157,8 +158,8 @@ function kmDoStart(again, guardian) {
     var url = d && typeof d.url === 'string' ? d.url : '';
     if (url.indexOf(KM_AUTH_PREFIX) !== 0) { kmBusy = false; return appAlert(kmEsc(kmErrMsg('retry'))); }
     var pc = env === 'pc';
-    var easy = !!K && env !== 'pc';   // 카카오톡을 약속하는 판은 폰 + SDK 가 있을 때만(T22c — SDK 가 없으면 단추가 곧 서버 주소 · 카카오 계정 로그인 화면이 나올 수 있다)
-    return appConfirm(kmTalkHtml({ env: env, native: env === 'ios-app', pc: pc, noSdk: !K && env !== 'pc' }, url),
+    var easy = !!K && env !== 'pc' && !!kmAuthParts(url);   // 카카오톡을 약속하는 판은 폰 + SDK 가 있고 서버 주소를 풀 수 있을 때만(T22c — 아니면 kmAuthorizeOrGo 가 서버 주소로 간다 · 카카오 계정 로그인 화면이 나올 수 있다)
+    return appConfirm(kmTalkHtml({ env: env, native: env === 'ios-app', pc: pc, noSdk: !easy && env !== 'pc' }, url),
       { title: easy ? '💬 카카오톡에서 동의하기' : '💬 카카오에서 동의하기', okText: easy ? '카카오톡 열기' : '카카오 화면 열기', cancelText: '닫기' })
       .then(function (yes) {
         if (!yes) { kmBusy = false; return; }   // 닫기 — 아무 데도 안 간다 · 바로 다시 누를 수 있다

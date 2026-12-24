@@ -19,6 +19,7 @@
 //   ⑨ style.css — .km-* · .dark 짝 · 첫 화면 차례(T19)
 //   ⑩ 연결 자리는 ⚙️ 설정 하나(T22c · 친구 12-24) — KM_ENTRY_HOME · KM_ENTRY_MED = false · 설정 칸은 늘 그리고 hidden · 문이 오면 그 자리에서 보임
 //   ⑪ T22b 작은 고침 · 두 번째 판 첫 줄(T22c) — SDK 없을 때 판 · kmSdkWait clearTimeout · kmSdkLoad 거절 없음 · .km-alt 44px
+//   ⑫ T22c 고침 2 — 설정 칸 맞추기 한 함수 kmSyncSettingBox(문 · 🧪 명단 · 끝내 모르면 「확인할 수 없어요」) · 주소 못 풀면 카카오 화면 꼴 · 연결 판 만 14세 줄(친구 12-24 「가」)
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -50,7 +51,7 @@ const memStore = (init) => {
 // app.js 의 문 · 상태 · 칸 함수만 잘라 가짜 세상에서 돌린다
 //   o: door(getConfig 값) · doorFail · link(kmStatus 값) · statusFail · onStatus(cur) · tester · user(null = 로그인 전 · kid:true = 어린 부서 · kidOk:true = 보호자 확인을 마침) · home(첫 화면) · ls(기기 저장)
 //      entry(T22c) — true 면 KM_ENTRY_HOME · KM_ENTRY_MED 를 true 로 둔 문맥(첫 화면 띠 · 묵상 창 단추를 되살릴 때의 동작 — ⑦) · 없으면 app.js 의 실제 줄(지금 false — ⑩)
-const KM_FNS = ['kmCached', 'refreshKakaoMemoOpen', 'kmVisible', 'kmState', 'kmSlotShown', 'kmSetState', 'refreshKmState', 'kmOpen'];
+const KM_FNS = ['kmCached', 'refreshKakaoMemoOpen', 'kmVisible', 'kmState', 'kmSlotShown', 'kmSetState', 'refreshKmState', 'kmSyncSettingBox', 'kmOpen'];
 const KM_CONSTS = ['KM_KEY', 'KM_STATE_KEY', 'KM_NUDGE_KEY', 'KM_ENTRY_HOME', 'KM_ENTRY_MED'];
 function kmCtx(o, extraFns) {
   o = o || {};
@@ -761,7 +762,8 @@ test('⑩ 연결 자리는 ⚙️ 설정 하나(T22c · 친구 12-24) — 상수
   S = openSet({ door: 'on', link: '' });   // 상태 모름 · 서버도 모르는 답
   await S.E.c.refreshKakaoMemoOpen(); await settle();
   assert.equal(S.box.hidden, false);
-  assert.match(S.b.innerHTML, /확인하는 중이에요…/);
+  assert.match(S.b.innerHTML, /지금은 확인할 수 없어요/, '끝내 모르면 「확인하는 중이에요…」로 두지 않는다(T22c 고침 2 · 설정을 열 때와 같다)');
+  assert.doesNotMatch(S.b.innerHTML, /확인하는 중이에요…/);
   assert.doesNotMatch(S.b.innerHTML, /km-set-on|km-set-off/);
   assert.ok(S.E.calls.some((x) => Array.isArray(x) && x[0] === 'kmStatus'), '칸이 보이면 상태를 묻는다');
   S = openSet({ door: 'on', link: 'off', ls: { 'kakaoMemoOpen:v1': 'on', 'km-state::u1': 'off' } }, 'X');
@@ -841,4 +843,102 @@ test('⑪ T22b 작은 고침 · 두 번째 판 첫 줄(T22c) — SDK 없을 때 
   assert.equal(phone.indexOf('<div class="km-panel"><p>카카오톡이 열리면 동의해 주세요. 동의한 뒤 이 화면으로 돌아오지 않으면 직접 돌아와 주세요.</p>'), 0, '폰 첫 줄');
   assert.ok(!KMJ.includes('(저절로 돌아오지 않을 수 있어요)'), '옛 줄이 남았다');
   assert.ok(P.kmTalkHtml({ env: 'ios-app', native: true }, FULL).includes('<p>카카오톡이 열리면 동의를 마친 뒤, 이 앱으로 직접 돌아와 주세요.</p>'), '아이폰 앱 갈래는 그대로');
+});
+
+test('⑫ T22c 고침 2 — 설정 칸 맞추기 한 함수(kmSyncSettingBox · 🧪 명단 늦게 와도 · 끝내 모르면 「확인할 수 없어요」) · 주소 못 풀면 카카오 화면 꼴 · 연결 판 만 14세 줄', async () => {
+  const isStatus = (x) => Array.isArray(x) && x[0] === 'kmStatus';
+  // (d) 배선 글자 — refreshKmState 정의 바로 뒤 · 문 갱신은 한 줄 · 🧪 명단 갱신은 renderSummary 바로 뒤 한 줄(typeof 로 — duty-front 는 그 함수 없이 잘라 돌린다)
+  const KS = fnSrc('kmSyncSettingBox');
+  const aRS = APP.indexOf('\nfunction refreshKmState() {');
+  assert.ok(aRS > 0 && APP.indexOf('\nfunction kmSyncSettingBox() {') === APP.indexOf('\n}\n', aRS) + 2, 'kmSyncSettingBox 는 refreshKmState 정의 바로 뒤');
+  assert.ok(KS.includes('if (!s && b && kmSlotShown()) b.innerHTML = kmSettingHtml(true);'), '끝내 모르면 「지금은 확인할 수 없어요」(보이는 칸에만)');
+  const RO = fnSrc('refreshKakaoMemoOpen');
+  assert.ok(RO.includes('\n      if (document.querySelector(".todo-go")) renderSummary();\n      kmSyncSettingBox();\n    }'), 'refreshKakaoMemoOpen — renderSummary 다음 kmSyncSettingBox(); 한 줄');
+  assert.ok(!RO.includes('km-setting') && !RO.includes('km-set-body') && !RO.includes('refreshKmState'), 'refreshKakaoMemoOpen 에 옛 칸 블록 · 상태 묻기가 남았다');
+  const RM = fnSrc('refreshMinistryTester');
+  assert.ok(RM.includes('\n      if (document.querySelector(".todo-go")) renderSummary();\n      if (typeof kmSyncSettingBox === "function") kmSyncSettingBox();'), 'refreshMinistryTester — renderSummary 바로 뒤 kmSyncSettingBox()');
+  assert.ok(RM.includes('\n      refreshEventOpen();\n    }') && RM.includes('dutyOpenIfWanted();'), 'refreshMinistryTester 의 다른 줄은 그대로');
+
+  const openSet = (o) => {
+    const E = kmCtx(o, ['kmSettingHtml']);
+    const box = { hidden: true }, b = { innerHTML: '' };
+    Object.assign(E.els, { 'km-setting': box, 'km-set-body': b });
+    return { E, box, b };
+  };
+  // (a) 새 브라우저 첫 설정 — 문 캐시 없음 → "on" 도착 · 칸 hidden · 상태 묻기 실패(통신) → 칸 보임 · 「지금은 확인할 수 없어요」
+  let S = openSet({ door: 'on', statusFail: true });
+  await S.E.c.refreshKakaoMemoOpen(); await settle();
+  assert.equal(S.box.hidden, false, '문이 오면 칸이 보인다');
+  assert.match(S.b.innerHTML, /지금은 확인할 수 없어요\. 잠시 뒤 다시 열어 주세요/, '끝내 모르면 「확인하는 중이에요…」로 두지 않는다(copy-truth)');
+  assert.doesNotMatch(S.b.innerHTML, /확인하는 중이에요…|km-set-on|km-set-off/);
+  assert.ok(S.E.calls.some(isStatus), '칸이 보이면 상태를 묻는다');
+  // (b) 문 "test" · 🧪 캐시 거짓 → 참(refreshMinistryTester 의 before !== now) · 열린 설정 칸 hidden → 보임 · 상태를 묻는다
+  const tester = (o, isTester) => {
+    const T = openSet(o);
+    vm.runInContext(constLine('MIN_TESTER_KEY') + '\n' + fnSrc('ministryTesterCached') + '\n' + fnSrc('refreshMinistryTester'), T.E.c);   // 진짜 캐시 판정(기기 저장을 본다)
+    T.E.c.dutyOpenIfWanted = () => {};
+    T.E.c.refreshEventOpen = () => { T.E.calls.push('events'); };
+    T.E.c.api.ministryTester = (uid) => { T.E.calls.push(['ministryTester', uid]); return Promise.resolve({ ok: true, tester: isTester }); };
+    return T;
+  };
+  S = tester({ link: 'off', ls: { 'kakaoMemoOpen:v1': 'test', 'ministry-tester::u1': '0', 'km-state::u1': 'off' } }, true);
+  assert.equal(S.E.c.kmSlotShown(), false, '시작 — 🧪 캐시가 거짓이라 칸은 숨김');
+  S.E.c.refreshMinistryTester(); await settle();
+  assert.equal(S.E.c.localStorage.getItem('ministry-tester::u1'), '1');
+  assert.equal(S.box.hidden, false, '🧪 명단이 늦게 와도 열린 설정에 칸이 생긴다');
+  assert.match(S.b.innerHTML, /id="km-set-on">켜기</, '새 명단으로 다시 그린다');
+  assert.ok(S.E.calls.some(isStatus) && S.E.calls.includes('events'), '상태를 묻고 · 이벤트 목록 다시 받기는 그대로');
+  S = tester({ link: 'off', ls: { 'kakaoMemoOpen:v1': 'test', 'ministry-tester::u1': '1', 'km-state::u1': 'off' } }, false);
+  S.box.hidden = false;
+  S.E.c.refreshMinistryTester(); await settle();
+  assert.equal(S.box.hidden, true, '명단에서 빠지면 그 자리에서 숨긴다');
+  assert.ok(!S.E.calls.some(isStatus), '숨은 칸은 서버를 부르지 않는다');
+  S = tester({ link: 'off', ls: { 'kakaoMemoOpen:v1': 'test', 'ministry-tester::u1': '1', 'km-state::u1': 'off' } }, true);
+  S.E.c.refreshMinistryTester(); await settle();
+  assert.deepEqual([S.box.hidden, S.b.innerHTML, S.E.calls.some(isStatus)], [true, '', false], '명단 값이 같으면 칸을 건드리지 않는다');
+  // (c) 칸이 없을 때(첫 화면) — DOM 에 쓰지 않고 칸이 보일 판정이면 상태만 묻는다 · 못 물어도 던지지 않는다 · 안 보일 판정이면 아무것도 안 한다
+  let E = kmCtx({ link: 'on', ls: { 'kakaoMemoOpen:v1': 'on', 'km-state::u1': 'off' } });
+  assert.equal(E.c.kmSyncSettingBox(), undefined);
+  await settle();
+  assert.deepEqual(J(E.calls), [['kmStatus', 'u1']], '상태만 묻는다');
+  assert.equal(E.c.localStorage.getItem('km-state::u1'), 'on');
+  E = kmCtx({ statusFail: true, ls: { 'kakaoMemoOpen:v1': 'on' } });
+  E.c.kmSyncSettingBox(); await settle();
+  assert.deepEqual(J(E.calls), [['kmStatus', 'u1']], '못 물어도 칸이 없으면 쓸 곳이 없다');
+  E = kmCtx({ link: 'on', ls: { 'km-state::u1': 'off' } });
+  E.c.kmSyncSettingBox(); await settle();
+  assert.deepEqual(J(E.calls), [], '문 모름(닫힘) · 연결한 적 없음 — 묻지 않는다');
+
+  // C2 — SDK 가 있어도 서버 주소를 못 풀면(redirect_uri · state 가 없음) 카카오 화면 꼴(카카오톡을 약속하지 않는다 · 작은 링크 없음)
+  const P = kmPure();
+  const FULL = 'https://kauth.kakao.com/oauth/authorize?response_type=code&client_id=rest-k&redirect_uri=http%3A%2F%2Flocalhost%3A8765%2Fkakao%2F&scope=talk_message&state=1.iv_-x.ct-_y';
+  const HALF = ['https://kauth.kakao.com/oauth/authorize?client_id=k&state=s', FULL.replace('&state=1.iv_-x.ct-_y', '')];
+  for (const url of HALF) {
+    assert.equal(P.kmAuthParts(url), null, '못 푸는 주소: ' + url);
+    for (const env of ['android', 'android-app', 'ios-app']) {
+      const K = kmjEnv({ env, sdk: 'ok', starts: [{ ok: true, url }] });
+      await K.c.kmDoStart(false); await settle();
+      const tag = env + ' ' + url;
+      assert.deepEqual(K.confirms[0][1], { title: '💬 카카오에서 동의하기', okText: '카카오 화면 열기', cancelText: '닫기' }, tag);
+      assert.equal(K.confirms[0][0], P.kmTalkHtml({ env, native: env === 'ios-app', pc: false, noSdk: true }, url), tag);
+      assert.ok(!K.confirms[0][0].includes('km-alt'), 'km-alt 없음: ' + tag);
+      assert.deepEqual([K.c.location.href, K.auths.length], [url, 0], '단추가 곧 서버 주소: ' + tag);
+    }
+  }
+  const K2 = kmjEnv({ env: 'android', sdk: 'ok', starts: [{ ok: true, url: FULL }] });
+  await K2.c.kmDoStart(false); await settle();
+  assert.equal(K2.confirms[0][1].okText, '카카오톡 열기', '풀리는 주소 · SDK 있음 · 폰은 그대로 카카오톡 꼴');
+  assert.ok(!codeOnly(KMJ).includes('noSdk: !K &&'), '옛 판정(SDK 만 보고 주소는 안 봄)이 남았다');
+
+  // C3 — 연결 판(모든 분 · 모든 env)에 만 14세 줄 · 「끄기는 …」 바로 뒤 · tip 앞(친구 12-24 「가」 — 앱은 나이를 묻지 않고 소속으로만 가린다)
+  const AGE = '<p>만 14세 미만이면 보호자(부모님)와 함께 켜 주세요.</p>';
+  for (const ctx of [{ env: 'pc', native: false, pc: true }, { env: 'android', native: false, pc: false }, { env: 'ios-app', native: true, pc: false }]) {
+    const h = P.kmPanelHtml(ctx);
+    const tag = ctx.env;
+    assert.ok(h.includes('<p>끄기는 앱 설정에서 언제든 할 수 있어요.</p>' + AGE), '「끄기는 …」 바로 뒤: ' + tag);
+    assert.equal(h.split(AGE).length, 2, '한 번만: ' + tag);
+    if (ctx.pc) assert.ok(h.includes(AGE + '<p class="km-panel-tip">'), 'tip 앞: ' + tag);
+    for (const w of BAN) assert.ok(!h.includes(w), '금지 낱말: ' + w + ' · ' + tag);
+    assert.doesNotMatch(h, /알림(?! 소리)/, '「알림」 계열: ' + tag);
+  }
 });

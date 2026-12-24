@@ -825,13 +825,7 @@ function refreshKakaoMemoOpen() {   // 값은 "on" · "test" 만 담는다(스�
     try { localStorage.setItem(KM_KEY, v); } catch (e) {}
     if (before !== v) {   // 여는 날 앱을 두 번 켜야 단추가 보이면 안 된다 — 첫 화면이면 다시 그리고, 칸이 보이면 상태를 묻는다
       if (document.querySelector(".todo-go")) renderSummary();
-      const kmBox = document.getElementById("km-setting");   // 설정이 열려 있으면 칸을 그 자리에서 보이거나 숨기고 안을 새 문으로 다시 그린다(새 브라우저 첫 설정 — 12-24 시험)
-      if (kmBox) {
-        kmBox.hidden = !kmSlotShown();
-        const kmBody = document.getElementById("km-set-body");
-        if (kmBody) kmBody.innerHTML = kmSettingHtml();
-      }
-      if (kmSlotShown()) refreshKmState();
+      kmSyncSettingBox();
     }
   }).catch(() => {});   // 못 받으면 캐시를 그대로 둔다(통신이 잠깐 끊긴 것을 「닫힘」으로 바꾸지 않는다)
 }
@@ -875,6 +869,19 @@ function refreshKmState() {   // 돌려주는 값 = 지금 아는 상태("" = �
     if (v && now && now.user_id === uid) kmSetState(v);   // 그사이 다른 분으로 바뀌었으면(공용 기기) 버린다
     return kmState();
   }).catch(() => kmState());   // 못 물으면 캐시를 바꾸지 않는다(통신이 끊긴 것을 「꺼짐」으로 읽지 않게)
+}
+function kmSyncSettingBox() {   // 설정이 열려 있으면 칸을 그 자리에서 보이거나 숨기고 새 문 · 명단으로 다시 그린 뒤 상태를 묻는다(새 브라우저 첫 설정 — 12-24 시험) · 칸이 없으면(설정이 아니면) 상태만 묻는다
+  const box = document.getElementById("km-setting");
+  if (box) {
+    box.hidden = !kmSlotShown();
+    const body = document.getElementById("km-set-body");
+    if (body) body.innerHTML = kmSettingHtml();
+  }
+  if (!kmSlotShown()) return;
+  refreshKmState().then((s) => {
+    const b = document.getElementById("km-set-body");
+    if (!s && b && kmSlotShown()) b.innerHTML = kmSettingHtml(true);   // 끝내 모르면 「확인하는 중이에요…」로 두지 않고 「지금은 확인할 수 없어요…」(copy-truth)
+  });
 }
 function kmOpen(from) {   // from = "med" · "settings" · "nudge" — 지연 파일을 받은 뒤 연결 판을 연다
   withLazyJs("kakaoMemo", () => {
@@ -1973,6 +1980,7 @@ function refreshMinistryTester() {
     // ⚠️ 값이 바뀌면 그 자리에서 다시 그린다(refreshEventOpen 과 같은 까닭) — 명단에 든 날 앱을 두 번 켜야 보이면 안 된다
     if (before !== now) {
       if (document.querySelector(".todo-go")) renderSummary();
+      if (typeof kmSyncSettingBox === "function") kmSyncSettingBox();   // 💬 문이 "test" 일 때 🧪 명단이 늦게 와도 열린 설정에 칸이 생긴다(12-24)
       // 시험 회차(testOnly)는 user_id 가 testOnly 일 때만 실리므로, 테스터 여부가
       //   바뀐 그 자리에서 이벤트 목록도 다시 받아야 한다(2026-10-03) — 안 그러면
       //   방금 명단에 든 분이 앱을 한 번 더 켜야 「[시험] …」 단추가 보인다.
