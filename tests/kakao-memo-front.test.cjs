@@ -108,8 +108,8 @@ test('① app.js 배선 — LAZY_JS · 문 갱신 줄 · ?w=kmed · 열람 기�
   assert.match(APP, /k\.indexOf\("board-rules::"\) === 0 \|\| k\.indexOf\(KM_STATE_KEY\) === 0 \|\|\n\s+k\.indexOf\(MIN_TESTER_KEY\) === 0/,
     '공용 기기 — 「내 정보 지우기」가 km-state::<user_id> 도 지운다(키에 앞사람 user_id 가 남는다)');
   assert.match(fnSrc('enterAfterLogin'), /syncPushOwner\(\);\n  refreshKmState\(\);/, '앱 시작(로그인 뒤)에 한 번 상태를 묻는다');
-  assert.ok(APP.includes('\ndocument.addEventListener("visibilitychange", () => { if (!document.hidden && loadUser() && kmSlotShown()) refreshKmState(); });'),
-    '다시 보일 때 — 로그인 · 칸이 보일 때만(아이폰 앱은 동의가 사파리에서 끝난다)');
+  assert.ok(APP.includes('\ndocument.addEventListener("visibilitychange", () => { if (!document.hidden && loadUser() && (KM_ENTRY_HOME || KM_ENTRY_MED || document.getElementById("km-setting")) && kmSlotShown()) refreshKmState(); });'),
+    '다시 보일 때 — 로그인 · 상태를 쓰는 자리(첫 화면 띠 · 묵상 창 단추 · 열린 설정)가 있고 칸이 보일 때만(아이폰 앱은 동의가 사파리에서 끝난다 · 최종 검토 고침 B 검토 반영 front-4)');
 });
 
 test('② 문 · 상태 캐시 · 칸 판정 — 「모름」은 닫힘 · 어린 부서 · 연결한 분은 문이 닫혀도 칸 · 늦은 응답 · 다시 그리기', async () => {
@@ -1077,4 +1077,49 @@ test('⑬ 최종 검토 고침 B — 어린 부서는 보호자 확인 전에 SD
   el = null;
   assert.doesNotThrow(() => H.hideShareToast(W), '토스트가 없어도 던지지 않는다');
   assert.ok(!codeOnly(KMJ).includes('share-toast'), 'js/kakao-memo.js 는 DOM 에 쓰지 않는다 — 토스트는 app.js 함수로');
+});
+
+test('⑭ 최종 검토 고침 B 검토 반영(front-4) — 다시 보일 때 상태 묻기는 상태를 쓰는 자리(첫 화면 띠 · 묵상 창 단추 · 열린 설정)가 있을 때만', async () => {
+  // 아이폰 앱: 설정 → 켜기 → 사파리 동의 → 「앱으로 돌아가기」 — 앱은 설정 화면 그대로라 다시 보일 때 새로 받아야 「켜져 있어요」가 된다.
+  // 첫 화면(띠 · 단추 자리가 숨어 있음 — KM_ENTRY_* = false)에서는 화면에 쓰이지 않으니 묻지 않는다.
+  const m = /\ndocument\.addEventListener\("visibilitychange", \(\) => \{ if \(!document\.hidden && loadUser\(\) && \(KM_ENTRY_HOME \|\| KM_ENTRY_MED \|\| document\.getElementById\("km-setting"\)\) && kmSlotShown\(\)\) refreshKmState\(\); \}\);/.exec(APP);
+  assert.ok(m, 'visibilitychange 상태 묻기 줄을 app.js 에서 못 찾았다');
+  const fire = async (o, setup) => {
+    const E = kmCtx(Object.assign({ ls: { 'kakaoMemoOpen:v1': 'on', 'km-state::u1': 'off' }, link: 'on' }, o));
+    let h = null;
+    E.c.document.hidden = !!o.hidden;
+    E.c.document.addEventListener = (ev, fn) => { if (ev === 'visibilitychange') h = fn; };
+    E.c.kmSettingHtml = () => 'S:' + E.c.kmState();
+    if (setup) setup(E);
+    vm.runInContext(m[0], E.c);
+    assert.equal(typeof h, 'function', 'visibilitychange 받이를 걸지 않았다');
+    h();
+    await settle();
+    return E;
+  };
+  const asked = (E) => E.calls.some((x) => Array.isArray(x) && x[0] === 'kmStatus');
+  const openSettings = (E) => { Object.assign(E.els, { 'km-setting': { hidden: false }, 'km-set-body': { innerHTML: 'S:off' } }); };
+
+  // 설정이 열려 있으면(사파리 동의 뒤 「앱으로 돌아가기」) 묻고 그 자리에서 다시 그린다
+  let E = await fire({}, openSettings);
+  assert.ok(asked(E), '설정이 열려 있으면 다시 보일 때 kmStatus 를 부른다');
+  assert.equal(E.c.localStorage.getItem('km-state::u1'), 'on');
+  assert.equal(E.els['km-set-body'].innerHTML, 'S:on', '「꺼져 있어요 [켜기]」가 남지 않게 그 자리에서 「켜져 있어요」로');
+
+  // 첫 화면(설정 칸 없음 · KM_ENTRY_* = false)이면 묻지 않는다
+  E = await fire({ home: true });
+  assert.ok(!asked(E), '첫 화면이면 다시 보일 때 kmStatus 를 부르지 않는다(띠 · 단추 자리가 숨어 있다)');
+  assert.equal(E.c.localStorage.getItem('km-state::u1'), 'off');
+
+  // 띠 · 단추 자리를 되살리면(KM_ENTRY_* = true) 첫 화면에서도 묻는다
+  E = await fire({ home: true, entry: true });
+  assert.ok(asked(E), 'KM_ENTRY_* = true 면 첫 화면에서도 묻는다');
+
+  // 그 밖의 조건은 그대로 — 가려질 때 · 로그인 전 · 칸이 안 보이면(문 닫힘 · 연결한 적 없음) 묻지 않는다
+  E = await fire({ hidden: true }, openSettings);
+  assert.ok(!asked(E), '가려질 때는 묻지 않는다');
+  E = await fire({ user: null }, openSettings);
+  assert.ok(!asked(E), '로그인 전에는 묻지 않는다');
+  E = await fire({ ls: { 'kakaoMemoOpen:v1': '' } }, openSettings);
+  assert.ok(!asked(E), '칸이 안 보이면(문 닫힘 · 상태 모름) 설정이 열려 있어도 묻지 않는다');
 });

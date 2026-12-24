@@ -14218,7 +14218,9 @@ function showUpdateBanner(fresh) {
 setTimeout(checkForUpdate, 4000); // 시작 몇 초 뒤 1회
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForUpdate(); }); // 앱 복귀 시
 // 💬 카톡 묵상 — 다시 보일 때 연결 상태를 새로 받는다(아이폰 앱은 카카오 동의가 사파리에서 끝나 앱이 모른다 · 로그인 · 칸이 보일 때만)
-document.addEventListener("visibilitychange", () => { if (!document.hidden && loadUser() && kmSlotShown()) refreshKmState(); });
+//   상태를 쓰는 자리가 있을 때만 — 첫 화면 띠 · 묵상 창 단추(KM_ENTRY_*) · 열린 설정(#km-setting 은 renderSettings 안에만 있고 화면을 옮기면 #app 째 사라진다)
+//   설정 → 켜기 → 사파리 동의 → 「앱으로 돌아가기」면 앱은 설정 그대로라 여기서 받아야 「꺼져 있어요 [켜기]」가 남지 않는다(최종 검토 고침 B 검토 반영 front-4)
+document.addEventListener("visibilitychange", () => { if (!document.hidden && loadUser() && (KM_ENTRY_HOME || KM_ENTRY_MED || document.getElementById("km-setting")) && kmSlotShown()) refreshKmState(); });
 
 if (!routeKakaoCard()) promptOpenExternal();   // 카톡 카드에서 온 길(?kk=1)이 먼저 — 아니면 카톡 안 브라우저 넘기기
 loadVerses();
