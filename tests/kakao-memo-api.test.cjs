@@ -64,14 +64,15 @@ test('⑩ 액션 열 · 앞단 — kmStatus · kmOff 는 문과 상관없이 · 
   const child = { id: UID, type: '교회학교', bu: '유년부', grade: '1', guardian_ok_at: '2026-12-30T00:00:00Z' };
   st = mkSt(); st.tables.users = [child];
   assert.equal(J(await act(st, 'kmStart', { user_id: UID, env: 'kakao' }, { guardianSince: '2026-12-28T05:00:00Z' })).ok, true, 'since 뒤에 보호자 확인을 마친 어린 부서는 통과');
-  assert.deepEqual(J(await start(st)), { ok: false, error: 'guardian' }, 'since 가 비면(KM_GUARDIAN_SINCE "") 확인을 마쳤어도 막힘 — 모름은 닫힘');
+  assert.deepEqual(J(await start(st)), { ok: false, error: 'closed' }, 'since 가 비면(KM_GUARDIAN_SINCE "") 확인을 마쳤어도 막힘 — 모름은 닫힘 · 「보호자 확인을 마친 뒤에」(guardian)는 거짓이라 closed(T23 고침 3 F1 · 자세히는 ⑩c)');
+  const startP = (s) => act(s, 'kmStart', { user_id: UID, env: 'kakao' }, { guardianSince: '2026-12-28T05:00:00Z' });   // since 가 과거 — 보호자 판정이 도는 때
   const kid = { id: UID, type: '교회학교', bu: '유년부', grade: '1', guardian_ok_at: null };
   st = mkSt(); st.tables.users = [kid];
-  assert.deepEqual(J(await start(st)), { ok: false, error: 'guardian' }, '보호자 확인 안 한 어린 부서는 막는다');
+  assert.deepEqual(J(await startP(st)), { ok: false, error: 'guardian' }, '보호자 확인 안 한 어린 부서는 막는다');
   assert.equal(J(await act(st, 'kmStatus', { user_id: UID })).ok, true);
   assert.equal(J(await act(st, 'kmOff', { user_id: UID })).ok, true);
   st = mkSt({ pin: 'pin-needed' }); st.tables.users = [kid];
-  assert.equal(J(await start(st)).error, 'guardian', '어린 부서가 확인 번호보다 먼저');
+  assert.equal(J(await startP(st)).error, 'guardian', '어린 부서가 확인 번호보다 먼저');
   // 확인 번호 — kmStart 만
   for (const pin of ['pin-needed', 'pin-locked']) {
     st = mkSt({ pin });
@@ -149,11 +150,11 @@ test('⑩b 보호자 확인 다시 받기 — since 앞의 확인은 guardian-re
   assert.deepEqual(J(await act(st, 'kmFinish', { code: 'c1', state: plain, guardian: true }, over)), { ok: false, error: 'guardian', env: 'kakao' });
   assert.deepEqual(st.fetches, [], '옛 확인이면 카카오를 부르지 않는다');
   usersKept(st, OLD, 'g 없는 kmFinish');
-  // since 가 미래 → guardian(다시 받기 판 아님 — 다시 받아도 g = 지금이 since 앞이라 판이 되풀이된다)
+  // since 가 미래 → closed(다시 받기 판 아님 — 다시 받아도 g = 지금이 since 앞이라 판이 되풀이된다 · 「보호자 확인을 마친 뒤에」도 거짓 · T23 고침 3 F1)
   const FUT = new Date(T0 + 86400000).toISOString();
   st = withKid(mkSt(), OLD);
-  assert.deepEqual(J(await start(st, {}, { guardianSince: FUT })), { ok: false, error: 'guardian' }, 'since 가 미래면 판을 띄우지 않는다');
-  assert.deepEqual(J(await start(st, { guardian: true }, { guardianSince: FUT })), { ok: false, error: 'guardian' }, 'since 가 미래면 guardian:true 여도');
+  assert.deepEqual(J(await start(st, {}, { guardianSince: FUT })), { ok: false, error: 'closed' }, 'since 가 미래면 판을 띄우지 않는다');
+  assert.deepEqual(J(await start(st, { guardian: true }, { guardianSince: FUT })), { ok: false, error: 'closed' }, 'since 가 미래면 guardian:true 여도');
   usersKept(st, OLD, 'since 미래');
   st = withKid(mkSt(), OLD);
   assert.equal(J(await start(st, {}, { guardianSince: NOW })).error, 'guardian-renew', 'since = 지금은 다시 받을 수 있다(<=)');
@@ -167,11 +168,11 @@ test('⑩b 보호자 확인 다시 받기 — since 앞의 확인은 guardian-re
   st = withKid(mkSt(), null);
   assert.deepEqual(J(await start(st, { guardian: true })), { ok: false, error: 'guardian' });
   usersKept(st, null, '확인 없음');
-  // since 빈 값(deps 에 없음 = KM_GUARDIAN_SINCE "") — 어린 부서는 모두 막힘
+  // since 빈 값(deps 에 없음 = KM_GUARDIAN_SINCE "") — 어린 부서는 모두 막힘 · closed(T23 고침 3 F1)
   st = withKid(mkSt(), OLD);
-  assert.deepEqual(J(await start(st, { guardian: true }, {})), { ok: false, error: 'guardian' });
+  assert.deepEqual(J(await start(st, { guardian: true }, {})), { ok: false, error: 'closed' });
   st = withKid(mkSt(), NEW);
-  assert.deepEqual(J(await start(st, { guardian: true }, {})), { ok: false, error: 'guardian' }, 'since 가 비면 새 확인도 막힘');
+  assert.deepEqual(J(await start(st, { guardian: true }, {})), { ok: false, error: 'closed' }, 'since 가 비면 새 확인도 막힘');
   usersKept(st, NEW, 'since 빈 값');
   // 어른 — guardian:true 를 실어도 그냥 통과 · state 에 g 없음
   st = mkSt();
@@ -204,6 +205,58 @@ test('⑩b 보호자 확인 다시 받기 — since 앞의 확인은 guardian-re
   usersKept(st, OLD, 'kmStatus · kmOff');
   // 파일 글자 — users 를 고치는 코드가 없다
   assert.ok(!CODE.includes('from("users").update'), 'kakao-memo.ts 가 users 를 고친다 — 읽기만');
+});
+
+test('⑩c 기준 시각(since)이 비었거나 · 시각으로 못 읽거나 · 지금보다 뒤면 어린 부서는 closed — 「보호자 확인을 마친 뒤에」(guardian)는 이미 확인을 마친 어린이에게 거짓(T23 고침 3 F1) · 어른은 그대로 · since 가 과거면 지금 판정', async () => {
+  const PAST = '2026-12-28T05:00:00Z', OLD = '2026-12-01T00:00:00Z', NEW = '2026-12-30T00:00:00Z';
+  const NOW = new Date(T0).toISOString(), FUT = new Date(T0 + 86400000).toISOString(), SOON = new Date(T0 + 1000).toISOString();
+  const kidAt = (at) => ({ id: UID, type: '교회학교', bu: '유년부', grade: '1', guardian_ok_at: at });
+  const over = (since) => (since === undefined ? {} : { guardianSince: since });
+  const start = (st, more, since) => act(st, 'kmStart', Object.assign({ user_id: UID, env: 'kakao' }, more || {}), over(since));
+  const finish = async (st, since) => act(st, 'kmFinish', { code: 'c1', state: await stateOf(st, UID, 'kakao'), guardian: true }, over(since));
+  // 못 쓰는 since — deps 에 없음(= KM_GUARDIAN_SINCE "") · 빈 글 · 시각 아님(NaN) · 미래(하루 뒤 · 1초 뒤)
+  const BAD_SINCE = [[undefined, 'KM_GUARDIAN_SINCE ""'], ['', '빈 글'], ['엉뚱한 글', 'NaN'], [FUT, '미래'], [SOON, '1초 뒤']];
+  for (const [since, why] of BAD_SINCE) {
+    for (const at of [NEW, OLD, null]) {   // users.guardian_ok_at — since 뒤의 확인 · 옛 확인 · 확인 없음 모두 closed
+      let st = mkSt(); st.tables.users = [kidAt(at)];
+      assert.deepEqual(J(await start(st, {}, since)), { ok: false, error: 'closed' }, why + ' · 확인 ' + at + ' → kmStart closed');
+      assert.deepEqual(J(await start(st, { guardian: true }, since)), { ok: false, error: 'closed' }, why + ' · 확인 ' + at + ' → 판에서 확인(guardian:true)해도 closed');
+      st = mkSt(); st.tables.users = [kidAt(at)];
+      assert.deepEqual(J(await finish(st, since)), { ok: false, error: 'closed', env: 'kakao' }, why + ' · 확인 ' + at + ' → kmFinish closed');
+      assert.deepEqual(st.fetches, [], why + ' — closed 면 카카오를 부르지 않는다');
+      assert.deepEqual(st.updates, [], why + ' — closed 면 고치지 않는다');
+      assert.ok(!st.dblog.length, why + ' — closed 면 쓰지 않는다');
+    }
+    // 그 사람 줄(카톡 판 확인)이 새것이어도 closed — since 를 못 쓰면 어떤 확인도 견줄 수 없다
+    let st = mkSt(); st.tables.users = [kidAt(OLD)]; await mkLink(st, UID, 'rt_a', { guardian_ok_at: NEW });
+    assert.deepEqual(J(await start(st, {}, since)), { ok: false, error: 'closed' }, why + ' · 줄의 확인이 새것이어도 closed');
+    // 확인 번호보다 먼저(문 · 사람 다음 자리 — 지금의 보호자 판정 자리)
+    st = mkSt({ pin: 'pin-needed' }); st.tables.users = [kidAt(NEW)];
+    assert.equal(J(await start(st, {}, since)).error, 'closed', why + ' · closed 가 확인 번호보다 먼저');
+    // 어른은 영향 없음 — 통과 · 끝까지
+    st = mkSt();
+    assert.equal(J(await start(st, {}, since)).ok, true, why + ' · 어른 kmStart 통과');
+    st = mkSt();
+    assert.deepEqual(J(await finish(st, since)), { ok: true, env: 'kakao', welcome: true }, why + ' · 어른 kmFinish 끝까지');
+    // kmStatus · kmOff 는 판정을 보지 않는다
+    st = mkSt(); st.tables.users = [kidAt(NEW)];
+    assert.equal(J(await act(st, 'kmStatus', { user_id: UID }, over(since))).ok, true, why + ' · kmStatus 그대로');
+    assert.equal(J(await act(st, 'kmOff', { user_id: UID }, over(since))).ok, true, why + ' · kmOff 그대로');
+  }
+  // since 가 과거(또는 지금) — 지금 판정 그대로: 새 확인 통과 · 옛 확인 guardian-renew(kmStart) · guardian(kmFinish) · 확인 없음 guardian
+  for (const since of [PAST, NOW]) {
+    let st = mkSt(); st.tables.users = [kidAt(since === NOW ? NOW : NEW)];
+    assert.equal(J(await start(st, {}, since)).ok, true, since + ' · since 뒤(같음 포함)의 확인은 통과');
+    st = mkSt(); st.tables.users = [kidAt(OLD)];
+    assert.equal(J(await start(st, {}, since)).error, 'guardian-renew', since + ' · 옛 확인은 guardian-renew');
+    st = mkSt(); st.tables.users = [kidAt(OLD)];
+    assert.deepEqual(J(await finish(st, since)), { ok: false, error: 'guardian', env: 'kakao' }, since + ' · kmFinish 의 옛 확인은 guardian');
+    st = mkSt(); st.tables.users = [kidAt(null)];
+    assert.equal(J(await start(st, { guardian: true }, since)).error, 'guardian', since + ' · 확인 없음은 guardian');
+  }
+  // 화면 — closed 는 「지금은 연결할 수 없어요」(어느 경우에도 참 · js/kakao-memo.js KM_ERR 그대로)
+  const KMJS = fs.readFileSync(path.resolve(__dirname, '..', 'js', 'kakao-memo.js'), 'utf8');
+  assert.ok(KMJS.includes("closed: '지금은 연결할 수 없어요',"), 'js/kakao-memo.js KM_ERR.closed 글이 「지금은 연결할 수 없어요」가 아니다');
 });
 
 test('⑪ kmStart — 인가 주소에 늘 scope=talk_message · state 를 풀면 uid · env · iat · 주소에 uid 가 안 보인다 · 모르는 env 는 pc', async () => {
@@ -404,7 +457,8 @@ test('⑭ kmFinish 차례 — no-key · denied(env) · bad-state · expired(15�
   assert.equal(st.updates.length, 0, 'kmFinish 는 보호자 확인 날짜를 고치지 않는다');
   assert.deepEqual(st.fetches, [], '옛 확인이면 카카오를 부르지 않는다');
   st = mkSt(); st.tables.users = [{ id: UID, type: '교회학교', bu: '중등부', grade: '1', guardian_ok_at: null }];
-  assert.deepEqual(J(await fin(st, { code: 'c1', state: good })), { ok: false, error: 'guardian', env: 'kakao' }, '보호자 확인 안 한 어린 부서는 막는다');
+  assert.deepEqual(J(await fin(st, { code: 'c1', state: good }, since)), { ok: false, error: 'guardian', env: 'kakao' }, '보호자 확인 안 한 어린 부서는 막는다');
+  assert.deepEqual(J(await fin(st, { code: 'c1', state: good })), { ok: false, error: 'closed', env: 'kakao' }, 'since 가 비면 closed(T23 고침 3 F1)');
   // 여기까지는 카카오를 부르지 않는다
   assert.deepEqual(st.fetches, []);
   // 확인 번호는 보지 않는다(사파리에는 기기 표식이 없다)

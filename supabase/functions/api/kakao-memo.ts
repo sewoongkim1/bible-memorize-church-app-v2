@@ -13,7 +13,7 @@
 //      (tests/kakao-memo-pure.test.cjs ① 이 두 주소 글자가 없는지 본다).
 //   ⚠️ user_id · 카카오 토큰(access · refresh) · 카카오 회원번호는 어떤 응답 · 로그 · push_log 에도 싣지 않는다.
 //   ⚠️ 이 기능은 「알림」이 아니다(copy-truth) — 「나와의 채팅」 방에 와 있는 묵상 · 알림 소리는 나지 않는다.
-//   앞단(액션마다 다르다 — KM_FRONT · T10): kmStatus · kmOff = user_id 꼴 · 사람(문 ✗) / kmStart = 꼴 · 사람 · 문 · 보호자 확인 안 한 어린 부서(앱 전체 · 카톡 판 확인 가운데 늦은 것이 없거나 KM_GUARDIAN_SINCE 앞 — 옛 확인은 guardian-renew · T20c · users 는 읽기만) · 확인 번호 /
+//   앞단(액션마다 다르다 — KM_FRONT · T10): kmStatus · kmOff = user_id 꼴 · 사람(문 ✗) / kmStart = 꼴 · 사람 · 문 · 보호자 확인 안 한 어린 부서(앱 전체 · 카톡 판 확인 가운데 늦은 것이 없거나 KM_GUARDIAN_SINCE 앞 — 옛 확인은 guardian-renew · T20c · users 는 읽기만 · since 가 비었거나 미래면 어린 부서는 closed · T23 고침 3) · 확인 번호 /
 //         kmFinish = state 의 uid 로 문 · 사람 · 보호자 확인 안 한 어린 부서(state 의 g 도 판정에 · 확인 번호 ✗). 문이 없거나 표가 없으면 닫힘 · off 로 조용히(코드만 먼저 main 에 들어가도 아무 일이 없게).
 // ============================================================
 
@@ -405,7 +405,7 @@ export function kmMonitorProblems(v) {
 
 // 어린 부서 보호자 확인을 인정하는 때(ISO 시각) — 카카오 회원번호 · 토큰 보관이 적힌 개인정보 방침이 운영에 나간 때(친구 12-24 「한 번 더 받기」 · 설계서 끝 절 31).
 //   그보다 앞의 확인은 카카오 항목이 없던 안내로 받은 것이라 인정하지 않는다(켤 때 보호자 확인 판에서 한 번 더 — kmFront).
-//   빈 값 = 아직 정하지 않음 → 어린 부서는 모두 막힌다(모름은 닫힘). T24 가 방침이 나간 때로 채운다("2026-12-28T05:00:00Z" 꼴).
+//   빈 값 = 아직 정하지 않음 → 어린 부서는 모두 막힌다(모름은 닫힘 — 앞단은 closed · 매일 회차는 철회 + 삭제). T24 가 방침이 나간 때로 채운다("2026-12-28T05:00:00Z" 꼴).
 //   ⚠️ 방침이 바뀔 때만 늦춘다 — 늦추면 그 전 확인으로 연결된 어린이 줄은 매일 회차가 철회 + 삭제한다.
 export const KM_GUARDIAN_SINCE = "";
 
@@ -425,6 +425,14 @@ export function kmGuardianRenewable(user, needsGuardian, since) {
   if (!user || !user.guardian_ok_at || !needsGuardian(user)) return false;
   if (typeof since !== "string" || Number.isNaN(Date.parse(since))) return false;
   return kmGuardianBlocked(user, needsGuardian, since);
+}
+
+// since 를 쓸 수 있나 — 비지 않음 · 시각으로 읽힘 · 지금(now · ms)보다 앞이거나 같음. 못 쓰면 kmFront 가 어린 부서에 closed(T23 고침 3 F1):
+//   그때 guardian(「보호자 확인을 마친 뒤에 쓸 수 있어요」)을 돌려주면 이미 확인을 마친 어린이에게 거짓이고, 미래 since 로 다시 받기 판을 띄우면 판이 되풀이된다.
+export function kmSinceReady(since, now) {
+  if (typeof since !== "string" || !since) return false;
+  const s = Date.parse(since);
+  return !Number.isNaN(s) && s <= now;
 }
 
 // 셋 가운데 가장 늦은 시각(ISO) — 시각으로 못 읽는 값(없음 · 빈 글 · 엉뚱한 글)은 건너뛰고 하나도 없으면 null.
@@ -488,9 +496,10 @@ function kmGuardianSince(deps) {
 //   차례: user_id 꼴 → 문 → 사람(users 줄) → 보호자 확인 안 한 어린 부서 → 확인 번호(KM_FRONT 가 켠 것만).
 //   보호자 확인 판정 = users.guardian_ok_at(앱 전체 · 처음 한 번) · 그 사람 kakao_memo_links.guardian_ok_at(카톡 판 확인 · 줄이 있으면) · stateG(kmFinish — state 의 g)
 //     가운데 가장 늦은 것(kmLatestIso)이 since 뒤인가. users 만으로 통과하면 줄을 읽지 않는다(끊김 줄에서 다시 연결할 때 또 묻지 않게 줄도 본다).
-//   어린 부서 막힘 — renew 갈래(kmStart)이고 다시 받을 수 있으면(앱 전체 확인이 있음 · since 가 시각이고 지금보다 앞): 보호자가 판에서 확인했으면(b.guardian === true)
-//   확인 번호를 통과한 뒤 g = 지금을 돌려준다 · 아니면 guardian-renew(화면이 보호자 확인 판을 연다). 그 밖(확인 없음 · since 빈 값 · since 가 미래 · kmFinish)은 guardian.
-//   ⚠️ since 가 미래면 다시 받아도(g = 지금) 여전히 since 앞이라 판이 되풀이된다 — 그래서 다시 받기 판이 아니라 guardian.
+//   어린 부서 + since 를 못 씀(빈 값 · 시각 아님 · 지금보다 뒤 — kmSinceReady) → closed(확인 기록과 상관없이 · 줄을 읽지 않는다 · T23 고침 3 F1).
+//     guardian(「보호자 확인을 마친 뒤에」)은 이미 확인을 마친 어린이에게 거짓이고, 미래 since 로 다시 받으면(g = 지금) 여전히 since 앞이라 판이 되풀이된다.
+//   어린 부서 막힘 — renew 갈래(kmStart)이고 다시 받을 수 있으면(앱 전체 확인이 있음): 보호자가 판에서 확인했으면(b.guardian === true)
+//   확인 번호를 통과한 뒤 g = 지금을 돌려준다 · 아니면 guardian-renew(화면이 보호자 확인 판을 연다). 그 밖(확인 없음 · kmFinish)은 guardian.
 //   ⚠️ users 는 읽기만 한다(친구 원칙 「새 시스템은 기존 표를 읽기만」 · 컨트롤러 12-24) — 카톡 판 확인은 kmFinish 가 kakao_memo_link(p_guardian = g)로 그 사람 줄에만 적는다.
 async function kmFront(name, rawUid, b, deps, stateG) {
   const rule = KM_FRONT[name];
@@ -501,13 +510,14 @@ async function kmFront(name, rawUid, b, deps, stateG) {
   if (r.error) return { error: "db" };
   if (!r.data) return { error: "no-user" };
   const since = kmGuardianSince(deps);
+  if (rule.guardian && deps.needsGuardian(r.data) && !kmSinceReady(since, deps.now())) return { error: "closed" };
   let renew = false;
   if (rule.guardian && kmGuardianBlocked(r.data, deps.needsGuardian, since)) {
     const lr = await deps.db.from(KM_LINKS).select("guardian_ok_at").eq("user_id", uid).maybeSingle();
     if (lr.error) return { error: "db" };
     const late = kmLatestIso(r.data.guardian_ok_at, lr.data ? lr.data.guardian_ok_at : null, stateG);
     if (kmGuardianBlocked(Object.assign({}, r.data, { guardian_ok_at: late }), deps.needsGuardian, since)) {
-      const renewable = rule.renew && kmGuardianRenewable(r.data, deps.needsGuardian, since) && Date.parse(since) <= deps.now();
+      const renewable = rule.renew && kmGuardianRenewable(r.data, deps.needsGuardian, since) && Date.parse(since) <= deps.now();   // 뒤 조건은 위 closed 가 이미 걸렀다 — 지키는 줄로 남김
       if (!renewable) return { error: "guardian" };
       if (!b || b.guardian !== true) return { error: "guardian-renew" };
       renew = true;

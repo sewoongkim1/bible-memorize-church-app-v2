@@ -342,7 +342,8 @@ test('④ js/kakao-memo.js 꼴 · 순수 — 맨 위 이름 · 창 alert 없음 
   // 연결 판 — 설계서 문장 넷 · PC 는 폰 줄 · 아이폰 앱 줄은 두 번째 판(kmTalkHtml)으로 옮겼다(T22b — SDK 길에서는 사파리가 아니라 카카오톡이 열릴 수 있다)
   const base = P.kmPanelHtml({ env: 'android', native: false, pc: false });
   for (const s of ['묵상이 준비된 날 새벽 5시 무렵, 오늘의 묵상 카드를 카카오톡 <b>「나와의 채팅」</b>으로 보내 드려요.', '알림 소리는 나지 않아요.',
-    '카카오가 『카카오톡 메시지 전송』 동의를 물으면 동의해 주세요.', '끄기는 앱 설정에서 언제든 할 수 있어요.']) assert.ok(base.includes(s), s);
+    '카카오가 『카카오톡 메시지 전송』 동의를 물으면 동의해 주세요.', '끄기는 앱 설정에서 할 수 있어요.']) assert.ok(base.includes(s), s);
+  assert.ok(!base.includes('언제든'), '「언제든」 끄기는 늘 참이 아니다 — 문이 닫히고 그 기기에 연결 상태 기억이 없으면 설정 칸이 숨는다(T23 고침 3 F5)');
   assert.ok(!base.includes('바로 돌아와요'), '「바로 돌아와요」는 SDK 길(카카오톡에서 동의 → 손수 돌아옴)에서 사실이 아니다(T22b)');
   assert.ok(!base.includes('km-panel-tip'), '안드로이드 · 그 밖은 덧붙이는 줄 없음');
   assert.ok(!P.kmPanelHtml({ env: 'ios-app', native: true }).includes('km-panel-tip'), '아이폰 앱 줄은 두 번째 판에(T22b)');
@@ -436,10 +437,11 @@ test('⑤b 보호자 확인 판 — guardian-renew 면 판(보관 다섯) · 「
   for (const s of ['<p>카톡으로 묵상 받기를 켜면 교회가 아래를 보관해요.</p>',
     '<p><b>카카오 회원번호 · 메시지를 보내는 권한 토큰(암호화해 보관) · 연결한 때 · 보낸 날 · 끊긴 때와 그 까닭</b></p>',   // 방침 1항 · 6항과 같은 다섯(T23 고침 1)
     '<p>보호자(부모님)께서 확인하신 때도 함께 기록해요.</p>',   // 이 단추가 kakao_memo_links.guardian_ok_at 을 남긴다(kmFinish p_guardian)
-    '<p>이름 · 소속은 카톡으로 보내지 않아요. 앱 설정에서 언제든 끌 수 있고, 끄면 교회 서버의 연결 정보를 바로 지워요.</p>',
+    '<p>이름 · 소속은 카톡으로 보내지 않아요. 앱 설정에서 끌 수 있고, 끄면 교회 서버의 연결 정보를 바로 지워요.</p>',   // 「언제든」 없음(T23 고침 3 F5)
     '<p>보호자(부모님)께서 읽고 아래 단추를 눌러 주세요.</p>']) assert.ok(h.includes(s), s);
   assert.ok(h.includes('보호자(부모님)'));
   assert.ok(!h.includes('알림'), '이 기능을 「알림」이라 부르지 않는다');
+  assert.ok(!h.includes('언제든'), '「언제든」 끄기는 늘 참이 아니다(T23 고침 3 F5)');
   assert.ok(!/<script/i.test(h), '스크립트 없음');
   for (const w of BAN) assert.ok(!h.includes(w), '금지 낱말: ' + w);
   assert.equal(P.kmErrMsg('guardian-renew'), '보호자(부모님) 확인을 마친 뒤에 쓸 수 있어요', '표 밖(retry)으로 새지 않는다 — guardian 과 같은 글');
@@ -936,7 +938,7 @@ test('⑫ T22c 고침 2 — 설정 칸 맞추기 한 함수(kmSyncSettingBox · 
   for (const ctx of [{ env: 'pc', native: false, pc: true }, { env: 'android', native: false, pc: false }, { env: 'ios-app', native: true, pc: false }]) {
     const h = P.kmPanelHtml(ctx);
     const tag = ctx.env;
-    assert.ok(h.includes('<p>끄기는 앱 설정에서 언제든 할 수 있어요.</p>' + AGE), '「끄기는 …」 바로 뒤: ' + tag);
+    assert.ok(h.includes('<p>끄기는 앱 설정에서 할 수 있어요.</p>' + AGE), '「끄기는 …」 바로 뒤: ' + tag);
     assert.equal(h.split(AGE).length, 2, '한 번만: ' + tag);
     if (ctx.pc) assert.ok(h.includes(AGE + '<p class="km-panel-tip">'), 'tip 앞: ' + tag);
     for (const w of BAN) assert.ok(!h.includes(w), '금지 낱말: ' + w + ' · ' + tag);
