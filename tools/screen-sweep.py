@@ -274,13 +274,20 @@ _KM_LOAD = ("if (typeof LAZY_JS !== 'object' || !LAZY_JS.kakaoMemo) throw new Er
             "api.kmOff=function(){ return Promise.resolve({ok:true}); }; "
             "localStorage.setItem('km-state::'+_u.user_id,'%(link)s'); ")
 # 오늘의 묵상 창 — 지어낸 묵상 한 편(설교 칸이 있어야 보내기 줄 · 카톡 자리가 그려진다)
+#   12-24 친구 「우선 첫화면에는 숨겨주시고 설정화면에만」 — 묵상 창 단추 · 첫 화면 띠는 app.js KM_ENTRY_MED · KM_ENTRY_HOME = false 로 숨김(T22c).
+#   상수를 따라 본다: true 면 단추 · 띠가 있어야 하고(예전 그대로) false 면 없어야 한다(묵상 창은 보내기 줄 언저리 · 첫 화면은 맨 위를 찍는다).
 _KM_MED = ("showMeditationModal([{heading:'화면 점검 묵상', message:'지어낸 묵상 글이에요. 화면 점검에만 씁니다.', question:'오늘 하루 무엇에 감사할까요?'}], 0, "
            "{no:1, refShort:'요 3:16', refFull:'요한복음 3장 16절'}, {title:'화면 점검 설교', preacher:'', date:''}, false, false, {}); "
            "await new Promise(function(r){ setTimeout(r, 500); }); "
-           "var s=document.querySelector('#km-med-slot #med-km'); if(!s) throw new Error('NOBTN #km-med-slot #med-km'); s.scrollIntoView({block:'center'});")
-# 첫 화면을 격자(1) · 한 줄(0)로 고정해 다시 그린다 — 띠가 그려졌는지만 보고(숨김 · 자리는 사진으로 판단) 맨 위에서 찍는다
+           "var s=document.querySelector('#km-med-slot #med-km'); "
+           "if((typeof KM_ENTRY_MED==='undefined')||KM_ENTRY_MED){ if(!s) throw new Error('NOBTN #km-med-slot #med-km'); s.scrollIntoView({block:'center'}); } "
+           "else { if(document.querySelector('#km-med-slot *')) throw new Error('KM_ENTRY_MED=false 인데 #km-med-slot 에 무엇이 그려졌다'); "
+           "var m=document.getElementById('med-share'); if(m) m.scrollIntoView({block:'center'}); }")
+# 첫 화면을 격자(1) · 한 줄(0)로 고정해 다시 그린다 — 띠가 그려졌는지(숨김 상수면 안 그려졌는지)만 보고(자리는 사진으로 판단) 맨 위에서 찍는다
 _KM_HOME = ("localStorage.setItem('home-grid:v1','%(grid)s'); renderSummary(); window.scrollTo(0,0); "
-            "if(!document.querySelector('#km-nudge .km-nudge')) throw new Error('NOBTN #km-nudge .km-nudge');")
+            "var _n=document.querySelector('#km-nudge .km-nudge'), _e=document.getElementById('km-nudge'); "
+            "if((typeof KM_ENTRY_HOME==='undefined')||KM_ENTRY_HOME){ if(!_n) throw new Error('NOBTN #km-nudge .km-nudge'); } "
+            "else if(_n || (_e && !_e.hidden)) throw new Error('KM_ENTRY_HOME=false 인데 #km-nudge 가 보인다');")
 
 
 # (이름, [동작 JS…]) — 각 단계는 첫 화면에서 새로 시작한다(HOME). "NOHOME" 이면 바로 앞 화면에 이어 간다.
@@ -392,6 +399,7 @@ STEPS = [
     ("66-pray-topics-prayer-edit", [_PT_LOAD + "renderPtHome();", clk('[data-act="prayer-edit"]')]),   # 기도문 고치기(글 칸 + 저장 · 취소)
     ("67-pray-topics-image-long", [_PT_LOAD + "renderPtHome();", "withLazyJs('prayShare', function(){ openPtPrayerShare('사랑의 하나님 아버지, 새해에도 우리 가정에 평안을 주시고 건강하게 지켜 주세요. 일터에서 맡은 일을 성실히 감당하게 하시고 동료들과 좋은 관계를 맺게 해 주세요. 교회가 말씀과 기도로 든든히 서 가게 하시고 담임목사님과 사역자들에게 지혜와 건강을 주세요. 믿지 않는 친구에게 복음이 전해지게 하시고 힘든 시간을 보내는 이웃에게 위로를 주세요. 캄보디아의 선교사님 가정을 지켜 주시고 선교센터 건축에 필요한 재정을 채워 주세요. 지난날 응답해 주신 은혜에 감사드리며 오늘도 말씀 안에서 주님과 동행하게 해 주세요. 조급함 대신 감사와 평안으로 하루를 살게 하시고 시험과 중요한 결정 앞에서 지혜를 주세요. 나라와 사회를 위해 기도합니다. 정의와 평화를 주시고 어려운 이웃을 기억하게 해 주세요. 예수님의 이름으로 기도드립니다. 아멘.'); });"]),   # 아주 긴 기도문 — 글씨 크기
     # 💬 카톡으로 묵상 받기(2026-12-24) — 설정 칸(끊김: 「다시 연결」 · 「끄기」 둘) · 묵상 창 단추 · 첫 화면 띠(격자 · 한 줄) · 연결 판 · 끄기 확인 판
+    #   묵상 창 단추 · 첫 화면 띠는 12-24 숨김(KM_ENTRY_MED · KM_ENTRY_HOME = false) — 61 · 62 · 62b 는 「안 보이는지」를 본다(상수를 true 로 되살리면 예전처럼 「보이는지」)
     ("60-km-settings", [_KM_LOAD % {"link": "broken"}, clk("#open-settings"),
                         "var b=document.getElementById('km-setting'); if(!b) throw new Error('NOBTN #km-setting'); b.scrollIntoView({block:'center'});"]),
     ("61-km-med", [_KM_LOAD % {"link": "off"}, _KM_MED]),

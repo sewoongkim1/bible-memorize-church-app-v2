@@ -812,6 +812,8 @@ function ptVisible() {
 const KM_KEY = "kakaoMemoOpen:v1";
 const KM_STATE_KEY = "km-state::";   // + user_id — clearPersonalData 가 앞자리로 지운다(공용 기기)
 const KM_NUDGE_KEY = "km-nudge-snooze";   // 첫 화면 띠 ✕ · 끈 뒤 30일 — 기기 키 · 값 = 다시 보여도 되는 때(ms)
+const KM_ENTRY_HOME = false;   // ③ 첫 화면 띠(renderKmNudge) — 친구 12-24 「우선 첫화면에는 숨겨주시고 설정화면에만」 · true 로 되살린다
+const KM_ENTRY_MED = false;    // ① 묵상 창 단추(kmMedHtml) — 같은 결정(연결 자리는 ⚙️ 설정 하나) · true 로 되살린다
 function kmCached() {
   try { const v = localStorage.getItem(KM_KEY); return v === "on" || v === "test" ? v : ""; } catch (e) { return ""; }
 }
@@ -823,6 +825,12 @@ function refreshKakaoMemoOpen() {   // 값은 "on" · "test" 만 담는다(스�
     try { localStorage.setItem(KM_KEY, v); } catch (e) {}
     if (before !== v) {   // 여는 날 앱을 두 번 켜야 단추가 보이면 안 된다 — 첫 화면이면 다시 그리고, 칸이 보이면 상태를 묻는다
       if (document.querySelector(".todo-go")) renderSummary();
+      const kmBox = document.getElementById("km-setting");   // 설정이 열려 있으면 칸을 그 자리에서 보이거나 숨기고 안을 새 문으로 다시 그린다(새 브라우저 첫 설정 — 12-24 시험)
+      if (kmBox) {
+        kmBox.hidden = !kmSlotShown();
+        const kmBody = document.getElementById("km-set-body");
+        if (kmBody) kmBody.innerHTML = kmSettingHtml();
+      }
       if (kmSlotShown()) refreshKmState();
     }
   }).catch(() => {});   // 못 받으면 캐시를 그대로 둔다(통신이 잠깐 끊긴 것을 「닫힘」으로 바꾸지 않는다)
@@ -876,9 +884,10 @@ function kmOpen(from) {   // from = "med" · "settings" · "nudge" — 지연 �
 }
 // 💬 자리 셋 — 상태(kmState)를 모르면 아무 단추도 그리지 않는다(잘못된 「꺼짐」 안내를 하지 않게) · 글은 모두 고정 글(서버 글자 없음).
 //   ① 묵상 창 #km-med-slot(kmMedHtml) ② 설정 #km-set-body(kmSettingHtml) ③ 첫 화면 띠 #km-nudge(renderKmNudge). 상태가 바뀌면 kmSetState 가 보이는 자리를 다시 그린다.
+//   12-24 친구: 연결 자리는 ② 설정 하나 — ① · ③ 은 KM_ENTRY_MED · KM_ENTRY_HOME = false 로 숨김(코드 남김)
 //   ⚠️ 이 기능을 「알림」이라 부르지 않는다(「알림 소리 없음」만 — tests/kakao-memo-front.test.cjs ⑦).
 function kmMedHtml() {   // ① 묵상 창 — 문이 열려 있을 때만(닫혔으면 「받는 중」도 사실이 아닐 수 있다)
-  if (!kmVisible()) return "";
+  if (!KM_ENTRY_MED || !kmVisible()) return "";
   const s = kmState();
   if (s === "on") return `<div class="km-med-on">✓ 카톡으로 받는 중</div>`;
   if (s === "off") return `<button class="km-med-btn" id="med-km">💬 카톡으로 매일 받기</button>`;
@@ -904,7 +913,7 @@ function renderKmNudge() {   // ③ 첫 화면 띠 — 상태가 확실히 꺼�
   if (!el) return;
   let snoozed = false;
   try { const t = Number(localStorage.getItem(KM_NUDGE_KEY) || 0); snoozed = !!t && Date.now() < t; } catch (e) {}
-  if (kmState() !== "off" || !kmVisible() || snoozed) { el.hidden = true; el.innerHTML = ""; return; }
+  if (!KM_ENTRY_HOME || kmState() !== "off" || !kmVisible() || snoozed) { el.hidden = true; el.innerHTML = ""; return; }
   el.innerHTML = `<div class="km-nudge">
       <span class="km-nudge-ic">💬</span>
       <span class="km-nudge-tx">오늘의 묵상을 카톡으로 받아 보세요</span>
@@ -6671,12 +6680,10 @@ function renderSettings() {
           <div id="pushevening-msg" class="btn-sub" style="text-align:center;color:#2f6b4f;min-height:16px"></div>
         </div>
         ` : ""}
-        ${kmSlotShown() ? `
-        <div class="setting-block" id="km-setting">
+        <div class="setting-block" id="km-setting"${kmSlotShown() ? "" : " hidden"}>
           <div class="setting-label">💬 카톡으로 묵상 받기</div>
           <div id="km-set-body">${kmSettingHtml()}</div>
         </div>
-        ` : ""}
         ${(typeof isNativeApp === "function" && isNativeApp()) ? `
         <div class="app-status">🔔 알림은 로그인하시면 자동으로 설정됩니다. 안 오면 아이폰 설정 → 고척교회 성경암송 → 알림을 확인해 주세요.</div>
         ` : `
@@ -6721,7 +6728,7 @@ function renderSettings() {
       else appAlert("카톡 묵상 화면을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.");
     });
   });
-  if (document.getElementById("km-setting")) refreshKmState().then((s) => {   // 설정을 열 때 새로 받는다 · 끝내 모르면 「확인할 수 없어요」
+  if (kmSlotShown()) refreshKmState().then((s) => {   // 설정을 열 때 새로 받는다 · 끝내 모르면 「확인할 수 없어요」 — 칸이 보일 때만(숨은 칸은 늘 DOM 에 있다 · T22c)
     const body = document.getElementById("km-set-body");
     if (!s && body) body.innerHTML = kmSettingHtml(true);
   });
@@ -10998,7 +11005,7 @@ function showMeditationModal(items, startIdx, verse, sermon, showTabs, usingPrev
         done();
         setTimeout(() => kmOpen("med"), 260);
       });
-      refreshKmState();
+      if (KM_ENTRY_MED) refreshKmState();   // 자리가 숨어 있으면(12-24 친구 — 연결 자리는 설정 하나) 서버에 묻지 않는다 · 받이는 되살릴 때 쓴다
     }
     const sBtn = wrap.querySelector("#med-sermon");   // 묵상 → 설교 요약으로 이동
     if (sBtn) sBtn.addEventListener("click", () => {
