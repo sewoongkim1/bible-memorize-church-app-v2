@@ -347,7 +347,7 @@ Expected: FAIL — `격자 다듬기 CSS 덩이(시작 · 끝 표시)를 못 찾
 .home-a.ha-grid.ha-solid .ha-group { grid-column: 1 / -1; min-width: 0; --hue-a: #51698f; --hue-b: #1a3a6b; --hue-ink: #fff; --hue-sh: rgba(26, 58, 107, .32); }
 .home-a.ha-grid.ha-solid .ha-group.ha-half { grid-column: auto; }
 .home-a.ha-grid.ha-solid .ha-group.ha-half .ha-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-/* 묶음 색(app.js HA_HUE → data-hue). ⚠️ color-mix() 금지 — 낡은 웹뷰가 모른다. 값을 그대로 적는다. 금색은 위 「말씀 도전」 단추와 같은 금색 · 남색 짝. */
+/* 묶음 색(app.js HA_HUE → data-hue). ⚠️ 색 섞기 함수 금지 — 낡은 웹뷰가 모른다. 값을 그대로 적는다. 금색은 위 「말씀 도전」 단추와 같은 금색 · 남색 짝. */
 .home-a.ha-grid.ha-solid .ha-group[data-hue="gold"] { --hue-a: #d5bd76; --hue-b: #c8a84b; --hue-ink: #1a2540; --hue-sh: rgba(200, 168, 75, .32); }
 .home-a.ha-grid.ha-solid .ha-group[data-hue="green"] { --hue-a: #5f855f; --hue-b: #2c5f2d; --hue-sh: rgba(44, 95, 45, .32); }
 .home-a.ha-grid.ha-solid .ha-group[data-hue="gray"] { --hue-a: #828996; --hue-b: #5a6475; --hue-sh: rgba(90, 100, 117, .32); }
