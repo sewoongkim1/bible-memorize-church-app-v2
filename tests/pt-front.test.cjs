@@ -814,7 +814,7 @@ test('⑰ 기도문 공유 — 폰 공유 창이 있으면 그것으로 · 없�
 });
 
 // ── 📿 「적어 보세요」 안내 팝업(2026-12-24 · 친구 「로그인 시 팝업 · 적으러 갈 때까지 · 오늘부터」) ──
-//   하루 한 번 · 📿 단추(또는 「지금 적기」)를 눌러 보신 기기에는 그친다 · 공지 → 오늘의 묵상 뒤에 · 「내게 주시는 말씀」 안내는 이제 안 띄운다(친구 같은 날)
+//   하루 한 번 · 📿 단추(또는 「지금 적기」)를 눌러 보신 기기에는 그친다 — 다만 이미 눌러 보신 분께도 한 번은 알린다(친구 같은 날 「이미 눌러 본 분께도 한 번은」) · 공지 → 오늘의 묵상 뒤에 · 「내게 주시는 말씀」 안내는 이제 안 띄운다(친구 같은 날)
 function promoCtx(o) {
   o = Object.assign({ visible: true, seen: false, user: { user_id: 'u1' }, today: '2026-12-24', store: {}, home: true, overlay: false }, o || {});
   const ls = memStore(o.store), timers = [], opened = [], calls = [];
@@ -836,12 +836,15 @@ function promoCtx(o) {
   return { ctx, o, ls, timers, opened, calls, runTimers };
 }
 
-test('⑱ ptPromoDue — 문이 열렸고 · 로그인했고 · 📿 를 눌러 본 적 없고 · 오늘 아직 안 띄웠을 때만 · 저장소가 막혔으면 안 띄운다', () => {
+test('⑱ ptPromoDue — 문이 열렸고 · 로그인했고 · 오늘 아직 안 띄웠을 때 · 📿 를 눌러 보신 기기에는 딱 한 번만 · 저장소가 막혔으면 안 띄운다', () => {
   assert.equal(constLine('PT_PROMO_ON'), 'const PT_PROMO_ON = true;', '되돌리기 상수(끄면 안내가 안 뜬다)');
   const due = (o) => promoCtx(o).ctx.ptPromoDue();
   assert.equal(due(), true);
   assert.equal(due({ visible: false }), false, '문이 닫혔으면 안 띄운다');
-  assert.equal(due({ seen: true }), false, '📿 단추를 눌러 보신 기기에는 그친다');
+  assert.equal(due({ seen: true }), true, '📿 를 이미 눌러 보신 분께도 한 번은 알린다(친구 2026-12-24)');
+  assert.equal(due({ seen: true, store: { 'pt-promo-day::u1': '2026-12-20' } }), false, '눌러 보셨고 한 번 보셨으면 그친다 — 날짜가 지나도');
+  assert.equal(due({ seen: true, store: { 'pt-promo-day::u1': '2026-12-24' } }), false, '「지금 적기」를 누르신 날에도 다시 안 뜬다');
+  assert.equal(due({ seen: true, store: { 'pt-promo-day::u2': '2026-12-20' } }), true, '한 번 본 표시도 사람마다');
   assert.equal(due({ user: null }), false, '로그인 전');
   assert.equal(due({ user: {} }), false, 'user_id 없는 사람');
   assert.equal(due({ store: { 'pt-promo-day::u1': '2026-12-24' } }), false, '오늘 이미 띄웠다');
@@ -877,7 +880,7 @@ test('⑱ maybeShowPtPromo — 뜨는 순간 오늘 날짜를 적는다 · 문�
 });
 
 test('⑱ maybeShowPtPromo — 띄울 차례가 아니면 아무것도 안 한다 · 다른 팝업(공지 · 묵상) 뒤에서 기다린다 · 기다린 사이 다른 화면이면 쉬고 날짜를 안 적는다', () => {
-  for (const o of [{ visible: false }, { seen: true }, { user: null }, { store: { 'pt-promo-day::u1': '2026-12-24' } }]) {
+  for (const o of [{ visible: false }, { seen: true, store: { 'pt-promo-day::u1': '2026-12-01' } }, { user: null }, { store: { 'pt-promo-day::u1': '2026-12-24' } }]) {
     const P = promoCtx(o); P.ctx.maybeShowPtPromo();
     assert.equal(P.opened.length, 0); assert.equal(P.timers.length, 0, '기다리지도 않는다');
   }
@@ -894,9 +897,14 @@ test('⑱ maybeShowPtPromo — 띄울 차례가 아니면 아무것도 안 한�
   const C = promoCtx({ overlay: true }); C.ctx.maybeShowPtPromo();
   C.o.overlay = false; C.o.home = false; C.runTimers();
   assert.equal(C.opened.length, 0); assert.equal(C.timers.length, 0); assert.equal(C.ls.map.has('pt-promo-day::u1'), false);
-  // 기다리는 사이 📿 를 눌러 보셨다 — 안 띄운다
-  const D = promoCtx({ overlay: true }); D.ctx.maybeShowPtPromo();
-  D.o.overlay = false; D.o.seen = true; D.runTimers(); assert.equal(D.opened.length, 0);
+  // 📿 를 이미 눌러 보신 기기 — 한 번은 뜨고(날짜를 적는다) · 「나중에」로 닫아도 그 뒤로는 안 뜬다
+  const D = promoCtx({ seen: true }); D.ctx.maybeShowPtPromo();
+  assert.equal(D.opened.length, 1); assert.equal(D.ls.map.get('pt-promo-day::u1'), '2026-12-24');
+  D.opened[0].btns['#pt-promo-later'].handlers.click(); D.runTimers();
+  D.o.today = '2026-12-25'; D.ctx.maybeShowPtPromo(); assert.equal(D.opened.length, 1, '다음 날에도 다시 안 뜬다');
+  // 기다리는 사이 띄울 차례가 아니게 됐다(문이 닫혔다) — 안 띄운다
+  const E2 = promoCtx({ overlay: true }); E2.ctx.maybeShowPtPromo();
+  E2.o.overlay = false; E2.o.visible = false; E2.runTimers(); assert.equal(E2.opened.length, 0);
 });
 
 test('⑱ 차례 — 공지 → 오늘의 묵상 → 📿 안내 · 묵상이 뜰지 정해진 뒤에 부른다 · 「내게 주시는 말씀」 안내는 부르지 않는다', async () => {
