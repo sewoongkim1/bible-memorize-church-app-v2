@@ -261,6 +261,28 @@ _PT_TYPE = ("var t=document.getElementById('pt-m-title'); if(!t) throw new Error
 _PT_EDIT = clk('.pt-card:not(.done) [data-act="edit"]')
 
 
+# 💬 카톡으로 묵상 받기(2026-12-24) — 문을 이 브라우저에서만 열고(kakaoMemoOpen:v1 = on) 연결 상태를 지어낸 값(on · off · broken)으로 바꿔 끼운다.
+#   api.kmStatus · kmStart · kmOff 를 가짜로 — 개발 api 도 카카오도 부르지 않는다(kmStart 는 늘 실패 → 카카오 주소로 넘어가지 않는다).
+#   상태 칸 km-state:: 에도 같은 값을 미리 넣어 첫 그림부터 그 상태로 · 앞 단계가 남긴 창(daily-message · app-modal)과 격자 고정(home-grid:v1)은 걷는다.
+#   user_id 는 개발 DB 로그인(「화면점검」)이 만든다 — 없으면 지어내지 않고 단계 실패(NOBTN)로 남긴다.
+_KM_LOAD = ("if (typeof LAZY_JS !== 'object' || !LAZY_JS.kakaoMemo) throw new Error('NOBTN LAZY_JS.kakaoMemo'); await loadLazyJs('kakaoMemo'); "
+            "var _u=loadUser(); if(!_u || !_u.user_id) throw new Error('NOBTN user_id(개발 DB 로그인 — 화면점검 회원)'); "
+            "['daily-message','app-modal'].forEach(function(id){ var m=document.getElementById(id); if(m) m.remove(); }); "
+            "localStorage.setItem('kakaoMemoOpen:v1','on'); localStorage.removeItem('km-nudge-snooze'); localStorage.removeItem('home-grid:v1'); "
+            "api.kmStatus=function(){ return Promise.resolve({ok:true, link:'%(link)s'}); }; "
+            "api.kmStart=function(){ return Promise.reject(new Error('retry')); }; "
+            "api.kmOff=function(){ return Promise.resolve({ok:true}); }; "
+            "localStorage.setItem('km-state::'+_u.user_id,'%(link)s'); ")
+# 오늘의 묵상 창 — 지어낸 묵상 한 편(설교 칸이 있어야 보내기 줄 · 카톡 자리가 그려진다)
+_KM_MED = ("showMeditationModal([{heading:'화면 점검 묵상', message:'지어낸 묵상 글이에요. 화면 점검에만 씁니다.', question:'오늘 하루 무엇에 감사할까요?'}], 0, "
+           "{no:1, refShort:'요 3:16', refFull:'요한복음 3장 16절'}, {title:'화면 점검 설교', preacher:'', date:''}, false, false, {}); "
+           "await new Promise(function(r){ setTimeout(r, 500); }); "
+           "var s=document.querySelector('#km-med-slot #med-km'); if(!s) throw new Error('NOBTN #km-med-slot #med-km'); s.scrollIntoView({block:'center'});")
+# 첫 화면을 격자(1) · 한 줄(0)로 고정해 다시 그린다 — 띠가 그려졌는지만 보고(숨김 · 자리는 사진으로 판단) 맨 위에서 찍는다
+_KM_HOME = ("localStorage.setItem('home-grid:v1','%(grid)s'); renderSummary(); window.scrollTo(0,0); "
+            "if(!document.querySelector('#km-nudge .km-nudge')) throw new Error('NOBTN #km-nudge .km-nudge');")
+
+
 # (이름, [동작 JS…]) — 각 단계는 첫 화면에서 새로 시작한다(HOME). "NOHOME" 이면 바로 앞 화면에 이어 간다.
 STEPS = [
     ("01-summary", []),
@@ -369,6 +391,19 @@ STEPS = [
     ("65-pray-topics-image", [_PT_LOAD + "renderPtHome();", clk('[data-act="prayer-image"]')]),   # 기도문을 그림에 넣어 보내는 판(배경 고르기)
     ("66-pray-topics-prayer-edit", [_PT_LOAD + "renderPtHome();", clk('[data-act="prayer-edit"]')]),   # 기도문 고치기(글 칸 + 저장 · 취소)
     ("67-pray-topics-image-long", [_PT_LOAD + "renderPtHome();", "withLazyJs('prayShare', function(){ openPtPrayerShare('사랑의 하나님 아버지, 새해에도 우리 가정에 평안을 주시고 건강하게 지켜 주세요. 일터에서 맡은 일을 성실히 감당하게 하시고 동료들과 좋은 관계를 맺게 해 주세요. 교회가 말씀과 기도로 든든히 서 가게 하시고 담임목사님과 사역자들에게 지혜와 건강을 주세요. 믿지 않는 친구에게 복음이 전해지게 하시고 힘든 시간을 보내는 이웃에게 위로를 주세요. 캄보디아의 선교사님 가정을 지켜 주시고 선교센터 건축에 필요한 재정을 채워 주세요. 지난날 응답해 주신 은혜에 감사드리며 오늘도 말씀 안에서 주님과 동행하게 해 주세요. 조급함 대신 감사와 평안으로 하루를 살게 하시고 시험과 중요한 결정 앞에서 지혜를 주세요. 나라와 사회를 위해 기도합니다. 정의와 평화를 주시고 어려운 이웃을 기억하게 해 주세요. 예수님의 이름으로 기도드립니다. 아멘.'); });"]),   # 아주 긴 기도문 — 글씨 크기
+    # 💬 카톡으로 묵상 받기(2026-12-24) — 설정 칸(끊김: 「다시 연결」 · 「끄기」 둘) · 묵상 창 단추 · 첫 화면 띠(격자 · 한 줄) · 연결 판 · 끄기 확인 판
+    ("60-km-settings", [_KM_LOAD % {"link": "broken"}, clk("#open-settings"),
+                        "var b=document.getElementById('km-setting'); if(!b) throw new Error('NOBTN #km-setting'); b.scrollIntoView({block:'center'});"]),
+    ("61-km-med", [_KM_LOAD % {"link": "off"}, _KM_MED]),
+    ("62-km-nudge", [_KM_LOAD % {"link": "off"}, _KM_HOME % {"grid": "1"}]),        # 1월 1일부터의 격자 첫 화면 — 띠 자리 결정용
+    ("62b-km-nudge-list", [_KM_LOAD % {"link": "off"}, _KM_HOME % {"grid": "0"}]),  # 지금의 한 줄 첫 화면
+    ("63-km-panel", [_KM_LOAD % {"link": "off"},
+                     "kmOpen('settings'); await new Promise(function(r){ setTimeout(r, 400); }); if(!document.querySelector('#app-modal .km-panel')) throw new Error('NOBTN #app-modal .km-panel');"]),
+    ("64-km-off", [_KM_LOAD % {"link": "on"}, clk("#open-settings"),
+                   "var b=document.getElementById('km-set-off'); if(!b) throw new Error('NOBTN #km-set-off'); b.scrollIntoView({block:'center'}); b.click(); "
+                   "await new Promise(function(r){ setTimeout(r, 400); }); if(!document.getElementById('app-modal')) throw new Error('NOBTN #app-modal(끄기 확인)');"]),
+    ("P4-kakao-cb", ["GOTO kakao/?code=sweep&state=sweep"]),   # 콜백 — 개발 api kmFinish 한 번(카카오 키가 없으면 no-key · 있으면 bad-state · 카카오 · DB 안 감)
+    ("P5-kakao-cb-reload", ["GOTO kakao/"]),                   # 새로고침 꼴 — 주소에 code 가 없으면 보내지 않고 남겨 둔 결과만 다시
     ("P1-privacy-page", ["GOTO privacy/"]),
     ("P2-quiz-page", ["GOTO quiz/"]),
     ("P3-guide-page", ["GOTO guide/"]),
