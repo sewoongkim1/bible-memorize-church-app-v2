@@ -43,7 +43,8 @@
 ## 3. 짜임
 - **스위치** `app.js` `HOME_GRID_STYLE` — `"solid"`(새 모습) · `"card"`(12/22 흰 카드 격자). `haApplyGrid` 가 `"solid"` 일 때만 `.ha-grid` 옆에 `.ha-solid` 를 붙인다. 격자가 꺼져 있으면(옛 목록 A) 아무 일도 없다.
   - 한 기기용 스위치는 따로 두지 않는다 — `?home=grid` 로 고정한 기기는 이 상수의 모습을 본다.
-- **색 이름** — 묶음표에 `hue` 한 칸(`HA_GROUPS` 각 줄 · `haGroupsFor` 의 「새 소식」). `applyHomeA` 가 묶음 `section.ha-group` 에 `data-hue` 로 옮긴다. 옛 목록(A)은 이 속성을 쓰지 않는다.
+- **색 이름** — 따로 표 `HA_HUE`(묶음 이름 → 색 이름). `haApplyGrid` 가 `"solid"` 일 때 묶음 `section.ha-group` 에 `data-hue` 로 단다. 옛 목록(A) · `applyHomeA` 는 손대지 않는다.
+  - ⚠️ 묶음표(`HA_GROUPS` · `haGroupsFor`)에 칸을 더하지 않는다 — `tests/pt-front.test.cjs` · `tests/offering-consent-front.test.cjs` · `tests/home-groups.test.cjs` 가 묶음표 줄을 글자 그대로 견준다(계획서를 쓰며 확인 · 처음 안은 묶음표에 `hue` 칸이었다).
 - **나란히 놓기** — 새 함수 `haPairGroups(card)`: 묶음마다 보이는 단추 수를 세어 짝이 되는 둘에 `.ha-half` 를 붙이고 나머지에서는 뗀다. `haApplyGrid` 끝에서 한 번 부르고, `.ha-groups` 를 지켜보다가(단추가 늦게 생기거나 숨겨질 때) 다시 부른다. 순수 판단(단추 수 배열 → 짝 표시 배열)은 시험할 수 있게 따로 뗀다.
 - **CSS** — `style.css` 격자 덩이 바로 뒤에 새 덩이. 모든 규칙이 `.home-a.ha-grid.ha-solid` 아래(어두운 모드는 `.dark .home-a.ha-grid.ha-solid`). 12/22 격자 규칙은 한 줄도 고치지 않는다.
   - `.ha-groups` 를 2칸 격자로 두고 보통 묶음은 두 칸을 다, `.ha-half` 는 한 칸을 차지한다. 3칸 모드(`xl` · ≤340px)에서는 `.ha-half` 도 두 칸을 다 차지하게 되돌린다 — 짝 판단은 JS, 따를지는 CSS.
@@ -56,7 +57,7 @@
 - 화면 글자가 바뀌지 않으므로 설명서 · 개인정보 안내 · 스토어 문구는 그대로다.
 
 ## 5. 시험 · 확인
-- `tests/home-grid.test.cjs` 에 더한다: ① `HOME_GRID_STYLE` 이 `"solid"` 면 `.ha-solid` 가 붙고 `"card"` 면 안 붙는다 ② 모든 묶음(「새 소식」 포함)에 `hue` 가 있고 넷 가운데 하나다 ③ 짝 판단 — `[3,3,2,2,3,4,3]` → 셋째 · 넷째만 짝 · `[2,2,2]` → 앞 둘만 · `[1,3,2]` → 없음 · `[1,2,4]` → 앞 둘(하나짜리도 짝이 된다) ④ 새 덩이의 규칙이 모두 `.ha-grid.ha-solid` 아래이고 어두운 모드 짝이 있다 ⑤ 새 덩이에 `color-mix` 가 없다.
+- `tests/home-grid.test.cjs` 에 더한다: ① `HOME_GRID_STYLE` 이 `"solid"` 면 `.ha-solid` 가 붙고 `"card"` 면 안 붙는다 ② 모든 묶음(「새 소식」 포함)이 `HA_HUE` 에 있고 넷 가운데 하나다 ③ 짝 판단 — `[3,3,2,2,3,4,3]` → 셋째 · 넷째만 짝 · `[2,2,2]` → 앞 둘만 · `[1,3,2]` → 없음 · `[1,2,4]` → 앞 둘(하나짜리도 짝이 된다) ④ 새 덩이의 규칙이 모두 `.ha-grid.ha-solid` 아래이고 어두운 모드 짝이 있다 ⑤ 새 덩이에 `color-mix` 가 없다.
 - 눈으로(스킬 `screen-check` · localhost = 개발 DB): 390px 밝게 · 어둡게 · 320px 아주 큰 글씨 — 넘침 · 잘림 0 · 오류 0 · 짝이 된 줄 · 배지 자리. `"card"` 로 돌렸을 때 12/22 격자와 같은지도 본다.
 - `python tools/preflight.py` 통과.
 
