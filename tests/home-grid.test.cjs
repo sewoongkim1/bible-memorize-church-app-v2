@@ -57,7 +57,7 @@ function runGrid(style = 'solid') {
   const mkSet = () => ({ s: new Set(), add(c) { this.s.add(c); }, toggle(c, on) { if (on) this.s.add(c); else this.s.delete(c); }, contains(c) { return this.s.has(c); } });
   const row = (id, text) => { const lab = { textContent: text }; return { id, lab, attrs: {}, title: '', setAttribute(k, v) { this.attrs[k] = v; }, querySelector(sel) { return sel === '.ha-label' ? lab : null; } }; };
   const rows = [row('open-pray-topics', '나의 기도노트'), row('open-offering-consent', '헌금내역조회동의서'), row('open-event-list', '가을 말씀암송 동행')];
-  const groups = ['새 소식', '내 기록'].map((t) => ({ hidden: false, dataset: {}, querySelector() { return { textContent: t }; } }));
+  const groups = ['새 소식', '내 기록'].map((t) => ({ hidden: false, dataset: {}, classList: mkSet(), querySelector() { return { textContent: t }; }, querySelectorAll: () => [] }));
   const root = { classList: mkSet() };
   const zone = { inserted: null, insertBefore(bar, ref) { this.inserted = [bar, ref]; } };
   const marker = {};
@@ -361,4 +361,47 @@ test('haApplyGrid — HOME_GRID_STYLE 이 "solid" 일 때만 .ha-solid 를 붙�
   const c = runGrid('card');
   assert.ok(c.root.classList.contains('ha-grid') && !c.root.classList.contains('ha-solid'), '"card" 면 .ha-solid 가 없다');
   assert.deepEqual(c.groups.map((g) => g.dataset.hue), [undefined, undefined], '"card" 면 data-hue 도 안 단다');
+});
+
+// 짝 판단 — 보이는 단추가 둘 이하인 묶음 둘이 이어지면 한 줄에 반씩(.ha-half). 따를지는 CSS 가 정한다(3칸 모드에서는 안 따른다).
+function pairFns() {
+  const a = APP.indexOf('function haPairPlan(counts) {'), b = APP.indexOf('function haWatchPairs(card) {', a);
+  assert.ok(a >= 0 && b > a, 'haPairPlan · haPairGroups · haWatchPairs 를 못 찾았다');
+  const ctx = vm.createContext({});
+  vm.runInContext(APP.slice(a, b) + '\n;this.haPairPlan = haPairPlan; this.haPairGroups = haPairGroups;', ctx);
+  return ctx;
+}
+
+test('haPairPlan — 보이는 단추가 둘 이하인 묶음 둘이 이어지면 짝 · 위에서부터 · 한 번 짝이 된 묶음은 다시 쓰지 않는다', () => {
+  const plan = (c) => Array.from(pairFns().haPairPlan(c));   // vm 안의 배열은 다른 세계의 것이라 옮겨 담아 견준다
+  assert.deepEqual(plan([3, 3, 2, 2, 3, 4, 3]), [false, false, true, true, false, false, false], '보통 성도님 화면 — 내 기록 + 교회 생활');
+  assert.deepEqual(plan([2, 2, 2]), [true, true, false], '셋이 이어지면 앞 둘만');
+  assert.deepEqual(plan([1, 3, 2]), [false, false, false], '사이에 큰 묶음이 끼면 없음');
+  assert.deepEqual(plan([1, 2, 4]), [true, true, false], '하나짜리도 짝이 된다');
+  assert.deepEqual(plan([2, 0, 2]), [false, false, false], '보이는 단추가 없는 묶음은 짝이 아니다');
+  assert.deepEqual(plan([2]), [false]);
+  assert.deepEqual(plan([]), []);
+});
+
+test('haPairGroups — 숨긴 단추(hidden)는 세지 않는다 · 단추 수가 바뀌면 .ha-half 를 뗀다', () => {
+  const mkSet = () => ({ s: new Set(), toggle(c, on) { if (on) this.s.add(c); else this.s.delete(c); }, contains(c) { return this.s.has(c); } });
+  const grp = (flags) => ({ classList: mkSet(), rows: flags.map((h) => ({ hidden: h })), querySelectorAll(sel) { return sel === '.ha-row' ? this.rows : []; } });
+  const gs = [grp([false, false, false]), grp([false, false, true]), grp([false, false])];   // 보이는 단추 3 · 2 · 2
+  const card = { querySelectorAll: (sel) => (sel === '.ha-group' ? gs : []) };
+  const fns = pairFns();
+  fns.haPairGroups(card);
+  assert.deepEqual(gs.map((g) => g.classList.contains('ha-half')), [false, true, true]);
+  gs[1].rows[2].hidden = false;   // 문이 열려 셋이 됐다
+  fns.haPairGroups(card);
+  assert.deepEqual(gs.map((g) => g.classList.contains('ha-half')), [false, false, false], '셋이 되면 각자 한 줄로 돌아간다');
+});
+
+test('haApplyGrid — "solid" 일 때만 짝을 본다(haWatchPairs) · 묶음이 하나뿐이라 칩을 안 만드는 경우보다 먼저 · 지켜보는 속성은 hidden 뿐', () => {
+  const f = slice('function haApplyGrid(card) {', '\n}\n');
+  assert.match(f, /if \(solid\) \{[\s\S]*?haWatchPairs\(card\);\n  \}/, 'haWatchPairs 는 if (solid) 덩이 안에서 부른다');
+  assert.ok(f.indexOf('haWatchPairs(card)') < f.indexOf('if (groups.length < 2) return;'));
+  const w = slice('function haWatchPairs(card) {', '\n}\n');
+  assert.match(w, /attributeFilter: \["hidden"\]/, 'class 를 지켜보면 .ha-half 를 붙일 때마다 제 꼬리를 문다');
+  assert.match(w, /typeof MutationObserver !== "function"/, '지켜보기가 없는 곳(시험 · 낡은 브라우저)에서도 던지지 않는다');
+  assert.doesNotThrow(() => runGrid('solid'));
 });

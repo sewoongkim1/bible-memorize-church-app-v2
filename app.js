@@ -1320,6 +1320,31 @@ function haCompactTop(card) {
     if (!(wi && wi.verse && wi.verse.sermonTitle)) title.classList.add("is-ref");
   }
 }
+// 격자 다듬기(2026-12-24 · HOME_GRID_STYLE "solid") — 작은 묶음 나란히.
+//   보이는 단추가 둘 이하(하나도 됨)인 묶음 둘이 위아래로 이어지면 한 줄에 반씩 놓는다. 위에서부터 보고, 짝이 된 묶음은 다시 쓰지 않는다.
+//   여기서는 표시(.ha-half)만 한다 — 실제로 나란히 놓을지는 CSS(.ha-grid.ha-solid)가 정한다(3칸 모드: 좁은 폰 · 글씨 아주 크게에서는 안 놓는다).
+function haPairPlan(counts) {   // [3, 3, 2, 2, 3] → [false, false, true, true, false]
+  const half = counts.map(() => false);
+  for (let i = 0; i + 1 < counts.length; i++) {
+    const a = counts[i], b = counts[i + 1];
+    if (a >= 1 && a <= 2 && b >= 1 && b <= 2) { half[i] = true; half[i + 1] = true; i++; }
+  }
+  return half;
+}
+function haPairGroups(card) {
+  const groups = Array.from(card.querySelectorAll(".ha-group"));
+  const counts = groups.map((g) => Array.from(g.querySelectorAll(".ha-row")).filter((b) => !b.hidden).length);
+  const half = haPairPlan(counts);
+  groups.forEach((g, i) => g.classList.toggle("ha-half", half[i]));
+}
+// 처음 한 번 표시하고, 단추가 늦게 생기거나 숨겨지면 다시 센다. ⚠️ 지켜보는 속성은 hidden 뿐 — class 를 지켜보면 .ha-half 를 붙일 때마다 다시 불린다.
+function haWatchPairs(card) {
+  haPairGroups(card);
+  const wrap = card.querySelector(".ha-groups");
+  if (!wrap || wrap._haPairObs || typeof MutationObserver !== "function") return;
+  wrap._haPairObs = new MutationObserver(() => haPairGroups(card));
+  wrap._haPairObs.observe(wrap, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+}
 // 새해 격자(HOME_GRID) — applyHomeA 가 단추를 옮겨 담은 뒤 부른다. 클래스 하나(.ha-grid)로 CSS 가 4열 칸으로 바꾸고,
 //   짧은 이름 · 묶음 칩(화면에서만 거름 — 서버·저장 없음)만 더한다. 단추 id · 연결 · 배지 · 문은 그대로.
 //   ⚠️ 칩 줄은 2026-12-22 친구 「여길 숨겨봐」로 CSS 가 감춘다(만들기만 한다 · 되살리려면 style.css .ha-chips 의 display). 칩 선택은 저장하지 않는다 — 저장하면 줄이 숨은 채 거른 상태로 갇힌다.
@@ -1344,6 +1369,7 @@ function haApplyGrid(card) {
       const hue = t && HA_HUE[String(t.textContent).trim()];
       if (hue) g.dataset.hue = hue;
     });
+    haWatchPairs(card);
   }
   if (groups.length < 2) return;
   const bar = document.createElement("div");
