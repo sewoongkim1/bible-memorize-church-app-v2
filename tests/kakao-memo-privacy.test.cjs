@@ -48,6 +48,13 @@ const PI = fnSlice(app, 'function renderPrivacyInfo(');
 const HELP = cut(fnSlice(app, 'function renderHelp('), '<h3>🔒 개인정보 안내</h3>', '</section>', 'renderHelp');
 const PLACES = [['privacy/index.html', privacy], ['app.js renderPrivacyInfo', PI], ['app.js renderHelp 🔒', HELP]];
 
+// 정리 숫자는 SQL 에서 읽는다(supabase/kakao_memo.sql kakao_memo_cleanup — 매일 05:00 · 05:20 회차 첫머리에 늘 돈다).
+//   마지막으로 보낸 날(없으면 연결한 날)이 D 이면 「D < 오늘 - STALE」 → D+(STALE+1) 날 새벽에 지운다.
+//   「두 달」은 2월이 끼면 59~60일이라 그보다 짧다 — 예: 2027-01-01 에 보낸 뒤 거두면 두 달 = 3/1, 지우는 날 = 3/3(T23 고침 2)
+const CLEAN = cut(read('supabase/kakao_memo.sql'), 'create or replace function public.kakao_memo_cleanup(', '$$;', 'supabase/kakao_memo.sql');
+const STALE = Number((CLEAN.match(/coalesce\(sent_on, [^;]*< p_today - ([0-9]+);/) || [])[1]);
+const BROKEN = Number((CLEAN.match(/broken_at < now\(\) - interval '([0-9]+) days'/) || [])[1]);
+
 const K = {
   FIVE: '카카오 회원번호·메시지를 보내는 권한 토큰(암호화해 보관)·연결한 때·보낸 날·끊긴 때와 그 까닭',
   // 카톡 판 보호자 확인은 kakao_memo_links.guardian_ok_at 에 남는다(T20c) · 「…뿐」은 카카오 연결 정보로 좁힌다 — 카드로 연 묵상은 열람 기록(feature_log meditation-kakao)에 남는다(T23 고침 1)
@@ -61,7 +68,9 @@ const K = {
   NICK: '카카오가 별명 동의를 함께 물을 수 있으나',
   DROP: '저장하지 않고 바로 버',
   SENT_LEFT: '이미 보낸 메시지는 카톡에 남고 교회가 지울 수 없',
-  TWO_MONTHS: '두 달 안에 저절로 지워',
+  // 카카오 쪽에서 거둔 뒤 남은 연결 정보가 저절로 지워지는 기한(세 자리 다섯 곳) · 방침 3항 괄호의 차례(끊김 · 오래됨) — 숫자는 SQL 에서(T23 고침 2)
+  AUTO_DEL: (STALE + 1) + '일 안에 저절로 지워',
+  HOW: '끊긴 연결은 ' + BROKEN + '일이 지난 뒤 새벽에, ' + STALE + '일 동안 한 번도 보내지 못한 연결은 ' + (STALE + 1) + '일째 새벽에 지웁니다',
   OFF: '교회 서버의 연결 정보가 바로 지워',
   CHAT: '나와의 채팅',
   NO_NAME: '이름·소속은 넣지 않',
@@ -76,7 +85,8 @@ const OLD_OK = ['바로 켤', '바로 켜', '다시 받지 않', '그대로 켤'
 const REVOKE = GATE.oneItemRevoke ? '『카카오톡 메시지 전송』 동의를 거두시면' : '「연결 끊기」 하셔도';
 const APP = '『' + GATE.appName + '』';
 // 「동의만 거두」 · 「끄신 뒤에도 그 목록에는」 — 관문 Step 8(거두면 앱째 빠짐)과 어긋난 옛 글(T23 고침 1)
-const BAD = ['카카오 연결까지 지워', '카톡 알림', '카카오톡 알림', '알려 드려요', '알려드려요', '내일 새벽 5시부터', '연결도 끊', '어드민', '이 기능을 쓰지 않', '연결하지 않', '동의만 거두', '끄신 뒤에도 그 목록에는'];
+// 「두 달」 — 달력의 두 달은 59~62일이라 SQL 정리(STALE+1 일째)보다 짧을 때가 있다(T23 고침 2)
+const BAD = ['카카오 연결까지 지워', '카톡 알림', '카카오톡 알림', '알려 드려요', '알려드려요', '내일 새벽 5시부터', '연결도 끊', '어드민', '이 기능을 쓰지 않', '연결하지 않', '동의만 거두', '끄신 뒤에도 그 목록에는', '두 달'];
 const MARK = ['카톡으로 묵상 받기', '카카오 회원번호', '카카오 연결 정보', '나와의 채팅', '카카오톡 메시지 전송'];
 const ENDS = ['</li>', '</tr>', '</p>', '</section>'];
 // 카톡 묵상 이야기를 하는 덩어리(목록 한 줄 · 표 한 줄 · 문단 하나)만
@@ -92,12 +102,15 @@ test('⓪ 관문 값(GATE)이 채워져 있다 — 0단계 km-stage0.md · 관�
   assert.equal(typeof GATE.nickAsked, 'boolean');
   assert.equal(typeof GATE.oneItemRevoke, 'boolean');
   assert.equal(typeof GATE.revokeDropsApp, 'boolean');
+  // 정리 숫자를 SQL 에서 읽었는지(못 읽으면 K.AUTO_DEL 이 「NaN일」이 된다)
+  assert.ok(Number.isInteger(STALE) && STALE > 0, 'kakao_memo_cleanup 의 「coalesce(sent_on, …) < p_today - N」 을 못 읽었다 — 이 검사가 낡았다');
+  assert.ok(Number.isInteger(BROKEN) && BROKEN > 0 && BROKEN < STALE, 'kakao_memo_cleanup 의 「broken_at < now() - interval \'N days\'」 를 못 읽었다');
 });
 
-test('① 세 자리가 같은 말 — 다섯 · 이 다섯뿐 · 받아도 버림 · 나와의 채팅 · 이름·소속 없음 · 앱 이름 · 끄면 바로 지움 · 카카오 쪽 거두기 · 두 달 · 남는 메시지 · 별명 동의는 관문대로', () => {
+test('① 세 자리가 같은 말 — 다섯 · 이 다섯뿐 · 받아도 버림 · 나와의 채팅 · 이름·소속 없음 · 앱 이름 · 끄면 바로 지움 · 카카오 쪽 거두기 · 61일(SQL 정리 숫자) · 남는 메시지 · 별명 동의는 관문대로', () => {
   for (const [where, s] of PLACES) {
     const t = kmChunks(s).map(plain).join(' | ');
-    const must = { FIVE: K.FIVE, ONLY: K.ONLY, DROP: K.DROP, CHAT: K.CHAT, NO_NAME: K.NO_NAME, OFF: K.OFF, WHERE: K.WHERE, TWO_MONTHS: K.TWO_MONTHS, SENT_LEFT: K.SENT_LEFT, APP, REVOKE, SDK: K.SDK, SDK_PANEL: K.SDK_PANEL };
+    const must = { FIVE: K.FIVE, ONLY: K.ONLY, DROP: K.DROP, CHAT: K.CHAT, NO_NAME: K.NO_NAME, OFF: K.OFF, WHERE: K.WHERE, AUTO_DEL: K.AUTO_DEL, SENT_LEFT: K.SENT_LEFT, APP, REVOKE, SDK: K.SDK, SDK_PANEL: K.SDK_PANEL };
     for (const [k, w] of Object.entries(must)) assert.ok(t.includes(w), where + ' 에 ' + k + '(' + w + ') 가 없다');
     assert.equal(t.includes(K.NICK), GATE.nickAsked, where + ' — 별명 동의 문장은 관문 ②에서 뜰 때만(GATE.nickAsked=' + GATE.nickAsked + ')');
     assert.equal(t.includes(K.GONE), GATE.revokeDropsApp, where + ' — 카카오 쪽에서 거두면 목록에서 앱이 빠진다는 말은 관문대로(GATE.revokeDropsApp=' + GATE.revokeDropsApp + ')');
@@ -113,7 +126,7 @@ test('② 공개 방침 — 1항 · 2항(카카오 줄) · 3항 · 4항(건수�
   assert.ok(row, '2항 표에 카카오(카톡으로 묵상 받기) 줄이 없다');
   for (const w of ['그날의 묵상', K.CHAT, K.NO_NAME, APP, K.SDK_PANEL, '켜지 않고 닫으셔도', K.SDK + ' 접속 IP·기기(브라우저) 정보']) assert.ok(row.includes(w), '2항 카카오 줄에 ' + w + ' 가 없다');
   const s3 = plain(cut(privacy, '<h2>3. 얼마나 보관하나</h2>', '<h2>4. 누가 볼 수 있나</h2>', '3항'));
-  for (const w of [K.TWO_MONTHS, K.OFF, K.SENT_LEFT]) assert.ok(s3.includes(w), '3항에 ' + w + ' 가 없다');
+  for (const w of [K.AUTO_DEL, K.HOW, K.OFF, K.SENT_LEFT]) assert.ok(s3.includes(w), '3항에 ' + w + ' 가 없다');
   const s4 = cut(privacy, '<h2>4. 누가 볼 수 있나</h2>', '<h2 id="delete">', '4항').split('</li>').map(plain).find((x) => x.includes('카톡으로 묵상 받기'));
   assert.ok(s4 && s4.includes('건수'), '4항에 「운영진은 건수만 본다」가 없다');
   const s5 = plain(cut(privacy, '<h2 id="delete">', '<h2 id="children">', '5항'));
@@ -143,20 +156,20 @@ test('③ 앱 안 안내(renderPrivacyInfo) — 수집 항목 · 「카톡으로
   const sec = (h) => plain(cut(PI, h, '</section>', 'renderPrivacyInfo'));
   assert.ok(sec('<h3>수집 항목</h3>').includes(K.FIVE), '수집 항목에 카톡 묵상 다섯이 없다');
   const km = sec('<h3>「카톡으로 묵상 받기」</h3>');
-  for (const w of [K.CHAT, K.NO_NAME, APP, K.OFF, REVOKE, K.WHERE, K.SENT_LEFT, K.TWO_MONTHS, '알림 소리는 나지 않아요', K.KIDS, K.KIDS_AGAIN, K.SDK, K.SDK_PANEL, K.GONE, K.LOG]) assert.ok(km.includes(w), '「카톡으로 묵상 받기」 절에 ' + w + ' 가 없다');
+  for (const w of [K.CHAT, K.NO_NAME, APP, K.OFF, REVOKE, K.WHERE, K.SENT_LEFT, K.AUTO_DEL, '알림 소리는 나지 않아요', K.KIDS, K.KIDS_AGAIN, K.SDK, K.SDK_PANEL, K.GONE, K.LOG]) assert.ok(km.includes(w), '「카톡으로 묵상 받기」 절에 ' + w + ' 가 없다');
   for (const w of OLD_OK) assert.ok(!km.includes(w), '「카톡으로 묵상 받기」 절이 옛 보호자 확인으로 충분하다고 한다: ' + w);
   assert.ok(km.includes(K.AGE), '「카톡으로 묵상 받기」 절에 「' + K.AGE + '」(나이를 모르니 다른 소속 어린이도 보호자와 함께)가 없다');
   assert.ok(sec('<h3>이용 목적</h3>').includes('카톡으로 묵상 받기'), '이용 목적에 카톡 묵상이 없다');
   const keep = sec('<h3>보관 기간</h3>');
-  assert.ok(keep.includes(K.TWO_MONTHS) && keep.includes(K.OFF), '보관 기간에 「두 달 안에」 · 「바로 지워」가 없다');
+  assert.ok(keep.includes(K.AUTO_DEL) && keep.includes(K.OFF), '보관 기간에 「' + K.AUTO_DEL + '」 · 「바로 지워」가 없다');
   assert.ok(PI.includes('이름·소속·진도는 카카오로 가지 않아요'), '카카오톡 공유 절의 「이름·소속·진도는 카카오로 가지 않아요」가 사라졌다');
 });
 
-test('④ 도움말(renderHelp 🔒) — 카톡 묵상 한 줄이 다섯 · 끄기 · 거두기 · 두 달 · 남는 메시지를 말하고 「변경·삭제」 앞에 있다', () => {
+test('④ 도움말(renderHelp 🔒) — 카톡 묵상 한 줄이 다섯 · 끄기 · 거두기 · 61일 · 남는 메시지를 말하고 「변경·삭제」 앞에 있다', () => {
   const li = HELP.split('</li>').find((x) => x.includes('카톡으로 묵상 받기'));
   assert.ok(li, '도움말 🔒 절에 카톡으로 묵상 받기 줄이 없다');
   const t = plain(li);
-  for (const w of [K.FIVE, K.ONLY, K.DROP, K.CHAT, K.NO_NAME, APP, K.OFF, REVOKE, K.WHERE, K.TWO_MONTHS, K.SENT_LEFT, K.SDK, K.SDK_PANEL, K.GONE]) assert.ok(t.includes(w), '도움말 카톡 묵상 줄에 ' + w + ' 가 없다');
+  for (const w of [K.FIVE, K.ONLY, K.DROP, K.CHAT, K.NO_NAME, APP, K.OFF, REVOKE, K.WHERE, K.AUTO_DEL, K.SENT_LEFT, K.SDK, K.SDK_PANEL, K.GONE]) assert.ok(t.includes(w), '도움말 카톡 묵상 줄에 ' + w + ' 가 없다');
   assert.ok(HELP.indexOf('카톡으로 묵상 받기') < HELP.indexOf('<b>변경·삭제</b>'), '카톡 묵상 줄은 「변경·삭제」 앞에 둔다');
 });
 
@@ -185,4 +198,25 @@ test('⑦ 로그인 화면 요약(privacy-box)에 「카톡으로 묵상 받기�
   const box = plain(cut(app, '<div class="privacy-box">', '</p>', '로그인 화면 privacy-box'));
   assert.ok(box.includes('카톡으로 묵상 받기'), '로그인 화면 요약 글에 「카톡으로 묵상 받기」가 없다 — 보호자 체크(「위 안내를 함께 읽어 주세요」)가 카카오 항목을 덮지 못한다');
   for (const id of ['privacy-more', 'gd-more']) assert.ok(app.includes('getElementById("' + id + '").addEventListener("click", () => renderPrivacyInfo('), id + ' 가 앱 안 안내(renderPrivacyInfo)를 열지 않는다 — 「위 안내」에 카톡 묵상 절이 빠진다');
+});
+
+// 어린 부서 보호자 확인 기준 시각 — 카카오 항목이 든 방침(6항 K.KIDS_AGAIN)이 운영에 나간 뒤로만 채운다(T24 Step 10b · T23 고침 2).
+//   빈 값은 「모름은 닫힘」(어린 부서 모두 막힘)이라 괜찮다. 이 방침 글을 처음 쓴 날(2026-12-24 KST)보다 앞이면 나가기 전이 확실하다 — 그 사이 옛 안내로 확인한 어린이가 새 확인으로 인정된다.
+//   (「마지막 수정」 날과 견주지 않는다 — 방침을 다른 까닭으로 고치면 그 날이 since 뒤로 가는 것이 맞다)
+const KM_POLICY_WRITTEN = '2026-12-24T00:00:00+09:00';
+function sinceOk(since) {
+  if (since === '') return true;
+  const t = Date.parse(since);
+  return !Number.isNaN(t) && t >= Date.parse(KM_POLICY_WRITTEN);
+}
+test('⑧ KM_GUARDIAN_SINCE — 비었거나 카카오 항목이 든 방침을 쓴 날(2026-12-24 KST) 뒤의 시각 · 판정 자체도', () => {
+  assert.equal(sinceOk(''), true);
+  assert.equal(sinceOk('2026-12-23T23:00:00+09:00'), false);
+  assert.equal(sinceOk('2026-12-23T23:00:00Z'), true);   // = 12-24 08:00 KST
+  assert.equal(sinceOk('2026-12-24T15:00:00+09:00'), true);
+  assert.equal(sinceOk('엉뚱한 글'), false);
+  const m = read('supabase/functions/api/kakao-memo.ts').match(/export const KM_GUARDIAN_SINCE = "([^"]*)";/);
+  assert.ok(m, 'KM_GUARDIAN_SINCE 줄을 못 찾았다 — 이 검사가 낡았다');
+  assert.ok(sinceOk(m[1]), 'KM_GUARDIAN_SINCE(' + m[1] + ')가 카카오 항목이 든 방침보다 앞이다 — 그 사이 옛 안내로 확인한 어린이가 새 확인으로 인정된다(T24 Step 10b)');
+  assert.ok(privacy.includes(K.KIDS_AGAIN), 'since 의 근거 문장(6항 「' + K.KIDS_AGAIN + '」)이 방침에 없다');
 });
