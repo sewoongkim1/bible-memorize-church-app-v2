@@ -28,7 +28,8 @@ var KMCB_RESULT = {
   "send-denied": "카카오가 보내기를 막았어요. 교회에 알려 주세요",
   guardian: "보호자(부모님) 확인을 마친 뒤에 쓸 수 있어요",
   "no-key": "준비 중이에요. 잠시 뒤 다시 해 주세요",
-  retry: "잠시 뒤 다시 해 주세요"
+  retry: "잠시 뒤 다시 해 주세요",
+  slow: "응답이 늦어요. 앱으로 돌아가 ⚙️ 설정에서 연결됐는지 확인해 주세요"   // kmFinish 가 20초 안에 안 옴(화면만 고른다 — 서버 답으로는 고르지 않는다 · 최종 검토 고침 B front-2) · 서버는 이미 연결했을 수도 있어 「안 됐어요」가 아니라 확인하는 곳을 알린다
 };
 // 시작한 곳(state.env) → 돌아가기 단추(설계서 ③ 표) — 주소는 이 표에서만 고른다.
 //   android-tab = 플레이 앱 · 설치 앱에서 시작했는데 크롬 탭에 떨어짐 → app.js routeKakaoCard 꼴의 intent(앱이 없으면 첫 화면 / 로)
@@ -73,19 +74,34 @@ function kmcbMain() {
   kmcbShow("wait", "");
   var S = window.SUPA;
   if (!S || !S.URL || !S.ANON) { kmcbShow(late ? "timeout" : "retry", ""); return Promise.resolve(); }
+  // 시간 한도 20초(최종 검토 고침 B front-2) — 망이 멈춰 fetch 가 안 풀리면 돌아가기 단추 없는 「마무리하고 있어요…」에 갇힌다.
+  //   넘으면 요청을 끊고 「응답이 늦어요 …」(+ 단추) · 다시 부르지 않는다(code 는 한 번만 쓸 수 있다 — 실제로 됐는지는 앱 ⚙️ 설정 칸이 알려 준다).
+  //   끊지 못하는 옛 브라우저(AbortController 없음)에서 답이 뒤늦게 오면 그 답(사실)으로 바꾼다.
+  var ctl = null, slow = false;
+  try { ctl = typeof AbortController === "function" ? new AbortController() : null; } catch (e) {}
+  var limit = setTimeout(function () {
+    slow = true;
+    try { if (ctl) ctl.abort(); } catch (e) {}
+    kmcbShow(late ? "timeout" : "slow", "");
+  }, 20000);
   return fetch(S.URL + "/functions/v1/api", {
     method: "POST",
     headers: { "Content-Type": "application/json", "Authorization": "Bearer " + S.ANON, "apikey": S.ANON },
-    body: JSON.stringify({ action: "kmFinish", code: code, state: state, error: error })
+    body: JSON.stringify({ action: "kmFinish", code: code, state: state, error: error }),
+    signal: ctl ? ctl.signal : undefined
   }).then(function (res) { return res.json(); }).then(function (d) {
+    clearTimeout(limit);
     var r = "retry";
     if (late) r = "timeout";
     else if (d && d.ok === true) r = d.welcome === true ? "welcome" : "ok";
     else if (d && typeof d.error === "string" && Object.prototype.hasOwnProperty.call(KMCB_RESULT, d.error) &&
-      ["welcome", "ok", "wait"].indexOf(d.error) < 0) r = d.error;
+      ["welcome", "ok", "wait", "slow"].indexOf(d.error) < 0) r = d.error;
     var env = d && typeof d.env === "string" ? d.env : "";
     try { sessionStorage.setItem("km-cb-result", JSON.stringify({ code: r, env: env })); } catch (e) {}
     kmcbShow(r, env);
-  }).catch(function () { kmcbShow(late ? "timeout" : "retry", ""); });
+  }).catch(function () {
+    clearTimeout(limit);
+    if (!slow) kmcbShow(late ? "timeout" : "retry", "");   // 한도에서 끊은 거절이면 「응답이 늦어요」를 「잠시 뒤 다시」로 덮지 않는다
+  });
 }
 document.addEventListener("DOMContentLoaded", kmcbMain);

@@ -52,7 +52,11 @@ function kmGuardianHtml() {
     '<p><b>카카오 회원번호 · 메시지를 보내는 권한 토큰(암호화해 보관) · 연결한 때 · 보낸 날 · 끊긴 때와 그 까닭</b></p>' +   // 방침 1항 · 6항과 같은 다섯(T23 고침 1)
     '<p>보호자(부모님)께서 확인하신 때도 함께 기록해요.</p>' +   // 이 판의 확인 단추가 kakao_memo_links.guardian_ok_at 을 남긴다(kmFinish p_guardian)
     '<p>이름 · 소속은 카톡으로 보내지 않아요. 앱 설정에서 끌 수 있고, 끄면 교회 서버의 연결 정보를 바로 지워요.</p>' +   // 「언제든」 아님(T23 고침 3 F5)
+    //   만 14세 미만의 동의를 받는 화면이라 보유 기간 · 거부 권리 · 전체 안내를 함께(개인정보 보호법 · 최종 검토 고침 B front-6) — 날 수는 SQL kakao_memo_cleanup · 방침 3항과 같은 셈(tests/kakao-memo-privacy.test.cjs ⑩)
+    '<p>켜 두신 동안 보관해요. 끄면 바로, 연결이 끊기면 7일 뒤, 60일 동안 한 번도 보내지 못하면 61일째에 저절로 지워요.</p>' +
+    '<p>확인하지 않으셔도 앱의 다른 기능은 그대로 쓰실 수 있어요.</p>' +
     '<p>보호자(부모님)께서 읽고 아래 단추를 눌러 주세요.</p>' +
+    '<p class="km-alt-row"><a class="km-alt" href="privacy/">📄 전체 개인정보 안내 보기</a></p>' +   // 앱 안 「📄 전체 안내 보기」(renderPrivacyInfo)와 같은 길 — 같은 창 · privacy/(아이폰 앱도 웹뷰 안에서)
     '</div>';
 }
 // 두 번째 판 본문(T22b · appConfirm 의 msg — HTML · 모두 고정 글 · 주소는 kmEsc) — 「카카오톡 열기」를 누른 그 손길에서 카카오톡을 연다(크롬은 손길 없이 다른 앱을 열지 않는다).
@@ -135,10 +139,23 @@ function kmAuthorizeOrGo(K, url) {
   location.href = url;   // 카카오 동의 화면(아이폰 앱은 사파리가 열린다) → 콜백 페이지 kakao/
   return 'url';
 }
+// 어린 부서(app.js needsGuardian — 로그인 때 고른 소속)인가 — 보호자 확인 전에는 카카오 SDK 를 받지 않는다(받으면 접속 IP · 기기 정보가 카카오로 간다 · 최종 검토 고침 B privacy-2)
+function kmKid(u) {
+  try { return typeof needsGuardian === 'function' && !!needsGuardian(u); } catch (e) { return false; }
+}
+// 「카카오 연결을 준비하고 있어요…」(최종 검토 고침 B front-7) — 「카카오로 연결하기」 뒤 두 번째 판이 뜨기까지(kmStart 왕복 · pray-share.js 받기 · SDK 기다림) 아무 표시가 없지 않게.
+//   앱의 공유 토스트(app.js showShareToast · hideShareToast)를 빌린다 — 이 파일은 DOM 에 쓰지 않는다. 판 · 글 · 다른 판으로 넘어가기 전에 걷는다 · 걷지 못해도 20초면 저절로 사라진다.
+var KM_WAIT_MSG = '카카오 연결을 준비하고 있어요…';
+function kmWait(on) {
+  try {
+    if (on) { if (typeof showShareToast === 'function') showShareToast(KM_WAIT_MSG, 20000); }
+    else if (typeof hideShareToast === 'function') hideShareToast(KM_WAIT_MSG);
+  } catch (e) {}
+}
 // 연결 판 — 꺼짐 · 끊김에서 연다. from(med · settings · nudge)은 판 글을 바꾸지 않는다(들어온 곳만 받아 둔다).
 function renderKmPanel(from) {
   var env = kmEnvNow();
-  kmSdkLoad();   // SDK 를 미리 받아 둔다(T22b · 「카카오톡 열기」를 누르는 순간엔 준비돼 있게) — 늘 풀리는 약속이라 기다리지 않는다
+  if (!kmKid(typeof loadUser === 'function' ? loadUser() : null)) kmSdkLoad();   // SDK 를 미리 받아 둔다(T22b · 「카카오톡 열기」를 누르는 순간엔 준비돼 있게) — 늘 풀리는 약속이라 기다리지 않는다 · 어린 부서는 받지 않는다(privacy-2 — kmDoStart 가 주소를 받은 뒤에)
   return appConfirm(kmPanelHtml({ env: env, native: env === 'ios-app', pc: env === 'pc' }),
     { title: '💬 카톡으로 묵상 받기', okText: '카카오로 연결하기', cancelText: '닫기' })
     .then(function (yes) { if (yes) return kmDoStart(false); });
@@ -152,9 +169,17 @@ function kmDoStart(again, guardian) {
   if (!u || !u.user_id) return appAlert(kmEsc(kmErrMsg('no-user')));
   if (kmBusy) return Promise.resolve();
   kmBusy = true;
+  kmWait(true);
   var env = kmEnvNow();
   //   서버 주소와 SDK 준비(KM_SDK_WAIT 안 — 넘으면 null)를 함께 기다린 뒤 두 번째 판(T22b) — 카카오톡은 그 판의 「카카오톡 열기」를 누른 손길에서 연다(서버를 기다린 뒤 바로 열면 크롬이 막을 수 있다)
-  return Promise.all([api.kmStart(u.user_id, env, guardian === true), kmSdkWait()]).then(function (r) {
+  //   어린 부서는 서버가 동의 주소를 준 뒤에만 SDK 를 기다린다(보호자 판 확인 → 다시 kmStart → 주소 → 그때 · 최종 검토 고침 B privacy-2) — 어른은 그대로 함께
+  var startP = api.kmStart(u.user_id, env, guardian === true);
+  var both = !kmKid(u) ? Promise.all([startP, kmSdkWait()]) : startP.then(function (d) {
+    var s = d && typeof d.url === 'string' ? d.url : '';
+    return s.indexOf(KM_AUTH_PREFIX) === 0 ? kmSdkWait().then(function (K) { return [d, K]; }) : [d, null];
+  });
+  return both.then(function (r) {
+    kmWait(false);
     var d = r[0], K = r[1];
     var url = d && typeof d.url === 'string' ? d.url : '';
     if (url.indexOf(KM_AUTH_PREFIX) !== 0) { kmBusy = false; return appAlert(kmEsc(kmErrMsg('retry'))); }
@@ -168,6 +193,7 @@ function kmDoStart(again, guardian) {
         kmAuthorizeOrGo(K, url);   // ⚠️ 누른 그 손길 안(appModal 이 누름 처리에서 바로 풀고 .then 은 곧바로 돈다) — 이 앞에 기다림(await · setTimeout · 서버 부름)을 넣지 말 것
       });
   }, function (e) {
+    kmWait(false);
     kmBusy = false;
     var code = (e && e.message) || '';
     if ((code === 'pin-needed' || code === 'pin-locked') && !again && typeof lifeEnter === 'function') {

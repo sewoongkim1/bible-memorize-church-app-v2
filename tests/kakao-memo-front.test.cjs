@@ -630,7 +630,7 @@ test('⑦ 자리 셋 그리기 — 묵상 창 · 설정 칸 · 첫 화면 띠(�
   assert.equal(D.nudge.hidden, true);
   // 꺼짐 — 묵상 창 단추 · 설정 「켜기」 · 첫 화면 띠
   D = draw({ ls: withState('off', ON) });
-  assert.equal(D.med, '<button class="km-med-btn" id="med-km">💬 카톡으로 매일 받기</button>');
+  assert.equal(D.med, '<button class="km-med-btn" id="med-km">💬 카톡으로 받기</button>', '「매일」을 붙이지 않는다 — 묵상이 없는 날은 보내지 않는다(최종 검토 고침 B privacy-5)');
   assert.match(D.set, /<div class="km-set-state">꺼져 있어요<\/div><div class="km-set-btns"><button class="km-set-btn" id="km-set-on">켜기<\/button><\/div>/);
   assert.equal(D.nudge.hidden, false);
   assert.match(D.nudge.innerHTML, /💬[\s\S]*오늘의 묵상을 카톡으로 받아 보세요[\s\S]*id="km-nudge-go">받기<[\s\S]*id="km-nudge-x" aria-label="30일 동안 안 보기">✕</);
@@ -675,6 +675,10 @@ test('⑦ 자리 셋 그리기 — 묵상 창 · 설정 칸 · 첫 화면 띠(�
     assert.ok(x.set.includes('<div class="km-set-line">새벽 5시 무렵 · 나와의 채팅 · 알림 소리 없음</div>'), s);
     const all = x.med + x.set + x.setFail + x.nudge.innerHTML;
     for (const w of BAN) assert.ok(!all.includes(w), '금지 낱말: ' + w);
+    // 「매일」에는 「묵상이 준비된 날」을 붙인다(copy-truth · global-constraints 15) — 묵상 창 단추(kmMedHtml)도 막힌 글 검사에(최종 검토 고침 B privacy-5)
+    for (const [k, v] of [['kmMedHtml', x.med], ['kmSettingHtml', x.set + x.setFail], ['renderKmNudge', x.nudge.innerHTML]]) {
+      assert.ok(!v.includes('매일') || v.includes('묵상이 준비된 날'), k + ' — 「매일」만 있고 「묵상이 준비된 날」이 없다: ' + s);
+    }
     assert.doesNotMatch(all, /알림(?! 소리)/, '이 기능을 「알림」이라 부르지 않는다');
   }
 });
@@ -944,4 +948,133 @@ test('⑫ T22c 고침 2 — 설정 칸 맞추기 한 함수(kmSyncSettingBox · 
     for (const w of BAN) assert.ok(!h.includes(w), '금지 낱말: ' + w + ' · ' + tag);
     assert.doesNotMatch(h, /알림(?! 소리)/, '「알림」 계열: ' + tag);
   }
+});
+
+// ── 최종 검토 고침 B(12-24 · .superpowers/sdd/final-fix-b-brief.md) ──
+test('⑬ 최종 검토 고침 B — 어린 부서는 보호자 확인 전에 SDK 를 안 받음(privacy-2) · 설정 한 줄은 문이 열렸을 때만(front-3) · 보호자 판 보관 기간 · 거부 · 전체 안내(front-6) · 「준비하고 있어요」(front-7)', async () => {
+  // (privacy-2) 어린 부서(needsGuardian) — 연결 판을 열 때 미리 받지 않고, kmStart 가 동의 주소를 준 뒤에만 SDK 를 기다린다(보호자 판 확인 → 다시 kmStart → 주소 → 그때)
+  const KID = { user_id: 'u1', name: '가', kid: true };
+  const env2 = (o) => {
+    const E = kmjEnv(Object.assign({ sdk: 'ok' }, o));
+    E.c.needsGuardian = (u) => !!(u && u.kid);   // app.js needsGuardian 의 대역(로그인 때 고른 소속)
+    E.atStart = [];
+    const start = E.c.api.kmStart;
+    E.c.api.kmStart = (...a) => { E.atStart.push(E.sdkLoads.length); return start(...a); };   // kmStart 를 부를 때까지 SDK 를 받았나
+    return E;
+  };
+  let E = env2({ yes: [false] });
+  await E.c.renderKmPanel('settings'); await settle();
+  assert.equal(E.sdkLoads.length, 1, '어른 — 연결 판을 열 때 미리 받는다(그대로)');
+  E = env2({ yes: [true, false] });
+  await E.c.renderKmPanel('settings'); await settle();
+  assert.deepEqual(E.atStart, [1], '어른 — kmStart 와 함께 기다린다(그대로)');
+  E = env2({ user: KID, yes: [false] });
+  await E.c.renderKmPanel('settings'); await settle();
+  assert.equal(E.sdkLoads.length, 0, '어린 부서 — 연결 판을 열기만 하면 카카오에 아무것도 안 간다');
+  E = env2({ user: KID, starts: [ERR('guardian-renew')], yes: [true, true, false] });
+  await E.c.renderKmPanel('settings'); await settle();
+  assert.equal(E.confirms[1][1].title, '💬 보호자(부모님) 확인');
+  assert.deepEqual(E.atStart, [0, 0], '보호자 판을 확인하고 다시 kmStart 를 부를 때까지 SDK 를 받지 않는다');
+  assert.equal(E.sdkLoads.length, 1, '주소를 받은 뒤에 받는다');
+  assert.equal(E.confirms.length, 3, '연결 판 → 보호자 판 → 두 번째 판');
+  E = env2({ user: KID, starts: [ERR('guardian-renew')], yes: [true, false] });
+  await E.c.renderKmPanel('settings'); await settle();
+  assert.deepEqual([E.sdkLoads.length, E.atStart], [0, [0]], '보호자 판에서 「닫기」 — 카카오에 아무것도 안 갔다');
+  for (const code of ['closed', 'pin-locked', 'guardian', 'no-key']) {
+    E = env2({ user: KID, starts: [ERR(code)] });
+    await E.c.kmDoStart(false); await settle();
+    assert.equal(E.sdkLoads.length, 0, '주소를 못 받으면 받지 않는다: ' + code);
+  }
+  E = env2({ user: KID, starts: [{ ok: true, url: 'https://evil.example/oauth/authorize?x' }] });
+  await E.c.kmDoStart(false); await settle();
+  assert.deepEqual([E.sdkLoads.length, E.alerts], [0, ['잠시 뒤 다시 해 주세요']], '카카오 주소가 아니면 받지 않는다');
+  E = env2({ user: KID });
+  await E.c.kmDoStart(false); await settle();
+  assert.deepEqual([E.atStart, E.sdkLoads.length, E.confirms.length], [[0], 1, 1], '새 보호자 확인을 마친 어린이 — 주소를 받은 뒤 SDK · 두 번째 판');
+  assert.ok(codeOnly(KMJ).includes('needsGuardian(') && /typeof needsGuardian === 'function'/.test(KMJ), 'needsGuardian 은 typeof 로(app.js 함수)');
+
+  // (front-3) 설정 칸 맨 아래 「새벽 5시 무렵 …」은 문이 이분께 열렸을 때(kmVisible)만 — 닫혔거나 🧪 명단 밖이면 「연결돼 있어요」가 받는 중처럼 읽히지 않게
+  const LINE = '<div class="km-set-line">새벽 5시 무렵 · 나와의 채팅 · 알림 소리 없음</div>';
+  const setH = (o) => kmCtx(o, ['kmSettingHtml']).c.kmSettingHtml();
+  for (const s of ['on', 'off', 'broken']) {
+    assert.ok(setH({ ls: { 'kakaoMemoOpen:v1': 'on', 'km-state::u1': s } }).includes(LINE), '문 열림: ' + s);
+    assert.ok(setH({ ls: { 'kakaoMemoOpen:v1': 'test', 'km-state::u1': s }, tester: true }).includes(LINE), '🧪 명단 안: ' + s);
+  }
+  for (const [o, tag] of [[{ ls: { 'km-state::u1': 'on' } }, '문 닫힘 · 연결돼 있음'], [{ ls: { 'km-state::u1': 'broken' } }, '문 닫힘 · 끊김'],
+    [{ ls: { 'kakaoMemoOpen:v1': 'test', 'km-state::u1': 'on' } }, '🧪 명단 밖 · 연결돼 있음'], [{ ls: { 'kakaoMemoOpen:v1': 'test', 'km-state::u1': 'broken' } }, '🧪 명단 밖 · 끊김'],
+    [{ ls: { 'kakaoMemoOpen:v1': 'on', 'km-state::u1': 'on' }, user: { user_id: 'u1', name: '가', kid: true } }, '보호자 확인 전 어린 부서']]) {
+    const h = setH(o);
+    assert.ok(!h.includes('km-set-line') && !h.includes('새벽 5시'), '한 줄을 빼야 한다: ' + tag);
+    assert.match(h, /id="km-set-off">끄기</, '끄기는 그대로: ' + tag);
+  }
+
+  // (front-6) 보호자 다시 받기 판 — 만 14세 미만의 동의를 받는 화면: 보관 기간 · 거부해도 되는 것 · 전체 안내(개인정보 보호법 — 목적 · 항목 · 보유 기간 · 거부 권리)
+  //   날 수는 SQL 정리 셈(supabase/kakao_memo.sql kakao_memo_cleanup)에서 읽는다 — 방침 3항과 같은 셈(tests/kakao-memo-privacy.test.cjs ②)
+  const SQL = read('supabase', 'kakao_memo.sql');
+  const CLEAN = SQL.slice(SQL.indexOf('create or replace function public.kakao_memo_cleanup('));
+  const STALE = Number((CLEAN.match(/coalesce\(sent_on, [^;]*< p_today - ([0-9]+);/) || [])[1]);
+  const BROKEN = Number((CLEAN.match(/broken_at < now\(\) - interval '([0-9]+) days'/) || [])[1]);
+  assert.ok(STALE > 0 && BROKEN > 0, 'SQL 정리 셈을 못 읽었다 — 이 검사가 낡았다');
+  const P = kmPure();
+  const g = P.kmGuardianHtml();
+  const KEEP = '<p>켜 두신 동안 보관해요. 끄면 바로, 연결이 끊기면 ' + BROKEN + '일 뒤, ' + STALE + '일 동안 한 번도 보내지 못하면 ' + (STALE + 1) + '일째에 저절로 지워요.</p>';
+  const REFUSE = '<p>확인하지 않으셔도 앱의 다른 기능은 그대로 쓰실 수 있어요.</p>';
+  const FULL = '<p class="km-alt-row"><a class="km-alt" href="privacy/">📄 전체 개인정보 안내 보기</a></p>';
+  for (const s of [KEEP, REFUSE, FULL]) assert.ok(g.includes(s), '보호자 판에 없다: ' + s);
+  assert.ok(g.indexOf('<p><b>카카오 회원번호') < g.indexOf(KEEP), '보관 기간은 보관 항목 다음');
+  assert.ok(g.endsWith(FULL + '</div>'), '전체 안내는 판 맨 아래');
+  assert.ok(g.includes('<p>보호자(부모님)께서 확인하신 때도 함께 기록해요.</p>') && g.includes('끌 수 있고') && !g.includes('언제든'), '기존 줄 · 「언제든」 없음 그대로');
+  assert.ok(APP.includes('<a class="help-go privacy-full" href="privacy/">📄 전체 안내 보기'), '앱 안 「📄 전체 안내 보기」와 같은 꼴(같은 창 · privacy/ — 아이폰 앱도 웹뷰 안에서 같은 길)');
+  assert.ok(!/target=/.test(g), '새 창(target)을 쓰지 않는다 — 앱 안 「📄 전체 안내 보기」와 같은 길');
+  for (const w of BAN) assert.ok(!g.includes(w), '금지 낱말: ' + w);
+  assert.ok(!g.includes('알림'), '이 기능을 「알림」이라 부르지 않는다');
+
+  // (front-7) 「카카오로 연결하기」 뒤 두 번째 판(또는 오류 · 보호자 판 · 확인 번호 판)이 뜨기까지 앱의 공유 토스트(app.js showShareToast)로 「준비하고 있어요」 — 끝나면 걷는다(hideShareToast)
+  const W = '카카오 연결을 준비하고 있어요…';
+  const env3 = (o) => {
+    const X = env2(o);
+    X.toasts = [];
+    X.c.showShareToast = (m, ms) => { X.toasts.push(['show', m, ms]); };
+    X.c.hideShareToast = (m) => { X.toasts.push(['hide', m, X.confirms.length, X.alerts.length]); };
+    return X;
+  };
+  E = env3({ yes: [false] });
+  let pend = null;
+  const start0 = E.c.api.kmStart;
+  E.c.api.kmStart = (...a) => new Promise((res) => { pend = () => res(start0(...a)); });
+  const run = E.c.kmDoStart(false);
+  await settle();
+  assert.deepEqual(J(E.toasts), [['show', W, 20000]], '서버를 기다리는 동안 토스트(저절로 사라지는 한도 20초 — 오래 걸려도 걷히게)');
+  assert.equal(E.confirms.length, 0);
+  pend(); await run; await settle();
+  assert.deepEqual(J(E.toasts), [['show', W, 20000], ['hide', W, 0, 0]], '두 번째 판을 띄우기 전에 걷는다');
+  assert.equal(E.confirms.length, 1);
+  for (const [starts, tag] of [[[ERR('no-key')], '오류 글'], [[{ ok: true, url: 'https://evil.example/x' }], '카카오 주소 아님'], [[ERR('pin-locked')], '확인 번호 판']]) {
+    E = env3({ starts });
+    await E.c.kmDoStart(false); await settle();
+    assert.deepEqual(J(E.toasts), [['show', W, 20000], ['hide', W, 0, 0]], '판 · 글을 띄우기 전에 걷는다: ' + tag);
+  }
+  E = env3({ user: KID, starts: [ERR('guardian-renew')], yes: [true, false] });
+  await E.c.kmDoStart(false); await settle();
+  assert.deepEqual(J(E.toasts), [['show', W, 20000], ['hide', W, 0, 0], ['show', W, 20000], ['hide', W, 1, 0]], '보호자 판 앞에서 걷고 · 확인 뒤 다시 띄우고 · 두 번째 판 앞에서 걷는다');
+  E = env3({ user: null });
+  await E.c.kmDoStart(false); await settle();
+  assert.deepEqual(J(E.toasts), [], '로그인 전 — 띄우지 않는다');
+  E = kmjEnv({});   // 토스트 함수가 없는 옛 판 화면 — 던지지 않는다
+  await E.c.kmDoStart(false); await settle();
+  assert.equal(E.confirms.length, 1);
+  // app.js — showShareToast 의 둘째 인자(떠 있는 시간 · 없으면 2.8초 그대로) · hideShareToast(그 글일 때만 걷는다 — 그사이 다른 토스트가 떴으면 두기)
+  assert.match(fnSrc('showShareToast'), /^function showShareToast\(msg, ms\) \{/);
+  assert.ok(fnSrc('showShareToast').includes('}, ms > 0 ? ms : 2800);'), '둘째 인자가 없으면 2.8초(다른 부르는 곳 그대로)');
+  const H = {}; vm.createContext(H);
+  let el = { textContent: W, removed: 0, remove() { this.removed++; } };
+  H.document = { getElementById: (id) => (id === 'share-toast' ? el : null) };
+  vm.runInContext(fnSrc('hideShareToast'), H);
+  H.hideShareToast('다른 글');
+  assert.equal(el.removed, 0, '다른 토스트는 두기');
+  H.hideShareToast(W);
+  assert.equal(el.removed, 1, '그 글이면 걷는다');
+  el = null;
+  assert.doesNotThrow(() => H.hideShareToast(W), '토스트가 없어도 던지지 않는다');
+  assert.ok(!codeOnly(KMJ).includes('share-toast'), 'js/kakao-memo.js 는 DOM 에 쓰지 않는다 — 토스트는 app.js 함수로');
 });

@@ -62,8 +62,12 @@ function page(o) {
   const els = { 'kmcb-msg': el('kmcb-msg'), 'kmcb-back': el('kmcb-back'), 'kmcb-note': el('kmcb-note') };
   els['kmcb-back'].hidden = true; els['kmcb-note'].hidden = true;   // index.html 의 처음 모습
   const ss = new Map(Object.entries(o.session || {})), ls = new Map(Object.entries(o.local || {}));
-  const fetches = [], replaced = [], listeners = {}, classes = [];
+  const fetches = [], replaced = [], listeners = {}, classes = [], timers = [], cleared = [];
   const c = {
+    // 시간 한도(최종 검토 고침 B front-2) — 타이머는 저절로 돌지 않는다(시험이 timers[i].f() 로 부른다) · AbortController 는 바깥 것(o.noAbort 면 없는 옛 브라우저)
+    setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; },
+    clearTimeout: (id) => { cleared.push(id); },
+    AbortController: o.noAbort ? undefined : AbortController,
     URLSearchParams,
     location: { search: o.search || '', pathname: '/kakao/' },
     sessionStorage: { getItem: (k) => (ss.has(k) ? ss.get(k) : null), setItem: (k, v) => { ss.set(k, String(v)); }, removeItem: (k) => { ss.delete(k); } },
@@ -76,8 +80,11 @@ function page(o) {
     navigator: { standalone: false },
     matchMedia: (q) => ({ matches: !!o.standalone && q === '(display-mode: standalone)' }),
     fetch: (u, opt) => {
-      fetches.push({ url: u, opt: { method: opt.method, headers: J(opt.headers), body: JSON.parse(opt.body) } });
+      fetches.push({ url: u, opt: { method: opt.method, headers: J(opt.headers), body: JSON.parse(opt.body) }, signal: opt.signal });
       if (o.net === 'down') return Promise.reject(new Error('net'));
+      // hang — 망이 멈춰 풀리지 않는다(끊으면 AbortError 로 거절) · late — 끊지 못하는 옛 브라우저에서 늦게 오는 답(시험이 c.lateReply() 로 보낸다)
+      if (o.net === 'hang') return new Promise((res, rej) => { if (opt.signal) opt.signal.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' }))); });
+      if (o.net === 'late') return new Promise((res) => { c.lateReply = () => res({ ok: true, status: 200, json: () => Promise.resolve(o.reply) }); });
       return Promise.resolve({ ok: true, status: 200, json: () => (o.badjson ? Promise.reject(new Error('json')) : Promise.resolve(o.reply)) });
     },
   };
@@ -87,7 +94,7 @@ function page(o) {
   if (o.supa !== false) c.SUPA = { URL: 'https://dev.supabase.co', ANON: 'anon-key', env: 'dev' };
   vm.createContext(c);
   vm.runInContext(KJS, c);
-  return { c, els, ss, fetches, replaced, listeners, classes };
+  return { c, els, ss, fetches, replaced, listeners, classes, timers, cleared };
 }
 
 test('① kakao/index.html — 머리(referrer · CSP · noindex) · 스크립트 둘(인라인 없음) · on*= 없음 · 앱 파일 · 웹폰트 없음 · 자리 셋 · SITE_DIRS', () => {
@@ -292,6 +299,63 @@ test('⑤b 시간 초과(T22b) — 카카오 SDK 가 error=timeout 으로 넘기
   E = page({ search: '?code=C9&state=S9', reply: { ok: true, env: 'ios-app', welcome: true } });
   await E.c.kmcbMain();
   assert.deepEqual([E.els['kmcb-back'].attrs.href, E.els['kmcb-note'].hidden], ['gocheokmemorize://home', false]);
+});
+
+// 최종 검토 고침 B front-2 — 망이 멈춰 kmFinish 가 풀리지 않으면 돌아가기 단추 없는 「마무리하고 있어요…」에 갇힌다 → 20초 한도
+test('⑤c 시간 한도(최종 검토 고침 B front-2) — kmFinish 가 20초 안에 안 오면 끊고 「응답이 늦어요」 + 돌아가기 단추 · 다시 부르지 않음 · 늦은 답은 덮지 않음', async () => {
+  const R = J(page().c.KMCB_RESULT);
+  const SLOW = '응답이 늦어요. 앱으로 돌아가 ⚙️ 설정에서 연결됐는지 확인해 주세요';
+  assert.equal(R.slow, SLOW, '어느 경우에도 사실인 말 — 서버는 이미 연결했을 수도 있다(그래서 「안 됐어요」가 아니라 확인하는 곳을 알린다)');
+  // 망이 멈춤 — 기다림 · 단추 숨김 → 20초 타이머 → 끊고(abort) 「응답이 늦어요」 · 단추 보임 · 서버를 다시 부르지 않음(code 는 한 번만 쓸 수 있다)
+  let E = page({ search: '?code=C1&state=S1', net: 'hang' });
+  let run = E.c.kmcbMain();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(E.els['kmcb-msg'].textContent, R.wait);
+  assert.equal(E.els['kmcb-back'].hidden, true, '기다리는 동안은 단추를 숨긴다(그대로)');
+  const lim = E.timers.filter((t) => t.ms === 20000);
+  assert.equal(lim.length, 1, '20초 한도 타이머 하나');
+  assert.ok(E.fetches[0].signal && typeof E.fetches[0].signal.aborted === 'boolean', 'fetch 에 끊는 신호(AbortController)를 싣는다');
+  lim[0].f();
+  await run;
+  assert.equal(E.fetches[0].signal.aborted, true, '한도가 지나면 요청을 끊는다');
+  assert.equal(E.els['kmcb-msg'].textContent, SLOW, '끊은 뒤 「잠시 뒤 다시 해 주세요」(retry)로 덮지 않는다');
+  assert.deepEqual([E.els['kmcb-back'].hidden, E.els['kmcb-back'].attrs.href], [false, '/'], '돌아가기 단추가 보인다(env 를 모르니 「앱 화면으로」 /)');
+  assert.equal(E.fetches.length, 1, '서버를 다시 부르지 않는다');
+  assert.equal(E.ss.get('km-cb-result'), undefined, '결과를 모르니 기기에 남기지 않는다(망 끊김과 같다)');
+  // 카카오 SDK 시간 초과(error=timeout)였으면 — 끊어도 시간 초과 글(그대로)
+  E = page({ search: '?error=timeout&state=S2', net: 'hang' });
+  run = E.c.kmcbMain();
+  await new Promise((r) => setImmediate(r));
+  E.timers.find((t) => t.ms === 20000).f();
+  await run;
+  assert.equal(E.els['kmcb-msg'].textContent, R.timeout);
+  assert.equal(E.els['kmcb-back'].hidden, false);
+  // 제때 온 답 — 타이머를 지운다 · 결과 그대로
+  E = page({ search: '?code=C3&state=S3', reply: { ok: true, env: 'android-app', welcome: true }, standalone: true });
+  await E.c.kmcbMain();
+  assert.equal(E.els['kmcb-msg'].textContent, R.welcome);
+  assert.ok(E.cleared.includes(E.timers.findIndex((t) => t.ms === 20000) + 1), '답이 오면 한도 타이머를 지운다');
+  // 망 끊김(바로 거절) — 그대로 retry · 타이머 지움
+  E = page({ search: '?code=C4&state=S4', net: 'down' });
+  await E.c.kmcbMain();
+  assert.equal(E.els['kmcb-msg'].textContent, R.retry);
+  assert.ok(E.cleared.length >= 1);
+  // 끊지 못하는 옛 브라우저(AbortController 없음) — 한도에 「응답이 늦어요」 · 뒤늦게 답이 오면 그 답(사실)으로 바꾼다
+  E = page({ search: '?code=C5&state=S5', net: 'late', noAbort: true, reply: { ok: true, env: 'android-app', welcome: false }, standalone: true });
+  run = E.c.kmcbMain();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(E.fetches[0].signal, undefined, 'AbortController 가 없으면 신호 없이');
+  E.timers.find((t) => t.ms === 20000).f();
+  assert.equal(E.els['kmcb-msg'].textContent, SLOW);
+  assert.equal(E.els['kmcb-back'].hidden, false);
+  E.c.lateReply();
+  await run;
+  assert.equal(E.els['kmcb-msg'].textContent, R.ok, '늦게 온 답은 사실이라 그것으로 바꾼다');
+  assert.deepEqual(JSON.parse(E.ss.get('km-cb-result')), { code: 'ok', env: 'android-app' });
+  // 서버가 「slow」를 돌려줘도 그 글로 고르지 않는다(화면만 고르는 코드)
+  E = page({ search: '?code=C6&state=S6', reply: { ok: false, error: 'slow' } });
+  await E.c.kmcbMain();
+  assert.equal(E.els['kmcb-msg'].textContent, R.retry);
 });
 
 test('⑥ copy-truth — 금지 낱말 · 이 기능을 「알림」이라 부르지 않는다(「알림 소리」 밖)', () => {
