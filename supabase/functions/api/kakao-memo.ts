@@ -8,13 +8,13 @@
 //   ⚠️ 역슬래시 문자를 한 글자도 쓰지 않는다 — 정규식 대신 글자 코드 · split/join 으로 거른다(껍데기를 거쳐 풀린 적이 있다 — ministry-view.ts 머리).
 //   ⚠️ db 는 늘 deps.db 로 부른다(맨 이름 db 는 tests/api-split.test.cjs ⑤ 가 잡는다) · deps 를 구조 분해하지 않는다(deps.kstDay(…) 꼴).
 //   ⚠️ _shared.ts 의 이름(db · kstDay · widgetYmd · ymdDayNumber …)을 줄 머리에서 다시 선언하지 않는다(tests/api-split.test.cjs ③) — 날짜 셈은 kmYmdDay.
-//   ⚠️ 카카오 연결 끊기 · 어드민 키 로그아웃 주소를 이 파일에 쓰지 않는다 — 그 사람이 「고척교회」 앱에 건 동의를 모두 지워 교회 어드민 카카오 로그인까지 끊는다.
-//      끄기 · 어린 부서 정리 · 확인 메시지 거절 · 계정 지우기 · 거두기는 모두 talk_message 동의 철회(/v2/user/revoke/scopes) + 우리 줄 삭제다
+//   ⚠️ 카카오 연결 끊기 · 어드민 키 로그아웃 주소를 이 파일에 쓰지 않는다 — 그 사람의 이 앱(「성경말씀 암송 (고척교회)」) 연결 전체를 지워 동의 · 회원 앱이 앞으로 쓸 카카오 기능까지 지운다.
+//      끄기 · 보호자 확인 안 한 어린 부서 정리 · 확인 메시지 거절 · 계정 지우기 · 거두기는 모두 talk_message 동의 철회(/v2/user/revoke/scopes) + 우리 줄 삭제다
 //      (tests/kakao-memo-pure.test.cjs ① 이 두 주소 글자가 없는지 본다).
 //   ⚠️ user_id · 카카오 토큰(access · refresh) · 카카오 회원번호는 어떤 응답 · 로그 · push_log 에도 싣지 않는다.
 //   ⚠️ 이 기능은 「알림」이 아니다(copy-truth) — 「나와의 채팅」 방에 와 있는 묵상 · 알림 소리는 나지 않는다.
 //   앞단(액션마다 다르다 — KM_FRONT · T10): kmStatus · kmOff = user_id 꼴 · 사람(문 ✗) / kmStart = 꼴 · 사람 · 문 · 보호자 확인 안 한 어린 부서(guardian_ok_at 없음 — 기도노트 ptFront 와 같다) · 확인 번호 /
-//         kmFinish = state 의 uid 로 문 · 사람 · 어린 부서(확인 번호 ✗). 문이 없거나 표가 없으면 닫힘 · off 로 조용히(코드만 먼저 main 에 들어가도 아무 일이 없게).
+//         kmFinish = state 의 uid 로 문 · 사람 · 보호자 확인 안 한 어린 부서(확인 번호 ✗). 문이 없거나 표가 없으면 닫힘 · off 로 조용히(코드만 먼저 main 에 들어가도 아무 일이 없게).
 // ============================================================
 
 // ── 카톡 묵상 — 순수 함수 (여기부터) ──
@@ -30,7 +30,7 @@ export const KM_STATE_TTL_MS = 900000;     // state 15분
 export const KM_BREAKER = { first: 10, person: 5 };   // 처리한 분이 10명 이상일 때만 판정 — 처음 10명 가운데 5명 이상이 「사람 끊김」이면 앱 전체 문제로 보고 멈춘다(10명이 안 되면 판정하지 않는다)
 // 앱 pushEnv()(js/push.js)가 돌려주는 아홉 값 — 이 밖이면 "pc"(tests/kakao-memo-pure.test.cjs ② 가 push.js 와 맞댄다)
 export const KM_ENVS = ["ios-app", "kakao", "inapp", "ios-home", "ios-browser", "android-app", "samsung", "android", "pc"];
-// 카드 · 확인 메시지 링크 · 그림 — 개발도 운영 주소다(테스트 앱 「웹 도메인」에도 같은 주소 · localhost 가 아니다)
+// 카드 · 확인 메시지 링크 · 그림 — 개발도 운영 주소다(개발 · 운영이 같은 앱 — 그 앱 「제품 링크 관리 › 웹 도메인」의 주소 · localhost 가 아니다)
 export const KM_SITE = "https://gocheok.onlybible.kr";
 export const KM_KAUTH = "https://kauth.kakao.com";   // 인가 · 토큰
 export const KM_KAPI = "https://kapi.kakao.com";     // 회원번호 · 보내기 · 동의 철회
@@ -161,7 +161,7 @@ export async function kmOpenToken(row, uid, ke) {
 // 카드 그림 크기 — app.js MED_BG 의 묵상 그림 45장이 모두 1080×1350(4:5) · tests/kakao-memo-pure.test.cjs ④ 가 파일 머리를 읽어 지킨다
 export const KM_IMG = { w: 1080, h: 1350 };
 
-// 인가 주소 — ⚠️ 늘 scope=talk_message(빼면 앱의 [필수] · [선택] 동의 — 어드민 로그인용 — 로 동의 화면이 꾸려진다).
+// 인가 주소 — ⚠️ 늘 scope=talk_message(이 앱에서 talk_message 는 [이용 중 동의]라 scope 를 빼면 메시지 동의를 묻지 않는다).
 //   redirect_uri 는 시크릿 KAKAO_MEMO_REDIRECT 글자 그대로(code 교환 때도 같은 글자) · 다른 칸(prompt 등)은 싣지 않는다.
 export function kmAuthUrl(conf, state) {
   const q = new URLSearchParams({ response_type: "code", client_id: conf.rest, redirect_uri: conf.redirect, scope: "talk_message", state: String(state) });
@@ -442,7 +442,7 @@ async function kmOpenFor(deps, uid) {
   return kmGate(value, tester);
 }
 
-// 앞단 → { error } 또는 { uid }. 차례: user_id 꼴 → 문 → 사람(users 줄) → 어린 부서 → 확인 번호(KM_FRONT 가 켠 것만).
+// 앞단 → { error } 또는 { uid }. 차례: user_id 꼴 → 문 → 사람(users 줄) → 보호자 확인 안 한 어린 부서 → 확인 번호(KM_FRONT 가 켠 것만).
 async function kmFront(name, rawUid, b, deps) {
   const rule = KM_FRONT[name];
   const uid = deps.storeUid(rawUid);
@@ -571,7 +571,7 @@ async function kmStart(b, deps) {
 //   ① 시크릿 없음 → no-key(state 를 풀 키가 없으면 env 도 알 수 없다 — kmStart 가 이미 시크릿을 봤으니 그사이 시크릿을 지운 때뿐이다)
 //   ② error 가 오면(동의 화면에서 취소) → state 를 풀 수 있으면(15분이 지났어도) env 와 denied · 아니면 env 없이 denied
 //   ③ state 풀기 → bad-state · expired(15분 · env 와 함께)
-//   ④ 문 · 사람 · 어린 부서(KM_FRONT.kmFinish — 확인 번호는 보지 않는다)
+//   ④ 문 · 사람 · 보호자 확인 안 한 어린 부서(KM_FRONT.kmFinish — 확인 번호는 보지 않는다)
 //   ⑤ 되쓰기(iat 가 그 계정 줄의 connected_at 보다 앞) → expired
 //   ⑥ code → 토큰(redirect_uri 는 kmStart 의 인가 주소와 같은 글자 conf.redirect) · 실패 exchange
 //   ⑦ scope 에 talk_message 없음 → no-consent(받은 토큰은 버린다 — 철회도 끊기도 하지 않는다)
@@ -594,7 +594,7 @@ async function kmFinish(b, deps) {
   const no = (error) => ({ ok: false, error, env });
   const uid = deps.storeUid(s.uid);
   if (!uid) return no("bad-state");
-  const f = await kmFront("kmFinish", uid, b, deps);   // 문 · 사람 · 어린 부서가 먼저 — 문이 닫히면 표를 읽지 않고 closed
+  const f = await kmFront("kmFinish", uid, b, deps);   // 문 · 사람 · 보호자 확인 안 한 어린 부서가 먼저 — 문이 닫히면 표를 읽지 않고 closed
   if (f.error) return no(f.error);
   const prev = await deps.db.from(KM_LINKS).select("connected_at").eq("user_id", uid).maybeSingle();
   if (prev.error) return no("db");

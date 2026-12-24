@@ -33,7 +33,7 @@ set local lock_timeout = '5s';
 -- ── 표 — 한 사람 한 줄 ──────────────────────────────────────
 create table if not exists public.kakao_memo_links (
   user_id       uuid primary key references public.users(id) on delete cascade,   -- 계정을 지우면 함께 지워진다
-  kakao_id      bigint not null unique,                 -- 카카오 회원번호(「고척교회」 앱 기준 · 개발 DB 는 테스트 앱 번호) · 한 카카오는 한 계정에만
+  kakao_id      bigint not null unique,                 -- 카카오 회원번호(앱 1639122 「성경말씀 암송 (고척교회)」 기준 · 개발 · 운영이 같은 앱이라 번호도 같다) · 한 카카오는 한 계정에만
   token_enc     text not null,                          -- refresh token AES-GCM 암호문(base64)
   token_iv      text not null,                          -- 그 IV(base64 · 12바이트) — 크론의 「비교 후 바꾸기」 열쇠
   key_ver       smallint not null default 1,            -- 암호화 키 판(api 시크릿 KAKAO_MEMO_KEY_VER)

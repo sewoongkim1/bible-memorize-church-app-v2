@@ -36,7 +36,7 @@ test('① 파일 꼴 — 역슬래시 · import 없음 · 타입 없는 JS · �
   assert.doesNotThrow(() => new vm.Script(SRC.replace(/^export /gm, '')), '파일 전체가 타입 표기 없는 JS 로 읽혀야 한다');
   assert.doesNotMatch(SRC.replace(/\/\/.*$/gm, ''), /(^|[^.\w])db\./m, '맨 이름 db 를 쓰지 않는다 — deps.db');
   for (const p of ['/v1/user/' + 'unlink', '/v1/user/' + 'logout'])
-    assert.ok(!SRC.includes(p), p + ' — 카카오 연결 끊기 · 로그아웃은 그 사람이 「고척교회」 앱에 건 동의를 모두 지워 교회 어드민 로그인까지 끊는다. 동의 철회(revoke/scopes)만');
+    assert.ok(!SRC.includes(p), p + ' — 카카오 연결 끊기 · 로그아웃은 그 사람의 이 앱 연결 전체(동의 · 회원 앱이 앞으로 쓸 카카오 기능까지)를 지운다. 동의 철회(revoke/scopes)만');
   for (const w of ['카톡 알림', '카카오톡 알림', '알려 드려요', '알려드려요', '내일 새벽 5시부터'])
     assert.ok(!SRC.includes(w), '「' + w + '」 — 이 기능은 알림이 아니다(copy-truth)');
   assert.ok(NAMES.length >= 15, '순수 구간의 export 를 못 읽었다 — 이 검사가 낡았다');
@@ -193,7 +193,7 @@ test('④ 인가 주소 — 늘 scope=talk_message · response_type=code · clie
   const conf = J(P.kmConf(envOf(FULL)));
   const u = new URL(P.kmAuthUrl(conf, 'STATE.abc_-'));
   assert.equal(u.origin + u.pathname, 'https://kauth.kakao.com/oauth/authorize');
-  assert.equal(u.searchParams.get('scope'), 'talk_message', '빼면 앱의 [필수]·[선택] 동의(어드민 로그인용)로 동의 화면이 꾸려진다');
+  assert.equal(u.searchParams.get('scope'), 'talk_message', '이 앱에서 talk_message 는 [이용 중 동의]라 빼면 메시지 동의를 묻지 않는다');
   assert.equal(u.searchParams.get('response_type'), 'code');
   assert.equal(u.searchParams.get('client_id'), 'rest-key-x');
   assert.equal(u.searchParams.get('redirect_uri'), 'http://localhost:8765/kakao/', 'code 교환 때와 글자까지 같아야 한다');
@@ -436,7 +436,7 @@ test('⑦ 이름표 — 구역 B 가 내놓는 이름이 순수 구간에 모두
   const want = ['KM_CONFIG_KEY', 'KM_BATCH', 'KM_CONCURRENCY', 'KM_FETCH_TIMEOUT_MS', 'KM_RUN_BUDGET_MS', 'KM_DESC_MAX', 'KM_STATE_TTL_MS', 'KM_BREAKER', 'KM_ENVS',
     'KM_SITE', 'KM_KAUTH', 'KM_KAPI', 'KM_IMG', 'KM_BG', 'KM_BG_OPEN', 'kmGate', 'kmDoor', 'kmEnv', 'kmConf', 'kmB64', 'kmUnB64', 'kmB64u', 'kmUnB64u', 'kmDeriveKey',
     'kmSealState', 'kmOpenState', 'kmSealToken', 'kmOpenToken', 'kmAuthUrl', 'kmRevokeForm', 'kmYmdDay', 'kmDayBg', 'kmDesc', 'kmFeedTemplate', 'kmWelcomeTemplate',
-    'kmClassifyRefresh', 'kmClassifySend', 'kmBreaker', 'kmRunNote', 'kmNoteGet', 'kmMonitorProblems'];
+    'kmClassifyRefresh', 'kmClassifySend', 'kmBreaker', 'kmRunNote', 'kmNoteGet', 'kmMonitorProblems', 'kmGuardianBlocked'];
   for (const n of want) assert.ok(NAMES.includes(n), n + ' 가 순수 구간에 export 돼 있지 않다');
 });
 

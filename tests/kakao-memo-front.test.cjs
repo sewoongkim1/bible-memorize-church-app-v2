@@ -44,7 +44,7 @@ const memStore = (init) => {
 };
 
 // app.js 의 문 · 상태 · 칸 함수만 잘라 가짜 세상에서 돌린다
-//   o: door(getConfig 값) · doorFail · link(kmStatus 값) · statusFail · onStatus(cur) · tester · user(null = 로그인 전 · kid:true = 어린 부서) · home(첫 화면) · ls(기기 저장)
+//   o: door(getConfig 값) · doorFail · link(kmStatus 값) · statusFail · onStatus(cur) · tester · user(null = 로그인 전 · kid:true = 어린 부서 · kidOk:true = 보호자 확인을 마침) · home(첫 화면) · ls(기기 저장)
 const KM_FNS = ['kmCached', 'refreshKakaoMemoOpen', 'kmVisible', 'kmState', 'kmSlotShown', 'kmSetState', 'refreshKmState', 'kmOpen'];
 function kmCtx(o, extraFns) {
   o = o || {};
@@ -463,7 +463,7 @@ test('⑦ 자리 셋 그리기 — 묵상 창 · 설정 칸 · 첫 화면 띠(�
   assert.doesNotMatch(D.set, /km-set-on/, '문이 닫혔으면 「다시 연결」 없음(서버가 closed)');
   assert.match(D.set, /id="km-set-off"/);
   assert.equal(draw({ ls: withState('off') }).nudge.hidden, true);
-  // 어린 부서 — 문이 열려도 없다
+  // 보호자 확인 안 한 어린 부서 — 문이 열려도 없다
   D = draw({ ls: withState('off', ON), user: { user_id: 'u1', name: '가', kid: true } });
   assert.deepEqual([D.med, D.nudge.hidden], ['', true]);
   assert.doesNotMatch(D.set, /km-set-on/);

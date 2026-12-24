@@ -5,7 +5,7 @@
 // ⚠️ 꾸러미를 쓰지 않는다(node:test·node:assert·node:fs·node:path·node:vm·node:crypto 뿐) — tools/preflight.py 가 배포 앞 그물에 건다.
 //
 // 무엇을 지키나
-//   ⑩ 액션 열 · 앞단 — kmStatus · kmOff 는 문과 상관없이 · kmStart 는 문 · 어린 부서(guardian_ok_at 과 상관없이) · 확인 번호 · 시크릿
+//   ⑩ 액션 열 · 앞단 — kmStatus · kmOff 는 문과 상관없이 · kmStart 는 문 · 보호자 확인 안 한 어린 부서(guardian_ok_at 없음 — 기도노트 ptFront 와 같다) · 확인 번호 · 시크릿
 //   ⑪ kmStart — 인가 주소에 늘 scope=talk_message · state 를 풀면 uid · env · iat · 주소에 uid 가 안 보인다 · 카카오를 부르지 않는다
 //   ⑫ kmStatus · kmOff — on/off/broken · 표가 없으면 off · 끄기 = 갱신 → talk_message 철회 → 줄 삭제(실패해도 지움 · 결과는 안 돌려줌)
 //   ⑬ kmPurge — 한 분 · 모두(20명씩 · 시간 한도 → remaining) · 건수만
@@ -59,7 +59,7 @@ test('⑩ 액션 열 · 앞단 — kmStatus · kmOff 는 문과 상관없이 · 
   assert.equal(J(await start(st)).ok, true, '시험 참여자는 열림');
   st = mkSt({ testers: [UID], testersThrow: true }); setDoor(st, 'test');
   assert.equal(J(await start(st)).error, 'closed', '명단을 못 읽으면 닫힘');
-  // 어린 부서 — guardian_ok_at 이 있어도 막는다(기도노트 ptFront 와 다름) · kmStatus · kmOff 는 막지 않는다
+  // 어린 부서 — 보호자 확인(guardian_ok_at)을 마쳤으면 통과 · 안 했으면 막는다(기도노트 ptFront 와 같다) · kmStatus · kmOff 는 막지 않는다
   const child = { id: UID, type: '교회학교', bu: '유년부', grade: '1', guardian_ok_at: '2026-12-01T00:00:00Z' };
   st = mkSt(); st.tables.users = [child];
   assert.equal(J(await start(st)).ok, true, '보호자 확인을 마친 어린 부서는 통과(기도노트 ptFront 와 같다)');
@@ -278,7 +278,7 @@ test('⑭ kmFinish 차례 — no-key · denied(env) · bad-state · expired(15�
   st = mkSt(); st.tables.users = [];
   assert.deepEqual(J(await fin(st, { code: 'c1', state: good })), { ok: false, error: 'no-user', env: 'kakao' });
   st = mkSt(); st.tables.users = [{ id: UID, type: '교회학교', bu: '중등부', grade: '1', guardian_ok_at: '2026-12-01T00:00:00Z' }];
-  assert.notEqual(J(await fin(st, { code: 'c1', state: good })).error, 'guardian', '보호자 확인을 마친 어린 부서는 다음 단계로');
+  assert.deepEqual(J(await fin(st, { code: 'c1', state: good })), { ok: true, env: 'kakao', welcome: true }, '보호자 확인을 마친 어린 부서는 끝까지 간다');
   st = mkSt(); st.tables.users = [{ id: UID, type: '교회학교', bu: '중등부', grade: '1', guardian_ok_at: null }];
   assert.deepEqual(J(await fin(st, { code: 'c1', state: good })), { ok: false, error: 'guardian', env: 'kakao' }, '보호자 확인 안 한 어린 부서는 막는다');
   // 여기까지는 카카오를 부르지 않는다

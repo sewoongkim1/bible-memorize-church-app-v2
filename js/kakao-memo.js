@@ -6,7 +6,7 @@
 //    kmSlotShown · kmSetState · refreshKmState · kmOpen · kmMedHtml · kmSettingHtml · renderKmNudge · refreshKakaoMemoOpen)과 겹치지 않는다(tests/lazy-load.test.cjs).
 // ⚠️ appConfirm · appAlert 의 글은 HTML 로 들어간다 — 글은 모두 kmEsc 를 거친다(고정 글도 · 서버 글자는 쓰지 않고 오류 코드로 KM_ERR 에서 고른다).
 // ⚠️ 이 기능을 「알림」이라 부르지 않는다 — 연결 판에는 「알림 소리는 나지 않아요」가 꼭 있다(copy-truth · tests/kakao-memo-front.test.cjs ④).
-// ⚠️ 카카오 「연결 끊기」 · 로그아웃을 부르지 않는다 — 끄기는 서버 kmOff(talk_message 동의 철회 + 우리 줄 삭제)뿐(교회 어드민 카카오 로그인 연결을 지킨다).
+// ⚠️ 카카오 「연결 끊기」 · 로그아웃을 부르지 않는다 — 끄기는 서버 kmOff(talk_message 동의 철회 + 우리 줄 삭제)뿐(연결 끊기는 이 앱 연결 전체 — 동의 · 회원 앱이 앞으로 쓸 카카오 기능까지 — 를 지운다).
 // 창 alert · confirm 을 쓰지 않는다(appAlert · appConfirm).
 
 // ── 카톡 묵상 화면 — 순수 함수 (여기부터) ──

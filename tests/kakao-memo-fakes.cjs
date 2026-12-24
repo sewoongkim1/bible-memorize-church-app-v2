@@ -142,7 +142,7 @@ module.exports = function makeFakes(F, J) {
   function mkDeps(st, over) {
     return Object.assign({
       db: mkDb(st), storeUid,
-      needsGuardian: (p) => !!(p && p.type === '교회학교'),   // index.ts needsGuardian 의 대역 — 교회학교면 어린 부서로 본다(guardian_ok_at 은 일부러 안 본다)
+      needsGuardian: (p) => !!(p && p.type === '교회학교'),   // index.ts needsGuardian 의 대역 — 교회학교면 어린 부서로 본다(진짜처럼 부서만 · 보호자 확인 guardian_ok_at 은 kmGuardianBlocked 가 본다)
       lifeError: async () => st.pin,
       ministryTesterIds: async () => { if (st.testersThrow) throw new Error('x'); return new Set(st.testers); },
       getTodayMeditation: async (b) => { st.medArgs.push(J(b)); if (st.medThrow) throw new Error('x'); return J(st.med); },
