@@ -9941,13 +9941,22 @@ python tools/deploy-fn.py api --dev --allow-ahead 2>&1 | tail -4
 ```
 기대: 첫 줄 비어 있음 · 개발(`ktpwthwqzgcqcrmsafdo`)로 올렸다는 줄. 운영 api 는 Step 11 이 이 깨끗한 트리를 올린다(보통 차례 — ⑦ 은 하지 않는다).
 
-이어서 개발 api 의 `pushHistory` 가 `kakao-daily` 줄을 빼는지(최종 검토 고침 A server-8 — 시험 ⑳ 은 글자만 본다 · 관리자 암호는 `.env.dev` 의 `ADMIN_SECRET` 을 그 명령 안에서만 · 값을 찍지 않는다):
+이어서 개발 api 의 `pushHistory` 가 `kakao-daily` 줄을 빼는지(최종 검토 고침 A server-8 — 시험 ⑳ 은 글자만 본다). ⚠️ **관리자 암호로는 부르지 않는다** — `pushHistory` 는 `ADMIN_PW_ONLY`(`supabase/functions/api/_shared.ts`) 밖이라 암호가 맞아도 총괄 확인(`index.ts` 의 `staffIsSuper` — 본문에 `staff` 가 없으면 거짓)을 요구해 늘 `unauthorized` 다. **내부 키 길**(`index.ts` 의 `INTERNAL_ADMIN_OK` 에 `"pushHistory"` 가 든다)로, 계획 T22 Step 4 의 `$SP/km-dev-internal.sh` 를 쓴다(서비스 키는 그 셸 안에서만 · 찍지 않는다). 스크래치에서 지워졌으면 계획 T22 Step 4 의 같은 글로 다시 만든 뒤(Write 도구) 이 명령을 다시 돌린다:
 ```bash
 SP="C:/Users/sewki/AppData/Local/Temp/claude/s/569616840749/scratchpad"
 supabase db query --workdir "$SP/supa-dev" --linked "select (select count(*) from public.users) as users, (select count(*) from public.push_log where mode = 'kakao-daily') as km_rows, (select count(*) from (select mode from public.push_log where mode is null or mode <> 'kakao-daily' order by sent_at desc limit 200) t where t.mode is null) as null_in_200"
-PW=$(unset ADMIN_SECRET; set -a; . C:/Projects/bible-memorize-church-app-v2/.env.dev >/dev/null 2>&1; printf '%s' "${ADMIN_SECRET:-}"); [ -n "$PW" ] && PW="$PW" PYTHONIOENCODING=utf-8 python -c "import json,os; print(json.dumps({'action':'pushHistory','pw':os.environ['PW'],'limit':200}))" | curl -s -X POST "https://ktpwthwqzgcqcrmsafdo.supabase.co/functions/v1/api" -H "Content-Type: application/json" -H "apikey: sb_publishable_eJKP6u95IU9_DBXTvnvYBA_-yGCf-0Y" -H "Authorization: Bearer sb_publishable_eJKP6u95IU9_DBXTvnvYBA_-yGCf-0Y" --data-binary @- | PYTHONIOENCODING=utf-8 python -c "import json,sys; d=json.load(sys.stdin); r=d.get('rows') or []; print('ok', d.get('ok'), '· 줄', len(r), '· kakao-daily', sum(1 for x in r if x.get('mode') == 'kakao-daily'), '· mode null', sum(1 for x in r if x.get('mode') is None))" || echo "개발 관리자 암호가 없거나 부름이 실패 — 이 확인만 건너뛰고 Step 15 보고에 적는다"
+if [ ! -f "$SP/km-dev-internal.sh" ]; then echo "km-dev-internal.sh 없음 — 계획 T22 Step 4 의 같은 글로 다시 만든 뒤 이 줄부터 다시"; else
+bash "$SP/km-dev-internal.sh" '{"action":"pushHistory","limit":200}' | PYTHONIOENCODING=utf-8 python -c "
+import json, sys
+t = sys.stdin.read()
+try: d = json.loads(t)
+except Exception: print('JSON 아님:', t.strip()[:80]); sys.exit(1)
+r = d.get('rows') or []
+print('ok', d.get('ok'), '· error', d.get('error'), '· 줄', len(r), '· kakao-daily', sum(1 for x in r if x.get('mode') == 'kakao-daily'), '· mode null', sum(1 for x in r if x.get('mode') is None))
+sys.exit(0 if d.get('ok') is True else 1)" || echo "확인 못 함 — 이 확인만 건너뛰고 Step 15 보고에 적는다(「빼는지 확인함」으로 적지 않는다)"
+fi
 ```
-기대: users 백 아래(개발) · `ok True · … · kakao-daily 0 · mode null <null_in_200 과 같은 수>`. `km_rows` 가 0 이면 「빼는지」는 볼 수 없다 — 적어 두고 넘어간다(12-25 개발: km_rows 4 · null_in_200 0). `kakao-daily` 가 1 이상이면 개발 api 가 옛 코드다 → ⑥ 을 다시 본다.
+기대: users 백 아래(개발) · `ok True · error None · 줄 <수> · kakao-daily 0 · mode null <null_in_200 과 같은 수>`. ⚠️ `ok False · error unauthorized` 면 **부르는 길이 틀렸다**(내부 키가 안 실렸거나 · 암호 길로 불렀거나 · `INTERNAL_ADMIN_OK` 에서 `pushHistory` 가 빠졌다) — **멈추지 말고** 그 줄을 그대로 적고 넘어간다(Step 15 보고에 「확인 못 함 — unauthorized」). ok 가 참이 아니면 python 이 1 로 끝나 「확인 못 함」 줄이 뒤따른다 — 그때 `kakao-daily 0` · `mode null` 수가 맞아 보여도 「빼는지 확인함」으로 적지 않는다(빈 응답의 0 이다). 「서비스 키를 못 찾았거나 …」(도우미의 말 · `JSON 아님:` 뒤에 나온다)도 같다 — 적고 넘어간다. `km_rows` 가 0 이면 「빼는지」는 볼 수 없다 — 적어 두고 넘어간다(12-25 개발: km_rows 4 · null_in_200 0). `ok True` 인데 `kakao-daily` 가 1 이상이면 개발 api 가 옛 코드다 → ⑥ 을 다시 본다.
 
 ⑦ **나중에 이 Step 을 할 때만**(방침을 미뤄 Step 11 이 since 빈 값으로 이미 운영 api 를 올린 뒤 — 보통 차례에서는 건너뛰고 Step 11 이 같은 한 줄을 적는다). 운영 api 를 since 가 든 트리로 다시 올린다(스킬 `fn-deploy` · 작업 트리를 통째로 올리므로 깨끗할 때만):
 ```bash
