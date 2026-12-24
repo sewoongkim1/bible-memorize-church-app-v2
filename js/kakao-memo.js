@@ -8,6 +8,9 @@
 // ⚠️ 이 기능을 「알림」이라 부르지 않는다 — 연결 판에는 「알림 소리는 나지 않아요」가 꼭 있다(copy-truth · tests/kakao-memo-front.test.cjs ④).
 // ⚠️ 카카오 「연결 끊기」 · 로그아웃을 부르지 않는다 — 끄기는 서버 kmOff(talk_message 동의 철회 + 우리 줄 삭제)뿐(연결 끊기는 이 앱 연결 전체 — 동의 · 회원 앱이 앞으로 쓸 카카오 기능까지 — 를 지운다).
 // 창 alert · confirm 을 쓰지 않는다(appAlert · appConfirm).
+// T22b(12-24 갈림 ㉤ 뒤 · 친구 「간편로그인으로 진행」): 연결은 두 판 — 연결 판 → 서버 kmStart(그대로) → 두 번째 판(kmTalkHtml) → 「카카오톡 열기」 그 손길에서
+//   Kakao.Auth.authorize(카카오톡 간편로그인 · 비밀번호 없이). SDK 는 js/pray-share.js pshKakaoLoad 한 곳에서만 싣는다(kmSdkLoad) · 못 받으면 예전처럼 서버 주소로(kmAuthorizeOrGo).
+//   서버 kakao-memo.ts 는 고치지 않는다 — 서버가 준 주소에서 redirect_uri · state 를 풀어 SDK 에 넘긴다(kmAuthParts · 교환 때 같은 글자여야 한다 — KOE303).
 
 // ── 카톡 묵상 화면 — 순수 함수 (여기부터) ──
 // 오류 코드 → 성도님께 보이는 말(설계서 「결과 · 오류 → 화면 문구」 kmStart 줄 · 확인 번호 잠김은 기도노트와 같은 글) · 표 밖은 retry
@@ -29,14 +32,14 @@ function kmErrMsg(code) {
   var k = String(code == null ? '' : code);
   return Object.prototype.hasOwnProperty.call(KM_ERR, k) ? KM_ERR[k] : KM_ERR.retry;
 }
-// 연결 판 본문(appConfirm 의 msg — HTML) · ctx = { env, native, pc } — native = 아이폰 앱(사파리가 열린다) · pc = 컴퓨터
+// 연결 판 본문(appConfirm 의 msg — HTML) · ctx = { env, native, pc } — pc = 컴퓨터(폰 줄) · native(아이폰 앱)는 두 번째 판(kmTalkHtml)에서 말한다(T22b — SDK 길은 사파리가 아니라 카카오톡이 열릴 수 있다)
 function kmPanelHtml(ctx) {
   var c = ctx || {};
-  var tip = c.native ? '사파리가 열려요. 연결을 마치면 『앱으로 돌아가기』를 눌러 주세요.' : (c.pc ? '폰에서 하시면 더 쉬워요.' : '');
+  var tip = c.pc ? '폰에서 하시면 더 쉬워요.' : '';
   return '<div class="km-panel">' +
     '<p>묵상이 준비된 날 새벽 5시 무렵, 오늘의 묵상 카드를 카카오톡 <b>「나와의 채팅」</b>으로 보내 드려요.</p>' +
     '<p>알림 소리는 나지 않아요. 카톡 「나와의 채팅」 방에서 보실 수 있어요.</p>' +
-    '<p>카카오 화면이 나오면 동의해 주세요(전에 동의하신 분은 바로 돌아와요).</p>' +
+    '<p>카카오가 『카카오톡 메시지 전송』 동의를 물으면 동의해 주세요.</p>' +
     '<p>끄기는 앱 설정에서 언제든 할 수 있어요.</p>' +
     (tip ? '<p class="km-panel-tip">' + kmEsc(tip) + '</p>' : '') +
     '</div>';
@@ -50,15 +53,86 @@ function kmGuardianHtml() {
     '<p>보호자(부모님)께서 읽고 아래 단추를 눌러 주세요.</p>' +
     '</div>';
 }
+// 두 번째 판 본문(T22b · appConfirm 의 msg — HTML · 모두 고정 글 · 주소는 kmEsc) — 「카카오톡 열기」를 누른 그 손길에서 카카오톡을 연다(크롬은 손길 없이 다른 앱을 열지 않는다).
+//   ctx = { env, native, pc } · url = 서버가 준 카카오 동의 주소(KM_AUTH_PREFIX 로 확인한 것) — 아래 작은 링크는 그 주소 그대로(카카오 계정 로그인 길 · A안).
+//   ⚠️ 카톡에서 동의한 뒤 저절로 돌아오지 않을 수 있다(카카오 FAQ 「사용자가 직접 서비스 웹 페이지로 돌아가야」) · SDK 는 1초 × 600번 code 를 묻는다(10분).
+//   PC 는 SDK 도 카카오톡이 아니라 계정 로그인 화면으로 간다(SDK isSupportEasyLogin = 폰만) — 카카오톡을 약속하지 않고 링크도 두지 않는다(같은 길).
+function kmTalkHtml(ctx, url) {
+  var c = ctx || {};
+  var lines = c.pc ? ['컴퓨터에서는 카카오 계정 로그인 화면이 나올 수 있어요. 그때는 카카오 계정과 비밀번호로 로그인해 주세요.']   // 「폰에서 하시면 더 쉬워요.」는 연결 판 tip 에 이미 있다
+    : c.native ? ['카카오톡이 열리면 동의를 마친 뒤, 이 앱으로 직접 돌아와 주세요.',
+      '카카오톡이 안 열리면 사파리가 열릴 수 있어요. 그때는 사파리에서 연결을 마친 뒤 『앱으로 돌아가기』를 눌러 주세요.', '10분 안에 마쳐 주세요.']
+    : ['카카오톡이 열리면 동의를 마친 뒤, 이 화면으로 직접 돌아와 주세요(저절로 돌아오지 않을 수 있어요).', '10분 안에 마쳐 주세요.',
+      '카카오톡이 없거나 안 열리면 카카오 계정 로그인 화면이 나올 수 있어요.'];
+  var out = '<div class="km-panel">';
+  for (var i = 0; i < lines.length; i++) out += '<p>' + kmEsc(lines[i]) + '</p>';
+  if (!c.pc) out += '<p class="km-alt-row"><a class="km-alt" href="' + kmEsc(url) + '">카카오톡이 안 열리면: 카카오 계정으로 로그인</a></p>';
+  return out + '</div>';
+}
+// 서버가 준 카카오 동의 주소에서 SDK 에 넘길 둘을 푼다(T22b · 서버는 고치지 않는다) — 교환 때 redirect_uri 가 인가 때와 같은 글자여야 한다(KOE303).
+//   돌려줌 { redirectUri, state } · 못 쓰면 null(접두가 다름 · state · redirect_uri 가 없음 · redirect 가 http(s) 가 아님 · scope 가 talk_message 가 아님 · 깨진 % 글자)
+function kmAuthParts(url) {
+  var s = typeof url === 'string' ? url : '';
+  if (s.indexOf(KM_AUTH_PREFIX) !== 0) return null;
+  var q = {}, parts = s.slice(KM_AUTH_PREFIX.length).split('#')[0].split('&');
+  for (var i = 0; i < parts.length; i++) {
+    var j = parts[i].indexOf('='), k = j > 0 ? parts[i].slice(0, j) : '';
+    if (k !== 'redirect_uri' && k !== 'state' && k !== 'scope') continue;
+    try { q[k] = decodeURIComponent(parts[i].slice(j + 1).replace(/\+/g, ' ')); } catch (e) { return null; }
+  }
+  if (!q.state || !q.redirect_uri || q.scope !== 'talk_message' || !/^https?:\/\//.test(q.redirect_uri)) return null;
+  return { redirectUri: q.redirect_uri, state: q.state };
+}
 // ── 카톡 묵상 화면 — 순수 함수 (여기까지) ──
 
-var kmBusy = false;   // 두 번 눌림 막기(시작 · 끄기) — 카카오로 넘어갈 때는 3초 뒤 푼다(아이폰 앱은 사파리가 열리고 이 화면이 그대로 남는다)
+var kmBusy = false;   // 두 번 눌림 막기(시작 · 끄기) — 카카오로 넘어갈 때는 3초 뒤 푼다(아이폰 앱은 사파리 · 카카오톡이 열리고 이 화면이 그대로 남는다) · 두 번째 판에서 「닫기」면 바로 푼다(T22b)
 function kmEnvNow() {
   try { return typeof pushEnv === 'function' ? String(pushEnv() || 'pc') : 'pc'; } catch (e) { return 'pc'; }
+}
+// 카카오 SDK(T22b) — 싣는 곳은 한 곳: js/pray-share.js pshKakaoLoad(2.8.4 + SRI · KAKAO_JS_KEY 로 init · 기다림 한도 KAKAO_LIMIT · 못 받으면 다음에 다시).
+//   그 파일도 지연 파일이라(LAZY_JS.prayShare · 보내기 단추를 누를 때만 실린다) 아직 없으면 app.js loadLazyJs 로 먼저 받는다.
+//   거절하지 않는다 — Kakao(Auth.authorize 가 있을 때) 또는 null(받기 실패 · 키 없음 · 막힘 · 20초) — null 이면 예전처럼 서버 주소로 간다.
+//   ⚠️ 다만 loadLazyJs 에는 시간 한도가 없어 영영 안 풀릴 수 있다 — 기다릴 때는 kmSdkWait 로(미리 받기는 기다리지 않으니 그대로).
+function kmSdkLoad() {
+  var ok = function (K) { return K && K.Auth && typeof K.Auth.authorize === 'function' ? K : null; };
+  var none = function () { return null; };
+  try {
+    if (typeof pshKakaoLoad === 'function') return pshKakaoLoad().then(ok, none);
+    if (typeof loadLazyJs !== 'function') return Promise.resolve(null);
+    return loadLazyJs('prayShare').then(function () {
+      return typeof pshKakaoLoad === 'function' ? pshKakaoLoad().then(ok, none) : null;
+    }, none);
+  } catch (e) { return Promise.resolve(null); }
+}
+// 두 번째 판을 띄우기 전에 SDK 를 기다리는 한도(T22b) — pray-share.js 받기(loadLazyJs)에는 한도가 없고 SDK 받기는 20초(KAKAO_LIMIT)라,
+//   넘으면 SDK 없이(서버 주소 길) 판을 띄운다 — 연결 단추가 멈춰 보이지 않게(연결은 늘 할 수 있다).
+var KM_SDK_WAIT = 4000;
+//   늘 KM_SDK_WAIT 안에 풀린다 — Kakao 또는 null. 한도 뒤에 SDK 가 와도 이번 판은 서버 주소 길이고, 다음 누름엔 pshKakaoLoad 가 기억해 둔 약속을 바로 준다.
+function kmSdkWait() {
+  return new Promise(function (res) {
+    setTimeout(function () { res(null); }, KM_SDK_WAIT);
+    kmSdkLoad().then(res, function () { res(null); });
+  });
+}
+// 「카카오톡 열기」를 누른 그 손길 안에서만 부른다(크롬은 손길 없이 다른 앱을 열지 않는다 — developer.chrome.com/docs/android/intents).
+//   SDK 가 있고 주소가 풀리면 간편로그인(scope 만 — prompt · throughTalk 는 넣지 않는다 = 카카오톡으로) · 아니면(SDK 없음 · 못 풂 · SDK 가 던짐) 예전처럼 서버 주소로(비밀번호 화면이 나올 수 있다 — A안).
+//   SDK 는 시간 초과면 거절하고 redirectUri?error=timeout 으로 넘긴다 — 거절은 여기서 삼킨다(글은 콜백이 고른다). 돌려줌 'sdk' · 'url'.
+function kmAuthorizeOrGo(K, url) {
+  var p = kmAuthParts(url);
+  if (p && K && K.Auth && typeof K.Auth.authorize === 'function') {
+    try {
+      var r = K.Auth.authorize({ redirectUri: p.redirectUri, state: p.state, scope: 'talk_message' });
+      if (r && typeof r.then === 'function') r.then(null, function () {});
+      return 'sdk';
+    } catch (e) {}
+  }
+  location.href = url;   // 카카오 동의 화면(아이폰 앱은 사파리가 열린다) → 콜백 페이지 kakao/
+  return 'url';
 }
 // 연결 판 — 꺼짐 · 끊김에서 연다. from(med · settings · nudge)은 판 글을 바꾸지 않는다(들어온 곳만 받아 둔다).
 function renderKmPanel(from) {
   var env = kmEnvNow();
+  kmSdkLoad();   // SDK 를 미리 받아 둔다(T22b · 「카카오톡 열기」를 누르는 순간엔 준비돼 있게) — 늘 풀리는 약속이라 기다리지 않는다
   return appConfirm(kmPanelHtml({ env: env, native: env === 'ios-app', pc: env === 'pc' }),
     { title: '💬 카톡으로 묵상 받기', okText: '카카오로 연결하기', cancelText: '닫기' })
     .then(function (yes) { if (yes) return kmDoStart(false); });
@@ -72,11 +146,20 @@ function kmDoStart(again, guardian) {
   if (!u || !u.user_id) return appAlert(kmEsc(kmErrMsg('no-user')));
   if (kmBusy) return Promise.resolve();
   kmBusy = true;
-  return api.kmStart(u.user_id, kmEnvNow(), guardian === true).then(function (d) {
+  var env = kmEnvNow();
+  //   서버 주소와 SDK 준비(KM_SDK_WAIT 안 — 넘으면 null)를 함께 기다린 뒤 두 번째 판(T22b) — 카카오톡은 그 판의 「카카오톡 열기」를 누른 손길에서 연다(서버를 기다린 뒤 바로 열면 크롬이 막을 수 있다)
+  return Promise.all([api.kmStart(u.user_id, env, guardian === true), kmSdkWait()]).then(function (r) {
+    var d = r[0], K = r[1];
     var url = d && typeof d.url === 'string' ? d.url : '';
     if (url.indexOf(KM_AUTH_PREFIX) !== 0) { kmBusy = false; return appAlert(kmEsc(kmErrMsg('retry'))); }
-    setTimeout(function () { kmBusy = false; }, 3000);
-    location.href = url;   // 카카오 동의 화면(아이폰 앱은 사파리가 열린다) → 콜백 페이지 kakao/
+    var pc = env === 'pc';
+    return appConfirm(kmTalkHtml({ env: env, native: env === 'ios-app', pc: pc }, url),
+      { title: pc ? '💬 카카오에서 동의하기' : '💬 카카오톡에서 동의하기', okText: pc ? '카카오 화면 열기' : '카카오톡 열기', cancelText: '닫기' })
+      .then(function (yes) {
+        if (!yes) { kmBusy = false; return; }   // 닫기 — 아무 데도 안 간다 · 바로 다시 누를 수 있다
+        setTimeout(function () { kmBusy = false; }, 3000);
+        kmAuthorizeOrGo(K, url);   // ⚠️ 누른 그 손길 안(appModal 이 누름 처리에서 바로 풀고 .then 은 곧바로 돈다) — 이 앞에 기다림(await · setTimeout · 서버 부름)을 넣지 말 것
+      });
   }, function (e) {
     kmBusy = false;
     var code = (e && e.message) || '';

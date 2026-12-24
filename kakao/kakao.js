@@ -8,6 +8,8 @@
 // ⚠️ CSP 가 script-src 'self' 라 인라인 스크립트가 막힌다 — 어두운 모드 한 줄도 여기 맨 위에(cert/ 는 인라인이지만 그 페이지엔 CSP 가 없다).
 // ⚠️ preflight [1](node --check)은 이 파일을 보지 않는다 — tests/kakao-memo-callback.test.cjs 가 new vm.Script 로 본다.
 // ⚠️ 이 기능을 「알림」이라 부르지 않는다(copy-truth — 시험 ⑥).
+// ■ T22b(카카오 SDK 간편로그인): 주소의 error=timeout(SDK 가 10분 동안 code 를 못 받음)은 서버 답(denied)과 상관없이 시간 초과 글 ·
+//   아이폰 앱이면 code 를 받은 앱 화면이 그대로 이 페이지로 올 수 있다 — 그때는 「사파리 창」 안내 대신 「앱 화면으로」(kmcbBack 셋째 인자).
 (function () { try { if (localStorage.getItem("theme") === "dark") document.documentElement.classList.add("dark"); } catch (e) {} })();
 
 // 결과 코드 → 큰 글씨 한 줄(설계서 「결과 · 오류 → 화면 문구」 콜백 · kmFinish 줄 그대로 — 시험 ③ 이 표와 맞댄다).
@@ -19,6 +21,7 @@ var KMCB_RESULT = {
   denied: "카카오에서 동의하지 않으셨어요. 원하시면 앱에서 다시 눌러 주세요",
   expired: "시간이 지났어요. 앱에서 다시 눌러 주세요",
   "bad-state": "시간이 지났어요. 앱에서 다시 눌러 주세요",
+  timeout: "카카오 동의를 기다리다 시간이 지났어요. 아직 연결되지 않았다면 앱에서 [카카오로 연결하기]를 다시 눌러 주세요",   // 카카오 SDK 간편로그인 시간 초과(주소 error=timeout · T22b) — 거절이 아니다 · SDK 의 code 묻기는 화면에 남아 다른 길(아이폰 앱 → 사파리)로 연결을 마친 뒤에도 올 수 있어 조건을 붙인다
   "no-consent": "『카카오톡 메시지 전송』에 동의해 주셔야 보내 드릴 수 있어요",
   "linked-elsewhere": "이 카카오 계정은 이미 다른 이름으로 받고 있어요. 그 이름에서 끄신 뒤 다시 해 주세요",
   "not-talk-user": "카카오톡을 쓰는 카카오 계정으로 해 주세요",
@@ -35,8 +38,9 @@ var KMCB_BACK = {
   "android-tab": { label: "앱으로 돌아가기", href: "intent://gocheok.onlybible.kr/#Intent;scheme=https;package=kr.onlybible.gocheok;S.browser_fallback_url=https%3A%2F%2Fgocheok.onlybible.kr%2F;end", note: "" },
   web: { label: "앱 화면으로", href: "/", note: "" }
 };
-function kmcbBack(env, standalone) {
-  if (env === "ios-app") return KMCB_BACK["ios-app"];
+//   inApp = 아이폰 앱(Capacitor) 웹뷰 안에서 열림 — SDK 간편로그인 길은 code 를 받은 앱 화면이 그대로 이 페이지로 온다(T22b) · 그때 「사파리 창은 닫으셔도」는 사실이 아니다
+function kmcbBack(env, standalone, inApp) {
+  if (env === "ios-app") return inApp ? KMCB_BACK.web : KMCB_BACK["ios-app"];
   if (env === "android-app") return standalone ? KMCB_BACK["android-app"] : KMCB_BACK["android-tab"];
   return KMCB_BACK.web;   // kakao · inapp(카톡 안이면 / 에서 promptOpenExternal 이 다시 넘긴다) · ios-home · ios-browser · samsung · android · pc · 모름
 }
@@ -46,9 +50,10 @@ function kmcbShow(code, env) {
   var k = String(code || "");
   if (k && !Object.prototype.hasOwnProperty.call(KMCB_RESULT, k)) k = "retry";
   if (msg) { msg.textContent = k ? KMCB_RESULT[k] : ""; msg.hidden = !k; }
-  var standalone = false;
+  var standalone = false, inApp = false;
   try { standalone = !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true; } catch (e) {}
-  var b = kmcbBack(String(env || ""), standalone);
+  try { inApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch (e) {}   // js/push.js isNativeApp 과 같은 판별(T22b)
+  var b = kmcbBack(String(env || ""), standalone, inApp);
   if (back) { back.textContent = b.label; back.setAttribute("href", b.href); back.hidden = k === "wait"; }
   if (note) { note.textContent = b.note; note.hidden = k === "wait" || !b.note; }
 }
@@ -56,6 +61,7 @@ function kmcbMain() {
   var q = null;
   try { q = new URLSearchParams(location.search || ""); } catch (e) {}
   var code = (q && q.get("code")) || "", state = (q && q.get("state")) || "", error = (q && q.get("error")) || "";
+  var late = error === "timeout";   // 카카오 SDK 가 10분 동안 code 를 못 받았다(T22b) — 서버는 denied 를 주지만 거절이 아니다 · kmFinish 는 env(돌아가기 단추)를 받으려고 그대로 부른다
   if (location.search) { try { history.replaceState(null, "", location.pathname); } catch (e) {} }
   if (!code && !error) {
     var kept = null;
@@ -66,19 +72,20 @@ function kmcbMain() {
   }
   kmcbShow("wait", "");
   var S = window.SUPA;
-  if (!S || !S.URL || !S.ANON) { kmcbShow("retry", ""); return Promise.resolve(); }
+  if (!S || !S.URL || !S.ANON) { kmcbShow(late ? "timeout" : "retry", ""); return Promise.resolve(); }
   return fetch(S.URL + "/functions/v1/api", {
     method: "POST",
     headers: { "Content-Type": "application/json", "Authorization": "Bearer " + S.ANON, "apikey": S.ANON },
     body: JSON.stringify({ action: "kmFinish", code: code, state: state, error: error })
   }).then(function (res) { return res.json(); }).then(function (d) {
     var r = "retry";
-    if (d && d.ok === true) r = d.welcome === true ? "welcome" : "ok";
+    if (late) r = "timeout";
+    else if (d && d.ok === true) r = d.welcome === true ? "welcome" : "ok";
     else if (d && typeof d.error === "string" && Object.prototype.hasOwnProperty.call(KMCB_RESULT, d.error) &&
       ["welcome", "ok", "wait"].indexOf(d.error) < 0) r = d.error;
     var env = d && typeof d.env === "string" ? d.env : "";
     try { sessionStorage.setItem("km-cb-result", JSON.stringify({ code: r, env: env })); } catch (e) {}
     kmcbShow(r, env);
-  }).catch(function () { kmcbShow("retry", ""); });
+  }).catch(function () { kmcbShow(late ? "timeout" : "retry", ""); });
 }
 document.addEventListener("DOMContentLoaded", kmcbMain);

@@ -9435,6 +9435,8 @@ html[data-fs="xl"] .pp-name { font-size: 1.28rem; }
 .km-panel p:last-child { margin-bottom: 0; }
 .km-panel-tip { padding: 8px 10px; border-radius: 10px; background: #f3f0ea; color: #5b4a1f; font-size: 14px; }
 .dark .km-panel-tip { background: #232c3f; color: #e8d49a; }
+.km-panel .km-alt-row { margin-top: 14px; font-size: 14px; text-align: center; }   /* 두 번째 판 아래 작은 대체 링크(T22b · 카카오 계정 로그인 길) */
+.km-alt { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .km-set-state { margin: 2px 0 8px; font-size: 15px; font-weight: 700; color: var(--navy); }
 .km-set-state.km-broken { color: var(--error); }
 .dark .km-set-state { color: #cdd9f2; }

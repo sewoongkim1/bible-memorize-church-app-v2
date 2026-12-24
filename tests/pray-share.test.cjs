@@ -665,8 +665,12 @@ test('카카오톡으로 보내기 — 배선: 말씀 판 · 키 · 카톡 앱 �
   // 운영 주소 → 운영 키 · 그 밖 → 빈 값(콘솔에 등록하지 않았다) — config.js 를 실제로 돌린다
   const p = runCfg('gocheok.onlybible.kr'), d = runCfg('localhost'), g = runCfg('sewoongkim1.github.io');
   assert.equal(p.KAKAO_JS_KEY, p.SUPA_PROD.KAKAO, '운영 주소 → 운영 키');
-  assert.equal(d.KAKAO_JS_KEY, '', 'localhost → 빈 값(단추 없음)');
-  assert.equal(g.KAKAO_JS_KEY, '', '미리보기 주소 → 빈 값');
+  // 개발 키(DEV.KAKAO · T22b 간편로그인 시험 — 친구가 콘솔에서 http://localhost:8765 에 등록한 개발 JavaScript 키)는 비어 있어도 · 들어 있어도 된다 — 값을 찍지 않게 assert.ok 로만
+  const devKey = (/\n  var DEV = \{[\s\S]*?\n    KAKAO: "([^"]*)",/.exec(read('js', 'config.js')) || [])[1];
+  assert.equal(typeof devKey, 'string', 'config.js 의 DEV.KAKAO 줄을 못 찾았다 — 이 시험이 낡았다');
+  assert.ok(d.KAKAO_JS_KEY === devKey, 'localhost → 개발 키(DEV.KAKAO · 비면 단추 없음)');
+  assert.ok(g.KAKAO_JS_KEY === devKey, '미리보기 주소 → 개발 키와 같은 값(콘솔에 등록하지 않아 카카오가 거절한다)');
+  assert.ok(!devKey || (/^[0-9a-f]{32}$/.test(devKey) && devKey !== p.KAKAO_JS_KEY), '개발 키는 JavaScript 키 꼴(32자)이고 운영 키와 다르다(개발 도메인 · 리다이렉트를 운영 키에 섞지 않게)');
   if (p.KAKAO_JS_KEY) assert.match(p.KAKAO_JS_KEY, /^[0-9a-f]{32}$/, 'JavaScript 키 꼴(32자) — 네이티브 앱 키(kakao…)가 아니다(친구가 처음에 네이티브 키를 보냈다)');
 });
 

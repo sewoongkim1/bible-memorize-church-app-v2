@@ -11,6 +11,7 @@
 //   ③ 결과 글 — 설계서 「결과 · 오류 → 화면 문구」 표의 콜백 · kmFinish 줄 = KMCB_RESULT(표 한 줄 = 맞대기 한 줄)
 //   ④ 돌아가기 단추 — pushEnv 아홉 값 × standalone · 플레이 앱 intent 가 app.js PLAY_APP_ID · routeKakaoCard 꼴과 같다
 //   ⑤ 흐름 — 기다림 → 결과 · 새로 고침(남긴 결과만 · 서버를 안 부름) · 서버 오류 · 망 끊김 · 엉뚱한 답 · SUPA 없음 · 어두운 모드
+//   ⑤b 시간 초과(T22b) — 주소 error=timeout(카카오 SDK)이면 서버 답과 상관없이 시간 초과 글 · 아이폰 앱 안에서 열린 콜백은 「앱 화면으로」
 //   ⑥ copy-truth — 금지 낱말 · 「알림」(「알림 소리」 밖)은 쓰지 않는다
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -55,7 +56,7 @@ function el(id) {
   e.insertAdjacentHTML = () => { throw new Error('insertAdjacentHTML 를 쓰면 안 된다'); };
   return e;
 }
-// 페이지 하나 — o: search · reply(서버 답) · net('down') · badjson · supa(false = config.js 못 실림) · standalone · session · local
+// 페이지 하나 — o: search · reply(서버 답) · net('down') · badjson · supa(false = config.js 못 실림) · standalone · session · local · capacitor(아이폰 앱 웹뷰 안 · T22b)
 function page(o) {
   o = o || {};
   const els = { 'kmcb-msg': el('kmcb-msg'), 'kmcb-back': el('kmcb-back'), 'kmcb-note': el('kmcb-note') };
@@ -82,6 +83,7 @@ function page(o) {
   };
   c.history = { replaceState: (s, t, u) => { replaced.push(u); c.location.search = ''; } };
   c.window = c;
+  if (o.capacitor) c.Capacitor = { isNativePlatform: () => true };   // 아이폰 앱(Capacitor) 웹뷰 안에서 열림(T22b — SDK 길은 code 를 받은 앱 화면이 그대로 콜백으로 온다)
   if (o.supa !== false) c.SUPA = { URL: 'https://dev.supabase.co', ANON: 'anon-key', env: 'dev' };
   vm.createContext(c);
   vm.runInContext(KJS, c);
@@ -162,6 +164,10 @@ test('④ 돌아가기 단추 — pushEnv 아홉 값 × standalone · 아이폰 
     else assert.deepEqual(got, { label: '앱 화면으로', href: '/', note: '' });
   }
   assert.ok(APP.includes('"intent://" + u.host + "/#Intent;scheme=https;package=" + PLAY_APP_ID +'), 'app.js routeKakaoCard 의 intent 꼴이 바뀌었다 — KMCB_BACK["android-tab"] 도 함께 본다');
+  // 아이폰 앱(Capacitor) 웹뷰 안에서 열린 콜백(T22b · SDK 간편로그인 길) — 「사파리 창은 닫으셔도」 대신 앱 화면으로 · 앱 밖(사파리)이면 그대로
+  assert.deepEqual(J(E.c.kmcbBack('ios-app', false, true)), { label: '앱 화면으로', href: '/', note: '' });
+  assert.deepEqual(J(E.c.kmcbBack('ios-app', true, false)), B['ios-app']);
+  for (const env of ENVS.filter((x) => x !== 'ios-app')) assert.deepEqual(J(E.c.kmcbBack(env, false, true)), J(E.c.kmcbBack(env, false)), env + ' — inApp 은 아이폰 앱만 본다');
 });
 
 test('⑤ 흐름 — 기다림 → 결과 · 새로 고침 · 서버 오류 · 망 끊김 · 엉뚱한 답 · SUPA 없음 · 어두운 모드', async () => {
@@ -244,6 +250,48 @@ test('⑤ 흐름 — 기다림 → 결과 · 새로 고침 · 서버 오류 · �
   assert.deepEqual(page({ local: { theme: 'dark' } }).classes, ['dark']);
   assert.deepEqual(page({ local: { theme: 'light' } }).classes, []);
   assert.deepEqual(page().classes, []);
+});
+
+test('⑤b 시간 초과(T22b) — 카카오 SDK 가 error=timeout 으로 넘기면 서버 답(denied)과 상관없이 시간 초과 글 · env 로 단추 · 새로 고침 · 망 끊김 · 아이폰 앱 안', async () => {
+  // ⓕ(설계 시험) — 글은 어느 경우에도 사실이어야 한다: SDK 의 code 묻기는 화면에 남아, 다른 길(아이폰 앱 → 사파리)로 연결을 마친 뒤에도 이 페이지로 넘길 수 있다(브리프 확인할 것 14)
+  const R = J(page().c.KMCB_RESULT);
+  assert.equal(R.timeout, '카카오 동의를 기다리다 시간이 지났어요. 아직 연결되지 않았다면 앱에서 [카카오로 연결하기]를 다시 눌러 주세요');
+  let E = page({ search: '?error=timeout&error_description=LOGIN_TIMEOUT&state=S6', reply: { ok: false, error: 'denied', env: 'android-app' } });
+  await E.c.kmcbMain();
+  assert.deepEqual(E.replaced, ['/kakao/'], '주소부터 지운다');
+  assert.equal(E.fetches.length, 1, 'kmFinish 는 그대로 부른다(env 로 돌아가기 단추를 고른다)');
+  assert.deepEqual([E.fetches[0].opt.body.code, E.fetches[0].opt.body.error, E.fetches[0].opt.body.state], ['', 'timeout', 'S6']);
+  assert.equal(E.els['kmcb-msg'].textContent, R.timeout, 'denied(「동의하지 않으셨어요」)가 아니다');
+  assert.equal(E.els['kmcb-back'].attrs.href.indexOf('intent://'), 0, 'env(android-app · 크롬 탭)로 단추');
+  assert.deepEqual(JSON.parse(E.ss.get('km-cb-result')), { code: 'timeout', env: 'android-app' });
+  // 서버가 무엇을 주든(성공 · 다른 오류 · 엉뚱한 답) 시간 초과 글
+  for (const reply of [{ ok: true, welcome: true, env: 'pc' }, { ok: false, error: 'expired' }, null]) {
+    E = page({ search: '?error=timeout&state=S7', reply });
+    await E.c.kmcbMain();
+    assert.equal(E.els['kmcb-msg'].textContent, R.timeout, JSON.stringify(reply));
+  }
+  // 망 끊김 · config.js 못 실림 — 그래도 시간 초과 글(다시 누르면 된다)
+  for (const o of [{ net: 'down' }, { supa: false }]) {
+    E = page(Object.assign({ search: '?error=timeout&state=S8' }, o));
+    await E.c.kmcbMain();
+    assert.equal(E.els['kmcb-msg'].textContent, R.timeout, JSON.stringify(o));
+    assert.equal(E.els['kmcb-back'].hidden, false, JSON.stringify(o));
+  }
+  // 새로 고침 — 남긴 결과(timeout) 그대로 · 서버를 안 부른다
+  E = page({ search: '', session: { 'km-cb-result': JSON.stringify({ code: 'timeout', env: 'pc' }) } });
+  await E.c.kmcbMain();
+  assert.deepEqual([E.fetches.length, E.els['kmcb-msg'].textContent], [0, R.timeout]);
+  // 다른 error 는 그대로(denied)
+  E = page({ search: '?error=access_denied&state=S9', reply: { ok: false, error: 'denied', env: 'pc' } });
+  await E.c.kmcbMain();
+  assert.equal(E.els['kmcb-msg'].textContent, R.denied);
+  // 아이폰 앱 안에서 열린 콜백(SDK 길) — 「사파리 창은 닫으셔도」를 보이지 않는다 · 사파리(앱 밖)면 그대로
+  E = page({ search: '?code=C9&state=S9', reply: { ok: true, env: 'ios-app', welcome: true }, capacitor: true });
+  await E.c.kmcbMain();
+  assert.deepEqual([E.els['kmcb-back'].attrs.href, E.els['kmcb-back'].textContent, E.els['kmcb-note'].hidden], ['/', '앱 화면으로', true]);
+  E = page({ search: '?code=C9&state=S9', reply: { ok: true, env: 'ios-app', welcome: true } });
+  await E.c.kmcbMain();
+  assert.deepEqual([E.els['kmcb-back'].attrs.href, E.els['kmcb-note'].hidden], ['gocheokmemorize://home', false]);
 });
 
 test('⑥ copy-truth — 금지 낱말 · 이 기능을 「알림」이라 부르지 않는다(「알림 소리」 밖)', () => {
