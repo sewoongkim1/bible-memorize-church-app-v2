@@ -217,4 +217,192 @@ test('③ js/api.js — kmStatus · kmStart(user_id, env) · kmOff · 끝내기�
   assert.doesNotMatch(codeOnly(API), /kmFinish/, 'kakao/kakao.js 가 fetch 로 직접 부른다(api.js 는 그 페이지에 안 실린다)');
 });
 
-// ── 여기부터 Task 18 이 잇는다 ──
+// ── js/kakao-memo.js(T18) ──
+const KMJ = readOr('js', 'kakao-memo.js');
+const SPEC = read('docs', 'superpowers', 'specs', '2026-12-24-kakao-memo-daily-meditation-design.md');
+// 설계서 표 「결과 · 오류 → 화면 문구」에서 「어디」 칸에 where 가 든 줄 → { codes, msg }
+function specRows(where) {
+  const a = SPEC.indexOf('### 결과 · 오류 → 화면 문구');
+  assert.ok(a >= 0, '설계서에서 「결과 · 오류 → 화면 문구」 표를 못 찾았다 — 이 시험이 낡았다');
+  const rows = [];
+  for (const line of SPEC.slice(a).split('\n').slice(1)) {
+    if (!line.startsWith('|')) { if (rows.length) break; continue; }
+    const cells = line.split('|').slice(1, -1).map((s) => s.trim());
+    if (cells.length < 3 || /^-+$/.test(cells[0]) || cells[0] === '어디') continue;
+    if (!cells[0].split(' · ').includes(where)) continue;
+    rows.push({ codes: [...cells[1].matchAll(/`([^`]+)`/g)].map((m) => m[1]), msg: (/「(.*)」/.exec(cells[2]) || [])[1] || null });
+  }
+  return rows;
+}
+function kmPure() {
+  const a = KMJ.indexOf('// ── 카톡 묵상 화면 — 순수 함수 (여기부터) ──'), b = KMJ.indexOf('// ── 카톡 묵상 화면 — 순수 함수 (여기까지) ──');
+  assert.ok(a >= 0 && b > a, 'js/kakao-memo.js 의 순수 구간 표식');
+  const c = {}; vm.createContext(c); vm.runInContext(KMJ.slice(a, b), c);
+  return c;
+}
+// js/kakao-memo.js 를 통째로 가짜 세상에 싣는다
+//   o: user(null = 로그인 전) · env(pushEnv 값) · yes(판에서 누른 것 — false = 닫기) · starts(kmStart 답 차례 — Error 면 그 message 로 거절) · pinOk(번호 판 통과) · offFail
+function kmjEnv(o) {
+  o = o || {};
+  const c = {}; vm.createContext(c);
+  const alerts = [], confirms = [], calls = [], timers = [];
+  const starts = (o.starts || []).slice();
+  c.window = c;
+  c.localStorage = memStore();
+  c.location = { href: '' };
+  c.setTimeout = (f) => { timers.push(f); return timers.length; };
+  c.loadUser = () => (o.user === undefined ? { user_id: 'u1', name: '가' } : o.user);
+  c.pushEnv = () => (o.env === undefined ? 'android' : o.env);
+  c.appAlert = (m) => { alerts.push(m); return Promise.resolve(); };
+  c.appConfirm = (m, op) => { confirms.push([m, J(op)]); return Promise.resolve(o.yes !== false); };
+  c.lifeEnter = (next) => { calls.push('lifeEnter'); if (o.pinOk) next(); return Promise.resolve(); };
+  c.refreshKakaoMemoOpen = () => { calls.push('refreshOpen'); };
+  c.kmSetState = (v) => { calls.push(['setState', v]); };
+  c.api = {
+    kmStart: (uid, env) => {
+      calls.push(['kmStart', uid, env]);
+      const r = starts.length ? starts.shift() : { ok: true, url: 'https://kauth.kakao.com/oauth/authorize?client_id=k&state=s' };
+      return r instanceof Error ? Promise.reject(r) : Promise.resolve(r);
+    },
+    kmOff: (uid) => { calls.push(['kmOff', uid]); return o.offFail ? Promise.reject(new Error('db')) : Promise.resolve({ ok: true }); },
+  };
+  vm.runInContext('const KM_NUDGE_KEY = "km-nudge-snooze";', c);   // app.js 가 둔다(T17)
+  vm.runInContext(KMJ, c);
+  return { c, alerts, confirms, calls, timers };
+}
+const ERR = (code) => new Error(code);   // supaCall 은 { ok:false, error } 를 Error(error) 로 던진다
+
+test('④ js/kakao-memo.js 꼴 · 순수 — 맨 위 이름 · 창 alert 없음 · 연결 끊기 없음 · KM_ERR = 설계서 · kmEsc · 연결 판 글(copy-truth)', () => {
+  assert.ok(KMJ, 'js/kakao-memo.js 가 없다');
+  assert.doesNotThrow(() => new vm.Script(KMJ, { filename: 'js/kakao-memo.js' }));
+  const code = codeOnly(KMJ);
+  const TOP = /^(?:var|let|const|function|async function)\s+([A-Za-z_$][\w$]*)/gm;
+  const tops = [...code.matchAll(TOP)].map((m) => m[1]);
+  for (const n of tops) assert.match(n, /^(km|KM_|renderKm)/, n + ' — 맨 위 이름은 km · KM_ · renderKm 으로');
+  for (const n of ['KM_ERR', 'kmEsc', 'kmErrMsg', 'kmPanelHtml', 'renderKmPanel', 'kmDoStart', 'kmConfirmOff', 'kmDoOff']) assert.ok(tops.includes(n), n + ' 가 없다(이름표)');
+  const appTops = new Set([...codeOnly(APP).matchAll(TOP)].map((m) => m[1]));
+  for (const n of tops) assert.ok(!appTops.has(n), n + ' — app.js 에도 있다(받는 순간 SyntaxError · 함수끼리면 조용히 덮는다)');
+  assert.doesNotMatch(code, /(?<![A-Za-z0-9_$.])(alert|confirm|prompt)\(/, '창 alert · confirm 금지 — appAlert · appConfirm');
+  assert.doesNotMatch(code, /unlink|\/v1\/user\/logout|innerHTML|insertAdjacentHTML/, '카카오 연결 끊기 · 로그아웃을 부르지 않는다 · 이 파일은 DOM 에 쓰지 않는다(판은 appConfirm)');
+  // 오류 글 — 설계서 kmStart 줄 그대로 · 확인 번호 잠김은 기도노트와 같은 글 · 표 밖은 retry
+  const P = kmPure();
+  const E = J(P.KM_ERR);
+  let n = 0;
+  for (const r of specRows('kmStart')) {
+    if (!r.msg) continue;   // pin-needed · pin-locked 줄은 「기존 확인 번호 판 · 기존 잠김 문구」
+    for (const c of r.codes) { assert.equal(P.kmErrMsg(c), r.msg, c + ' 의 글이 설계서와 다르다'); n++; }
+  }
+  assert.ok(n >= 4, '설계서 kmStart 줄을 못 읽었다(' + n + ')');
+  const PT = read('js', 'pray-topics.js');
+  assert.equal(E['pin-locked'], (/\n  'pin-locked': '([^']+)',/.exec(PT) || [])[1], '잠김 글은 기도노트(js/pray-topics.js PT_ERR)와 같다');
+  assert.equal(E['pin-needed'], '교회 생활 확인 번호를 먼저 넣어 주세요. 이 단추를 다시 눌러 주세요.');
+  for (const c of ['', 'db', 'exchange', 'toString', '__proto__', null, undefined, 7]) assert.equal(P.kmErrMsg(c), '잠시 뒤 다시 해 주세요', String(c));
+  assert.equal(P.kmEsc('<b a="1">&\'</b>'), '&lt;b a=&quot;1&quot;&gt;&amp;&#39;&lt;/b&gt;');
+  assert.equal(P.kmEsc(null), '');
+  // 연결 판 — 설계서 문장 넷 · 아이폰 앱은 사파리 줄 · PC 는 폰 줄
+  const base = P.kmPanelHtml({ env: 'android', native: false, pc: false });
+  for (const s of ['묵상이 준비된 날 새벽 5시 무렵, 오늘의 묵상 카드를 카카오톡 <b>「나와의 채팅」</b>으로 보내 드려요.', '알림 소리는 나지 않아요.',
+    '카카오 화면이 나오면 동의해 주세요(전에 동의하신 분은 바로 돌아와요).', '끄기는 앱 설정에서 언제든 할 수 있어요.']) assert.ok(base.includes(s), s);
+  assert.ok(!base.includes('km-panel-tip'), '안드로이드 · 그 밖은 덧붙이는 줄 없음');
+  assert.ok(P.kmPanelHtml({ env: 'ios-app', native: true }).includes('<p class="km-panel-tip">사파리가 열려요. 연결을 마치면 『앱으로 돌아가기』를 눌러 주세요.</p>'));
+  assert.ok(P.kmPanelHtml({ env: 'pc', pc: true }).includes('<p class="km-panel-tip">폰에서 하시면 더 쉬워요.</p>'));
+  // copy-truth — 판 · 오류 글 · 코드 속 글자(주석 밖) 모두
+  const words = Object.values(E).join('\n') + '\n' + [base, P.kmPanelHtml({ native: true }), P.kmPanelHtml({ pc: true })].join('\n') + '\n' + code;
+  for (const w of BAN) assert.ok(!words.includes(w), '금지 낱말: ' + w);
+  assert.doesNotMatch(words, /알림(?! 소리)/, '이 기능을 「알림」이라 부르지 않는다');
+  for (const m of words.matchAll(/[^\n]*매일[^\n]*/g)) assert.match(m[0], /묵상이 준비된 날/, '「매일」에는 「묵상이 준비된 날」: ' + m[0]);
+});
+
+test('⑤ 연결 판 → 시작 — 판 글 · 카카오 주소만 · 두 번 눌림 · 확인 번호(한 번만 다시) · 문 닫힘 · 오류 글', async () => {
+  // 판 — 제목 · 단추 · 기기별 한 줄 · 「닫기」면 아무것도 안 한다
+  let E = kmjEnv({ env: 'ios-app', yes: false });
+  await E.c.renderKmPanel('settings');
+  assert.equal(E.confirms.length, 1);
+  assert.deepEqual(E.confirms[0][1], { title: '💬 카톡으로 묵상 받기', okText: '카카오로 연결하기', cancelText: '닫기' });
+  assert.ok(E.confirms[0][0].includes('사파리가 열려요'));
+  assert.ok(E.confirms[0][0].includes('알림 소리는 나지 않아요'));
+  assert.deepEqual(J(E.calls), []);
+  E = kmjEnv({ env: 'pc', yes: false });
+  await E.c.renderKmPanel('med');
+  assert.ok(E.confirms[0][0].includes('폰에서 하시면 더 쉬워요.'));
+  // 「카카오로 연결하기」 — env 를 실어 시작 → 카카오 동의 주소로
+  E = kmjEnv({ env: 'android-app' });
+  await E.c.renderKmPanel('nudge');
+  assert.deepEqual(J(E.calls), [['kmStart', 'u1', 'android-app']]);
+  assert.equal(E.c.location.href, 'https://kauth.kakao.com/oauth/authorize?client_id=k&state=s');
+  assert.deepEqual(E.alerts, []);
+  // 넘어가는 동안 다시 누르면 아무것도 안 한다 — 3초 뒤 풀린다(아이폰 앱은 사파리가 열리고 이 화면이 남는다)
+  await E.c.kmDoStart(false);
+  assert.equal(E.calls.length, 1);
+  E.timers.forEach((f) => f());
+  await E.c.kmDoStart(false);
+  assert.equal(E.calls.length, 2, '3초 뒤에는 다시 누를 수 있다');
+  // 서버가 카카오 동의 주소가 아닌 것을 주면 넘어가지 않는다 · 실패 뒤엔 바로 다시 누를 수 있다
+  for (const r of [{ ok: true, url: 'https://evil.example/oauth/authorize?x' }, { ok: true, url: 'javascript:alert(1)' }, { ok: true, url: 'http://kauth.kakao.com/oauth/authorize?x' },
+    { ok: true }, { ok: true, url: 5 }, null]) {
+    E = kmjEnv({ starts: [r] });
+    await E.c.kmDoStart(false);
+    assert.equal(E.c.location.href, '', JSON.stringify(r));
+    assert.deepEqual(E.alerts, ['잠시 뒤 다시 해 주세요']);
+    await E.c.kmDoStart(false);
+    assert.equal(E.calls.filter((x) => x[0] === 'kmStart').length, 2, JSON.stringify(r));
+  }
+  // 확인 번호 — 기존 판(lifeEnter)을 거쳐 한 번만 다시 · 잠김은 lifeEnter 가 잠김 판 · 다시도 막히면 글(끝없이 돌지 않게)
+  E = kmjEnv({ starts: [ERR('pin-needed')], pinOk: true });
+  await E.c.kmDoStart(false); await settle();
+  assert.deepEqual(J(E.calls), [['kmStart', 'u1', 'android'], 'lifeEnter', ['kmStart', 'u1', 'android']]);
+  assert.equal(E.c.location.href.indexOf('https://kauth.kakao.com/oauth/authorize?'), 0, '번호를 넣은 뒤 이어서 카카오로');
+  E = kmjEnv({ starts: [ERR('pin-locked')] });
+  await E.c.kmDoStart(false); await settle();
+  assert.deepEqual(J(E.calls), [['kmStart', 'u1', 'android'], 'lifeEnter']);
+  assert.deepEqual(E.alerts, []);
+  E = kmjEnv({ starts: [ERR('pin-needed'), ERR('pin-needed')], pinOk: true });
+  await E.c.kmDoStart(false); await settle();
+  assert.deepEqual(E.alerts, ['교회 생활 확인 번호를 먼저 넣어 주세요. 이 단추를 다시 눌러 주세요.']);
+  // 문 닫힘 — 문 캐시를 새로 받고 글 · 그 밖 오류 글(서버 글자는 쓰지 않는다)
+  E = kmjEnv({ starts: [ERR('closed')] });
+  await E.c.kmDoStart(false);
+  assert.ok(E.calls.includes('refreshOpen'), 'closed — 문 캐시를 새로 받는다(다음에 칸이 사라진다)');
+  assert.deepEqual(E.alerts, ['지금은 연결할 수 없어요']);
+  for (const [code, want] of [['guardian', '어린이·청소년 부서는 이 기능을 쓰지 않아요'], ['no-key', '준비 중이에요. 잠시 뒤 다시 해 주세요'],
+    ['HTTP 500', '잠시 뒤 다시 해 주세요'], ['<img src=x onerror=alert(1)>', '잠시 뒤 다시 해 주세요']]) {
+    E = kmjEnv({ starts: [ERR(code)] });
+    await E.c.kmDoStart(false);
+    assert.deepEqual(E.alerts, [want], code);
+  }
+  // 로그인 전 · env 를 모를 때
+  E = kmjEnv({ user: null });
+  await E.c.kmDoStart(false);
+  assert.deepEqual([E.calls.length, E.alerts], [0, ['지금은 연결할 수 없어요']]);
+  E = kmjEnv({ env: '' });
+  await E.c.kmDoStart(false);
+  assert.deepEqual(J(E.calls[0]), ['kmStart', 'u1', 'pc'], 'env 를 모르면 pc');
+});
+
+test('⑥ 끄기 확인 판 → 끄기 — 「그대로 두기」 · 끈 뒤 띠 30일 접기 · 상태 off · 실패하면 그대로', async () => {
+  let E = kmjEnv({ yes: false });
+  await E.c.kmConfirmOff();
+  assert.equal(E.confirms.length, 1);
+  assert.equal(E.confirms[0][0], '끄면 이제 카톡 「나와의 채팅」으로 묵상을 보내지 않아요. 교회 서버의 연결 정보도 바로 지워요.');
+  assert.deepEqual(E.confirms[0][1], { title: '💬 카톡으로 묵상 받기 끄기', okText: '끄기', cancelText: '그대로 두기', danger: true });
+  assert.deepEqual(J(E.calls), [], '「그대로 두기」면 아무것도 안 한다');
+  E = kmjEnv({});
+  const t0 = Date.now();
+  await E.c.kmConfirmOff();
+  assert.deepEqual(J(E.calls), [['kmOff', 'u1'], ['setState', 'off']]);
+  const until = Number(E.c.localStorage.getItem('km-nudge-snooze'));
+  assert.ok(until >= t0 + 30 * 86400000 - 1000 && until <= Date.now() + 30 * 86400000 + 1000, '끈 뒤 30일은 첫 화면 띠를 안 띄운다');
+  assert.equal(E.alerts.length, 1);
+  assert.ok(E.alerts[0].startsWith('껐어요. 이제 보내지 않아요(이미 보낸 메시지는 카톡에 남아요).'),
+    '끈 뒤 첫 문장은 설계 「② 설정」 그대로(T22 관문 ① 결과에 따라 뒤에 한 문장이 붙을 수 있다 — 그래서 startsWith)');
+  E = kmjEnv({ offFail: true });
+  await E.c.kmConfirmOff();
+  assert.deepEqual(J(E.calls), [['kmOff', 'u1']], '실패하면 상태를 바꾸지 않는다');
+  assert.equal(E.c.localStorage.getItem('km-nudge-snooze'), null);
+  assert.deepEqual(E.alerts, ['잠시 뒤 다시 해 주세요']);
+  E = kmjEnv({ user: null });
+  await E.c.kmDoOff();
+  assert.deepEqual([E.calls.length, E.alerts], [0, ['잠시 뒤 다시 해 주세요']]);
+});
+
+// ── 여기부터 Task 19 가 잇는다 ──
