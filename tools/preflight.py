@@ -215,6 +215,8 @@ PURE_TESTS += ["tests/kakao-memo-bg.test.cjs"]
 PURE_TESTS += ["tests/kakao-memo-api.test.cjs"]
 # 💬 카톡 묵상 매일 회차 kmDaily(가짜 시계 · 가짜 db · 가짜 카카오) — 정리 먼저 · 문 셋 · 잡기 되풀이 · 새 토큰 먼저 저장 · 결과 나누기 · 차단기 · 시간 한도 · push_log kakao-daily(건수만)
 PURE_TESTS += ["tests/kakao-memo-daily.test.cjs"]
+# 💬 카톡 묵상(2026-12-24) — 콜백 페이지 kakao/: CSP · referrer · 스크립트 둘 · textContent 만 · replaceState 가 fetch 앞 · 결과 글 = 설계서 표 · 돌아가기 단추(PLAY_APP_ID) · 새로 고침 · kakao.js 문법(preflight [1] 은 이 파일을 안 본다)
+PURE_TESTS += ["tests/kakao-memo-callback.test.cjs"]
 
 print("\n[3] 순수 함수 검사 (node --test)")
 for t in PURE_TESTS:

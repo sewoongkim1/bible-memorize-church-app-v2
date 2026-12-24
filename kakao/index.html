@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="referrer" content="no-referrer" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'" />
+<meta name="robots" content="noindex" />
+<meta name="color-scheme" content="light" />
+<title>카톡으로 묵상 받기 · 고척교회</title>
+<link rel="icon" href="../favicon.png" />
+<!--
+  💬 카톡으로 묵상 받기 — 카카오 동의 뒤 돌아오는 고정 페이지(2026-12-24 · 설계 docs/superpowers/specs/2026-12-24-kakao-memo-daily-meditation-design.md)
+  ■ 카카오 콘솔의 리다이렉트 주소가 이 페이지다(운영 https://gocheok.onlybible.kr/kakao/ · 개발 http://localhost:8765/kakao/ — 끝 슬래시까지 같아야 한다).
+  ■ app.js · api.js · 웹폰트를 싣지 않는다 — app.js 의 promptOpenExternal 이 code 를 단 주소를 밖으로 튕기고, 13,000줄 앱과 소개 화면을 거치게 된다.
+  ■ 스크립트는 kakao.js 하나(CSP script-src 'self' — 인라인 스크립트 · on*= 속성은 막힌다 · 어두운 모드 한 줄도 그 파일 맨 위).
+  ■ 글은 textContent 로만 · 단추 글과 주소는 kakao.js 의 고정 표에서만 고른다(서버 글자를 그대로 쓰지 않는다).
+  ⚠️ tools/bump.py 는 루트 index.html 만 손본다 — 아래 스크립트에 ?v= 를 붙이지 않는다(cert/ 선례).
+  ⚠️ 새 폴더라 tools/site.py SITE_DIRS 에 "kakao" 가 있어야 운영에 나간다(빠지면 운영에서만 404).
+-->
+<script src="../js/config.js"></script>
+<script src="kakao.js"></script>
+<style>
+:root{ --title:#1a3a6b; --cream:#fdf8f0; --gray:#6b7280; --ink:#1f2937; --btn:#1a3a6b; --btn-ink:#ffffff; }
+html.dark{ color-scheme:dark; --title:#cdd9f2; --cream:#0f1218; --gray:#9aa6b8; --ink:#e6e9ef; --btn:#cdd9f2; --btn-ink:#0f1218; }
+[hidden]{display:none !important}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--ink);
+  font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:520px;margin:0 auto;padding:56px 20px 56px;text-align:center}
+h1{font-size:1.3rem;font-weight:800;color:var(--title);margin:0 0 24px;word-break:keep-all}
+.msg{margin:0 0 28px;font-size:1.35rem;font-weight:700;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+.back{display:block;min-height:56px;padding:16px 18px;border-radius:14px;background:var(--btn);color:var(--btn-ink);
+  font-size:1.15rem;font-weight:800;text-decoration:none}
+.note{margin:14px 2px 0;font-size:.98rem;color:var(--gray);line-height:1.6;word-break:keep-all}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>💬 카톡으로 묵상 받기</h1>
+  <p id="kmcb-msg" class="msg" role="status" aria-live="polite"></p>
+  <a id="kmcb-back" class="back" href="/" hidden>앱 화면으로</a>
+  <p id="kmcb-note" class="note" hidden></p>
+  <noscript><p class="msg">이 화면은 자바스크립트가 켜져 있어야 해요. 앱에서 다시 눌러 주세요.</p></noscript>
+</main>
+</body>
+</html>
