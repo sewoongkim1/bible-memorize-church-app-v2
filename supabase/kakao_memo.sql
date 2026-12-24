@@ -11,7 +11,7 @@
 --   날짜(p_day · p_today · sent_on)는 **한국 날짜(KST)** — api 가 만들어 넘긴다(DB 의 current_date 는 UTC 라 새벽 5시가 전날로 밀린다).
 --
 -- ■ 실행 순서(개발 먼저 → 운영 · 운영은 계획 T24) — 여러 번 돌려도 안전하다(if not exists · create or replace)
---   1) 이 파일
+--   1) 이 파일(T20c 고친 판부터 kakao_memo_links.guardian_ok_at 칸 · kakao_memo_link 여섯째 인자 — 이미 넣은 DB 도 다시 돌리면 붙는다)
 --   2) supabase/member_merge.sql 을 **다시**(쓰기 연결 트리거가 이 표에 붙는다 · 합치기 본체 · 허용 목록 둘 · 기록 수 — 계획 T2)
 --   3) 개발에서만: supabase/tests/kakao_memo_rules.dev.sql · supabase/tests/member_merge_kakao.dev.sql (BEGIN … ROLLBACK)
 --   새 표에 새 액션만 얹으므로 운영도 **표가 먼저**(빈 표는 아무도 안 읽는다 · 표가 없을 때 api 는 off · closed 로 조용히 삼킨다).
@@ -25,7 +25,7 @@
 --   · 끄기 = 줄을 정말 지운다(deleted_at 없음) + api 가 카카오 talk_message 동의 철회. ⚠️ 카카오 연결 끊기(unlink)는 어디서도 부르지 않는다.
 --
 -- ■ 되돌리는 법(개발 · 아무도 안 쓸 때만):
---   drop function public.kakao_memo_claim(date, int, boolean, uuid[]), public.kakao_memo_link(uuid, bigint, text, text, smallint), public.kakao_memo_cleanup(date);
+--   drop function public.kakao_memo_claim(date, int, boolean, uuid[]), public.kakao_memo_link(uuid, bigint, text, text, smallint, timestamptz), public.kakao_memo_cleanup(date);
 --   drop table public.kakao_memo_links;
 begin;
 set local lock_timeout = '5s';
@@ -48,6 +48,12 @@ create table if not exists public.kakao_memo_links (
 alter table public.kakao_memo_links enable row level security;
 revoke all on public.kakao_memo_links from public, anon, authenticated;
 grant all on public.kakao_memo_links to service_role;
+
+-- 카톡 묵상 보호자 확인 판에서 받은 확인 시각(T20c 고친 판 · 12-24 · 어린 부서만) — users.guardian_ok_at(앱 전체 보호자 확인 · 처음 한 번)과 따로 둔다.
+--   친구 원칙 「새 시스템은 기존 표를 읽기만」 — api 는 users 를 고치지 않고, 다시 받은 확인은 kakao_memo_link(p_guardian)로 이 칸에만 적는다.
+--   api 판정 = users.guardian_ok_at · 이 칸 · state 의 g 가운데 가장 늦은 것이 KM_GUARDIAN_SINCE 뒤인가. 끄기(줄 삭제)면 이 확인도 함께 지워진다.
+--   표가 이미 있는 DB(개발)에도 붙도록 create table 이 아니라 칸 더하기로 둔다(여러 번 돌려도 안전).
+alter table public.kakao_memo_links add column if not exists guardian_ok_at timestamptz;
 
 -- ── 잡기 — 이번 회차에 보낼 분을 p_limit 명 잡는다 ─────────────────
 --   끊기지 않았고 · 오늘(p_day) 아직 안 보냈고 · 아무도 안 잡았거나 잡은 지 10분이 지난 줄.
@@ -84,19 +90,24 @@ $$;
 --   줄이 있으면(다시 연결) 토큰 · 카카오 · 키 판을 바꾸고 connected_at · last_ok_at · updated_at = now() · 잡기 · 끊김은 비운다.
 --   ⚠️ sent_on 은 **늘 그대로**(카카오가 바뀌어도) — 그날 이미 받은 분이 다시 연결해도 같은 날 두 통이 가지 않는다(「한 계정 하루 한 통」).
 --   connected_at 을 새로 하는 것은 state 되쓰기 막기(api 가 iat < connected_at 인 state 를 거절)가 기댄다.
-create or replace function public.kakao_memo_link(p_user uuid, p_kakao_id bigint, p_enc text, p_iv text, p_ver smallint)
+--   p_guardian(T20c 고친 판) — 카톡 보호자 확인 판에서 받은 확인 시각(api state 의 g · 없으면 null). 새 줄은 그 값 · 있는 줄은 greatest(줄 값, p_guardian)
+--   (greatest 는 null 을 건너뛴다 — 다시 받기 없이 다시 연결해도 줄의 확인이 지워지지 않는다).
+--   ⚠️ 인자가 다섯 → 여섯으로 바뀌었다 — create or replace 는 겹치기 꼴을 하나 더 만들므로 옛 다섯 인자 꼴을 먼저 지운다(없으면 아무 일 없음).
+drop function if exists public.kakao_memo_link(uuid, bigint, text, text, smallint);
+create or replace function public.kakao_memo_link(p_user uuid, p_kakao_id bigint, p_enc text, p_iv text, p_ver smallint, p_guardian timestamptz default null)
 returns text language plpgsql security invoker set search_path = public as $$
 begin
   if exists (select 1 from kakao_memo_links where kakao_id = p_kakao_id and user_id <> p_user) then
     return 'linked-elsewhere';
   end if;
-  insert into kakao_memo_links(user_id, kakao_id, token_enc, token_iv, key_ver)
-    values (p_user, p_kakao_id, p_enc, p_iv, p_ver)
+  insert into kakao_memo_links(user_id, kakao_id, token_enc, token_iv, key_ver, guardian_ok_at)
+    values (p_user, p_kakao_id, p_enc, p_iv, p_ver, p_guardian)
   on conflict (user_id) do update set
     kakao_id = excluded.kakao_id,
     token_enc = excluded.token_enc,
     token_iv = excluded.token_iv,
     key_ver = excluded.key_ver,
+    guardian_ok_at = greatest(kakao_memo_links.guardian_ok_at, excluded.guardian_ok_at),
     connected_at = now(),
     last_ok_at = now(),
     updated_at = now(),
@@ -130,9 +141,9 @@ $$;
 
 -- ── 권한 — service_role 만 ─────────────────────────────────────
 revoke all on function public.kakao_memo_claim(date, int, boolean, uuid[]) from public, anon, authenticated;
-revoke all on function public.kakao_memo_link(uuid, bigint, text, text, smallint) from public, anon, authenticated;
+revoke all on function public.kakao_memo_link(uuid, bigint, text, text, smallint, timestamptz) from public, anon, authenticated;
 revoke all on function public.kakao_memo_cleanup(date) from public, anon, authenticated;
 grant execute on function public.kakao_memo_claim(date, int, boolean, uuid[]) to service_role;
-grant execute on function public.kakao_memo_link(uuid, bigint, text, text, smallint) to service_role;
+grant execute on function public.kakao_memo_link(uuid, bigint, text, text, smallint, timestamptz) to service_role;
 grant execute on function public.kakao_memo_cleanup(date) to service_role;
 commit;

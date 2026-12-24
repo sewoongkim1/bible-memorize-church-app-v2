@@ -14,7 +14,8 @@
 //   ⑦ 시스템 오류 — 회차 멈춤 · 토큰 그대로 · system: · 보낸 뒤 sent_on 을 못 적음 sent-write
 //   ⑧ 차단기 — 처음 10명 가운데 5명 이상 끊김이면 표시하지 않고 멈춤
 //   ⑨ 시간 한도 — 한 분을 시작하기 전마다 · 남은 분은 remaining(잡힌 채)
-//   ⑩ 보호자 확인 안 한 어린 부서가 됐으면 철회 + 줄 삭제 · ⑩c since(KM_GUARDIAN_SINCE · 시험은 deps.guardianSince) 앞의 옛 확인도 같다(T20c)
+//   ⑩ 보호자 확인 안 한 어린 부서가 됐으면 철회 + 줄 삭제 · ⑩c since(KM_GUARDIAN_SINCE · 시험은 deps.guardianSince) 앞의 옛 확인도 같다(T20c) ·
+//      ⑩d 판정은 users.guardian_ok_at 과 줄의 guardian_ok_at(카톡 판 확인) 가운데 늦은 것 · users 는 읽기만(T20c 고친 판)
 //   ⑪ 기록 · 파일 꼴 — push_log 에 uuid · 토큰 없음 · mode kakao-daily · dailyPushContent · latestVerse 를 부르지 않는다
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -396,6 +397,28 @@ test('⑩c 옛 보호자 확인(since 앞)의 어린 부서 줄은 철회 + 줄 
   assert.equal(note(r, 'guardian'), '1');
   assert.equal(r.sent, 1);
   assert.ok(!row(st, pid(1)));
+  noUnlink(st);
+});
+
+test('⑩d 카톡 판 보호자 확인(줄의 guardian_ok_at) — users 는 옛 확인이어도 줄의 확인이 since 뒤면 보냄 · 둘 다 옛 것이면 철회 + 삭제 · users 는 읽기만(T20c 고친 판)', async () => {
+  const SINCE = '2026-12-28T05:00:00Z', OLD = '2026-12-01T00:00:00Z';
+  const st = mkSt(); await people(st, 3);
+  const kid = (i, at) => { const x = st.tables.users.find((y) => y.id === pid(i)); x.type = '교회학교'; x.guardian_ok_at = at; };
+  kid(1, OLD); kid(2, OLD);   // pid(3) 은 어른
+  row(st, pid(1)).guardian_ok_at = '2026-12-30T00:00:00Z';   // 카톡 판에서 since 뒤에 다시 받음
+  row(st, pid(2)).guardian_ok_at = '2026-12-02T00:00:00Z';   // 줄의 확인도 since 앞
+  const before = st.tables.users.map((u) => u.guardian_ok_at);
+  const r = J(await daily(st, undefined, { guardianSince: SINCE }));
+  assert.equal(note(r, 'guardian'), '1', '둘 다 옛 것 하나만 정리');
+  assert.equal(r.sent, 2, '줄의 확인이 since 뒤인 어린이 + 어른');
+  assert.ok(row(st, pid(1)), '줄의 확인이 since 뒤 — 줄 그대로');
+  assert.ok(!row(st, pid(2)), '둘 다 옛 것 — 줄을 지웠다');
+  assert.ok(sends(st).some((f) => f.auth === 'Bearer at_rt_1'), '줄의 확인이 since 뒤면 보낸다');
+  assert.ok(!sends(st).some((f) => f.auth === 'Bearer at_rt_2'), '둘 다 옛 것이면 보내지 않는다');
+  const rv = st.fetches.filter((f) => f.url === KAPI + '/v2/user/revoke/scopes');
+  assert.deepEqual(rv.map((f) => f.auth), ['Bearer at_rt_2'], '철회는 둘 다 옛 것 하나만');
+  assert.deepEqual(st.tables.users.map((u) => u.guardian_ok_at), before, 'users 는 그대로(읽기만)');
+  assert.ok(!st.updates.some((x) => x.table === 'users'), '회차는 users 를 고치지 않는다');
   noUnlink(st);
 });
 

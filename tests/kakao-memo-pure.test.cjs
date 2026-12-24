@@ -13,6 +13,7 @@
 //   ⑤ 결과 나누기(설계 표 한 줄 = 시험 한 줄) · 차단기 · push_log note(T7)
 //   ⑥ 감시 판정 kmMonitorProblems ⑦ 이름표 — 구역 B 의 이름이 모두 export(T9)
 //   ⑧ 어린 부서 보호자 확인 — kmGuardianBlocked · kmGuardianRenewable · KM_GUARDIAN_SINCE(카카오 정보가 든 방침 뒤의 확인만 · 친구 12-24 「한 번 더 받기」 · T20c)
+//      · kmLatestIso(앱 전체 · 카톡 판 · state g 가운데 늦은 것) · state 의 g · users 는 읽기만(T20c 고친 판)
 //   (kmDayBg ↔ app.js medDayLook 800일은 tests/kakao-memo-bg.test.cjs — T8)
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -41,6 +42,9 @@ test('① 파일 꼴 — 역슬래시 · import 없음 · 타입 없는 JS · �
   for (const w of ['카톡 알림', '카카오톡 알림', '알려 드려요', '알려드려요', '내일 새벽 5시부터'])
     assert.ok(!SRC.includes(w), '「' + w + '」 — 이 기능은 알림이 아니다(copy-truth)');
   assert.ok(NAMES.length >= 15, '순수 구간의 export 를 못 읽었다 — 이 검사가 낡았다');
+  // users 는 읽기만(친구 원칙 「새 시스템은 기존 표를 읽기만」 · T20c 고친 판) — 카톡 판 보호자 확인은 kakao_memo_links.guardian_ok_at 에
+  assert.doesNotMatch(SRC, /from\(\s*["'`]users["'`]\s*\)\s*\.\s*(update|insert|upsert|delete)\b/, 'kakao-memo.ts 가 users 를 고친다 — 읽기만');
+  assert.ok(!SRC.includes('deps.db.from("users").update'), 'deps.db.from("users").update 가 있다');
 });
 
 test('② 상수 — 이름표 그대로', () => {
@@ -140,6 +144,19 @@ test('③ state — 왕복 · 15분 · 한 글자 바꾸면 bad-state · 다른 
   assert.equal(J(await P.kmOpenState(await P.kmSealState({ uid: UID, env: 'nope', iat: T0 }, ke), ke, T0)).env, 'pc', 'env 는 봉할 때 아홉 값으로 거른다');
   const a = await P.kmSealState({ uid: UID, env: 'pc', iat: T0 }, ke);
   assert.notEqual(a, await P.kmSealState({ uid: UID, env: 'pc', iat: T0 }, ke), 'IV 가 매번 달라 같은 값도 다른 글자');
+});
+
+test('③ state 의 g — 시각 글이면 싣고 풀면 그대로 · 없거나 시각이 아니면 싣지 않는다 · 15분이 지나면 g 도 안 준다 · 주소에 안 보인다(T20c 고친 판)', async () => {
+  const ke = { cur: KEY_A, ver: 1, prev: '' };
+  const G = '2027-01-10T20:00:00.000Z';
+  const s = await P.kmSealState({ uid: UID, env: 'kakao', iat: T0, g: G }, ke);
+  assert.ok(!s.includes(G) && !s.includes('2027-01-10'), 'state 에 g 가 글자로 보인다');
+  assert.deepEqual(J(await P.kmOpenState(s, ke, T0)), { uid: UID, env: 'kakao', iat: T0, g: G });
+  assert.deepEqual(J(await P.kmOpenState(s, ke, T0 + 15 * 60000 + 1)), { error: 'expired', env: 'kakao' }, '15분이 지나면 env 만(g 도 없다)');
+  for (const bad of [undefined, null, '', 'soon', 42, { x: 1 }]) {
+    const t = await P.kmSealState({ uid: UID, env: 'kakao', iat: T0, g: bad }, ke);
+    assert.deepEqual(J(await P.kmOpenState(t, ke, T0)), { uid: UID, env: 'kakao', iat: T0 }, JSON.stringify(bad) + ' — g 를 싣지 않는다');
+  }
 });
 
 test('③ 토큰 — 왕복 · 다른 계정 줄 거절(AAD 에 user_id) · 용도 섞임 거절 · 판 2 + PREV 로 옛 줄 읽기 · 새로 봉할 때는 지금 판', async () => {
@@ -437,7 +454,7 @@ test('⑦ 이름표 — 구역 B 가 내놓는 이름이 순수 구간에 모두
   const want = ['KM_CONFIG_KEY', 'KM_BATCH', 'KM_CONCURRENCY', 'KM_FETCH_TIMEOUT_MS', 'KM_RUN_BUDGET_MS', 'KM_DESC_MAX', 'KM_STATE_TTL_MS', 'KM_BREAKER', 'KM_ENVS',
     'KM_SITE', 'KM_KAUTH', 'KM_KAPI', 'KM_IMG', 'KM_BG', 'KM_BG_OPEN', 'kmGate', 'kmDoor', 'kmEnv', 'kmConf', 'kmB64', 'kmUnB64', 'kmB64u', 'kmUnB64u', 'kmDeriveKey',
     'kmSealState', 'kmOpenState', 'kmSealToken', 'kmOpenToken', 'kmAuthUrl', 'kmRevokeForm', 'kmYmdDay', 'kmDayBg', 'kmDesc', 'kmFeedTemplate', 'kmWelcomeTemplate',
-    'kmClassifyRefresh', 'kmClassifySend', 'kmBreaker', 'kmRunNote', 'kmNoteGet', 'kmMonitorProblems', 'kmGuardianBlocked', 'kmGuardianRenewable', 'KM_GUARDIAN_SINCE'];
+    'kmClassifyRefresh', 'kmClassifySend', 'kmBreaker', 'kmRunNote', 'kmNoteGet', 'kmMonitorProblems', 'kmGuardianBlocked', 'kmGuardianRenewable', 'KM_GUARDIAN_SINCE', 'kmLatestIso'];
   for (const n of want) assert.ok(NAMES.includes(n), n + ' 가 순수 구간에 export 돼 있지 않다');
   assert.equal(P.KM_GUARDIAN_SINCE, '', 'T24 가 운영에 방침이 나간 때로 채우기 전에는 빈 값(= 어린 부서 모두 막힘 — 모름은 닫힘)');
 });
@@ -475,6 +492,21 @@ test('⑧ kmGuardianRenewable — 어린이 · since 있음 · 옛 확인(since 
   assert.equal(P.kmGuardianRenewable(kidAt(OLD), NG, SINCE), true, '옛 확인 → 다시 받는다');
   assert.equal(P.kmGuardianRenewable(kidAt('2026-12-28T04:59:59Z'), NG, SINCE), true, 'since 1초 앞도 옛 확인');
   assert.equal(P.kmGuardianRenewable(kidAt(NEW), NG, SINCE), false, '새 확인 → 막히지 않으니 다시 받을 것도 없다');
+});
+
+test('⑧ kmLatestIso — 셋 가운데 가장 늦은 시각(ISO) · 시각으로 못 읽는 값은 건너뜀 · 없으면 null(T20c 고친 판)', () => {
+  assert.equal(P.kmLatestIso(null, undefined, ''), null, '하나도 없음');
+  assert.equal(P.kmLatestIso(), null, '인자 없음');
+  assert.equal(P.kmLatestIso('x', 'soon', null), null, '시각이 아닌 값뿐');
+  assert.equal(P.kmLatestIso('2026-12-01T00:00:00Z'), '2026-12-01T00:00:00.000Z', '하나');
+  assert.equal(P.kmLatestIso('2026-12-01T00:00:00Z', '2026-12-30T00:00:00Z', '2026-12-15T00:00:00Z'), '2026-12-30T00:00:00.000Z', '둘째가 가장 늦다');
+  assert.equal(P.kmLatestIso('2026-12-30T00:00:00Z', null, '2026-12-01T00:00:00Z'), '2026-12-30T00:00:00.000Z', '첫째가 가장 늦다');
+  assert.equal(P.kmLatestIso(null, 'x', '2027-01-10T20:00:00.000Z'), '2027-01-10T20:00:00.000Z', '셋째 · 엉뚱한 값은 건너뜀');
+  assert.equal(P.kmLatestIso('2026-12-28 14:00:00.123456+09', '2026-12-28T05:00:00Z'), '2026-12-28T05:00:00.123Z', 'DB timestamptz 꼴(+09)도 시각으로 견준다');
+  // 판정과 잇기 — 옛 앱 전체 확인이어도 since 뒤의 카톡 판 확인이 있으면 막히지 않는다
+  assert.equal(P.kmGuardianBlocked(kidAt(P.kmLatestIso('2026-12-01T00:00:00Z', '2026-12-30T00:00:00Z', null)), NG, SINCE), false);
+  assert.equal(P.kmGuardianBlocked(kidAt(P.kmLatestIso('2026-12-01T00:00:00Z', '2026-12-02T00:00:00Z', null)), NG, SINCE), true, '둘 다 since 앞');
+  assert.equal(P.kmGuardianBlocked(kidAt(P.kmLatestIso(null, null, null)), NG, SINCE), true, '아무 확인도 없으면 막힘');
 });
 
 // ── (다음 Task 의 시험은 이 줄 위에 덧붙인다) ──

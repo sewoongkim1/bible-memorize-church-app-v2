@@ -13,7 +13,7 @@
 //      (tests/kakao-memo-pure.test.cjs ① 이 두 주소 글자가 없는지 본다).
 //   ⚠️ user_id · 카카오 토큰(access · refresh) · 카카오 회원번호는 어떤 응답 · 로그 · push_log 에도 싣지 않는다.
 //   ⚠️ 이 기능은 「알림」이 아니다(copy-truth) — 「나와의 채팅」 방에 와 있는 묵상 · 알림 소리는 나지 않는다.
-//   앞단(액션마다 다르다 — KM_FRONT · T10): kmStatus · kmOff = user_id 꼴 · 사람(문 ✗) / kmStart = 꼴 · 사람 · 문 · 보호자 확인 안 한 어린 부서(guardian_ok_at 이 없거나 KM_GUARDIAN_SINCE 앞 — 옛 확인은 guardian-renew · T20c) · 확인 번호 /
+//   앞단(액션마다 다르다 — KM_FRONT · T10): kmStatus · kmOff = user_id 꼴 · 사람(문 ✗) / kmStart = 꼴 · 사람 · 문 · 보호자 확인 안 한 어린 부서(앱 전체 · 카톡 판 확인 가운데 늦은 것이 없거나 KM_GUARDIAN_SINCE 앞 — 옛 확인은 guardian-renew · T20c · users 는 읽기만) · 확인 번호 /
 //         kmFinish = state 의 uid 로 문 · 사람 · 보호자 확인 안 한 어린 부서(확인 번호 ✗). 문이 없거나 표가 없으면 닫힘 · off 로 조용히(코드만 먼저 main 에 들어가도 아무 일이 없게).
 // ============================================================
 
@@ -102,16 +102,19 @@ function kmRawFor(ke, ver) {
   if (!ke || typeof ke !== "object") return "";
   return ver === ke.ver ? (ke.cur || "") : (ke.prev || "");
 }
-// state = "{판}.{iv}.{암호문}"(base64url) — 안은 {uid, env, iat}. 주소 · 카카오 서버 · 사파리 기록에 user_id 가 보이지 않는다.
+// state = "{판}.{iv}.{암호문}"(base64url) — 안은 {uid, env, iat} (+ g). 주소 · 카카오 서버 · 사파리 기록에 user_id 가 보이지 않는다.
+//   g = 보호자가 카톡 보호자 확인 판에서 확인한 때(ISO · kmStart 의 다시 받기 갈래만 · T20c) — 시각으로 읽히는 글일 때만 싣는다. kmFinish 가 판정과 kakao_memo_link(p_guardian)에 쓴다.
 export async function kmSealState(st, ke) {
   const o = st && typeof st === "object" ? st : {};
-  const body = JSON.stringify({ uid: String(o.uid || ""), env: kmEnv(o.env), iat: Number(o.iat) || 0 });
+  const plain = { uid: String(o.uid || ""), env: kmEnv(o.env), iat: Number(o.iat) || 0 };
+  if (typeof o.g === "string" && o.g && !Number.isNaN(Date.parse(o.g))) plain.g = o.g;
+  const body = JSON.stringify(plain);
   const key = await kmDeriveKey(ke.cur, "state", ke.ver);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: new TextEncoder().encode("km-state|" + ke.ver) }, key, new TextEncoder().encode(body));
   return ke.ver + "." + kmB64u(iv) + "." + kmB64u(new Uint8Array(ct));
 }
-// → {uid, env, iat} · 꼴이 틀리거나 못 풀면 {error:"bad-state"} · 15분이 지나면 {error:"expired", env}(풀리긴 했으니 env 만 — 콜백 페이지의 돌아가기 단추 · uid · iat 는 싣지 않는다)
+// → {uid, env, iat} (+ 봉할 때 g 가 있었으면 g) · 꼴이 틀리거나 못 풀면 {error:"bad-state"} · 15분이 지나면 {error:"expired", env}(풀리긴 했으니 env 만 — 콜백 페이지의 돌아가기 단추 · uid · iat · g 는 싣지 않는다)
 //   (되쓰기 iat < connected_at 은 kmFinish 가 본다)
 export async function kmOpenState(s, ke, nowMs) {
   const bad = { error: "bad-state" };
@@ -134,7 +137,9 @@ export async function kmOpenState(s, ke, nowMs) {
   const at = Number(nowMs);
   if (o.iat > at + 60000) return bad;
   if (at - o.iat > KM_STATE_TTL_MS) return { error: "expired", env: kmEnv(o.env) };
-  return { uid: o.uid, env: kmEnv(o.env), iat: o.iat };
+  const out = { uid: o.uid, env: kmEnv(o.env), iat: o.iat };
+  if (typeof o.g === "string" && o.g && !Number.isNaN(Date.parse(o.g))) out.g = o.g;
+  return out;
 }
 // refresh token → {enc, iv, ver}(base64 · 표 kakao_memo_links 의 token_enc · token_iv · key_ver)
 export async function kmSealToken(refresh, uid, ke) {
@@ -415,10 +420,23 @@ export function kmGuardianBlocked(user, needsGuardian, since) {
 }
 
 // 다시 받을 수 있는 분 — 어린 부서 · since 가 시각 · 옛 보호자 확인이 있음(since 앞). 확인이 아예 없으면 false(앱의 원래 보호자 확인부터 — 이 판은 앱 전체 동의를 대신하지 않는다).
+//   kmFront 는 users 줄(앱 전체 확인)을 그대로 넘기고, 「since 가 지금보다 앞」은 따로 본다(since 가 미래면 다시 받아도 계속 막혀 판이 되풀이된다).
 export function kmGuardianRenewable(user, needsGuardian, since) {
   if (!user || !user.guardian_ok_at || !needsGuardian(user)) return false;
   if (typeof since !== "string" || Number.isNaN(Date.parse(since))) return false;
   return kmGuardianBlocked(user, needsGuardian, since);
+}
+
+// 셋 가운데 가장 늦은 시각(ISO) — 시각으로 못 읽는 값(없음 · 빈 글 · 엉뚱한 글)은 건너뛰고 하나도 없으면 null.
+//   보호자 확인 판정에 쓴다: users.guardian_ok_at(앱 전체 · 처음 한 번) · kakao_memo_links.guardian_ok_at(카톡 판 확인) · state 의 g(T20c 고친 판).
+export function kmLatestIso(a, b, c) {
+  let best = NaN;
+  for (const v of [a, b, c]) {
+    if (v == null || v === "") continue;
+    const t = Date.parse(String(v));
+    if (!Number.isNaN(t) && (Number.isNaN(best) || t > best)) best = t;
+  }
+  return Number.isNaN(best) ? null : new Date(best).toISOString();
 }
 
 // ── 카톡 묵상 — 순수 함수 (여기까지) ──
@@ -431,8 +449,8 @@ export function kmGuardianRenewable(user, needsGuardian, since) {
 //   ⚠️ 끄기 · 정리 · 거두기는 모두 talk_message 동의 철회(kmRevoke) + 우리 줄 삭제다 — 카카오 연결을 끊는 주소 · 로그아웃 주소는 이 파일에 글자로도 없다.
 export const KM_ACTION_NAMES = ["kmStatus", "kmStart", "kmFinish", "kmOff"];
 
-// 액션별 앞단(스펙 「액션과 앞단」 표 · 스펙과 다른 점 5) — door: 문 kakaoMemoOpen · guardian: 보호자 확인 안 한 어린 부서(guardian_ok_at 이 없거나 KM_GUARDIAN_SINCE 앞) · pin: 확인 번호(lifeError)
-//   renew: 옛 보호자 확인(KM_GUARDIAN_SINCE 앞)을 보호자 확인 판에서 다시 받는 갈래(kmStart 만 · T20c) — kmFinish 는 막힘이면 그대로 guardian(다시 받기는 kmStart 에서 했다).
+// 액션별 앞단(스펙 「액션과 앞단」 표 · 스펙과 다른 점 5) — door: 문 kakaoMemoOpen · guardian: 보호자 확인 안 한 어린 부서(앱 전체 확인 · 카톡 판 확인 · state g 가운데 가장 늦은 것이 없거나 KM_GUARDIAN_SINCE 앞) · pin: 확인 번호(lifeError)
+//   renew: 옛 보호자 확인(KM_GUARDIAN_SINCE 앞)을 보호자 확인 판에서 다시 받는 갈래(kmStart 만 · T20c) — kmFinish 는 다시 받기 갈래가 없다(kmStart 가 state 에 실은 g 로 판정한다).
 //   kmStatus · kmOff 는 문과 상관없이 돈다(이미 연결한 분이 문이 닫혀도 · 명단에서 빠져도 끌 수 있게) · 끄기에 확인 번호를 묻지 않는다(남이 끄는 피해는 「안 받게 됨」뿐).
 //   kmFinish 는 사파리에 기기 표식이 없어 확인 번호를 보지 않는다(kmStart 에서 봤다) — uid 는 state 에서 온다.
 const KM_FRONT = {
@@ -466,12 +484,15 @@ function kmGuardianSince(deps) {
   return typeof deps.guardianSince === "string" ? deps.guardianSince : KM_GUARDIAN_SINCE;
 }
 
-// 앞단 → { error } 또는 { uid }. 차례: user_id 꼴 → 문 → 사람(users 줄) → 보호자 확인 안 한 어린 부서 → 확인 번호(KM_FRONT 가 켠 것만).
-//   어린 부서 막힘 — 옛 확인(since 앞)이고 renew 갈래(kmStart)면: 보호자가 판에서 확인했으면(b.guardian === true) 확인 번호를 먼저 보고,
-//   통과한 뒤에 확인 날짜를 지금으로 새로 적고 이어서(주소) · 아니면 guardian-renew(화면이 보호자 확인 판을 연다). 그 밖(확인 없음 · since 빈 값 · kmFinish)은 guardian.
-//   ⚠️ 쓰기는 확인 번호 뒤 — user_id 만 아는 사람이 남의 보호자 확인 날짜를 고치지 못하게(컨트롤러 12-24).
-//   users.guardian_ok_at 을 고치는 곳은 앱 login(빈 값일 때만 · index.ts)과 여기 둘뿐이다.
-async function kmFront(name, rawUid, b, deps) {
+// 앞단 → { error } 또는 { uid } · 다시 받기를 통과하면 { uid, g }(g = 보호자가 판에서 확인한 지금 · kmStart 가 state 에 싣는다).
+//   차례: user_id 꼴 → 문 → 사람(users 줄) → 보호자 확인 안 한 어린 부서 → 확인 번호(KM_FRONT 가 켠 것만).
+//   보호자 확인 판정 = users.guardian_ok_at(앱 전체 · 처음 한 번) · 그 사람 kakao_memo_links.guardian_ok_at(카톡 판 확인 · 줄이 있으면) · stateG(kmFinish — state 의 g)
+//     가운데 가장 늦은 것(kmLatestIso)이 since 뒤인가. users 만으로 통과하면 줄을 읽지 않는다(끊김 줄에서 다시 연결할 때 또 묻지 않게 줄도 본다).
+//   어린 부서 막힘 — renew 갈래(kmStart)이고 다시 받을 수 있으면(앱 전체 확인이 있음 · since 가 시각이고 지금보다 앞): 보호자가 판에서 확인했으면(b.guardian === true)
+//   확인 번호를 통과한 뒤 g = 지금을 돌려준다 · 아니면 guardian-renew(화면이 보호자 확인 판을 연다). 그 밖(확인 없음 · since 빈 값 · since 가 미래 · kmFinish)은 guardian.
+//   ⚠️ since 가 미래면 다시 받아도(g = 지금) 여전히 since 앞이라 판이 되풀이된다 — 그래서 다시 받기 판이 아니라 guardian.
+//   ⚠️ users 는 읽기만 한다(친구 원칙 「새 시스템은 기존 표를 읽기만」 · 컨트롤러 12-24) — 카톡 판 확인은 kmFinish 가 kakao_memo_link(p_guardian = g)로 그 사람 줄에만 적는다.
+async function kmFront(name, rawUid, b, deps, stateG) {
   const rule = KM_FRONT[name];
   const uid = deps.storeUid(rawUid);
   if (!uid) return { error: "no-user" };
@@ -482,19 +503,21 @@ async function kmFront(name, rawUid, b, deps) {
   const since = kmGuardianSince(deps);
   let renew = false;
   if (rule.guardian && kmGuardianBlocked(r.data, deps.needsGuardian, since)) {
-    if (!rule.renew || !kmGuardianRenewable(r.data, deps.needsGuardian, since)) return { error: "guardian" };
-    if (!b || b.guardian !== true) return { error: "guardian-renew" };
-    renew = true;
+    const lr = await deps.db.from(KM_LINKS).select("guardian_ok_at").eq("user_id", uid).maybeSingle();
+    if (lr.error) return { error: "db" };
+    const late = kmLatestIso(r.data.guardian_ok_at, lr.data ? lr.data.guardian_ok_at : null, stateG);
+    if (kmGuardianBlocked(Object.assign({}, r.data, { guardian_ok_at: late }), deps.needsGuardian, since)) {
+      const renewable = rule.renew && kmGuardianRenewable(r.data, deps.needsGuardian, since) && Date.parse(since) <= deps.now();
+      if (!renewable) return { error: "guardian" };
+      if (!b || b.guardian !== true) return { error: "guardian-renew" };
+      renew = true;
+    }
   }
   if (rule.pin) {
     const le = await deps.lifeError(b);
     if (le) return { error: le };
   }
-  if (renew) {
-    const w = await deps.db.from("users").update({ guardian_ok_at: new Date(deps.now()).toISOString() }).eq("id", uid);
-    if (w.error) return { error: "db" };
-  }
-  return { uid };
+  return renew ? { uid, g: new Date(deps.now()).toISOString() } : { uid };
 }
 
 // 카카오 부르기 하나 → { status, body, err } — err: "timeout"(요청 뒤 시간 초과 · 도착 모름) · "network"(보내기 전 망 오류) · null.
@@ -601,7 +624,7 @@ async function kmStart(b, deps) {
   if (f.error) return { ok: false, error: f.error };
   const conf = await kmConf(deps.env);
   if (!conf) return { ok: false, error: "no-key" };
-  const state = await kmSealState({ uid: f.uid, env: kmEnv(b.env), iat: deps.now() }, conf.ke);
+  const state = await kmSealState({ uid: f.uid, env: kmEnv(b.env), iat: deps.now(), g: f.g }, conf.ke);   // g 는 다시 받기를 통과했을 때만(앞단 · T20c)
   return { ok: true, url: kmAuthUrl(conf, state) };
 }
 
@@ -609,12 +632,12 @@ async function kmStart(b, deps) {
 //   ① 시크릿 없음 → no-key(state 를 풀 키가 없으면 env 도 알 수 없다 — kmStart 가 이미 시크릿을 봤으니 그사이 시크릿을 지운 때뿐이다)
 //   ② error 가 오면(동의 화면에서 취소) → state 를 풀 수 있으면(15분이 지났어도) env 와 denied · 아니면 env 없이 denied
 //   ③ state 풀기 → bad-state · expired(15분 · env 와 함께)
-//   ④ 문 · 사람 · 보호자 확인 안 한 어린 부서(KM_FRONT.kmFinish — 확인 번호는 보지 않는다)
+//   ④ 문 · 사람 · 보호자 확인 안 한 어린 부서(KM_FRONT.kmFinish — 확인 번호는 보지 않는다 · state 의 g 도 판정에 넣는다)
 //   ⑤ 되쓰기(iat 가 그 계정 줄의 connected_at 보다 앞) → expired
 //   ⑥ code → 토큰(redirect_uri 는 kmStart 의 인가 주소와 같은 글자 conf.redirect) · 실패 exchange
 //   ⑦ scope 에 talk_message 없음 → no-consent(받은 토큰은 버린다 — 철회도 끊기도 하지 않는다)
 //   ⑧ /v2/user/me?property_keys=["has_signed_up"] — id 만 읽는다(본문은 저장 · 로그하지 않는다) · 실패 exchange
-//   ⑨ kakao_memo_link → linked-elsewhere 면 그대로 돌려준다(철회하지 않는다 — 다른 계정이 쓰는 동의다)
+//   ⑨ kakao_memo_link(p_guardian = state 의 g 또는 null — 카톡 판 확인은 그 사람 줄에만 적는다) → linked-elsewhere 면 그대로 돌려준다(철회하지 않는다 — 다른 계정이 쓰는 동의다)
 //   ⑩ 확인 메시지 — 성공 welcome:true · 사람 단위 거절(-401 · -402 · -501)과 -5 는 줄을 지우고 철회 → send-denied(-501 만 not-talk-user)
 //      · 그 밖(일시 · 모름 · 그 밖 코드)은 줄을 두고 welcome:false
 //   state 가 풀린 뒤의 오류 응답에는 모두 env 를 싣는다(콜백 페이지가 맞는 「돌아가기」를 고르게 — 스펙과 다른 점 14). access_token_info 는 부르지 않는다.
@@ -632,7 +655,8 @@ async function kmFinish(b, deps) {
   const no = (error) => ({ ok: false, error, env });
   const uid = deps.storeUid(s.uid);
   if (!uid) return no("bad-state");
-  const f = await kmFront("kmFinish", uid, b, deps);   // 문 · 사람 · 보호자 확인 안 한 어린 부서가 먼저 — 문이 닫히면 표를 읽지 않고 closed
+  const g = typeof s.g === "string" && s.g ? s.g : null;   // kmStart 의 다시 받기에서 보호자가 판에서 확인한 때(T20c) — 판정에 넣고 그 사람 줄에 적는다
+  const f = await kmFront("kmFinish", uid, b, deps, g);   // 문 · 사람 · 보호자 확인 안 한 어린 부서가 먼저 — 문이 닫히면 표를 읽지 않고 closed
   if (f.error) return no(f.error);
   const prev = await deps.db.from(KM_LINKS).select("connected_at").eq("user_id", uid).maybeSingle();
   if (prev.error) return no("db");
@@ -655,7 +679,7 @@ async function kmFinish(b, deps) {
   const kakaoId = me.body && typeof me.body === "object" ? Number(me.body.id) : NaN;
   if (me.err || me.status !== 200 || !Number.isSafeInteger(kakaoId) || kakaoId <= 0) return no("exchange");
   const sealed = await kmSealToken(refresh, uid, conf.ke);
-  const ln = await deps.db.rpc("kakao_memo_link", { p_user: uid, p_kakao_id: kakaoId, p_enc: sealed.enc, p_iv: sealed.iv, p_ver: sealed.ver });
+  const ln = await deps.db.rpc("kakao_memo_link", { p_user: uid, p_kakao_id: kakaoId, p_enc: sealed.enc, p_iv: sealed.iv, p_ver: sealed.ver, p_guardian: g });   // p_guardian — 카톡 판 확인(없으면 null · 줄의 값은 greatest 로 지킨다)
   if (ln.error) return no("db");
   if (ln.data === "linked-elsewhere") return no("linked-elsewhere");
   if (ln.data !== "ok") return no("db");
@@ -849,7 +873,8 @@ export async function kmDaily(b, deps) {
   };
   const one = async (uid, row, user) => {
     if (!row) return { kind: "skip" };                     // 잡기와 읽기 사이에 꺼졌다
-    if (kmGuardianBlocked(user, deps.needsGuardian, kmGuardianSince(deps))) {      // 보호자 확인 안 한(또는 since 앞의 옛 확인) 어린 부서가 됐다 — 철회 + 줄 삭제(연결 끊기 아님)
+    const late = user ? Object.assign({}, user, { guardian_ok_at: kmLatestIso(user.guardian_ok_at, row.guardian_ok_at) }) : user;   // 앱 전체 확인 · 카톡 판 확인(줄) 가운데 늦은 것(kmFront 와 같은 판정)
+    if (kmGuardianBlocked(late, deps.needsGuardian, kmGuardianSince(deps))) {      // 보호자 확인 안 한(또는 since 앞의 옛 확인) 어린 부서가 됐다 — 철회 + 줄 삭제(연결 끊기 아님)
       const access = await kmAccessForRevoke(deps, conf, row, uid);
       if (access) await kmRevoke(deps, access);
       await deps.db.from(KM_LINKS).delete().eq("user_id", uid).eq("token_iv", row.token_iv);
@@ -928,7 +953,7 @@ export async function kmDaily(b, deps) {
     const ids = Array.isArray(cl.data) ? cl.data.filter((x) => typeof x === "string" && x) : [];
     if (!ids.length) break;
     total += ids.length;
-    const lr = await deps.db.from(KM_LINKS).select("user_id,token_enc,token_iv,key_ver").in("user_id", ids);
+    const lr = await deps.db.from(KM_LINKS).select("user_id,token_enc,token_iv,key_ver,guardian_ok_at").in("user_id", ids);
     const ur = await deps.db.from("users").select("id,type,bu,grade,guardian_ok_at").in("id", ids);
     if (lr.error || ur.error) { stop = "system"; if (!c.system) c.system = "read"; c.remaining += ids.length; break; }
     const rows = {}, users = {};

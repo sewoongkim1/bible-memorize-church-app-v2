@@ -21,7 +21,7 @@
 --      supabase/tests/member_merge_duty.dev.sql              (봉사 당번 · 같은 자리의 두 줄은 한 줄로 · 앞날의 겹치는 자리는 멈춤 — 2026-10-06)
 --      supabase/tests/member_merge_relay.dev.sql             (릴레이 성경쓰기 · 같은 모임의 두 줄은 한 줄로 · 모임지기 · 맡은 칸 · 쓴 칸 — 2026-12-02)
 --      supabase/tests/member_merge_prayer.dev.sql            (나의 기도제목 · 기도한 날(같은 날은 한 줄로) · 기도문 · 합친 뒤 옛 번호로 온 쓰기 · 활성 20 을 넘긴 합치기 — 2026-12-21 · 12-22)
---      supabase/tests/member_merge_kakao.dev.sql             (카톡 묵상 연결 · 원본에만 있으면 옮기고 끊김 · 둘 다면 남는 쪽 · 보낸 날은 늦은 날 · 합친 뒤 옛 번호로 온 쓰기 — 2026-12-24)
+--      supabase/tests/member_merge_kakao.dev.sql             (카톡 묵상 연결 · 원본에만 있으면 옮기고 끊김 · 둘 다면 남는 쪽 · 보낸 날 · 카톡 판 보호자 확인은 늦은 것 · 합친 뒤 옛 번호로 온 쓰기 — 2026-12-24)
 --      「통과」 줄이 나오거나 오류 없이 끝나야 한다.
 --   ⚠️ 새 사용자 연관 표를 만들면 ① 합치기 본체의 옮기기 ② 두 허용 목록(FK·user_id) ③ member_merge_counts
 --      ④ 쓰기 연결 트리거 — 넷을 함께 더하고 이 파일을 다시 돌린다. 빠뜨리면 그 기록이 있는 계정은
@@ -545,13 +545,14 @@ begin
   end if;
   -- 카톡으로 묵상 받기(2026-12-24 · kakao_memo.sql) — kakao_memo_links 는 한 사람 한 줄(user_id 기본키) · kakao_id 도 unique.
   --   ⚠️ 토큰 암호문은 user_id 에 묶여 있다(AAD km-token|{판}|{user_id}) — 다른 계정으로 옮긴 줄은 api 가 풀지 못해(system:decrypt) 매일 회차가 멈춘다.
-  --   그래서 둘 다 있으면 남는 쪽 줄을 두고 원본 줄을 지운다(보낸 날 sent_on 은 둘 중 늦은 날 — 합친 계정이 그날 두 통을 받지 않게).
+  --   그래서 둘 다 있으면 남는 쪽 줄을 두고 원본 줄을 지운다(보낸 날 sent_on 은 둘 중 늦은 날 — 합친 계정이 그날 두 통을 받지 않게 ·
+  --   카톡 판 보호자 확인 guardian_ok_at 도 둘 중 늦은 것 — T20c 고친 판 · 원본에서 받은 확인을 잃지 않게 · 한쪽만 있으면 줄째 옮겨져 그대로 간다).
   --   남는 쪽에 없으면 원본 줄을 옮기되 끊김(token)으로 둔다 — 회차는 끊긴 줄을 잡지 않고 · 앱은 「다시 연결」을 보이고 · 7일 뒤 정리가 지운다.
   --   (옮기지 않으면 원본 사용자를 지울 때 cascade 로 조용히 사라져 「다시 연결」도 못 보인다.) SQL 안이라 카카오를 부르지 않는다 — 지운 쪽의
   --   talk_message 동의는 카카오에 남지만 토큰이 없어 보내지 못한다(⚠️ 카카오 연결 끊기는 어디서도 부르지 않는다).
   if to_regclass('public.kakao_memo_links') is not null then
     if exists (select 1 from public.kakao_memo_links where user_id=t.id) then
-      update public.kakao_memo_links w set sent_on=greatest(w.sent_on, l.sent_on), updated_at=now()
+      update public.kakao_memo_links w set sent_on=greatest(w.sent_on, l.sent_on), guardian_ok_at=greatest(w.guardian_ok_at, l.guardian_ok_at), updated_at=now()
         from public.kakao_memo_links l where w.user_id=t.id and l.user_id=s.id;
       delete from public.kakao_memo_links where user_id=s.id;
     else

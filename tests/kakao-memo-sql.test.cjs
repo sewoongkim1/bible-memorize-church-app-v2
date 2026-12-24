@@ -8,6 +8,7 @@
 //   ② 칸 — 이름표 그대로 열둘(user_id 기본키 · cascade · kakao_id unique · 암호문 · IV · 키 판 · 시각 · sent_on date · 끊김 코드 셋)
 //   ③ kakao_memo_claim — 끊김 아님 · 오늘 안 보냄 · 10분 · p_all · 빈 · null 명단 = 아무도 없음 · skip locked · uuid[]
 //   ④ kakao_memo_link — 다른 계정이면 linked-elsewhere(먼저 보고 · unique 충돌도) · 다시 연결은 덮어쓰되 sent_on 은 늘 그대로
+//      · 여섯째 인자 p_guardian(카톡 판 보호자 확인 · 새 줄은 그 값 · 있는 줄은 greatest) · 옛 다섯 인자 꼴은 먼저 drop(T20c 고친 판)
 //   ⑤ kakao_memo_cleanup — 끊김 7일 · 보내기 없이 60일(한 번도 못 보낸 줄은 연결한 날의 KST 날짜) · 지운 수
 //   ⑥ 함수 셋 — 이 셋뿐 · revoke all(public · anon · authenticated) · service_role 에만 execute
 //   ⑦ (T2) 기록 합치기 — member_merge.sql 네 자리 + 본체(둘 다면 남는 쪽 줄 · 원본에만 있으면 옮기고 끊김 — 토큰 AAD 가 user_id 에 묶임)
@@ -75,6 +76,12 @@ test('② 칸 — 이름표 그대로 열둘', () => {
   const cols = t.split('\n').slice(1, -1).map((l) => (l.trim().match(/^([a-z_]+)\s/) || [])[1]).filter(Boolean);
   assert.deepEqual(cols, ['user_id', 'kakao_id', 'token_enc', 'token_iv', 'key_ver', 'connected_at', 'last_ok_at',
     'claimed_at', 'sent_on', 'broken_at', 'broken_reason', 'updated_at'], '칸은 이 열둘뿐(이름 · 차례)');
+  // T20c 고친 판 — 카톡 판 보호자 확인 칸은 칸 더하기로(표가 이미 있는 DB 에도 붙게 · 여러 번 돌려도 안전) · users 에는 칸을 더하지 않는다
+  const add = 'alter table public.kakao_memo_links add column if not exists guardian_ok_at timestamptz;';
+  assert.ok(SQL.includes(add), add + ' 가 없다');
+  assert.ok(SQL.indexOf(add) > SQL.indexOf('grant all on public.kakao_memo_links to service_role;'), '칸 더하기는 표 · 권한 세 줄 뒤');
+  assert.ok(SQL.indexOf(add) < SQL.indexOf('create or replace function public.kakao_memo_link('), '칸 더하기는 그 칸을 쓰는 kakao_memo_link 보다 앞');
+  assert.doesNotMatch(SQL, /alter table public\.users/, 'users 에 칸을 더하지 않는다(login 응답이 users 줄을 통째로 돌려준다)');
 });
 
 test('③ kakao_memo_claim — 끊김 아님 · 오늘 안 보냄 · 10분 · 명단 · skip locked · uuid[]', () => {
@@ -94,8 +101,15 @@ test('③ kakao_memo_claim — 끊김 아님 · 오늘 안 보냄 · 10분 · �
 
 test('④ kakao_memo_link — 다른 계정이면 linked-elsewhere · 넣거나 덮어쓰기 · sent_on 은 늘 그대로', () => {
   const f = fnText('kakao_memo_link');
-  assert.match(f, /kakao_memo_link\(p_user uuid, p_kakao_id bigint, p_enc text, p_iv text, p_ver smallint\)/);
+  assert.match(f, /kakao_memo_link\(p_user uuid, p_kakao_id bigint, p_enc text, p_iv text, p_ver smallint, p_guardian timestamptz default null\)/,
+    '여섯째 인자 p_guardian(카톡 판 보호자 확인 · 기본 null — 다섯 인자로 부르는 옛 api 도 그대로 돈다)');
   assert.match(f, /returns text language plpgsql security invoker set search_path = public as \$\$/);
+  // 옛 다섯 인자 꼴은 먼저 지운다(create or replace 는 겹치기 꼴을 하나 더 만든다) — 만들기 바로 앞
+  const drop = 'drop function if exists public.kakao_memo_link(uuid, bigint, text, text, smallint);';
+  assert.ok(SQL.includes(drop), drop + ' 가 없다');
+  assert.ok(SQL.indexOf(drop) < SQL.indexOf('create or replace function public.kakao_memo_link('), '옛 꼴 지우기는 만들기 앞');
+  assert.match(f, /insert into kakao_memo_links\(user_id, kakao_id, token_enc, token_iv, key_ver, guardian_ok_at\)\s+values \(p_user, p_kakao_id, p_enc, p_iv, p_ver, p_guardian\)/,
+    '새 줄은 p_guardian 그대로');
   const iElse = f.indexOf('where kakao_id = p_kakao_id and user_id <> p_user');
   const iIns = f.indexOf('insert into kakao_memo_links');
   assert.ok(iElse > 0 && iElse < iIns, '다른 계정 줄을 넣기 전에 본다');
@@ -103,8 +117,10 @@ test('④ kakao_memo_link — 다른 계정이면 linked-elsewhere · 넣거나 
   assert.match(f, /on conflict \(user_id\) do update set/);
   const upd = f.slice(f.indexOf('on conflict (user_id) do update set'), f.indexOf("return 'ok';"));
   for (const c of ['kakao_id = excluded.kakao_id', 'token_enc = excluded.token_enc', 'token_iv = excluded.token_iv', 'key_ver = excluded.key_ver',
-    'connected_at = now()', 'last_ok_at = now()', 'updated_at = now()', 'claimed_at = null', 'broken_at = null', 'broken_reason = null'])
+    'connected_at = now()', 'last_ok_at = now()', 'updated_at = now()', 'claimed_at = null', 'broken_at = null', 'broken_reason = null',
+    'guardian_ok_at = greatest(kakao_memo_links.guardian_ok_at, excluded.guardian_ok_at)'])
     assert.ok(upd.includes(c), '다시 연결 때 ' + c);
+  assert.ok(!/guardian_ok_at = excluded\.guardian_ok_at/.test(upd), '카톡 판 확인을 덮어쓰지 않는다 — greatest(null 은 건너뜀)');
   assert.ok(!/sent_on/.test(upd), 'sent_on 은 늘 그대로(같은 날 두 통을 막는다 — 스펙과 다른 점 2)');
   assert.match(f, /exception when unique_violation then\s+return 'linked-elsewhere';/, '동시에 넣어 unique 에 걸려도 같은 답 · 아무것도 안 바꿈');
   const outs = (f.match(/return '([a-z-]+)'/g) || []).map((x) => x.slice(8, -1)).sort().join(',');
@@ -126,11 +142,12 @@ test('⑤ kakao_memo_cleanup — 끊김 7일 · 보내기 없이 60일(연결한
 test('⑥ 함수 셋 — 이 셋뿐 · revoke all(public 까지) · service_role 만', () => {
   const made = [...SQL.matchAll(/create or replace function public\.([a-z_]+)\(/g)].map((m) => m[1]).sort();
   assert.deepEqual(made, ['kakao_memo_claim', 'kakao_memo_cleanup', 'kakao_memo_link'], '함수는 이 셋뿐');
-  for (const sig of ['kakao_memo_claim(date, int, boolean, uuid[])', 'kakao_memo_link(uuid, bigint, text, text, smallint)', 'kakao_memo_cleanup(date)']) {
+  for (const sig of ['kakao_memo_claim(date, int, boolean, uuid[])', 'kakao_memo_link(uuid, bigint, text, text, smallint, timestamptz)', 'kakao_memo_cleanup(date)']) {
     const esc = sig.replace(/[()[\]]/g, '\\$&');
     assert.match(SQL, new RegExp('revoke all on function public\\.' + esc + ' from public, anon, authenticated;'), sig + ' revoke');
     assert.match(SQL, new RegExp('grant execute on function public\\.' + esc + ' to service_role;'), sig + ' grant');
   }
+  assert.ok(!/(revoke|grant)[^;]*kakao_memo_link\(uuid, bigint, text, text, smallint\)/.test(SQL), '권한 줄은 여섯 인자 꼴로(옛 다섯 인자 꼴은 지웠다)');
 });
 
 test('⑦ 기록 합치기(member_merge.sql) — 네 자리 + 본체 · 표가 있을 때만 · 둘 다면 남는 쪽 줄 · 원본에만 있으면 옮기고 끊김', () => {
@@ -150,6 +167,8 @@ test('⑦ 기록 합치기(member_merge.sql) — 네 자리 + 본체 · 표가 �
   const blk = k.slice(0, k.indexOf('\n  end if;') + 10);
   assert.match(blk, /if exists \(select 1 from public\.kakao_memo_links where user_id=t\.id\) then/, '남는 쪽에 줄이 있는지로 가른다');
   assert.match(blk, /update public\.kakao_memo_links w set sent_on=greatest\(w\.sent_on, l\.sent_on\)/, '둘 다면 보낸 날은 늦은 쪽(한 계정 하루 한 통)');
+  assert.match(blk, /update public\.kakao_memo_links w set [^;]*guardian_ok_at=greatest\(w\.guardian_ok_at, l\.guardian_ok_at\)[^;]*from public\.kakao_memo_links l where w\.user_id=t\.id and l\.user_id=s\.id;/,
+    '둘 다면 카톡 판 보호자 확인도 늦은 쪽(T20c 고친 판 · 원본에서 받은 확인을 잃지 않게)');
   assert.ok(blk.includes('delete from public.kakao_memo_links where user_id=s.id;'), '둘 다면 원본 줄을 지운다');
   assert.ok(!blk.includes('delete from public.kakao_memo_links where user_id=t.id;'), '남는 쪽 줄은 지우지 않는다(원본 토큰은 옮겨도 풀리지 않는다)');
   assert.match(blk, /set user_id=t\.id, broken_at=now\(\), broken_reason='token', claimed_at=null/,

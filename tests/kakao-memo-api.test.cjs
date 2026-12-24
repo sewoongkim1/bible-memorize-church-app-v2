@@ -6,7 +6,7 @@
 //
 // 무엇을 지키나
 //   ⑩ 액션 열 · 앞단 — kmStatus · kmOff 는 문과 상관없이 · kmStart 는 문 · 보호자 확인 안 한 어린 부서(guardian_ok_at 이 없거나 since 앞) · 확인 번호 · 시크릿
-//   ⑩b 보호자 확인 다시 받기 — since(KM_GUARDIAN_SINCE · 시험은 deps.guardianSince) 앞의 확인은 guardian-renew · guardian:true 면 확인 번호를 통과한 뒤에 확인 날짜를 새로 적고 이어서(T20c)
+//   ⑩b 보호자 확인 다시 받기 — since(KM_GUARDIAN_SINCE · 시험은 deps.guardianSince) 앞의 확인은 guardian-renew · guardian:true 면 확인 번호를 통과한 뒤 state 에 g · kmFinish 가 그 사람 줄에 적는다 · users 는 읽기만(T20c 고친 판)
 //   ⑪ kmStart — 인가 주소에 늘 scope=talk_message · state 를 풀면 uid · env · iat · 주소에 uid 가 안 보인다 · 카카오를 부르지 않는다
 //   ⑫ kmStatus · kmOff — on/off/broken · 표가 없으면 off · 끄기 = 갱신 → talk_message 철회 → 줄 삭제(실패해도 지움 · 결과는 안 돌려줌)
 //   ⑬ kmPurge — 한 분 · 모두(20명씩 · 시간 한도 → remaining) · 건수만
@@ -90,74 +90,120 @@ test('⑩ 액션 열 · 앞단 — kmStatus · kmOff 는 문과 상관없이 · 
   assert.equal(J(await start(st)).error, 'pin-needed', '확인 번호가 시크릿보다 먼저');
 });
 
-test('⑩b 보호자 확인 다시 받기 — since 앞의 확인은 guardian-renew · 판에서 확인(guardian:true)하면 확인 날짜를 새로 적고 이어서 · 그 밖은 guardian(친구 12-24 「한 번 더 받기」)', async () => {
-  const SINCE = '2026-12-28T05:00:00Z', OLD = '2026-12-01T00:00:00Z', NEW = '2026-12-30T00:00:00Z';
+test('⑩b 보호자 확인 다시 받기 — since 앞의 확인은 guardian-renew · 판에서 확인(guardian:true)하고 확인 번호를 통과하면 state 에 g(지금) · kmFinish 가 그 사람 줄에 적는다 · users 는 읽기만(친구 12-24 「한 번 더 받기」 · 12-24 고친 판)', async () => {
+  const SINCE = '2026-12-28T05:00:00Z', OLD = '2026-12-01T00:00:00Z', NEW = '2026-12-30T00:00:00Z', NOW = new Date(T0).toISOString();
   const over = { guardianSince: SINCE };
   const kidAt = (at) => ({ id: UID, type: '교회학교', bu: '유년부', grade: '1', guardian_ok_at: at });
+  // 다른 사람(UID2 · 옛 확인 어린이) 줄을 늘 함께 둔다 — 그 값이 그대로인지 본다(eq(id) 가 빠진 고치기를 잡는다)
+  const withKid = (st, at) => { st.tables.users = [kidAt(at), { id: UID2, type: '교회학교', bu: '유년부', grade: '2', guardian_ok_at: OLD }]; return st; };
   const start = (st, more, o) => act(st, 'kmStart', Object.assign({ user_id: UID, env: 'kakao' }, more || {}), o === undefined ? over : o);
-  // 옛 확인 — 판을 띄우라고만 한다(고치지 않는다)
-  let st = mkSt(); st.tables.users = [kidAt(OLD)];
+  const finish = (st, state, o) => act(st, 'kmFinish', { code: 'c1', state }, o === undefined ? over : o);
+  const openOf = async (st, url) => { const conf = await F.kmConf(envOf(st)); return J(await F.kmOpenState(new URL(url).searchParams.get('state'), conf.ke, st.t)); };
+  const usersKept = (st, at, what) => {
+    assert.equal(st.tables.users[0].guardian_ok_at, at, what + ' — 그 사람 users.guardian_ok_at 그대로');
+    assert.equal(st.tables.users[1].guardian_ok_at, OLD, what + ' — 다른 사람 users.guardian_ok_at 그대로');
+    assert.ok(!st.updates.some((u) => u.table === 'users'), what + ' — users 고치기 0(users 는 읽기만)');
+  };
+  // 옛 확인 — 판을 띄우라고만 한다
+  let st = withKid(mkSt(), OLD);
   let r = J(await start(st));
   assert.deepEqual(r, { ok: false, error: 'guardian-renew' });
-  assert.equal(st.updates.length, 0, '보호자 확인 없이는 고치지 않는다');
-  assert.equal(st.tables.users[0].guardian_ok_at, OLD);
-  // 판에서 보호자가 확인 → 확인 날짜를 지금으로 새로 적고 이어서 주소
-  st = mkSt(); st.tables.users = [kidAt(OLD)];
+  assert.equal(st.updates.length, 0);
+  usersKept(st, OLD, '판 전');
+  // 판에서 보호자가 확인 + 확인 번호 통과 → 주소 · state 에 g = 지금 · 아무것도 쓰지 않는다
+  st = withKid(mkSt(), OLD);
   r = J(await start(st, { guardian: true }));
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.url.indexOf(KAUTH + '/oauth/authorize?'), 0);
   clean(Object.assign({}, r, { url: '' }), 'kmStart(guardian)');   // 주소의 state 는 무작위 글자라 뺀다(⑬ 과 같다)
   assert.ok(!r.url.includes(UID), '주소에 uid 가 안 보인다');
-  assert.deepEqual(st.updates.map((u) => [u.table, u.keys, u.n]), [['users', ['guardian_ok_at'], 1]], 'users 고치기 하나 — guardian_ok_at 칸 하나만');
-  assert.ok(Date.parse(st.tables.users[0].guardian_ok_at) >= Date.parse(SINCE), '새 확인 날짜가 since 뒤');
-  assert.equal(st.tables.users[0].guardian_ok_at, new Date(T0).toISOString(), '「지금」은 deps.now');
+  assert.ok(!r.url.includes(NOW), '주소에 g 가 글자로 보이지 않는다(state 는 암호문)');
+  assert.deepEqual(st.updates, [], 'kmStart 는 고치지 않는다');
+  assert.deepEqual(st.dblog, [], 'kmStart 는 쓰지 않는다');
+  usersKept(st, OLD, '다시 받기');
+  let s = await openOf(st, r.url);
+  assert.equal(s.uid, UID);
+  assert.equal(s.g, NOW, 'state 를 풀면 g = 지금(deps.now)');
+  assert.ok(Date.parse(s.g) >= Date.parse(SINCE), 'g 가 since 뒤');
+  // 그 state 로 kmFinish → 끝까지 · kakao_memo_link 여섯째 인자 p_guardian = g · 카톡 판 확인은 그 사람 줄에만
+  const renewed = new URL(r.url).searchParams.get('state');
+  assert.deepEqual(J(await finish(st, renewed)), { ok: true, env: 'kakao', welcome: true });
+  assert.equal(st.linkArgs.p_guardian, NOW, 'kakao_memo_link 의 p_guardian = state 의 g');
+  assert.equal(st.tables.kakao_memo_links.find((x) => x.user_id === UID).guardian_ok_at, NOW, '그 사람 줄의 guardian_ok_at = g');
+  usersKept(st, OLD, 'kmFinish');
+  // 줄의 카톡 판 확인이 since 뒤 → 다음 kmStart 는 판 없이 바로 주소(끊김 줄에서 다시 연결할 때도 또 묻지 않는다) · state 에 g 없음
+  st.tables.kakao_memo_links[0].broken_at = NOW; st.tables.kakao_memo_links[0].broken_reason = 'token';
   r = J(await start(st));
-  assert.equal(r.ok, true, '새로 적은 뒤에는 판 없이 통과');
-  assert.equal(st.updates.length, 1, '다시 고치지 않는다');
-  // 고치기 오류 → db
-  st = mkSt({ dbFail: (q) => q.table === 'users' && q.op === 'update' }); st.tables.users = [kidAt(OLD)];
+  assert.equal(r.ok, true, '줄의 확인이 since 뒤면 판 없이 통과 — ' + JSON.stringify(r));
+  s = await openOf(st, r.url);
+  assert.equal(s.g, undefined, '다시 받기가 아니면 state 에 g 가 없다');
+  usersKept(st, OLD, '줄로 통과');
+  // 그 사람 줄(mkLink)의 카톡 판 확인이 since 뒤 → kmStart 바로 주소 · 줄의 확인도 옛 것이면 다시 받기
+  st = withKid(mkSt(), OLD); await mkLink(st, UID, 'rt_a', { guardian_ok_at: NEW });
+  assert.equal(J(await start(st)).ok, true, '그 사람 줄의 guardian_ok_at 이 since 뒤 → 바로 주소');
+  st = withKid(mkSt(), OLD); await mkLink(st, UID, 'rt_a', { guardian_ok_at: '2026-12-02T00:00:00Z' });
+  assert.equal(J(await start(st)).error, 'guardian-renew', '줄의 확인도 since 앞이면 다시 받기');
+  // g 없는 state + 옛 확인 → guardian(kmFinish 에는 다시 받기 갈래가 없다 · guardian 을 실어도)
+  st = withKid(mkSt(), OLD);
+  const plain = await stateOf(st, UID, 'kakao');
+  assert.deepEqual(J(await act(st, 'kmFinish', { code: 'c1', state: plain, guardian: true }, over)), { ok: false, error: 'guardian', env: 'kakao' });
+  assert.deepEqual(st.fetches, [], '옛 확인이면 카카오를 부르지 않는다');
+  usersKept(st, OLD, 'g 없는 kmFinish');
+  // since 가 미래 → guardian(다시 받기 판 아님 — 다시 받아도 g = 지금이 since 앞이라 판이 되풀이된다)
+  const FUT = new Date(T0 + 86400000).toISOString();
+  st = withKid(mkSt(), OLD);
+  assert.deepEqual(J(await start(st, {}, { guardianSince: FUT })), { ok: false, error: 'guardian' }, 'since 가 미래면 판을 띄우지 않는다');
+  assert.deepEqual(J(await start(st, { guardian: true }, { guardianSince: FUT })), { ok: false, error: 'guardian' }, 'since 가 미래면 guardian:true 여도');
+  usersKept(st, OLD, 'since 미래');
+  st = withKid(mkSt(), OLD);
+  assert.equal(J(await start(st, {}, { guardianSince: NOW })).error, 'guardian-renew', 'since = 지금은 다시 받을 수 있다(<=)');
+  // 줄 읽기 오류 → db(users 만으로 막힌 어린이만 줄을 읽는다 — 통과한 분은 읽지 않는다)
+  const linkReadFail = { dbFail: (q) => q.table === 'kakao_memo_links' && q.op === 'select' };
+  st = withKid(mkSt(linkReadFail), OLD);
   assert.deepEqual(J(await start(st, { guardian: true })), { ok: false, error: 'db' });
+  st = withKid(mkSt(linkReadFail), NEW);
+  assert.equal(J(await start(st)).ok, true, 'users 만으로 통과하면 줄을 읽지 않는다');
   // 확인한 적 없음 — 이 판은 앱 전체 보호자 확인을 대신하지 않는다
-  st = mkSt(); st.tables.users = [kidAt(null)];
+  st = withKid(mkSt(), null);
   assert.deepEqual(J(await start(st, { guardian: true })), { ok: false, error: 'guardian' });
-  assert.equal(st.updates.length, 0);
-  // since 빈 값(deps 에 없음 = KM_GUARDIAN_SINCE "") — 어린 부서는 모두 막힘 · 고치지 않는다
-  st = mkSt(); st.tables.users = [kidAt(OLD)];
+  usersKept(st, null, '확인 없음');
+  // since 빈 값(deps 에 없음 = KM_GUARDIAN_SINCE "") — 어린 부서는 모두 막힘
+  st = withKid(mkSt(), OLD);
   assert.deepEqual(J(await start(st, { guardian: true }, {})), { ok: false, error: 'guardian' });
-  assert.equal(st.updates.length, 0);
-  st = mkSt(); st.tables.users = [kidAt(NEW)];
+  st = withKid(mkSt(), NEW);
   assert.deepEqual(J(await start(st, { guardian: true }, {})), { ok: false, error: 'guardian' }, 'since 가 비면 새 확인도 막힘');
-  assert.equal(st.updates.length, 0);
-  // 어른 — guardian:true 를 실어도 그냥 통과 · 고치지 않는다
+  usersKept(st, NEW, 'since 빈 값');
+  // 어른 — guardian:true 를 실어도 그냥 통과 · state 에 g 없음
   st = mkSt();
-  assert.equal(J(await start(st, { guardian: true })).ok, true);
+  r = J(await start(st, { guardian: true }));
+  assert.equal(r.ok, true);
+  assert.equal((await openOf(st, r.url)).g, undefined, '어른은 다시 받기가 아니다');
   assert.equal(st.updates.length, 0);
   // 새 확인(since 뒤) 어린이 — 판 없이 통과
-  st = mkSt(); st.tables.users = [kidAt(NEW)];
+  st = withKid(mkSt(), NEW);
   assert.equal(J(await start(st)).ok, true);
-  assert.equal(st.updates.length, 0);
-  // 차례 — 문 → 판정 → 확인 번호 → 고치기(판정이 확인 번호보다 먼저 · 판에서 확인했어도 확인 번호를 통과한 뒤에야 적는다)
-  st = mkSt(); setDoor(st, ''); st.tables.users = [kidAt(OLD)];
+  usersKept(st, NEW, '새 확인');
+  // 차례 — 문 → 판정 → 확인 번호(판정이 확인 번호보다 먼저 · 판에서 확인했어도 확인 번호를 통과해야 g 를 싣는다)
+  st = withKid(mkSt(), OLD); setDoor(st, '');
   assert.equal(J(await start(st, { guardian: true })).error, 'closed', '문이 먼저');
-  assert.equal(st.updates.length, 0);
-  st = mkSt({ pin: 'pin-needed' }); st.tables.users = [kidAt(OLD)];
+  st = withKid(mkSt({ pin: 'pin-needed' }), OLD);
   assert.equal(J(await start(st)).error, 'guardian-renew', '판정이 확인 번호보다 먼저');
   for (const pin of ['pin-needed', 'pin-locked']) {
     st.pin = pin;
-    assert.equal(J(await start(st, { guardian: true })).error, pin, '판에서 확인해도 확인 번호가 막히면 그 오류');
-    assert.equal(st.updates.length, 0, '확인 번호 전에는 고치지 않는다 — user_id 만 아는 사람이 남의 보호자 확인 날짜를 고치지 못하게');
-    assert.equal(st.tables.users[0].guardian_ok_at, OLD);
+    assert.deepEqual(J(await start(st, { guardian: true })), { ok: false, error: pin }, '판에서 확인해도 확인 번호가 막히면 그 오류(주소 · g 없음)');
   }
   st.pin = null;
   r = J(await start(st, { guardian: true }));
-  assert.equal(r.ok, true, '확인 번호를 통과하면 고치고 주소 — ' + JSON.stringify(r));
-  assert.equal(r.url.indexOf(KAUTH + '/oauth/authorize?'), 0);
-  assert.deepEqual(st.updates.map((u) => [u.table, u.keys, u.n]), [['users', ['guardian_ok_at'], 1]], '확인 번호 뒤에 고치기 하나');
+  assert.equal(r.ok, true, '확인 번호를 통과하면 주소 — ' + JSON.stringify(r));
+  assert.equal((await openOf(st, r.url)).g, NOW);
+  usersKept(st, OLD, '차례');
   // kmStatus · kmOff 는 판정을 보지 않는다
-  st = mkSt(); st.tables.users = [kidAt(OLD)];
+  st = withKid(mkSt(), OLD);
   assert.equal(J(await act(st, 'kmStatus', { user_id: UID }, over)).ok, true);
   assert.equal(J(await act(st, 'kmOff', { user_id: UID, guardian: true }, over)).ok, true);
-  assert.equal(st.updates.length, 0, 'kmStatus · kmOff 는 보호자 확인 날짜를 고치지 않는다');
+  usersKept(st, OLD, 'kmStatus · kmOff');
+  // 파일 글자 — users 를 고치는 코드가 없다
+  assert.ok(!CODE.includes('from("users").update'), 'kakao-memo.ts 가 users 를 고친다 — 읽기만');
 });
 
 test('⑪ kmStart — 인가 주소에 늘 scope=talk_message · state 를 풀면 uid · env · iat · 주소에 uid 가 안 보인다 · 모르는 env 는 pc', async () => {
@@ -393,7 +439,9 @@ test('⑮ kmFinish 교환 · 동의 · 회원번호 — redirect_uri 글자 그�
   assert.notEqual(row.token_enc, 'rt_new', '토큰을 날로 두지 않는다');
   const conf = await F.kmConf(envOf(st));
   assert.equal(await F.kmOpenToken(row, UID, conf.ke), 'rt_new');
-  assert.deepEqual(Object.keys(st.linkArgs).sort(), ['p_enc', 'p_iv', 'p_kakao_id', 'p_user', 'p_ver']);
+  assert.deepEqual(Object.keys(st.linkArgs).sort(), ['p_enc', 'p_guardian', 'p_iv', 'p_kakao_id', 'p_ver', 'p_user'].sort());
+  assert.equal(st.linkArgs.p_guardian, null, '다시 받기가 아니면 p_guardian 은 null(줄의 카톡 판 확인은 greatest 로 그대로)');
+  assert.equal(row.guardian_ok_at, null);
   // me 응답에 닉네임 · 이메일이 섞여도 응답 · DB 어디에도 남지 않는다
   st = mkSt({ kakao: { me: () => ({ status: 200, body: { id: KAKAO_ID, has_signed_up: true, properties: { nickname: 'NICK-X' }, kakao_account: { email: 'mail-x@example.com' } } }) } });
   r = J(await fin(st, { code: 'c', state: await stateOf(st, UID, 'kakao') }));

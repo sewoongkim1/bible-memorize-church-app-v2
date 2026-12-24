@@ -93,8 +93,11 @@ module.exports = function makeFakes(F, J) {
         if (L.some((r) => r.kakao_id === args.p_kakao_id && r.user_id !== args.p_user)) return { data: 'linked-elsewhere', error: null };
         const cur = L.find((r) => r.user_id === args.p_user);
         const set = { kakao_id: args.p_kakao_id, token_enc: args.p_enc, token_iv: args.p_iv, key_ver: args.p_ver, connected_at: now, last_ok_at: now, updated_at: now, broken_at: null, broken_reason: null, claimed_at: null };
-        if (cur) Object.assign(cur, set);   // sent_on 은 그대로(스펙과 다른 점 2)
-        else L.push(Object.assign({ user_id: args.p_user, sent_on: null }, set));
+        // 카톡 판 보호자 확인(T20c) — 새 줄은 p_guardian · 있는 줄은 greatest(줄 값, p_guardian) — SQL greatest 처럼 null 은 건너뛴다
+        const pg = args.p_guardian == null ? null : args.p_guardian;
+        const later = (x, y) => (x == null ? y : y == null ? x : (Date.parse(x) >= Date.parse(y) ? x : y));
+        if (cur) Object.assign(cur, set, { guardian_ok_at: later(cur.guardian_ok_at == null ? null : cur.guardian_ok_at, pg) });   // sent_on 은 그대로(스펙과 다른 점 2)
+        else L.push(Object.assign({ user_id: args.p_user, sent_on: null, guardian_ok_at: pg }, set));
         return { data: 'ok', error: null };
       }
       if (name === 'kakao_memo_claim') {
@@ -156,7 +159,7 @@ module.exports = function makeFakes(F, J) {
     const t = J(await F.kmSealToken(refresh, uid, conf.ke));
     const iso = new Date(st.t - 86400000).toISOString();
     const row = Object.assign({ user_id: uid, kakao_id: 4100000001 + st.tables.kakao_memo_links.length, token_enc: t.enc, token_iv: t.iv, key_ver: t.ver,
-      connected_at: iso, last_ok_at: iso, claimed_at: null, sent_on: null, broken_at: null, broken_reason: null, updated_at: iso }, more || {});
+      connected_at: iso, last_ok_at: iso, claimed_at: null, sent_on: null, broken_at: null, broken_reason: null, guardian_ok_at: null, updated_at: iso }, more || {});
     st.tables.kakao_memo_links.push(row);
     return row;
   }

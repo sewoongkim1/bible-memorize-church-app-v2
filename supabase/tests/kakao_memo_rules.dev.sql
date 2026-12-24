@@ -9,6 +9,8 @@
 --   ④ 정리 — 끊긴 지 8일 지움 · 6일 남김 · 보낸 지 61일 지움 · 60일 남김 · 한 번도 못 보낸 줄은 연결한 날(KST) 기준 61일 지움 · 59일 남김 ·
 --            연결은 오래됐어도 어제 보냈으면 남김 · 날짜 없으면 아무것도 안 지움
 --   ⑤ 계정을 지우면 줄도 지워진다(cascade)
+--   ⑥ 카톡 판 보호자 확인(T20c 고친 판) — guardian_ok_at 칸 · 옛 다섯 인자 꼴 없음 · 새 줄은 p_guardian · 다섯 인자로 부르면 null ·
+--            다시 연결은 greatest(null · 더 이른 값은 줄 값을 지킨다 · 더 늦은 값은 바꾼다 · 빈 줄에는 적힌다) · linked-elsewhere 면 아무것도 안 바뀜
 -- 개발 연결 확인: users 가 200명이 넘으면 운영으로 보고 멈춘다.
 begin;
 do $check$
@@ -31,13 +33,18 @@ begin
      or has_table_privilege('authenticated', 'public.kakao_memo_links', 'delete') then
     raise exception '⓪ 공개 역할에 표 권한이 남아 있다(revoke 를 빠뜨렸다)'; end if;
   foreach r in array array['public.kakao_memo_claim(date, integer, boolean, uuid[])',
-                           'public.kakao_memo_link(uuid, bigint, text, text, smallint)',
+                           'public.kakao_memo_link(uuid, bigint, text, text, smallint, timestamptz)',
                            'public.kakao_memo_cleanup(date)'] loop
     if has_function_privilege('anon', r, 'execute') or has_function_privilege('authenticated', r, 'execute') then
       raise exception '⓪ 공개 역할이 % 를 부를 수 있다(public 까지 revoke 했나)', r; end if;
     if not has_function_privilege('service_role', r, 'execute') then raise exception '⓪ service_role 이 % 를 못 부른다', r; end if;
     if (select prosecdef from pg_proc where oid = r::regprocedure) then raise exception '⓪ % 가 security definer 다', r; end if;
   end loop;
+
+  if to_regprocedure('public.kakao_memo_link(uuid, bigint, text, text, smallint)') is not null then
+    raise exception '⓪ 옛 다섯 인자 kakao_memo_link 가 남아 있다(겹치기 꼴 — kakao_memo.sql 의 drop 을 빠뜨렸다)'; end if;
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'kakao_memo_links' and column_name = 'guardian_ok_at') then
+    raise exception '⓪ kakao_memo_links.guardian_ok_at 칸이 없다(kakao_memo.sql 을 다시 돌리세요)'; end if;
 
   -- 가상 계정 일곱
   for i in 1..7 loop
@@ -135,6 +142,32 @@ begin
     raise exception '④ 끊김 8일 · 보낸 지 61일 · 연결만 61일 줄이 남았다'; end if;
   if (select count(*) from public.kakao_memo_links where user_id in (b, d, f, g)) <> 4 then
     raise exception '④ 끊김 6일 · 보낸 지 60일 · 연결만 59일 · 어제 보낸 줄은 남아야'; end if;
+
+  -- ⑥ 카톡 판 보호자 확인(T20c 고친 판) — ④ 뒤라 a · c · e 는 줄이 없다
+  if exists (select 1 from public.kakao_memo_links where user_id in (a, c, e)) then raise exception '⑥ 준비 — a · c · e 줄이 남아 있다'; end if;
+  if public.kakao_memo_link(a, base + 21, 'enc', 'iv-a21', 1::smallint, now() - interval '1 day') <> 'ok' then raise exception '⑥ 새 줄(p_guardian)이 ok 가 아니다'; end if;
+  if (select guardian_ok_at from public.kakao_memo_links where user_id = a) is distinct from now() - interval '1 day' then
+    raise exception '⑥ 새 줄에 p_guardian 이 적히지 않았다'; end if;
+  if public.kakao_memo_link(c, base + 23, 'enc', 'iv-c23', 1::smallint) <> 'ok' then raise exception '⑥ 다섯 인자로 부르기가 ok 가 아니다(p_guardian 기본 null)'; end if;
+  if (select guardian_ok_at from public.kakao_memo_links where user_id = c) is not null then raise exception '⑥ 다섯 인자로 부르면 guardian_ok_at 은 null 이어야'; end if;
+  -- 다시 연결 · p_guardian null → 줄의 확인 그대로(greatest 는 null 을 건너뛴다)
+  if public.kakao_memo_link(a, base + 21, 'enc', 'iv-a22', 1::smallint, null) <> 'ok' then raise exception '⑥ null 로 다시 연결이 ok 가 아니다'; end if;
+  if (select guardian_ok_at from public.kakao_memo_links where user_id = a) is distinct from now() - interval '1 day' then
+    raise exception '⑥ null 로 다시 연결했는데 카톡 판 확인이 지워졌다'; end if;
+  -- 더 이른 값 → 줄 값 그대로 · 더 늦은 값 → 바뀐다
+  if public.kakao_memo_link(a, base + 21, 'enc', 'iv-a23', 1::smallint, now() - interval '3 days') <> 'ok' then raise exception '⑥ 더 이른 값으로 다시 연결이 ok 가 아니다'; end if;
+  if (select guardian_ok_at from public.kakao_memo_links where user_id = a) is distinct from now() - interval '1 day' then
+    raise exception '⑥ 더 이른 값이 카톡 판 확인을 덮었다'; end if;
+  if public.kakao_memo_link(a, base + 21, 'enc', 'iv-a24', 1::smallint, now()) <> 'ok' then raise exception '⑥ 더 늦은 값으로 다시 연결이 ok 가 아니다'; end if;
+  if (select guardian_ok_at from public.kakao_memo_links where user_id = a) is distinct from now() then raise exception '⑥ 더 늦은 값으로 바뀌지 않았다'; end if;
+  -- 빈 줄(c · null)에 다시 받은 확인 → 적힌다
+  if public.kakao_memo_link(c, base + 23, 'enc', 'iv-c24', 1::smallint, now() - interval '2 hours') <> 'ok' then raise exception '⑥ 빈 줄 다시 연결이 ok 가 아니다'; end if;
+  if (select guardian_ok_at from public.kakao_memo_links where user_id = c) is distinct from now() - interval '2 hours' then
+    raise exception '⑥ 빈 줄에 다시 받은 확인이 적히지 않았다'; end if;
+  -- 그 카카오가 다른 계정(a)에 있으면 아무것도 안 바뀐다(확인도)
+  r := public.kakao_memo_link(e, base + 21, 'enc', 'iv-e', 1::smallint, now());
+  if r <> 'linked-elsewhere' or exists (select 1 from public.kakao_memo_links where user_id = e) then raise exception '⑥ linked-elsewhere 인데 e 줄이 생겼다: %', r; end if;
+  if (select token_iv from public.kakao_memo_links where user_id = a) <> 'iv-a24' then raise exception '⑥ linked-elsewhere 인데 a 줄이 바뀌었다'; end if;
 
   -- ⑤ 계정을 지우면 줄도 지워진다
   delete from public.users where id = b;
