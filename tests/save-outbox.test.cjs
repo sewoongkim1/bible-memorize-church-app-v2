@@ -193,7 +193,8 @@ test('앱 — 암송(postProgress) · 도전(postChallenge) 저장이 실패하�
   assert.match(flush, /late: 1/, '다시 보낼 때 late 를 싣지 않으면 서버가 쓴 시각을 받지 않는다');
   assert.match(flush, /r\.u === u\.user_id/, '지금 로그인한 분의 기록만 보낸다');
   assert.ok(!/maybeShowDailyMilestone/.test(flush), '밀린 기록으로 「오늘 N회」 축하 창을 띄우지 않는다');
-  assert.match(APP, /addEventListener\("online", \(\) => saveOutboxFlushSoon\(/, '통신이 돌아오면 바로 보낸다');
+  assert.match(APP, /addEventListener\("online", \(\) => saveOutboxWake\(/, '통신이 돌아오면 바로 보낸다(간격도 처음부터)');
+  assert.match(APP, /addEventListener\("visibilitychange", \(\) => \{ if \(!document\.hidden\) saveOutboxWake\(/, '앱으로 돌아오면 바로 보낸다(간격도 처음부터)');
 });
 
 test('앱 — 저장 부름은 20초에 끊고(멈춘 요청이 기록을 붙잡지 않게), 오류에 응답 번호를 싣는다', () => {
@@ -236,7 +237,7 @@ function harness(userId) {
     loadTodayCount: () => { h.todayReloads++; },
     api: { saveProgress: call('saveProgress'), challenge: call('challenge') },
   });
-  h.fn = vm.runInContext(src + '\n;({ saveRecNew, saveOutboxAdd, saveOutboxDone, saveOutboxPut, saveOutboxRehome, saveOutboxFlush, saveOutboxLoad, SAVE_OUTBOX_KEY })', ctx);
+  h.fn = vm.runInContext(src + '\n;({ saveRecNew, saveOutboxAdd, saveOutboxDone, saveOutboxPut, saveOutboxRehome, saveOutboxFlush, saveOutboxWake, saveOutboxLoad, SAVE_OUTBOX_KEY })', ctx);
   h.list = () => J(h.fn.saveOutboxLoad());
   // 다른 분이 남긴 줄을 기록함에 심는다(saveOutboxPut 은 지금 로그인한 분의 줄만 새로 넣는다)
   h.seed = (u, verse, a) => {
@@ -276,6 +277,24 @@ test('흐름 — 통신이 끊겨 있으면 첫 줄에서 멈추고 모두 남�
   assert.equal(h.list().length, 2);
   assert.ok(h.timers.length > before, '다음에 다시 보낼 때를 잡지 않았다');
   assert.equal(h.todayReloads, 0);
+});
+
+test('흐름 — 통신이 돌아오면(앱으로 돌아오면) 늘어난 간격을 버리고 8초 · 30초부터 다시 센다', async () => {
+  const h = harness('u1');
+  h.seed('u1', 51);
+  h.behave = () => { throw netErr(); };
+  for (let i = 0; i < 6; i++) await h.fn.saveOutboxFlush();   // 끊겨 있는 동안 — 간격이 끝까지 늘어난다
+  const s = app.SAVE_RETRY_STEPS;
+  assert.equal(h.timers[h.timers.length - 1], s[s.length - 1], '끊겨 있는 동안 간격이 마지막 값(5분)까지 늘어나지 않았다 — 이 검사가 낡았다');
+  h.fn.saveOutboxWake(1000);                                   // 통신이 돌아왔다
+  assert.equal(h.timers[h.timers.length - 1], 1000);
+  await h.fn.saveOutboxFlush();                                // 통신이 아직 덜 잡혀 그 한 번이 실패
+  assert.equal(h.timers[h.timers.length - 1], s[0], '통신이 돌아온 직후의 실패 뒤에 5분을 기다린다(안 들어온 것처럼 보인다)');
+  await h.fn.saveOutboxFlush();
+  assert.equal(h.timers[h.timers.length - 1], s[1]);
+  h.behave = () => ({ ok: true });
+  await h.fn.saveOutboxFlush();
+  assert.equal(h.list().length, 0);
 });
 
 test('흐름 — 서버 오류(500)는 몇 번이 와도 버리지 않고, 뒤의 줄은 간다', async () => {

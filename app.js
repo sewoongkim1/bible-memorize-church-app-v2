@@ -2809,9 +2809,16 @@ async function saveOutboxFlush() {
   _saveFlushStep = sent && !cut ? 0 : _saveFlushStep + 1;
   saveOutboxFlushSoon(saveRetryDelay(_saveFlushStep));
 }
+// 통신이 돌아왔다 · 앱으로 돌아왔다 — 곧 보내고, 그 한 번이 실패해도 간격을 처음(8초 · 30초 …)부터 다시 센다.
+//   끊겨 있던 동안 늘어난 간격(5분)을 그대로 두면, 통신이 잡히기 직전의 첫 시도가 실패했을 때 5분 동안 「안 들어온 것」처럼 보인다
+//   (2026-12-24 친구 비행기 모드 시험 — 끄고 나서 한동안 안 들어옴).
+function saveOutboxWake(ms) {
+  _saveFlushStep = -1;   // 다음 실패가 0 번째(8초)가 되게
+  saveOutboxFlushSoon(ms);
+}
 // 통신이 돌아왔을 때 · 앱으로 돌아왔을 때 · 앱을 열고 조금 뒤(말씀 받기와 겹치지 않게) — 밀린 기록이 없으면 아무 일도 없다.
-window.addEventListener("online", () => saveOutboxFlushSoon(1000));
-document.addEventListener("visibilitychange", () => { if (!document.hidden) saveOutboxFlushSoon(2000); });
+window.addEventListener("online", () => saveOutboxWake(1000));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) saveOutboxWake(2000); });
 saveOutboxFlushSoon(6000);
 
 // ------------------------------------------------------------
