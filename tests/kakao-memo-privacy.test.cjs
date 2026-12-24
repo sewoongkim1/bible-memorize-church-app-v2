@@ -49,10 +49,10 @@ const HELP = cut(fnSlice(app, 'function renderHelp('), '<h3>🔒 개인정보 �
 const PLACES = [['privacy/index.html', privacy], ['app.js renderPrivacyInfo', PI], ['app.js renderHelp 🔒', HELP]];
 
 // 정리 숫자는 SQL 에서 읽는다(supabase/kakao_memo.sql kakao_memo_cleanup — 매일 05:00 · 05:20 회차 첫머리에 늘 돈다).
-//   마지막으로 보낸 날(없으면 연결한 날)이 D 이면 「D < 오늘 - STALE」 → D+(STALE+1) 날 새벽에 지운다.
+//   마지막으로 보낸 날 · 연결한 날(다시 연결 포함) 가운데 늦은 날이 D 이면 「D < 오늘 - STALE」 → D+(STALE+1) 날 새벽에 지운다.
 //   「두 달」은 2월이 끼면 59~60일이라 그보다 짧다 — 예: 2027-01-01 에 보낸 뒤 거두면 두 달 = 3/1, 지우는 날 = 3/3(T23 고침 2)
 const CLEAN = cut(read('supabase/kakao_memo.sql'), 'create or replace function public.kakao_memo_cleanup(', '$$;', 'supabase/kakao_memo.sql');
-const STALE = Number((CLEAN.match(/coalesce\(sent_on, [^;]*< p_today - ([0-9]+);/) || [])[1]);
+const STALE = Number((CLEAN.match(/greatest\(sent_on, [^;]*< p_today - ([0-9]+);/) || [])[1]);   // 최종 검토 daily-4 — 기준이 greatest(마지막으로 보낸 날, 연결한 날)
 const BROKEN = Number((CLEAN.match(/broken_at < now\(\) - interval '([0-9]+) days'/) || [])[1]);
 
 const K = {
@@ -119,7 +119,7 @@ test('⓪ 관문 값(GATE)이 채워져 있다 — 0단계 km-stage0.md · 관�
   assert.equal(typeof GATE.oneItemRevoke, 'boolean');
   assert.equal(typeof GATE.revokeDropsApp, 'boolean');
   // 정리 숫자를 SQL 에서 읽었는지(못 읽으면 K.AUTO_DEL 이 「NaN일」이 된다)
-  assert.ok(Number.isInteger(STALE) && STALE > 0, 'kakao_memo_cleanup 의 「coalesce(sent_on, …) < p_today - N」 을 못 읽었다 — 이 검사가 낡았다');
+  assert.ok(Number.isInteger(STALE) && STALE > 0, 'kakao_memo_cleanup 의 「greatest(sent_on, …) < p_today - N」 을 못 읽었다 — 이 검사가 낡았다');
   assert.ok(Number.isInteger(BROKEN) && BROKEN > 0 && BROKEN < STALE, 'kakao_memo_cleanup 의 「broken_at < now() - interval \'N days\'」 를 못 읽었다');
 });
 

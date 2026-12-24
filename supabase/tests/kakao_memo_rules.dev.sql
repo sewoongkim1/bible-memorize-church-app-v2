@@ -11,6 +11,10 @@
 --   ⑤ 계정을 지우면 줄도 지워진다(cascade)
 --   ⑥ 카톡 판 보호자 확인(T20c 고친 판) — guardian_ok_at 칸 · 옛 다섯 인자 꼴 없음 · 새 줄은 p_guardian · 다섯 인자로 부르면 null ·
 --            다시 연결은 greatest(null · 더 이른 값은 줄 값을 지킨다 · 더 늦은 값은 바꾼다 · 빈 줄에는 적힌다) · linked-elsewhere 면 아무것도 안 바뀜
+--   ⑦ 끊긴 다른 계정 줄(최종 검토 server-4) — 같은 카카오가 다른 계정의 끊긴 줄에 있으면 그 줄을 지우고 새 연결 · 끊기지 않았으면 linked-elsewhere ·
+--            줄이 있는 계정도 같다 · 끊김 까닭 'decrypt' 는 CHECK 를 지나고 모르는 까닭은 막힌다(최종 검토 daily-5)
+--   ⑧ 정리 기준 greatest(마지막으로 보낸 날, 연결한 날)(최종 검토 daily-4) — 오래된 sent_on 에 오늘 다시 연결한 줄은 남는다 ·
+--            보낸 날 · 연결한 날이 모두 61일 지나면 지운다 · 보낸 지 61일이어도 연결한 지 59일이면 남긴다
 -- 개발 연결 확인: users 가 200명이 넘으면 운영으로 보고 멈춘다.
 begin;
 do $check$
@@ -127,9 +131,9 @@ begin
   insert into public.kakao_memo_links(user_id, kakao_id, token_enc, token_iv, broken_at, broken_reason) values
     (a, base + 11, 'e', 'i11', now() - interval '8 days', 'token'),
     (b, base + 12, 'e', 'i12', now() - interval '6 days', 'token');
-  insert into public.kakao_memo_links(user_id, kakao_id, token_enc, token_iv, sent_on) values
-    (c, base + 13, 'e', 'i13', today - 61),
-    (d, base + 14, 'e', 'i14', today - 60);
+  insert into public.kakao_memo_links(user_id, kakao_id, token_enc, token_iv, connected_at, sent_on) values   -- 연결은 오래전(기준은 보낸 날 · 연결한 날 가운데 늦은 날 — ⑧)
+    (c, base + 13, 'e', 'i13', now() - interval '200 days', today - 61),
+    (d, base + 14, 'e', 'i14', now() - interval '200 days', today - 60);
   insert into public.kakao_memo_links(user_id, kakao_id, token_enc, token_iv, connected_at) values
     (e, base + 15, 'e', 'i15', now() - interval '61 days'),
     (f, base + 16, 'e', 'i16', now() - interval '59 days');
@@ -168,6 +172,45 @@ begin
   r := public.kakao_memo_link(e, base + 21, 'enc', 'iv-e', 1::smallint, now());
   if r <> 'linked-elsewhere' or exists (select 1 from public.kakao_memo_links where user_id = e) then raise exception '⑥ linked-elsewhere 인데 e 줄이 생겼다: %', r; end if;
   if (select token_iv from public.kakao_memo_links where user_id = a) <> 'iv-a24' then raise exception '⑥ linked-elsewhere 인데 a 줄이 바뀌었다'; end if;
+
+  -- ⑦ 끊긴 다른 계정 줄(최종 검토 server-4) — ⑥ 뒤 줄: a(base+21) · c(base+23) · d · f · g · e 는 줄 없음
+  update public.kakao_memo_links set broken_at = now() - interval '1 day', broken_reason = 'scope' where user_id = a;
+  r := public.kakao_memo_link(e, base + 21, 'enc-e7', 'iv-e7', 1::smallint);
+  if r <> 'ok' then raise exception '⑦ 끊긴 다른 계정 줄인데 %', r; end if;
+  if exists (select 1 from public.kakao_memo_links where user_id = a) then raise exception '⑦ 끊긴 a 줄이 남았다'; end if;
+  if (select kakao_id from public.kakao_memo_links where user_id = e) is distinct from base + 21 then raise exception '⑦ e 가 그 카카오로 연결되지 않았다'; end if;
+  -- 끊기지 않은 줄(e)은 그대로 — a 가 되찾으려 해도 linked-elsewhere · 아무것도 안 바뀜
+  r := public.kakao_memo_link(a, base + 21, 'enc-a7', 'iv-a7', 1::smallint);
+  if r <> 'linked-elsewhere' or exists (select 1 from public.kakao_memo_links where user_id = a) then raise exception '⑦ 끊기지 않은 남의 줄을 가져갔다: %', r; end if;
+  if (select token_iv from public.kakao_memo_links where user_id = e) <> 'iv-e7' then raise exception '⑦ linked-elsewhere 인데 e 줄이 바뀌었다'; end if;
+  -- 줄이 있는 계정(c)이 끊긴 남의 줄(e)의 카카오로 다시 연결 — 남의 줄은 지우고 c 줄이 그 카카오로
+  update public.kakao_memo_links set broken_at = now(), broken_reason = 'token' where user_id = e;
+  if public.kakao_memo_link(c, base + 21, 'enc-c7', 'iv-c7', 1::smallint) <> 'ok' then raise exception '⑦ 줄이 있는 c 가 끊긴 남의 카카오로 다시 연결이 ok 가 아니다'; end if;
+  if exists (select 1 from public.kakao_memo_links where user_id = e) then raise exception '⑦ 끊긴 e 줄이 남았다'; end if;
+  if (select kakao_id from public.kakao_memo_links where user_id = c) is distinct from base + 21 then raise exception '⑦ c 가 그 카카오로 바뀌지 않았다'; end if;
+  -- 끊김 까닭 'decrypt'(최종 검토 daily-5)는 CHECK 를 지난다 · 모르는 까닭은 막힌다
+  update public.kakao_memo_links set broken_at = now(), broken_reason = 'decrypt' where user_id = c;
+  if (select broken_reason from public.kakao_memo_links where user_id = c) is distinct from 'decrypt' then raise exception '⑦ decrypt 를 적지 못했다'; end if;
+  begin
+    update public.kakao_memo_links set broken_reason = 'zzz' where user_id = c;
+    raise exception '⑦ 모르는 끊김 까닭이 CHECK 를 지났다';
+  exception when check_violation then null;
+  end;
+
+  -- ⑧ 정리 기준 greatest(마지막으로 보낸 날, 연결한 날)(최종 검토 daily-4)
+  --   c — 오래전에 보냈고(100일) 오늘 다시 연결(kakao_memo_link 가 connected_at 을 새로 한다 · sent_on 은 그대로) → 남는다
+  update public.kakao_memo_links set sent_on = today - 100, connected_at = now() - interval '100 days' where user_id = c;
+  if public.kakao_memo_link(c, base + 21, 'enc-c8', 'iv-c8', 1::smallint) <> 'ok' then raise exception '⑧ c 다시 연결이 ok 가 아니다'; end if;
+  select * into x from public.kakao_memo_links where user_id = c;
+  if x.sent_on is distinct from today - 100 or x.connected_at <> now() or x.broken_at is not null then
+    raise exception '⑧ 다시 연결 — sent_on 그대로 · connected_at 새로 · 끊김 비움이어야'; end if;
+  --   f — 보낸 날 · 연결한 날 모두 61일 전 → 지운다 · g — 보낸 지 61일 · 연결한 지 59일 → 남긴다
+  update public.kakao_memo_links set sent_on = today - 61, connected_at = now() - interval '61 days' where user_id = f;
+  update public.kakao_memo_links set sent_on = today - 61, connected_at = now() - interval '59 days' where user_id = g;
+  perform public.kakao_memo_cleanup(today);
+  if not exists (select 1 from public.kakao_memo_links where user_id = c) then raise exception '⑧ 오래된 sent_on 에 오늘 다시 연결한 줄이 지워졌다'; end if;
+  if not exists (select 1 from public.kakao_memo_links where user_id = g) then raise exception '⑧ 연결한 지 59일인 줄이 지워졌다'; end if;
+  if exists (select 1 from public.kakao_memo_links where user_id = f) then raise exception '⑧ 보낸 날 · 연결한 날 모두 61일 지난 줄이 남았다'; end if;
 
   -- ⑤ 계정을 지우면 줄도 지워진다
   delete from public.users where id = b;

@@ -69,7 +69,7 @@ test('② 칸 — 이름표 그대로 열둘', () => {
     /claimed_at\s+timestamptz,/,
     /sent_on\s+date,/,
     /broken_at\s+timestamptz,/,
-    /broken_reason\s+text check \(broken_reason in \('token', 'scope', 'not-talk-user'\)\),/,
+    /broken_reason\s+text check \(broken_reason in \('token', 'scope', 'not-talk-user', 'decrypt'\)\),/,
     /updated_at\s+timestamptz not null default now\(\)\s*\n\);/,
   ];
   for (const re of want) assert.match(t, re);
@@ -82,6 +82,16 @@ test('② 칸 — 이름표 그대로 열둘', () => {
   assert.ok(SQL.indexOf(add) > SQL.indexOf('grant all on public.kakao_memo_links to service_role;'), '칸 더하기는 표 · 권한 세 줄 뒤');
   assert.ok(SQL.indexOf(add) < SQL.indexOf('create or replace function public.kakao_memo_link('), '칸 더하기는 그 칸을 쓰는 kakao_memo_link 보다 앞');
   assert.doesNotMatch(SQL, /alter table public\.users/, 'users 에 칸을 더하지 않는다(login 응답이 users 줄을 통째로 돌려준다)');
+  // 끊김 까닭 'decrypt'(최종 검토 daily-5 — 풀 수 없는 줄) — 표가 이미 있는 DB 에도 붙도록 CHECK 를 지우고 다시 단다(여러 번 돌려도 안전)
+  const dropC = 'alter table public.kakao_memo_links drop constraint if exists kakao_memo_links_broken_reason_check;';
+  const addC = "alter table public.kakao_memo_links add constraint kakao_memo_links_broken_reason_check check (broken_reason in ('token', 'scope', 'not-talk-user', 'decrypt'));";
+  assert.ok(SQL.includes(dropC), dropC + ' 가 없다');
+  assert.ok(SQL.includes(addC), addC + ' 가 없다');
+  assert.ok(SQL.indexOf(dropC) < SQL.indexOf(addC) && SQL.indexOf(dropC) > SQL.indexOf('grant all on public.kakao_memo_links to service_role;'), '지우고 → 달기 · 표 · 권한 세 줄 뒤');
+  // 허용 목록 세 곳 — api 가 적는 끊김 까닭은 모두 CHECK 안에(화면은 까닭을 보이지 않는다 — kmStatus 는 on · off · broken 만)
+  const KM = read('supabase', 'functions', 'api', 'kakao-memo.ts');
+  for (const why of ['token', 'scope', 'not-talk-user', 'decrypt']) assert.ok(KM.includes('"' + why + '"'), 'kakao-memo.ts 에 끊김 까닭 ' + why);
+  assert.ok(KM.includes('reason: "decrypt"'), 'kmDaily 가 풀 수 없는 줄을 decrypt 로 적는다');
 });
 
 test('③ kakao_memo_claim — 끊김 아님 · 오늘 안 보냄 · 10분 · 명단 · skip locked · uuid[]', () => {
@@ -114,6 +124,10 @@ test('④ kakao_memo_link — 다른 계정이면 linked-elsewhere · 넣거나 
   const iIns = f.indexOf('insert into kakao_memo_links');
   assert.ok(iElse > 0 && iElse < iIns, '다른 계정 줄을 넣기 전에 본다');
   assert.match(f.slice(iElse, iIns), /return 'linked-elsewhere';/);
+  // 같은 카카오가 다른 계정의 끊긴 줄에 있으면 그 줄을 지우고 새 연결을 받는다(최종 검토 server-4) — 끊기지 않은 줄이면 그대로 linked-elsewhere
+  const delB = 'delete from kakao_memo_links where kakao_id = p_kakao_id and user_id <> p_user and broken_at is not null;';
+  assert.ok(f.includes(delB), delB + ' 가 없다');
+  assert.ok(f.indexOf(delB) < f.indexOf('if exists (select 1 from kakao_memo_links where kakao_id = p_kakao_id and user_id <> p_user) then'), '끊긴 줄 지우기가 「다른 계정 줄 있음」 판정보다 앞');
   assert.match(f, /on conflict \(user_id\) do update set/);
   const upd = f.slice(f.indexOf('on conflict (user_id) do update set'), f.indexOf("return 'ok';"));
   for (const c of ['kakao_id = excluded.kakao_id', 'token_enc = excluded.token_enc', 'token_iv = excluded.token_iv', 'key_ver = excluded.key_ver',
@@ -127,14 +141,16 @@ test('④ kakao_memo_link — 다른 계정이면 linked-elsewhere · 넣거나 
   assert.equal(outs, 'linked-elsewhere,linked-elsewhere,ok', "돌려주는 값은 'ok' · 'linked-elsewhere' 둘뿐");
 });
 
-test('⑤ kakao_memo_cleanup — 끊김 7일 · 보내기 없이 60일(연결한 날은 KST) · 지운 수', () => {
+test('⑤ kakao_memo_cleanup — 끊김 7일 · 보내기 없이 60일(마지막으로 보낸 날 · 연결한 날(KST) 가운데 늦은 날부터) · 지운 수', () => {
   const f = fnText('kakao_memo_cleanup');
   assert.match(f, /kakao_memo_cleanup\(p_today date\)/);
   assert.match(f, /returns int language plpgsql security invoker set search_path = public as \$\$/);
   assert.match(f, /if p_today is null then return 0; end if;/);
   assert.match(f, /delete from kakao_memo_links/);
   assert.match(f, /broken_at < now\(\) - interval '7 days'/);
-  assert.match(f, /coalesce\(sent_on, \(connected_at at time zone 'Asia\/Seoul'\)::date\) < p_today - 60/);
+  // greatest(최종 검토 daily-4) — 다시 연결하면 연결한 날부터 다시 센다(옛 sent_on 때문에 새 연결이 며칠 만에 지워지지 않게) · null 은 greatest 가 건너뛴다
+  assert.match(f, /greatest\(sent_on, \(connected_at at time zone 'Asia\/Seoul'\)::date\) < p_today - 60/);
+  assert.doesNotMatch(f, /coalesce\(sent_on/, '옛 기준 coalesce(sent_on, …) 는 다시 연결한 줄을 일찍 지운다');
   assert.match(f, /get diagnostics n = row_count;/);
   assert.doesNotMatch(f, /last_ok_at/, '정리 기준은 보내기 성공(sent_on)이지 토큰 갱신이 아니다');
 });

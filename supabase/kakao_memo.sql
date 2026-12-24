@@ -42,7 +42,7 @@ create table if not exists public.kakao_memo_links (
   claimed_at    timestamptz,                            -- 회차가 잡은 때 — 10분 지나면 다시 잡을 수 있다
   sent_on       date,                                   -- 마지막으로 보낸 날(KST)
   broken_at     timestamptz,                            -- 카카오 쪽 끊김을 안 때 — 앱이 「다시 연결」 · 7일 뒤 줄째 지움
-  broken_reason text check (broken_reason in ('token', 'scope', 'not-talk-user')),   -- 짧은 코드만(api kmClassifyRefresh · kmClassifySend 의 person 이유)
+  broken_reason text check (broken_reason in ('token', 'scope', 'not-talk-user', 'decrypt')),   -- 짧은 코드만(api kmClassifyRefresh · kmClassifySend 의 person 이유 · decrypt = 그 줄만 풀 수 없음 · kmDaily)
   updated_at    timestamptz not null default now()
 );
 alter table public.kakao_memo_links enable row level security;
@@ -54,6 +54,12 @@ grant all on public.kakao_memo_links to service_role;
 --   api 판정 = users.guardian_ok_at · 이 칸 · state 의 g 가운데 가장 늦은 것이 KM_GUARDIAN_SINCE 뒤인가. 끄기(줄 삭제)면 이 확인도 함께 지워진다.
 --   표가 이미 있는 DB(개발)에도 붙도록 create table 이 아니라 칸 더하기로 둔다(여러 번 돌려도 안전).
 alter table public.kakao_memo_links add column if not exists guardian_ok_at timestamptz;
+
+-- 끊김 까닭 'decrypt'(최종 검토 고침 A · 12-24) — 키는 맞는데 그 줄만 풀 수 없을 때(옛 판 키를 일찍 지움 · 합치기 경합) 매일 회차가 그 줄만 끊김으로 적는다(그분은 다시 연결).
+--   표가 이미 있는 DB(개발)에도 붙도록 CHECK 를 지우고 다시 단다(여러 번 돌려도 안전 · 이름은 Postgres 가 칸 CHECK 에 붙이는 기본 이름).
+--   허용 목록은 세 곳 — 이 CHECK · api(kakao-memo.ts 의 person 이유 · reason: "decrypt") · 화면은 까닭을 보이지 않는다(kmStatus 는 on · off · broken 만).
+alter table public.kakao_memo_links drop constraint if exists kakao_memo_links_broken_reason_check;
+alter table public.kakao_memo_links add constraint kakao_memo_links_broken_reason_check check (broken_reason in ('token', 'scope', 'not-talk-user', 'decrypt'));
 
 -- ── 잡기 — 이번 회차에 보낼 분을 p_limit 명 잡는다 ─────────────────
 --   끊기지 않았고 · 오늘(p_day) 아직 안 보냈고 · 아무도 안 잡았거나 잡은 지 10분이 지난 줄.
@@ -87,6 +93,9 @@ $$;
 
 -- ── 연결 — 이 계정 줄을 넣거나 덮어쓴다(api kmFinish 가 토큰을 받은 뒤 한 번) ─────────
 --   그 카카오가 **다른 계정** 줄에 있으면 'linked-elsewhere' 를 돌려주고 아무것도 바꾸지 않는다(동시에 둘이 넣어 unique 에 걸려도 같은 답).
+--   단 그 다른 계정 줄이 **끊김(broken_at 있음)** 이면 그 줄을 지우고 새 연결을 받는다(최종 검토 server-4) — 그 줄은 이미 받지 않고 있으니
+--   「이미 다른 이름으로 받고 있어요」가 사실이 아니다(끊긴 줄의 토큰은 쓸 수 없다 · 철회는 하지 않는다 · 7일 뒤 정리를 앞당길 뿐).
+--   kakao_id 는 unique 라 그런 줄은 많아야 하나 · unique_violation 으로 빠지면 지운 것도 되돌아간다(예외 블록 = 하위 트랜잭션).
 --   줄이 있으면(다시 연결) 토큰 · 카카오 · 키 판을 바꾸고 connected_at · last_ok_at · updated_at = now() · 잡기 · 끊김은 비운다.
 --   ⚠️ sent_on 은 **늘 그대로**(카카오가 바뀌어도) — 그날 이미 받은 분이 다시 연결해도 같은 날 두 통이 가지 않는다(「한 계정 하루 한 통」).
 --   connected_at 을 새로 하는 것은 state 되쓰기 막기(api 가 iat < connected_at 인 state 를 거절)가 기댄다.
@@ -97,6 +106,7 @@ drop function if exists public.kakao_memo_link(uuid, bigint, text, text, smallin
 create or replace function public.kakao_memo_link(p_user uuid, p_kakao_id bigint, p_enc text, p_iv text, p_ver smallint, p_guardian timestamptz default null)
 returns text language plpgsql security invoker set search_path = public as $$
 begin
+  delete from kakao_memo_links where kakao_id = p_kakao_id and user_id <> p_user and broken_at is not null;
   if exists (select 1 from kakao_memo_links where kakao_id = p_kakao_id and user_id <> p_user) then
     return 'linked-elsewhere';
   end if;
@@ -121,9 +131,12 @@ end;
 $$;
 
 -- ── 정리 — 회차 첫머리에 늘(문 · 명단 · 묵상 준비와 상관없이) ─────────
---   끊긴 지 7일 지난 줄 · 60일 동안 한 번도 보내지 못한 줄(한 번도 못 보낸 줄은 연결한 날의 KST 날짜 기준)을 지우고 지운 수를 돌려준다.
+--   끊긴 지 7일 지난 줄 · 60일 동안 한 번도 보내지 못한 줄을 지우고 지운 수를 돌려준다.
+--   60일은 greatest(마지막으로 보낸 날, 연결한 날의 KST 날짜)부터 센다(최종 검토 daily-4) — 다시 연결하면 connected_at 이 새로 되므로(kakao_memo_link)
+--   옛 sent_on 때문에 새 연결이 며칠 만에 지워지지 않는다(한 번도 못 보낸 줄은 sent_on 이 null — greatest 가 건너뛴다).
+--   connected_at 은 새 동의(다시 연결)가 있어야만 바뀌므로 「카카오에서 동의를 거두면 61일 안에 지움」은 그대로 참이다.
 --   기준이 토큰 갱신(last_ok_at)이 아니라 **보내기 성공(sent_on)** 이다 — 성도님이 카카오에서 동의를 거둔 뒤 보내기가 예상 밖 코드로
---   실패해도 갱신은 계속 될 수 있어, 갱신 기준이면 줄이 남는다 → 개인정보 안내의 「61일 안에 지움」(마지막으로 보낸 날 D → D+61 새벽)이 결과 코드와 상관없이 참.
+--   실패해도 갱신은 계속 될 수 있어, 갱신 기준이면 줄이 남는다 → 개인정보 안내의 「61일 안에 지움」(마지막으로 보낸 날 · 연결한 날 가운데 늦은 날 D → D+61 새벽)이 결과 코드와 상관없이 참.
 --   (문을 60일 넘게 닫거나 🧪 명단에서 빠진 분도 지워진다 — 다시 열면 다시 연결하면 된다 · 의도한 것)
 --   SQL 안이라 카카오를 부르지 않는다 — 카카오에 남은 talk_message 동의는 토큰이 없어 쓸 수 없다.
 create or replace function public.kakao_memo_cleanup(p_today date)
@@ -133,7 +146,7 @@ begin
   if p_today is null then return 0; end if;
   delete from kakao_memo_links
    where broken_at < now() - interval '7 days'
-      or coalesce(sent_on, (connected_at at time zone 'Asia/Seoul')::date) < p_today - 60;
+      or greatest(sent_on, (connected_at at time zone 'Asia/Seoul')::date) < p_today - 60;
   get diagnostics n = row_count;
   return n;
 end;
