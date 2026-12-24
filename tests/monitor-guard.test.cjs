@@ -106,6 +106,8 @@ test('💬 카톡 묵상 — monitor 가 문 → 보낼 수 있는 연결 → �
   assert.ok(blk.includes('.eq("key", KM_CONFIG_KEY)'), '문을 먼저 읽는다');
   assert.ok(blk.indexOf('.eq("key", KM_CONFIG_KEY)') < blk.indexOf('kakao_memo_links'), '문이 연결 수보다 먼저 — 닫힘이면 표를 안 읽는다(코드만 먼저 나가도 조용)');
   assert.ok(blk.includes('.eq("mode", "kakao-daily")') && !blk.includes('.eq("mode", "daily")'), 'mode 는 kakao-daily');
+  assert.ok(blk.includes('if (!km.readError) {') && !blk.includes('km.links > 0)'), '문이 닫혀도 · 연결이 0 이어도 오늘 kakao-daily 줄을 읽는다(정리 실패 cleanfail 경보)');
+  assert.ok(blk.includes('km.readError = km.gate'), 'push_log 읽기 오류는 문이 열렸을 때만 readError(닫힘이면 조용)');
   assert.ok(blk.includes('.is("broken_at", null)'), '보낼 수 있는 연결 = 끊김 아님');
   assert.ok(blk.includes('ministryTesterIds()'), '"test" 면 명단 안만 센다');
   assert.ok(blk.includes('if (kstHM >= 6 * 60)'), '회차(05:00 · 05:20) 전 헛경보 막기');
