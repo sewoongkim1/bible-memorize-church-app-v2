@@ -43,13 +43,13 @@ const END = '// ── 못 보낸 기록 — 순수 함수 (여기까지) ──
 const tsSlice = cut(TS, START, END, 'index.ts');
 assert.ok(!/:\s*(any|string|number|boolean|Record|Set)\b/.test(tsSlice),
   'index.ts 못 보낸 기록 순수 구간에 타입 표기가 들어왔다 — node:vm 이 못 돌린다');
-const srv = vm.runInContext(tsSlice + '\n;({ SAVE_LATE_MAX_MS, SAVE_LATE_AHEAD_MS, saveCidOf, saveLateOf, saveWhyOf })', vm.createContext({}));
+const srv = vm.runInContext(tsSlice + '\n;({ SAVE_LATE_MAX_MS, SAVE_LATE_BACK_MS, SAVE_LATE_AHEAD_MS, saveCidOf, saveLateOf, saveWhyOf })', vm.createContext({}));
 
 // ── 앱(app.js) ──
 const appSlice = cut(APP, START, END, 'app.js');
 const app = vm.runInContext(appSlice +
-  '\n;({ SAVE_OUTBOX_KEY, SAVE_OUTBOX_KEEP_MS, SAVE_OUTBOX_MAX, SAVE_OUTBOX_REJECTS, SAVE_RETRY_STEPS,' +
-  ' saveNewCid, saveOutboxTrim, saveFailWhy, saveRetryDelay })', vm.createContext({}));
+  '\n;({ SAVE_OUTBOX_KEY, SAVE_OUTBOX_KEEP_MS, SAVE_OUTBOX_MAX, SAVE_OUTBOX_REJECTS, SAVE_RETRY_STEPS, SAVE_SENDING_MS,' +
+  ' saveNewCid, saveOutboxTrim, saveFailWhy, saveRetryDelay, saveGotAnswer, saveIsReject, saveOutboxDue })', vm.createContext({}));
 
 const NOW = Date.parse('2026-12-24T08:00:00+09:00');
 const iso = (ms) => new Date(ms).toISOString();
@@ -62,20 +62,26 @@ test('서버 — 고유 번호(cid)는 글자·숫자·_- 8~40자만 받는다',
   assert.equal(srv.saveCidOf(null), null);
 });
 
-test('서버 — 다시 온 기록(late)만 쓴 시각을 받는다 · 이레 안 · 앞선 시계는 5분까지 지금으로', () => {
+test('서버 — 다시 온 기록(late · cid 있음)만 늦은 기록으로 본다 · 쓴 시각은 이틀 안만 · 앞선 시계는 5분까지 지금으로', () => {
+  const C = 'mj2k3l4m-0a1b2c3d';
+  const L = (at, more) => srv.saveLateOf({ late: 1, cid: C, at, ...(more || {}) }, NOW);
   // 처음 보낸 것은 서버 시각 그대로(기기 시계로 날짜를 옮기지 못하게)
-  assert.equal(srv.saveLateOf({ at: iso(NOW - 60000) }, NOW), null, 'late 가 없으면 받지 않는다');
-  assert.deepEqual(J(srv.saveLateOf({ late: 1, at: iso(NOW - 90 * 60000) }, NOW)), { at: iso(NOW - 90 * 60000), lateMin: 90 });
+  assert.equal(srv.saveLateOf({ cid: C, at: iso(NOW - 60000) }, NOW), null, 'late 가 없으면 받지 않는다');
+  assert.equal(srv.saveLateOf({ late: 1, at: iso(NOW - 60000) }, NOW), null, 'cid 없이 late 만 붙여서는 쓴 시각을 받지 않는다');
+  assert.equal(srv.saveLateOf({ late: 1, cid: 'bad cid', at: iso(NOW - 60000) }, NOW), null);
+  assert.deepEqual(J(L(iso(NOW - 90 * 60000))), { at: iso(NOW - 90 * 60000), lateMin: 90 });
+  // 이틀 경계 — 안쪽은 쓴 시각으로, 넘으면 도착한 날로 세되 얼마나 늦었는지는 남긴다
+  assert.equal(L(iso(NOW - srv.SAVE_LATE_BACK_MS)).at, iso(NOW - srv.SAVE_LATE_BACK_MS), '꼭 이틀 전은 쓴 시각으로');
+  assert.deepEqual(J(L(iso(NOW - srv.SAVE_LATE_BACK_MS - 60000))), { at: null, lateMin: 2881 }, '이틀이 넘으면 서버 시각으로(at null)');
+  assert.ok(srv.SAVE_LATE_BACK_MS <= 2 * 86400000, '쓴 시각을 받아 주는 폭을 넓히지 말 것 — 지난 날 채우기가 그만큼 쉬워진다(노트 「⚠️ 손댈 때」)');
   // 이레 경계
-  assert.ok(srv.saveLateOf({ late: 1, at: iso(NOW - srv.SAVE_LATE_MAX_MS) }, NOW), '꼭 이레 전은 받는다');
-  assert.equal(srv.saveLateOf({ late: 1, at: iso(NOW - srv.SAVE_LATE_MAX_MS - 1000) }, NOW), null, '이레가 넘으면 서버 시각으로');
+  assert.ok(L(iso(NOW - srv.SAVE_LATE_MAX_MS)), '꼭 이레 전까지는 늦은 기록');
+  assert.equal(L(iso(NOW - srv.SAVE_LATE_MAX_MS - 1000)), null, '이레가 넘으면 늦은 기록으로 보지 않는다');
+  assert.equal(L(iso(NOW - srv.SAVE_LATE_MAX_MS + 1000)).lateMin, 10080, 'late_min 은 smallint 안(이레 = 10080분)');
   // 기기 시계가 조금 앞서면 지금으로 맞춘다 · 많이 앞서면 받지 않는다
-  assert.deepEqual(J(srv.saveLateOf({ late: 1, at: iso(NOW + 30000) }, NOW)), { at: iso(NOW), lateMin: 0 });
-  assert.equal(srv.saveLateOf({ late: 1, at: iso(NOW + srv.SAVE_LATE_AHEAD_MS + 1000) }, NOW), null);
-  for (const bad of [undefined, '', 'yesterday', 20261224, null]) {
-    assert.equal(srv.saveLateOf({ late: 1, at: bad }, NOW), null, JSON.stringify(bad) + ' 는 시각이 아니다');
-  }
-  assert.equal(srv.saveLateOf({ late: 1, at: iso(NOW - srv.SAVE_LATE_MAX_MS + 1000) }, NOW).lateMin, 10080, 'late_min 은 smallint 안(이레 = 10080분)');
+  assert.deepEqual(J(L(iso(NOW + 30000))), { at: iso(NOW), lateMin: 0 });
+  assert.equal(L(iso(NOW + srv.SAVE_LATE_AHEAD_MS + 1000)), null);
+  for (const bad of [undefined, '', 'yesterday', 20261224, null]) assert.equal(L(bad), null, JSON.stringify(bad) + ' 는 시각이 아니다');
 });
 
 test('서버 — 실패 까닭(why)은 소문자·숫자 12자까지만(로그에 남의 글이 들어가지 않게)', () => {
@@ -96,6 +102,8 @@ test('서버 — saveProgress · challenge 가 같은 넣기 함수(challengeLog
   assert.match(sp, /if \(b\.late\)[\s\S]*?from\("progress"\)\.select\("stage"\)/, 'saveProgress 가 늦게 온 기록으로 진도를 낮출 수 있다');
   const ins = fnBody(TS, 'async function challengeLogInsert(');
   assert.match(ins, /23505/, '같은 cid 가 동시에 두 번 와도(탭 둘) 한 줄만 — 고유 색인 위반은 「이미 있음」');
+  assert.match(ins, /challenge_log_user_cid_uq/, '「이미 있음」은 cid 색인에서 난 23505 만 — 다른 제약 위반까지 삼키면 안 들어간 기록에 ok 가 나간다');
+  assert.match(ins, /if \(late\.at\) cur\.created_at = late\.at/, '이틀 넘게 늦은 기록은 created_at 을 싣지 않는다(서버 시각)');
   assert.match(ins, /delete cur\.cid/, '칸(cid · late_min)이 아직 없는 DB 에서도 기록은 들어가야 한다');
   assert.ok(!/user_id|cid/.test((/console\.log\("late-save"[^\n]*/.exec(TS) || [''])[0].replace('"late-save"', '')),
     '늦은 기록 로그에 계정 번호·고유 번호를 찍지 않는다');
@@ -136,6 +144,21 @@ test('앱 — 실패 까닭: 시간 초과 · 서버 응답(http + 번호) · �
   for (const w of ['timeout', 'http503', 'net']) assert.equal(srv.saveWhyOf({ why: w }), w, w + ' 를 서버가 받지 않는다');
 });
 
+test('앱 — 버리는 셈은 4xx 거절만(408 · 429 빼고) · 서버 오류와 통신 끊김은 세지 않는다', () => {
+  for (const w of ['http400', 'http404', 'http422']) assert.equal(app.saveIsReject(w), true, w);
+  for (const w of ['http500', 'http502', 'http503', 'http546', 'http408', 'http429', 'net', 'timeout', '', undefined]) {
+    assert.equal(app.saveIsReject(w), false, w + ' 를 거절로 세면 서버가 아픈 동안 기록을 버린다');
+  }
+  for (const w of ['http500', 'http400']) assert.equal(app.saveGotAnswer(w), true);
+  for (const w of ['net', 'timeout', '']) assert.equal(app.saveGotAnswer(w), false);
+});
+
+test('앱 — 지금 보낼 줄: 그분의 줄만 · 방금 보내기 시작한 줄(답을 기다리는 중)은 뺀다', () => {
+  const r = (cid, u, s) => ({ cid, u, a: 'saveProgress', p: {}, at: iso(NOW), s });
+  const list = [r('a', 'u1', 0), r('b', 'u1', NOW - 5000), r('c', 'u1', NOW - app.SAVE_SENDING_MS), r('d', 'u2', 0), r('e', 'u1', NOW + 60000)];
+  assert.deepEqual(J(app.saveOutboxDue(list, 'u1', NOW)).map((x) => x.cid), ['a', 'c', 'e'], '시계가 뒤로 간 기기(s 가 앞날)는 빼지 않는다');
+});
+
 test('앱 — 다시 보내는 간격은 점점 길어지다 마지막 값에 머문다', () => {
   const s = J(app.SAVE_RETRY_STEPS);
   assert.ok(s.length >= 3 && s.every((v, i) => i === 0 || v > s[i - 1]), '간격이 길어지지 않는다');
@@ -149,7 +172,9 @@ test('앱 — 암송(postProgress) · 도전(postChallenge) 저장이 실패하�
     const f = fnBody(APP, head);
     assert.match(f, /saveRecNew\(/, head + ' 가 고유 번호를 만들지 않는다');
     assert.match(f, /\{ cid: rec\.cid \}/, head + ' 가 고유 번호를 보내지 않는다');
-    assert.match(f, /\.catch\(\(e\) => \{[\s\S]*?saveOutboxPut\(rec, e\)/, head + ' 가 실패한 기록을 기록함에 넣지 않는다');
+    assert.match(f, /saveOutboxAdd\(rec\);[\s\S]*?api\.(saveProgress|challenge)\(/, head + ' 가 보내기 전에 먼저 적지 않는다 — 답이 오기 전에 앱이 닫히면 잃는다');
+    assert.match(f, /\.then\(\(d\) => \{\s*saveOutboxDone\(rec\.cid\);/, head + ' 가 성공한 줄을 맨 먼저 지우지 않는다');
+    assert.match(f, /\.catch\(\(e\) => \{[\s\S]*?saveOutboxPut\(rec, e\)/, head + ' 가 실패한 기록에 까닭을 적지 않는다');
     assert.match(f, /\.then\(\(d\) => \{[\s\S]*?saveOutboxFlushSoon\(/, head + ' 가 성공한 뒤 밀린 기록을 보내지 않는다');
   }
   const flush = fnBody(APP, 'async function saveOutboxFlush() {');
@@ -163,7 +188,10 @@ test('앱 — 저장 부름은 20초에 끊고(멈춘 요청이 기록을 붙잡
   const f = fnBody(API, 'async function supaCall(action, payload = {}, opts) {');
   assert.match(f, /e\.status = res\.status/);
   assert.match(f, /e\.timeout = true/);
-  assert.match(API, /const SAVE_CALL_OPTS = \{ timeoutMs: 20000 \};/);
+  assert.match(API, /const SAVE_CALL_OPTS = \{ timeoutMs: 20000, keepalive: true \};/);
+  assert.match(f, /keepalive: true/, '화면이 닫혀도 보내던 저장은 끝까지 가게');
+  assert.match(f, /Promise\.race\(/, 'AbortController 가 없는 옛 기기도 기다리기를 그만둔다(안 그러면 다시 보내기가 멈춘다)');
+  assert.ok(app.SAVE_SENDING_MS > 20000, '「보내는 중」으로 보는 시간이 저장 부름의 시간 제한(20초)보다 길어야 같은 줄을 겹쳐 보내지 않는다');
   assert.match(API, /saveProgress: \(user_id, verse_no, stage, mode, lang, x\) => supaCall\("saveProgress", \{ user_id, verse_no, stage, mode, lang, \.\.\.\(x \|\| \{\}\) \}, SAVE_CALL_OPTS\)/);
   assert.match(API, /challenge: \(user_id, verse_no, mode, score, x\) => supaCall\("challenge", \{ user_id, verse_no, mode, score, \.\.\.\(x \|\| \{\}\) \}, x \? SAVE_CALL_OPTS : undefined\)/);
 });
@@ -194,7 +222,7 @@ function harness(userId) {
     loadTodayCount: () => { h.todayReloads++; },
     api: { saveProgress: call('saveProgress'), challenge: call('challenge') },
   });
-  h.fn = vm.runInContext(src + '\n;({ saveRecNew, saveOutboxPut, saveOutboxFlush, saveOutboxLoad })', ctx);
+  h.fn = vm.runInContext(src + '\n;({ saveRecNew, saveOutboxAdd, saveOutboxDone, saveOutboxPut, saveOutboxRehome, saveOutboxFlush, saveOutboxLoad, SAVE_OUTBOX_KEY })', ctx);
   h.list = () => J(h.fn.saveOutboxLoad());
   return h;
 }
@@ -230,18 +258,77 @@ test('흐름 — 통신이 끊겨 있으면 첫 줄에서 멈추고 모두 남�
   assert.equal(h.todayReloads, 0);
 });
 
-test('흐름 — 서버가 한 줄을 거절해도 뒤의 줄은 간다 · 여덟 번 거절한 줄은 버린다', async () => {
+test('흐름 — 서버 오류(500)는 몇 번이 와도 버리지 않고, 뒤의 줄은 간다', async () => {
   const h = harness('u1');
   h.fn.saveOutboxPut(h.fn.saveRecNew('u1', 'saveProgress', { verse_no: 11, stage: 3, mode: 'typing', lang: 'ko' }), netErr());
   h.fn.saveOutboxPut(h.fn.saveRecNew('u1', 'saveProgress', { verse_no: 12, stage: 3, mode: 'typing', lang: 'ko' }), netErr());
   h.behave = (action, x, args) => { if (args[1] === 11) throw httpErr(500); return { ok: true }; };
   await h.fn.saveOutboxFlush();
   assert.deepEqual(h.calls.map((c) => c.verse), [11, 12]);
-  assert.deepEqual(h.list().map((r) => [r.p.verse_no, r.rej, r.why]), [[11, 1, 'http500']]);
-  for (let i = 0; i < 6; i++) await h.fn.saveOutboxFlush();
+  assert.deepEqual(h.list().map((r) => [r.p.verse_no, r.rej, r.why]), [[11, 0, 'http500']]);
+  for (let i = 0; i < 20; i++) await h.fn.saveOutboxFlush();
+  assert.deepEqual(h.list().map((r) => [r.p.verse_no, r.rej]), [[11, 0]], '서버가 아픈 동안에는 버리지 않는다(2026-12-24 검토 — 28분 장애에 다 버렸다)');
+  h.behave = () => ({ ok: true });
+  await h.fn.saveOutboxFlush();
+  assert.equal(h.list().length, 0, '서버가 나으면 들어간다');
+});
+
+test('흐름 — 서버가 「안 받는다」(400)고 여덟 번 답한 줄만 버린다', async () => {
+  const h = harness('u1');
+  h.fn.saveOutboxPut(h.fn.saveRecNew('u1', 'saveProgress', { verse_no: 11, stage: 3, mode: 'typing', lang: 'ko' }), netErr());
+  h.behave = () => { throw httpErr(400); };
+  for (let i = 0; i < 7; i++) await h.fn.saveOutboxFlush();
   assert.equal(h.list()[0].rej, 7);
   await h.fn.saveOutboxFlush();
   assert.equal(h.list().length, 0, '여덟 번째 거절에서 버린다');
+});
+
+test('흐름 — 보내기 전에 먼저 적는다: 답을 기다리는 줄은 건드리지 않고, 답 없이 남은 줄은 다음에 다시 보낸다', async () => {
+  const h = harness('u1');
+  const a = h.fn.saveRecNew('u1', 'saveProgress', { verse_no: 11, stage: 3, mode: 'typing', lang: 'ko' });
+  assert.equal(h.fn.saveOutboxAdd(a), true);
+  assert.equal(h.list().length, 1, '보내기 전에 이미 기록함에 있다');
+  const before = h.timers.length;
+  await h.fn.saveOutboxFlush();
+  assert.equal(h.calls.length, 0, '방금 보내기 시작한 줄을 겹쳐 보내지 않는다');
+  assert.ok(h.timers.length > before, '답이 왔는지 나중에 보도록 때를 잡는다');
+  // 답이 오기 전에 앱이 닫혔다 — 다음에 열었을 때(보내기 시작한 지 오래됨) 다시 보낸다
+  const stale = h.list().map((r) => ({ ...r, s: r.s - 60000 }));
+  h.store.set(h.fn.SAVE_OUTBOX_KEY, JSON.stringify(stale));
+  await h.fn.saveOutboxFlush();
+  assert.deepEqual(h.calls.map((c) => [c.verse, c.x.late, c.x.cid]), [[11, 1, a.cid]]);
+  assert.equal(h.list().length, 0);
+  // 성공하면 지운다 · 실패하면 같은 줄에 까닭을 적는다(줄이 둘이 되지 않는다)
+  const b = h.fn.saveRecNew('u1', 'challenge', { verse_no: 12, mode: 'typing' });
+  h.fn.saveOutboxAdd(b); h.fn.saveOutboxDone(b.cid);
+  assert.equal(h.list().length, 0);
+  const c = h.fn.saveRecNew('u1', 'challenge', { verse_no: 13, mode: 'typing' });
+  h.fn.saveOutboxAdd(c); h.fn.saveOutboxPut(c, netErr());
+  assert.deepEqual(h.list().map((r) => [r.p.verse_no, r.why, r.s]), [[13, 'net', 0]]);
+});
+
+test('흐름 — 이레 넘은 줄은 누구 것이든 보낼 때 실제로 지운다 · 회원 합치기로 번호가 바뀌면 줄도 옮긴다', async () => {
+  const h = harness('u2');
+  const old = h.fn.saveRecNew('u1', 'saveProgress', { verse_no: 11, stage: 3, mode: 'typing', lang: 'ko' });
+  old.at = new Date(Date.now() - 8 * 86400000).toISOString();
+  const mine = h.fn.saveRecNew('u2', 'saveProgress', { verse_no: 12, stage: 3, mode: 'typing', lang: 'ko' });
+  h.store.set(h.fn.SAVE_OUTBOX_KEY, JSON.stringify([old, mine]));
+  await h.fn.saveOutboxFlush();
+  assert.equal(h.list().length, 0, '앞사람의 낡은 줄(계정 번호가 든 줄)이 기기에 남았다');
+  assert.deepEqual(h.calls.map((c) => c.verse), [12]);
+  const m = harness('new');
+  m.fn.saveOutboxPut(m.fn.saveRecNew('old', 'saveProgress', { verse_no: 11, stage: 3, mode: 'typing', lang: 'ko' }), netErr());
+  m.fn.saveOutboxPut(m.fn.saveRecNew('other', 'saveProgress', { verse_no: 12, stage: 3, mode: 'typing', lang: 'ko' }), netErr());
+  m.fn.saveOutboxRehome('old', 'new');
+  assert.deepEqual(m.list().map((r) => r.u), ['new', 'other'], '다른 분의 줄은 건드리지 않는다');
+  await m.fn.saveOutboxFlush();
+  assert.deepEqual(m.calls.map((c) => c.verse), [11]);
+  assert.match(fnBody(APP, 'function applyServerUser(previous, data) {'), /data\.merged_from === previous\.user_id &&\s*typeof saveOutboxRehome === "function"\) saveOutboxRehome\(previous\.user_id, data\.user_id\)/);
+});
+
+test('「내 정보 지우기」가 기록함을 지운다(줄마다 계정 번호가 들어 있다)', () => {
+  const f = fnBody(APP, 'function clearPersonalData() {');
+  assert.match(f, new RegExp('"' + app.SAVE_OUTBOX_KEY + '"'), 'clearPersonalData 의 지울 목록에 기록함 키가 없다');
 });
 
 test('흐름 — 다른 분의 기록은 보내지 않고 남겨 둔다 · 로그인 전에는 아무것도 하지 않는다', async () => {

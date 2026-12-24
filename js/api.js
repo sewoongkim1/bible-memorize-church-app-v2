@@ -14,10 +14,11 @@ async function supaCall(action, payload = {}, opts) {
   const ctl = ms > 0 && typeof AbortController === "function" ? new AbortController() : null;
   const timer = ctl ? setTimeout(() => { try { ctl.abort(); } catch (_) {} }, ms) : null;
   const timedOut = () => { const e = new Error("timeout"); e.timeout = true; return e; };
+  let raceTimer = null;   // AbortController 가 없는 옛 기기 — 요청은 못 끊어도 기다리기는 그만둔다(안 그러면 다시 보내기가 그 화면에서 멈춘다)
   try {
     let res;
     try {
-      res = await fetch(`${window.SUPA.URL}/functions/v1/api`, {
+      const call = fetch(`${window.SUPA.URL}/functions/v1/api`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -26,8 +27,13 @@ async function supaCall(action, payload = {}, opts) {
         },
         body: JSON.stringify({ action, ...(device ? { device } : {}), ...payload }),
         ...(ctl ? { signal: ctl.signal } : {}),
+        ...(opts && opts.keepalive ? { keepalive: true } : {}),   // 화면이 닫혀도 보내던 요청은 끝까지 간다(모르는 브라우저는 무시한다)
       });
+      res = ms > 0 && !ctl
+        ? await Promise.race([call, new Promise((_, rej) => { raceTimer = setTimeout(() => rej(timedOut()), ms); })])
+        : await call;
     } catch (err) {
+      if (err && err.timeout) throw err;
       if (ctl && ctl.signal.aborted) throw timedOut();
       throw err;
     }
@@ -38,9 +44,10 @@ async function supaCall(action, payload = {}, opts) {
     return data;
   } finally {
     if (timer) clearTimeout(timer);
+    if (raceTimer) clearTimeout(raceTimer);
   }
 }
-const SAVE_CALL_OPTS = { timeoutMs: 20000 };
+const SAVE_CALL_OPTS = { timeoutMs: 20000, keepalive: true };
 
 // 흘려받기(2026-11-20 · 💬 「내게 주시는 말씀」 에이전트 — docs/superpowers/specs/2026-11-20-sermon-agent-design.md §1)
 //   서버가 한 줄에 JSON 하나씩(NDJSON · content-type application/x-ndjson) 흘려보내면 받는 대로 onEvent(줄) — 끝나면 { ok:true }.
