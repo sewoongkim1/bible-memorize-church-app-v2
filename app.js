@@ -1011,6 +1011,7 @@ const HOME_OLD_KEY = "home-old-view";  // 기본이 "a" 일 때 이 기기만 �
 //   읽을 것 docs/superpowers/specs/2026-12-22-newyear-home-splash-design.md · docs/notes/home-screen.md 끝
 const HOME_GRID = false;   // true = 날짜와 상관없이 켠다. 지금은 false — 날짜 문(HOME_GRID_FROM)이 연다.
 const HOME_GRID_FROM = "2027-01-01";   // 새해 첫날 — 기기의 날짜(YYYY-MM-DD)가 이날 이상이면 새 홈(격자)이 저절로 열린다. ""(빈 값)이면 날짜 문 없음. 그 전에 한 기기만 보려면 ?home=grid(되돌리기 ?home=reset).
+const HOME_GRID_STYLE = "solid";   // 격자 다듬기(2026-12-24 친구 「나」 앱 아이콘처럼 · 세 색) — "solid" = 진한 색 아이콘 · 카드 걷기 · 작은 묶음 나란히 / "card" = 12/22 흰 카드 격자. 롤백은 "card" 한 줄 + bump. 읽을 것 docs/superpowers/specs/2026-12-24-home-grid-polish-design.md
 const HOME_GRID_KEY = "home-grid:v1";
 function homeGridFromReached() {   // 새해 스플래시(index.html ny-run)와 같은 비교 — 기기의 날짜(로컬)를 YYYY-MM-DD 글자로 견준다
   if (!HOME_GRID_FROM) return false;
@@ -1288,6 +1289,10 @@ const HA_SHORT = {
   "open-psalm": "쉴만한 물가", "open-passages": "거하는 말씀", "open-navi": "주제별 암송", "open-quiz": "암송 퀴즈",
   "open-praise": "찬양", "open-sermon-archive": "설교", "open-youtube": "유튜브",
 };
+// 격자 다듬기(2026-12-24 · HOME_GRID_STYLE "solid") — 묶음 이름 → 아이콘 칸 색 이름(gold · navy · green · gray). CSS 가 [data-hue] 로 읽는다.
+//   ⚠️ 묶음표(HA_GROUPS · HA_NEWS)에 칸을 더하지 않고 따로 둔다 — 시험 셋(pt-front · offering-consent-front · home-groups)이 묶음표 줄을 글자 그대로 견준다.
+//   묶음을 더하거나 이름을 바꾸면 여기에도 한 줄(tests/home-grid.test.cjs 가 빠짐을 잡는다). 표에 없는 묶음은 남색(CSS 기본)으로 보인다.
+const HA_HUE = { "새 소식": "gold", "매일 기도-묵상": "navy", "내 기록": "gold", "교회 생활": "green", "함께": "navy", "암송 과정": "green", "교회 사이트": "gray" };
 // 윗부분 줄이기(2026-12-22 친구 「B안」 · 「이번 주 말씀 옆에 구절, 아직 안 함은 빼고」) — 격자일 때만(haApplyGrid 가 부른다).
 //   노드를 옮길 뿐 글 · id · 연결은 그대로다. 크기는 CSS(.ha-grid 아래) — 좁은 폰(≤350px) · 글씨 크게는 두 단추를 옛 위아래로 되돌린다.
 //   ① 오늘 알약(#user-info)을 인사 줄 아래로 — applyTodayStrip 이 id 로 찾아 다시 쓰므로 옮겨도 계속 갱신된다(크림 상자는 CSS 가 걷는다)
@@ -1321,6 +1326,8 @@ function haCompactTop(card) {
 function haApplyGrid(card) {
   const root = card.closest(".summary-screen") || card;
   root.classList.add("ha-grid");
+  const solid = HOME_GRID_STYLE === "solid";   // 격자 다듬기(2026-12-24) — "card" 면 아래 덧붙임이 하나도 안 걸린다
+  if (solid) root.classList.add("ha-solid");
   haCompactTop(card);   // 윗부분 줄이기(2026-12-22 친구 「B안」) — 아래 칩 · 이름 바꾸기와 상관없이 늘
   card.querySelectorAll(".ha-row").forEach((b) => {
     const lab = b.querySelector(".ha-label");
@@ -1331,6 +1338,13 @@ function haApplyGrid(card) {
     if (HA_SHORT[b.id]) lab.textContent = HA_SHORT[b.id];
   });
   const groups = Array.from(card.querySelectorAll(".ha-group"));
+  if (solid) {
+    groups.forEach((g) => {
+      const t = g.querySelector(".ha-group-title span");
+      const hue = t && HA_HUE[String(t.textContent).trim()];
+      if (hue) g.dataset.hue = hue;
+    });
+  }
   if (groups.length < 2) return;
   const bar = document.createElement("div");
   bar.className = "ha-chips";

@@ -51,13 +51,13 @@ test('applyHomeA — 격자가 켜져 있을 때만 haApplyGrid 를 부른다(�
 });
 
 // ── haApplyGrid 를 가짜 화면으로 돌려 본다(이름 바꾸기 · 칩 만들기 · 거르기) ──
-function runGrid() {
+function runGrid(style = 'solid') {
   const a = APP.indexOf('const HA_SHORT = {'), b = APP.indexOf('\n}\n', APP.indexOf('function haApplyGrid(card) {')) + 3;
   assert.ok(a >= 0 && b > a, 'HA_SHORT · haApplyGrid 를 못 찾았다');
   const mkSet = () => ({ s: new Set(), add(c) { this.s.add(c); }, toggle(c, on) { if (on) this.s.add(c); else this.s.delete(c); }, contains(c) { return this.s.has(c); } });
   const row = (id, text) => { const lab = { textContent: text }; return { id, lab, attrs: {}, title: '', setAttribute(k, v) { this.attrs[k] = v; }, querySelector(sel) { return sel === '.ha-label' ? lab : null; } }; };
   const rows = [row('open-pray-topics', '나의 기도노트'), row('open-offering-consent', '헌금내역조회동의서'), row('open-event-list', '가을 말씀암송 동행')];
-  const groups = ['새 소식', '내 기록'].map((t) => ({ hidden: false, querySelector() { return { textContent: t }; } }));
+  const groups = ['새 소식', '내 기록'].map((t) => ({ hidden: false, dataset: {}, querySelector() { return { textContent: t }; } }));
   const root = { classList: mkSet() };
   const zone = { inserted: null, insertBefore(bar, ref) { this.inserted = [bar, ref]; } };
   const marker = {};
@@ -77,7 +77,7 @@ function runGrid() {
     addEventListener(t, f) { if (t === 'click') handler = f; },
     querySelectorAll: () => chips,
   };
-  const ctx = vm.createContext({ document: { createElement: () => bar } });
+  const ctx = vm.createContext({ document: { createElement: () => bar }, HOME_GRID_STYLE: style });
   vm.runInContext(APP.slice(a, b) + '\n;this.haApplyGrid = haApplyGrid;', ctx);
   ctx.haApplyGrid(card);
   return { root, rows, groups, zone, marker, bar, chips, click: (k) => handler({ target: chips.find((c) => c.key === k) }) };
@@ -331,4 +331,34 @@ test('안내 페이지(guide/index.html) ② 첫 화면 — 앱과 같은 규칙
   assert.match(G, /if \(guideHomeGridOn\(\)\) STEPS\[1\] = \{ img:"shots\/home-grid\.png"/, '② 걸음(STEPS[1])을 새 홈 모습으로 바꾸는 줄이 없다');
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'guide', 'shots', 'home-grid.png')), 'guide/shots/home-grid.png 사진이 없다');
   assert.ok(!/바로 밑/.test(G.slice(G.indexOf('if (guideHomeGridOn())'), G.indexOf('var i = (function')) ), '새 홈 모습의 글에 「바로 밑」(옛 위아래 단추 말)이 남았다');
+});
+
+// ── 격자 다듬기(2026-12-24 · HOME_GRID_STYLE "solid" — 진한 색 아이콘 · 카드 걷기 · 작은 묶음 나란히) ──
+//   읽을 것: docs/superpowers/specs/2026-12-24-home-grid-polish-design.md
+//   ⚠️ 색은 묶음표(HA_GROUPS)가 아니라 따로 표 HA_HUE 에 둔다 — 다른 시험 셋이 묶음표 줄을 글자 그대로 견준다.
+const HUES = ['gold', 'navy', 'green', 'gray'];
+const hueTable = () => {
+  const m = /const HA_HUE = \{([^}]*)\};/.exec(APP); assert.ok(m, 'HA_HUE 를 못 찾았다');
+  return Object.fromEntries([...m[1].matchAll(/"([^"]+)":\s*"([^"]+)"/g)].map((x) => [x[1], x[2]]));
+};
+
+test('격자 다듬기 — 스위치 HOME_GRID_STYLE("solid" | "card") · 모든 묶음에 색 이름이 있다(HA_HUE)', () => {
+  assert.match(APP, /^const HOME_GRID_STYLE = "(solid|card)";/m, 'HOME_GRID_STYLE 스위치가 없다');
+  const hue = hueTable();
+  const titles = [...slice('const HA_GROUPS = [', '\n];').matchAll(/\{ title: "([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(titles.length >= 6, '묶음 이름을 못 읽었다 — 이 검사가 낡았다');
+  assert.match(slice('function haGroupsFor() {', '\n}\n'), /title: "새 소식"/, '「새 소식」 묶음을 못 찾았다');
+  for (const t of ['새 소식', ...titles]) assert.ok(HUES.includes(hue[t]), '「' + t + '」 묶음에 색 이름이 없다 — 묶음을 더하면 HA_HUE 에도 한 줄');
+  for (const t of Object.keys(hue)) assert.ok(t === '새 소식' || titles.includes(t), 'HA_HUE 의 「' + t + '」 는 없는 묶음 이름(바뀌었나)');
+  const want = { '새 소식': 'gold', '내 기록': 'gold', '매일 기도-묵상': 'navy', '함께': 'navy', '교회 생활': 'green', '암송 과정': 'green', '교회 사이트': 'gray' };
+  for (const [t, h] of Object.entries(want)) assert.equal(hue[t], h, '「' + t + '」 색 — 친구가 고른 세 색 배치(2026-12-24). 바꾸려면 이 검사도 함께');
+});
+
+test('haApplyGrid — HOME_GRID_STYLE 이 "solid" 일 때만 .ha-solid 를 붙이고 묶음에 data-hue 를 단다("card" 는 12/22 흰 카드 격자 그대로)', () => {
+  const s = runGrid('solid');
+  assert.ok(s.root.classList.contains('ha-grid') && s.root.classList.contains('ha-solid'));
+  assert.deepEqual(s.groups.map((g) => g.dataset.hue), ['gold', 'gold'], '새 소식 · 내 기록');
+  const c = runGrid('card');
+  assert.ok(c.root.classList.contains('ha-grid') && !c.root.classList.contains('ha-solid'), '"card" 면 .ha-solid 가 없다');
+  assert.deepEqual(c.groups.map((g) => g.dataset.hue), [undefined, undefined], '"card" 면 data-hue 도 안 단다');
 });
