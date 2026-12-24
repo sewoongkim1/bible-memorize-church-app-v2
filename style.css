@@ -9391,13 +9391,13 @@ body:has(.summary-screen.ha-grid) .logo-wrap img { width: 28px; }
 .home-a.ha-grid.ha-solid .ha-group .ha-ic { width: 56px; height: 56px; border-radius: 18px; background: linear-gradient(150deg, var(--hue-a), var(--hue-b)); color: var(--hue-ink); box-shadow: 0 5px 12px var(--hue-sh); }
 .home-a.ha-grid.ha-solid .ha-group .ha-ic svg { width: 27px; height: 27px; stroke-width: 2; }
 .home-a.ha-grid.ha-solid .ha-sub { right: calc(50% - 36px); }
-/* 3칸 모드(폭 340px 이하 · 글씨 아주 크게) — 나란히 놓지 않는다. 짝 표시(.ha-half)는 남아 있어도 한 줄을 다 쓴다. */
+/* 좁은 폰(폭 340px 이하 · 보통 글씨) — 12/22 격자는 여기서 3칸으로 줄였지만, 카드 안쪽 여백이 없어져 칸이 넓으므로 4칸을 지킨다(2026-12-24 친구 폰 320px 에서 3칸이라 빈 자리가 컸다). 나란히 놓기도 넓은 폰과 같다. */
 @media (max-width: 340px) {
-  .home-a.ha-grid.ha-solid .ha-group.ha-half { grid-column: 1 / -1; }
-  .home-a.ha-grid.ha-solid .ha-group.ha-half .ha-card { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .home-a.ha-grid.ha-solid .ha-card { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .home-a.ha-grid.ha-solid .ha-group.ha-half .ha-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-html[data-fs="xl"] .home-a.ha-grid.ha-solid .ha-group.ha-half { grid-column: 1 / -1; }
-html[data-fs="xl"] .home-a.ha-grid.ha-solid .ha-group.ha-half .ha-card { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* 글씨 아주 크게 — 3칸(위 12/22 덩이의 html[data-fs="xl"] 줄이 그대로 이긴다). 작은 묶음 짝은 여기서도 나란히 · 반쪽 안은 2칸. */
+html[data-fs="xl"] .home-a.ha-grid.ha-solid .ha-group.ha-half .ha-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* 어두운 모드 짝 — 남색 · 초록 · 회색은 어두운 바탕에 묻히지 않게 한 단계 밝게, 그림자는 없다. ⚠️ 색 넷을 모두 적는다(기본 줄이 [data-hue] 줄과 무게가 같아 뒤에 온 쪽이 이긴다). */
 .dark .home-a.ha-grid.ha-solid .ha-group { --hue-a: #5b78a8; --hue-b: #2f5aa8; --hue-sh: transparent; }
 .dark .home-a.ha-grid.ha-solid .ha-group[data-hue="gold"] { --hue-a: #d5bd76; --hue-b: #c8a84b; --hue-sh: transparent; }

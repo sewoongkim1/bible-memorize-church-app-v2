@@ -363,7 +363,7 @@ test('haApplyGrid — HOME_GRID_STYLE 이 "solid" 일 때만 .ha-solid 를 붙�
   assert.deepEqual(c.groups.map((g) => g.dataset.hue), [undefined, undefined], '"card" 면 data-hue 도 안 단다');
 });
 
-// 짝 판단 — 보이는 단추가 둘 이하인 묶음 둘이 이어지면 한 줄에 반씩(.ha-half). 따를지는 CSS 가 정한다(3칸 모드에서는 안 따른다).
+// 짝 판단 — 보이는 단추가 둘 이하인 묶음 둘이 이어지면 한 줄에 반씩(.ha-half). 따를지는 CSS 가 정한다(2026-12-24 친구 「3칸 모드 빈 자리도」 뒤로는 좁은 폰 · 큰 글씨에서도 따른다).
 function pairFns() {
   const a = APP.indexOf('function haPairPlan(counts) {'), b = APP.indexOf('function haWatchPairs(card) {', a);
   assert.ok(a >= 0 && b > a, 'haPairPlan · haPairGroups · haWatchPairs 를 못 찾았다');
@@ -406,7 +406,7 @@ test('haApplyGrid — "solid" 일 때만 짝을 본다(haWatchPairs) · 묶음�
   assert.doesNotThrow(() => runGrid('solid'));
 });
 
-test('CSS — 격자 다듬기 덩이: 모든 규칙이 .ha-grid.ha-solid 아래 · 묶음 색 넷과 어두운 모드 짝 · color-mix 없음 · 3칸 모드에서는 나란히 놓지 않는다', () => {
+test('CSS — 격자 다듬기 덩이: 모든 규칙이 .ha-grid.ha-solid 아래 · 묶음 색 넷과 어두운 모드 짝 · color-mix 없음 · 좁은 폰은 4칸 · 큰 글씨에서도 나란히', () => {
   const a = CSS.indexOf('/* 격자 다듬기(2026-12-24'), b = CSS.indexOf('/* ── 격자 다듬기 끝', a);
   assert.ok(a >= 0 && b > a, '격자 다듬기 CSS 덩이(시작 · 끝 표시)를 못 찾았다');
   const blk = CSS.slice(a, b);
@@ -423,7 +423,11 @@ test('CSS — 격자 다듬기 덩이: 모든 규칙이 .ha-grid.ha-solid 아래
   assert.match(blk, /\.dark \.home-a\.ha-grid\.ha-solid \.ha-group-title \{/, '어두운 모드 짝(묶음 이름)');
   assert.match(blk, /\.dark \.home-a\.ha-grid\.ha-solid \.ha-card \{/, '어두운 모드 짝(카드 바탕 걷기)');
   assert.match(blk, /\.home-a\.ha-grid\.ha-solid \.ha-group\.ha-half \{ grid-column: auto; \}/, '짝은 한 칸씩');
+  // 2026-12-24 친구 폰(폭 320px · 보통 글씨)에서 3칸으로 떨어져 빈 자리가 컸다 → 카드 여백이 없어 칸이 넓으니 좁은 폰도 4칸 · 나란히 놓기도 그대로.
   const m = /@media \(max-width: 340px\) \{([\s\S]*?)\n\}/.exec(blk);
-  assert.ok(m && /\.ha-group\.ha-half \{ grid-column: 1 \/ -1; \}/.test(m[1]), '좁은 폰(3칸)에서는 나란히 놓지 않는다');
-  assert.match(blk, /html\[data-fs="xl"\] \.home-a\.ha-grid\.ha-solid \.ha-group\.ha-half \{ grid-column: 1 \/ -1; \}/, '글씨 아주 크게(3칸)에서는 나란히 놓지 않는다');
+  assert.ok(m && /\.home-a\.ha-grid\.ha-solid \.ha-card \{ grid-template-columns: repeat\(4, /.test(m[1]), '좁은 폰(340px 이하 · 보통 글씨)도 4칸 — 12/22 덩이의 3칸 줄을 누른다');
+  assert.ok(m && /\.ha-group\.ha-half \.ha-card \{ grid-template-columns: repeat\(2, /.test(m[1]), '좁은 폰에서도 반쪽 묶음 안은 2칸(바로 위 4칸 줄이 누르지 않게 다시 적는다)');
+  assert.match(blk, /html\[data-fs="xl"\] \.home-a\.ha-grid\.ha-solid \.ha-group\.ha-half \.ha-card \{ grid-template-columns: repeat\(2, /, '글씨 아주 크게 — 반쪽 묶음 안은 2칸(12/22 덩이의 xl 3칸 줄을 누른다)');
+  assert.ok(!/grid-column: 1 \/ -1; \}[\s\S]*grid-column: 1 \/ -1; \}/.test(blk), '나란히 놓기를 되돌리는 줄(.ha-half 를 한 줄 다 쓰게)은 이제 없다 — 묶음 기본 줄 하나뿐');
+  assert.ok(!/html\[data-fs="xl"\] \.home-a\.ha-grid\.ha-solid \.ha-card \{/.test(blk), '큰 글씨 3칸은 12/22 덩이의 줄이 맡는다 — 이 덩이에서 다시 정하지 않는다');
 });
