@@ -662,7 +662,7 @@ test('카카오톡으로 보내기 — 배선: 말씀 판 · 키 · 카톡 앱 �
   assert.match(CSS, /\.psh-kakao \{\n[^}]*background: #fee500; color: #191919;/, '카카오 노란색 · 검은 글씨(카카오 디자인 가이드)');
   assert.match(CSS, /\.dark \.psh-kakao\.next \{/, '「카카오톡 열기」 차례 어두운 모드 짝');
   assert.match(CSS, /html\[data-fs="xl"\] \.psh-kakao \{ font-size: 1\.28rem; \}/, '아주 큰 글씨');
-  // 운영 주소 → 운영 키 · 그 밖 → 빈 값(콘솔에 등록하지 않았다) — config.js 를 실제로 돌린다
+  // 운영 주소 → 운영 키 · 그 밖 → 개발 키 DEV.KAKAO(비면 단추 없음) — config.js 를 실제로 돌린다
   const p = runCfg('gocheok.onlybible.kr'), d = runCfg('localhost'), g = runCfg('sewoongkim1.github.io');
   assert.equal(p.KAKAO_JS_KEY, p.SUPA_PROD.KAKAO, '운영 주소 → 운영 키');
   // 개발 키(DEV.KAKAO · T22b 간편로그인 시험 — 친구가 콘솔에서 http://localhost:8765 에 등록한 개발 JavaScript 키)는 비어 있어도 · 들어 있어도 된다 — 값을 찍지 않게 assert.ok 로만

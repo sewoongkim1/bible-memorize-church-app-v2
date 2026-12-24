@@ -13,7 +13,8 @@
 //    개발 쪽일 때는 화면 구석에 띠가 하나 뜬다(아래). 빈 목록을 보고 고장으로 오해하지 않도록.
 (function () {
   // KAKAO = 카카오 JavaScript 키(공개용 — 카카오 콘솔 「JavaScript SDK 도메인」에 등록한 주소에서만 쓰인다) · 📖 이번 주 말씀 「카카오톡으로 보내기」
-  //   (js/pray-share.js · 2026-11-05). 비면 단추가 안 보인다. 개발 주소는 콘솔에 등록하지 않아 빈 값.
+  //   (js/pray-share.js · 2026-11-05) · 💬 카톡으로 묵상 받기 간편로그인(js/kakao-memo.js · 2026-12-24). 비면 단추가 안 보인다.
+  //   DEV.KAKAO = 같은 앱(1639122)의 개발용 JavaScript 키 「카톡 묵상 개발」 — 콘솔에 http://localhost:8765 만 등록(다른 개발 주소에선 카카오가 막는다 · 2026-12-24).
   //   ⚠️ 운영 키를 넣는 커밋에 개인정보 안내 세 자리(privacy/ · renderPrivacyInfo · renderHelp)의 카카오 줄을 함께 — 시험이 본다.
   var PROD = {
     URL: "https://xnomlgydifiqiybervtf.supabase.co",
@@ -23,7 +24,7 @@
   var DEV = {
     URL: "https://ktpwthwqzgcqcrmsafdo.supabase.co",
     ANON: "sb_publishable_eJKP6u95IU9_DBXTvnvYBA_-yGCf-0Y",
-    KAKAO: "",
+    KAKAO: "a66daf1205c7c51ae845fd56530dfd72",
   };
 
   var isProd = location.hostname === "gocheok.onlybible.kr";
