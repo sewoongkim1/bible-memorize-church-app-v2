@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261223b";
+const APP_BUILD = "20261224h";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -918,6 +918,64 @@ function renderKmNudge() {   // ③ 첫 화면 띠 — 상태가 확실히 꺼�
     el.hidden = true; el.innerHTML = "";
   });
 }
+// 📿 기도노트로 들어가는 한 길 — 첫 화면 단추(#open-pray-topics)와 안내 팝업의 「지금 적기」가 함께 쓴다(2026-12-24). 확인 번호 문을 지난다(ptVisible 위 주석).
+function openPrayTopics() {
+  markFeatSeen("pt");
+  logFeature("pray-topics", 1);   // 열기 = item 1(feature_log pray-topics — 값 표는 supabase/feature_log.sql 머리)
+  loadLazyJs("prayTopics").catch(() => {});   // 확인 번호 문을 묻는 동안 화면 코드(js/pray-topics.js)를 함께 받는다
+  lifeEnter(() => withLazyJs("prayTopics", () => {
+    if (typeof renderPtHome === "function") renderPtHome();
+    else appAlert("나의 기도노트 화면을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.");
+  }));
+}
+// ── 📿 「2027년 기도제목을 적어 보세요」 안내 팝업(2026-12-24 · 친구 「로그인 시 팝업 · 적으러 갈 때까지 · 오늘부터」 · docs/notes/prayer-topics.md 「안내 팝업」) ──
+//   앱을 여실 때 하루 한 번(공지 → 오늘의 묵상 뒤 · showAfterDailyMessage). 📿 단추나 「지금 적기」를 눌러 보신 기기에는 그친다(feat-seen-pt) — 다만 이미 눌러 보신 분께도 한 번은 알린다.
+//   「나중에」 · 바깥 누름은 닫기만 — 다음 날 다시 뜬다. 문(ptVisible)이 닫히면 함께 안 뜬다. 되돌리기는 PT_PROMO_ON 한 줄.
+//   ⚠️ 서버를 부르지 않는다 — 「적으셨는지」는 확인 번호 문 뒤라 여기서 모른다(그래서 「눌러 보셨는지」로 가른다). 팝업에는 정해 둔 문구만(개인 글 없음).
+//   ⚠️ 기기에 남기는 것은 띄운 날짜 하나(pt-promo-day::<user_id>) — 서버로 가지 않는다(새로 모으는 것 없음 · 방침 그대로).
+const PT_PROMO_ON = true;
+const PT_PROMO_DAY_KEY = "pt-promo-day::";
+const PT_PROMO_AGAIN_FROM = "2027-01-01";   // 이날(한국 날짜)부터 모두에게 한 번 더 — 📿 를 눌러 보셨고 안내를 이미 보신 분께도(친구 2026-12-24 「1월 1일에 모두에게 한 번 더」). ""(빈 값)이면 없음
+function ptPromoDue() {
+  if (!PT_PROMO_ON || !ptVisible()) return false;
+  const u = loadUser();
+  if (!u || !u.user_id) return false;
+  try {
+    const last = localStorage.getItem(PT_PROMO_DAY_KEY + u.user_id);   // 마지막으로 띄운 한국 날짜(없으면 아직 한 번도 안 띄웠다)
+    const today = todayYmd();
+    // 📿 를 이미 눌러 보신 기기 — 한 번은 알리고(친구 2026-12-24 「이미 눌러 본 분께도 한 번은」) 그친다. 새해 첫날(PT_PROMO_AGAIN_FROM)부터는 그 앞에 보신 분께도 한 번 더.
+    if (featSeen("pt")) return !last || (!!PT_PROMO_AGAIN_FROM && today >= PT_PROMO_AGAIN_FROM && last < PT_PROMO_AGAIN_FROM);
+    return last !== today;              // 아직 안 눌러 보신 기기 — 하루 한 번, 누르실 때까지
+  } catch (e) { return false; }         // 저장소가 막혔으면 날짜를 못 적어 열 때마다 뜬다 — 안 띄운다
+}
+function maybeShowPtPromo() {
+  if (!ptPromoDue()) return;
+  const open = () => {
+    if (_medModalPending || document.querySelector(".cheer-overlay")) { setTimeout(open, 300); return; }   // 공지 · 오늘의 묵상이 닫힌 뒤에(묵상이 차례를 기다리는 중이면 묵상이 먼저)
+    if (!ptPromoDue() || !document.querySelector(".todo-go")) return;   // 기다리는 사이 📿 를 누르셨거나 다른 화면으로 가셨다 — 덮지 않고 날짜도 안 적는다(다음에 여실 때 다시)
+    try { localStorage.setItem(PT_PROMO_DAY_KEY + loadUser().user_id, todayYmd()); } catch (e) {}   // 하루 한 번 — 뜨는 순간 적는다
+    const wrap = document.createElement("div");
+    wrap.id = "pt-promo";
+    wrap.className = "cheer-overlay";
+    wrap.innerHTML = `
+      <div class="cheer-card dmsg-card" role="dialog" aria-modal="true">
+        <div class="cheer-ref dmsg-badge">📿 나의 기도노트</div>
+        <div class="dmsg-title">2027년 기도제목을 적어 보세요</div>
+        <div class="cheer-msg">새해에 드릴 기도제목을 적어 두고, 기도한 날을 하루하루 남겨 보세요.</div>
+        <div class="song-modal-actions">
+          <button class="summary-help" id="pt-promo-later">나중에</button>
+          <button class="cheer-ok" id="pt-promo-go">지금 적기</button>
+        </div>
+      </div>`;
+    document.body.appendChild(wrap);
+    requestAnimationFrame(() => wrap.classList.add("show"));
+    const close = () => { wrap.classList.remove("show"); setTimeout(() => { try { wrap.remove(); } catch (e) {} }, 250); };
+    wrap.querySelector("#pt-promo-later").addEventListener("click", close);
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) close(); });
+    wrap.querySelector("#pt-promo-go").addEventListener("click", () => { close(); setTimeout(openPrayTopics, 260); });   // 닫히는 것을 기다렸다가 — 첫 화면 단추와 같은 길(확인 번호 문)
+  };
+  open();
+}
 // 📝 헌금내역조회동의서(2026-12-11 · 설계 docs/superpowers/specs/2026-12-11-offering-consent-design.md §3-1) — 문은 **서버**가 판정한다
 //   (받는 기간 app_config offeringConsent + 교구 계정 + 명단의 한 줄과 이름·교구·목장이 같음). 첫 화면은 동기 렌더라 사람마다 캐시(oc-show-<user_id> = "1"/"0")를 본다.
 //   ⚠️ "1" 만 참이다(스킬 gated-feature ②). 모르면(캐시 없음 · 서버에 못 물음) 숨긴다 — 못 물었을 때 캐시를 바꾸지 않는다(통신이 끊긴 것을 「명단에서 빠짐」으로 읽지 않게).
@@ -1077,6 +1135,7 @@ const HOME_OLD_KEY = "home-old-view";  // 기본이 "a" 일 때 이 기기만 �
 //   읽을 것 docs/superpowers/specs/2026-12-22-newyear-home-splash-design.md · docs/notes/home-screen.md 끝
 const HOME_GRID = false;   // true = 날짜와 상관없이 켠다. 지금은 false — 날짜 문(HOME_GRID_FROM)이 연다.
 const HOME_GRID_FROM = "2027-01-01";   // 새해 첫날 — 기기의 날짜(YYYY-MM-DD)가 이날 이상이면 새 홈(격자)이 저절로 열린다. ""(빈 값)이면 날짜 문 없음. 그 전에 한 기기만 보려면 ?home=grid(되돌리기 ?home=reset).
+const HOME_GRID_STYLE = "solid";   // 격자 다듬기(2026-12-24 친구 「나」 앱 아이콘처럼 · 세 색) — "solid" = 진한 색 아이콘 · 카드 걷기 · 작은 묶음 나란히 / "card" = 12/22 흰 카드 격자. 롤백은 "card" 한 줄 + bump. 읽을 것 docs/superpowers/specs/2026-12-24-home-grid-polish-design.md
 const HOME_GRID_KEY = "home-grid:v1";
 function homeGridFromReached() {   // 새해 스플래시(index.html ny-run)와 같은 비교 — 기기의 날짜(로컬)를 YYYY-MM-DD 글자로 견준다
   if (!HOME_GRID_FROM) return false;
@@ -1354,6 +1413,10 @@ const HA_SHORT = {
   "open-psalm": "쉴만한 물가", "open-passages": "거하는 말씀", "open-navi": "주제별 암송", "open-quiz": "암송 퀴즈",
   "open-praise": "찬양", "open-sermon-archive": "설교", "open-youtube": "유튜브",
 };
+// 격자 다듬기(2026-12-24 · HOME_GRID_STYLE "solid") — 묶음 이름 → 아이콘 칸 색 이름(gold · navy · green · gray). CSS 가 [data-hue] 로 읽는다.
+//   ⚠️ 묶음표(HA_GROUPS · HA_NEWS)에 칸을 더하지 않고 따로 둔다 — 시험 셋(pt-front · offering-consent-front · home-groups)이 묶음표 줄을 글자 그대로 견준다.
+//   묶음을 더하거나 이름을 바꾸면 여기에도 한 줄(tests/home-grid.test.cjs 가 빠짐을 잡는다). 표에 없는 묶음은 남색(CSS 기본)으로 보인다.
+const HA_HUE = { "새 소식": "gold", "매일 기도-묵상": "navy", "내 기록": "gold", "교회 생활": "green", "함께": "navy", "암송 과정": "green", "교회 사이트": "gray" };
 // 윗부분 줄이기(2026-12-22 친구 「B안」 · 「이번 주 말씀 옆에 구절, 아직 안 함은 빼고」) — 격자일 때만(haApplyGrid 가 부른다).
 //   노드를 옮길 뿐 글 · id · 연결은 그대로다. 크기는 CSS(.ha-grid 아래) — 좁은 폰(≤350px) · 글씨 크게는 두 단추를 옛 위아래로 되돌린다.
 //   ① 오늘 알약(#user-info)을 인사 줄 아래로 — applyTodayStrip 이 id 로 찾아 다시 쓰므로 옮겨도 계속 갱신된다(크림 상자는 CSS 가 걷는다)
@@ -1381,12 +1444,39 @@ function haCompactTop(card) {
     if (!(wi && wi.verse && wi.verse.sermonTitle)) title.classList.add("is-ref");
   }
 }
+// 격자 다듬기(2026-12-24 · HOME_GRID_STYLE "solid") — 작은 묶음 나란히.
+//   보이는 단추가 둘 이하(하나도 됨)인 묶음 둘이 위아래로 이어지면 한 줄에 반씩 놓는다. 위에서부터 보고, 짝이 된 묶음은 다시 쓰지 않는다.
+//   여기서는 표시(.ha-half)만 한다 — 실제로 나란히 놓을지는 CSS(.ha-grid.ha-solid)가 정한다(3칸 모드: 좁은 폰 · 글씨 아주 크게에서는 안 놓는다).
+function haPairPlan(counts) {   // [3, 3, 2, 2, 3] → [false, false, true, true, false]
+  const half = counts.map(() => false);
+  for (let i = 0; i + 1 < counts.length; i++) {
+    const a = counts[i], b = counts[i + 1];
+    if (a >= 1 && a <= 2 && b >= 1 && b <= 2) { half[i] = true; half[i + 1] = true; i++; }
+  }
+  return half;
+}
+function haPairGroups(card) {
+  const groups = Array.from(card.querySelectorAll(".ha-group"));
+  const counts = groups.map((g) => Array.from(g.querySelectorAll(".ha-row")).filter((b) => !b.hidden).length);
+  const half = haPairPlan(counts);
+  groups.forEach((g, i) => g.classList.toggle("ha-half", half[i]));
+}
+// 처음 한 번 표시하고, 단추가 늦게 생기거나 숨겨지면 다시 센다. ⚠️ 지켜보는 속성은 hidden 뿐 — class 를 지켜보면 .ha-half 를 붙일 때마다 다시 불린다.
+function haWatchPairs(card) {
+  haPairGroups(card);
+  const wrap = card.querySelector(".ha-groups");
+  if (!wrap || wrap._haPairObs || typeof MutationObserver !== "function") return;
+  wrap._haPairObs = new MutationObserver(() => haPairGroups(card));
+  wrap._haPairObs.observe(wrap, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+}
 // 새해 격자(HOME_GRID) — applyHomeA 가 단추를 옮겨 담은 뒤 부른다. 클래스 하나(.ha-grid)로 CSS 가 4열 칸으로 바꾸고,
 //   짧은 이름 · 묶음 칩(화면에서만 거름 — 서버·저장 없음)만 더한다. 단추 id · 연결 · 배지 · 문은 그대로.
 //   ⚠️ 칩 줄은 2026-12-22 친구 「여길 숨겨봐」로 CSS 가 감춘다(만들기만 한다 · 되살리려면 style.css .ha-chips 의 display). 칩 선택은 저장하지 않는다 — 저장하면 줄이 숨은 채 거른 상태로 갇힌다.
 function haApplyGrid(card) {
   const root = card.closest(".summary-screen") || card;
   root.classList.add("ha-grid");
+  const solid = HOME_GRID_STYLE === "solid";   // 격자 다듬기(2026-12-24) — "card" 면 아래 덧붙임이 하나도 안 걸린다
+  if (solid) root.classList.add("ha-solid");
   haCompactTop(card);   // 윗부분 줄이기(2026-12-22 친구 「B안」) — 아래 칩 · 이름 바꾸기와 상관없이 늘
   card.querySelectorAll(".ha-row").forEach((b) => {
     const lab = b.querySelector(".ha-label");
@@ -1397,6 +1487,14 @@ function haApplyGrid(card) {
     if (HA_SHORT[b.id]) lab.textContent = HA_SHORT[b.id];
   });
   const groups = Array.from(card.querySelectorAll(".ha-group"));
+  if (solid) {
+    groups.forEach((g) => {
+      const t = g.querySelector(".ha-group-title span");
+      const hue = t && HA_HUE[String(t.textContent).trim()];
+      if (hue) g.dataset.hue = hue;
+    });
+    haWatchPairs(card);
+  }
   if (groups.length < 2) return;
   const bar = document.createElement("div");
   bar.className = "ha-chips";
@@ -2362,6 +2460,9 @@ function applyServerUser(previous, data) {
     (data.merged_passage_progress || []).forEach(r => mergePassage(r.passage_id, { done: r.done_seq, completed: !!r.completed_at }));
   }
   saveUser(next);
+  // 못 보낸 기록도 남는 번호로 옮긴다(회원 합치기로 번호가 바뀐 때만 — 다른 분의 줄은 건드리지 않는다)
+  if (previous.user_id && previous.user_id !== data.user_id && data.merged_from === previous.user_id &&
+      typeof saveOutboxRehome === "function") saveOutboxRehome(previous.user_id, data.user_id);
   if (local) {
     ["ko", "en"].forEach((lang, i) => {
       const merged = loadProgress(lang);
@@ -2446,6 +2547,7 @@ function clearPersonalData() {
     HEART_KEY, PASSAGE_KEY, DAILY_MILESTONE_KEY, BLESS_KEY, EVENT_ENTERED_KEY,
     "board-seen", "album-checked", RANK_SCOPE_KEY,
     "cardSent:v1",   // 🎓 카드를 보낸 받는 사람 이름 · 말씀(js/pray-share.js CARD_SENT_KEY — 그 파일은 늦게 실려 이름을 글자로 적는다)
+    "save-outbox:v1",   // 못 보낸 기록(SAVE_OUTBOX_KEY — 줄마다 계정 번호가 들어 있다 · 못 보낸 줄은 함께 버려진다 · docs/notes/save-outbox.md)
   ].forEach((k) => { try { localStorage.removeItem(k); } catch {} });
   // 가을 말씀 동행(이벤트 플랫폼) 기기 공용 캐시(EVENT_OPEN/LABEL/STAMP_ID 키·stampCache·
   //   todayCountCache/Day·js/events.js 전역)는 resetEventDeviceCache() 하나로 비운다
@@ -2662,16 +2764,180 @@ function postProgress(no, stage, mode, lang) {
   if (!u || !u.user_id) return; // 첫 동기화 전이면 스킵(다음 로그인 때 서버 반영)
   bumpTodayCount(); // 오늘 N회 즉시 +1(서버 커밋 전에 실시간 반영)
   saveSyncStatus("saving", "통과 기록을 서버에 저장하고 있습니다.");
-  api.saveProgress(u.user_id, no, stage, mode, lang || verseLang(no))
+  const rec = saveRecNew(u.user_id, "saveProgress", { verse_no: no, stage, mode, lang: lang || verseLang(no) });
+  saveOutboxAdd(rec);   // 보내기 전에 먼저 적는다 — 답이 오기 전에 앱이 닫혀도 다음에 열 때 다시 보낸다
+  api.saveProgress(u.user_id, no, stage, mode, rec.p.lang, { cid: rec.cid })
     .then((d) => {
+      saveOutboxDone(rec.cid);
       saveSyncStatus("success", "방금 통과한 기록이 서버에 저장되었습니다.");
       maybeShowDailyMilestone(d);
+      saveOutboxFlushSoon(1000);   // 통신이 살아 있다 — 밀린 기록이 있으면 이때 보낸다
     })
-    .catch(() => {
-      unbumpTodayCount(); // 저장 실패 → 낙관적 +1 취소
-      saveSyncStatus("error", "서버 저장에 실패했습니다. 기록은 이 기기에 저장되어 있습니다.");
+    .catch((e) => {
+      unbumpTodayCount(); // 저장 실패 → 낙관적 +1 취소(다시 보내져 들어가면 서버 수로 다시 맞춘다 — saveOutboxFlush)
+      const kept = saveOutboxPut(rec, e);
+      saveSyncStatus("error", kept ? "서버 저장에 실패했습니다. 기록은 이 기기에 남겨 두었고, 잠시 뒤 다시 보냅니다."
+        : "서버 저장에 실패했습니다. 기록은 이 기기에 저장되어 있습니다.");
     });
 }
+
+// ── 못 보낸 기록 다시 보내기(2026-12-24 친구 「앞으로 빠지지 않으면 됩니다」 · docs/notes/save-outbox.md · 시험 tests/save-outbox.test.cjs) ──
+//   사고: 12/24 아침 한 분이 51구절을 다 쓰셨는데 셋이 서버에 없었다 — 저장을 한 번만 시도하고, 실패하면 그 기록을 그대로 잃었다
+//         (기기에는 「마침」으로 남아 화면은 멀쩡하고, 서버의 「오늘 N회」· 순위에서만 빠진다).
+//   고침: 암송(postProgress) · 도전·복습(postChallenge) 저장을 보내기 전에 기기의 「못 보낸 기록」(localStorage save-outbox:v1)에 먼저 적고,
+//         서버가 받았다고 답하면 지운다. 답을 못 받은 줄(실패 · 답이 오기 전에 앱이 닫힘)은 남아서 다시 보내진다.
+//         다시 보내는 때 — 실패한 뒤 8초 · 30초 · 2분 · 5분마다 / 다른 저장이 성공한 직후 / 통신이 돌아왔을 때 / 앱으로 돌아왔을 때 / 앱을 열 때.
+//   서버(api saveProgress · challenge): 기록마다 고유 번호 cid 로 두 번 넣지 않고, 다시 온 것(late)은 쓴 시각 at 으로 넣는다(이틀 안 — 그보다 늦게 온 것은 도착한 날로 · 이레까지 받는다).
+//   ⚠️ 기록함의 줄에는 계정 번호(u)가 들어 있다 — 화면 · 오류 글 · 서버 로그에 내보내지 않는다. 다른 분으로 로그인하면 그분 것만 보낸다.
+//      「내 정보 지우기」(clearPersonalData)가 기록함을 통째로 지운다(키 이름을 그 함수에 글자로 적었다 — 바꾸면 함께).
+//   ⚠️ 버리는 것은 넷뿐이다 — 서버가 받음 · 이레 넘음 · 300줄 넘음 · 서버가 「이 기록은 안 받는다」(4xx)를 여덟 번.
+//      서버 오류(5xx)와 통신 끊김은 세지 않는다 — 서버가 한동안 아파도 기록을 버리지 않는다(2026-12-24 검토: 5xx 를 세면 28분 장애에 다 버렸다).
+//   ⚠️ 아래 「순수 함수」 구간은 시험이 잘라 node:vm 에서 돌린다 — 화면(document) · localStorage · 다른 함수를 쓰지 않는다.
+// ── 못 보낸 기록 — 순수 함수 (여기부터) ──
+const SAVE_OUTBOX_KEY = "save-outbox:v1";
+const SAVE_OUTBOX_KEEP_MS = 7 * 86400000;   // 이레 — 서버가 늦은 기록으로 받아 주는 기간(SAVE_LATE_MAX_MS)과 같다. 넘으면 버린다(쓴 날로 세어 주는 폭은 이틀 — 서버 SAVE_LATE_BACK_MS)
+const SAVE_OUTBOX_MAX = 300;                // 넘으면 오래된 것부터 버린다
+const SAVE_OUTBOX_REJECTS = 8;              // 서버가 「안 받는다」(4xx)고 이만큼 답한 줄은 버린다(더 보내도 같다)
+const SAVE_SENDING_MS = 30000;              // 방금 보내기 시작한 줄은 이 동안 다시 보내지 않는다(저장 부름은 20초에 끊긴다 — js/api.js SAVE_CALL_OPTS)
+const SAVE_RETRY_STEPS = [8000, 30000, 120000, 300000];
+// 기록마다 고유 번호 — 서버가 받는 꼴(글자·숫자·- 8~40자). 사람·기기를 가리키지 않는다.
+function saveNewCid(nowMs, rnd) {
+  return Math.floor(nowMs).toString(36) + "-" + Math.floor(rnd * 0xffffffffffff).toString(36).padStart(10, "0");
+}
+// 깨진 줄 · 이레 넘은 줄을 버리고, 가득 차면 오래된 앞쪽부터 버린다.
+function saveOutboxTrim(list, nowMs) {
+  if (!Array.isArray(list)) return [];
+  const ok = list.filter((r) => {
+    if (!r || typeof r.cid !== "string" || !r.u || !r.a || !r.p) return false;
+    const t = Date.parse(r.at);
+    return Number.isFinite(t) && nowMs - t <= SAVE_OUTBOX_KEEP_MS;
+  });
+  return ok.length > SAVE_OUTBOX_MAX ? ok.slice(ok.length - SAVE_OUTBOX_MAX) : ok;
+}
+// 실패한 까닭 — timeout(20초에 끊음) · http503(서버가 답은 했다) · net(통신이 끊김). js/api.js supaCall 이 e.timeout · e.status 를 싣는다.
+function saveFailWhy(e) {
+  if (e && e.timeout) return "timeout";
+  const s = Number(e && e.status);
+  return s ? "http" + s : "net";
+}
+// 서버가 답은 했는가 — 했으면 통신은 살아 있으니 뒤의 줄을 계속 보낸다(안 했으면 나머지도 같다 — 멈춘다).
+function saveGotAnswer(why) { return /^http\d+$/.test(String(why || "")); }
+// 다시 보내도 같은 답이 올 거절인가 — 4xx(잠깐 뒤 풀리는 408 · 429 는 빼고). 5xx · 통신 끊김 · 시간 초과는 기다리면 풀리므로 세지 않는다.
+function saveIsReject(why) {
+  const m = /^http(\d+)$/.exec(String(why || ""));
+  const s = m ? Number(m[1]) : 0;
+  return s >= 400 && s < 500 && s !== 408 && s !== 429;
+}
+// 지금 보낼 줄 — 그분의 줄 가운데, 방금 보내기 시작해 아직 답을 기다리는 것(s)은 뺀다. 시계가 뒤로 간 기기에서는 빼지 않는다.
+function saveOutboxDue(list, userId, nowMs) {
+  return list.filter((r) => r.u === userId && !(r.s && nowMs >= r.s && nowMs - r.s < SAVE_SENDING_MS));
+}
+function saveRetryDelay(step) {
+  return SAVE_RETRY_STEPS[Math.max(0, Math.min(Number(step) || 0, SAVE_RETRY_STEPS.length - 1))];
+}
+// ── 못 보낸 기록 — 순수 함수 (여기까지) ──
+
+let _saveFlushBusy = false;    // 보내는 중 — 겹쳐 보내지 않는다
+let _saveFlushTimer = null;
+let _saveFlushStep = 0;        // 연달아 못 보낸 횟수(간격을 늘린다)
+// 저장 한 건 — a: 서버 액션 · p: 보낼 값 · at: 쓴 시각(다시 보낼 때 서버가 이 시각으로 넣는다)
+function saveRecNew(userId, action, p) {
+  return { cid: saveNewCid(Date.now(), Math.random()), u: userId, a: action, p, at: new Date().toISOString(), rej: 0, s: 0 };
+}
+function saveOutboxLoad() {
+  try { const l = JSON.parse(localStorage.getItem(SAVE_OUTBOX_KEY)); return Array.isArray(l) ? l : []; } catch { return []; }
+}
+function saveOutboxStore(list) {
+  try { localStorage.setItem(SAVE_OUTBOX_KEY, JSON.stringify(list)); return true; } catch { return false; }
+}
+// 보내기 전에 먼저 적는다(s = 보내기 시작한 때) → 적었으면 true. 시크릿 창처럼 저장이 막힌 기기는 false — 그때는 옛날처럼 기기 진도만 남는다.
+function saveOutboxAdd(rec) {
+  rec.s = Date.now();
+  return saveOutboxStore(saveOutboxTrim(saveOutboxLoad().concat([rec]), Date.now()));
+}
+// 서버가 받았다 — 그 줄을 지운다.
+function saveOutboxDone(cid) {
+  const now = saveOutboxLoad();
+  if (now.some((q) => q && q.cid === cid)) saveOutboxStore(now.filter((q) => !q || q.cid !== cid));
+}
+// 저장이 실패했다 — 그 줄에 까닭을 적고(먼저 적지 못했으면 지금 넣는다) 다시 보낼 때를 잡는다 → 기록함에 남았으면 true
+function saveOutboxPut(rec, e) {
+  const why = saveFailWhy(e);
+  const now = saveOutboxLoad();
+  const had = now.some((q) => q && q.cid === rec.cid);
+  if (!had) {
+    // 먼저 적은 줄이 없다 — 보내는 사이 「내 정보 지우기」가 기록함을 비웠을 수 있다. 지금 로그인한 분의 줄일 때만 다시 넣는다
+    //   (안 그러면 지운 뒤에 앞사람 계정 번호가 든 줄이 되살아난다 · 2026-12-24 검증).
+    const cu = loadUser();
+    if (!cu || cu.user_id !== rec.u) return false;
+  }
+  const next = had ? now.map((q) => (q && q.cid === rec.cid ? { ...q, why, s: 0 } : q)) : now.concat([{ ...rec, why, s: 0 }]);
+  const ok = saveOutboxStore(saveOutboxTrim(next, Date.now()));
+  if (ok) saveOutboxFlushSoon(saveRetryDelay(_saveFlushStep));
+  return ok;
+}
+// 회원 합치기로 이 기기의 계정 번호가 바뀌었다 — 옛 번호로 적어 둔 줄을 새 번호로 옮긴다(안 옮기면 보내지지 않고 이레 뒤 버려진다 · applyServerUser).
+function saveOutboxRehome(fromId, toId) {
+  if (!fromId || !toId || fromId === toId) return;
+  const now = saveOutboxLoad();
+  if (!now.some((q) => q && q.u === fromId)) return;
+  saveOutboxStore(now.map((q) => (q && q.u === fromId ? { ...q, u: toId } : q)));
+  saveOutboxFlushSoon(1000);   // 옮긴 줄을 곧 보낸다(옛 번호로는 못 보내고 있었다)
+}
+function saveOutboxFlushSoon(ms) {
+  if (_saveFlushTimer) clearTimeout(_saveFlushTimer);
+  _saveFlushTimer = setTimeout(saveOutboxFlush, Math.max(0, Number(ms) || 0));
+}
+async function saveOutboxFlush() {
+  _saveFlushTimer = null;
+  if (_saveFlushBusy) return;
+  const u = loadUser();
+  if (!u || !u.user_id || !window.api) return;
+  // 이레 넘은 줄 · 깨진 줄을 여기서 실제로 지운다(누구의 줄이든 — 앞사람 계정 번호가 기기에 남지 않게).
+  const raw = saveOutboxLoad();
+  const all = saveOutboxTrim(raw, Date.now());
+  if (all.length !== raw.length) saveOutboxStore(all);
+  if (!all.some((r) => r.u === u.user_id)) { _saveFlushStep = 0; return; }
+  const mine = saveOutboxDue(all, u.user_id, Date.now());
+  if (!mine.length) { saveOutboxFlushSoon(SAVE_SENDING_MS); return; }   // 모두 방금 보낸 것 — 답이 왔는지 조금 뒤에 본다
+  _saveFlushBusy = true;
+  let sent = 0, cut = false;
+  try {
+    for (const r of mine) {   // 쓴 차례대로
+      const x = { cid: r.cid, at: r.at, late: 1, why: r.why || "" };
+      let gone = false, why = "";
+      try {
+        if (r.a === "challenge") await api.challenge(r.u, r.p.verse_no, r.p.mode, undefined, x);
+        else await api.saveProgress(r.u, r.p.verse_no, r.p.stage, r.p.mode, r.p.lang, x);
+        gone = true; sent++;
+      } catch (e) {
+        why = saveFailWhy(e);
+        // 서버가 「이 기록은 안 받는다」(4xx)고 여러 번 답한 줄만 버린다. 서버 오류(5xx) · 통신 끊김은 세지 않는다 — 기다리면 풀린다.
+        if (saveIsReject(why) && (Number(r.rej) || 0) + 1 >= SAVE_OUTBOX_REJECTS) gone = true;
+      }
+      // 기록함을 다시 읽어 고친다 — 보내는 사이에 새 줄이 들어왔을 수 있다.
+      const now = saveOutboxLoad();
+      saveOutboxStore(gone ? now.filter((q) => !q || q.cid !== r.cid)
+        : now.map((q) => (q && q.cid === r.cid ? { ...q, why, s: 0, rej: (Number(q.rej) || 0) + (saveIsReject(why) ? 1 : 0) } : q)));
+      if (!gone && !saveGotAnswer(why)) { cut = true; break; }   // 답이 없다(통신 끊김 · 시간 초과) — 나머지도 같다
+    }
+  } finally {
+    _saveFlushBusy = false;
+  }
+  if (sent) {
+    saveSyncStatus("success", `못 보냈던 기록 ${sent}건을 서버에 저장했습니다.`);
+    try { loadTodayCount(u); } catch (_) {}   // 「오늘 N회」를 서버 수로 다시 맞춘다
+  }
+  const cu = loadUser();   // 보내는 사이 회원 합치기로 번호가 바뀌었을 수 있다(saveOutboxRehome) — 처음 잡은 번호로 세면 남은 줄을 못 본다
+  const left = !!cu && saveOutboxTrim(saveOutboxLoad(), Date.now()).some((r) => r.u === cu.user_id);
+  if (!left) { _saveFlushStep = 0; return; }
+  _saveFlushStep = sent && !cut ? 0 : _saveFlushStep + 1;
+  saveOutboxFlushSoon(saveRetryDelay(_saveFlushStep));
+}
+// 통신이 돌아왔을 때 · 앱으로 돌아왔을 때 · 앱을 열고 조금 뒤(말씀 받기와 겹치지 않게) — 밀린 기록이 없으면 아무 일도 없다.
+window.addEventListener("online", () => saveOutboxFlushSoon(1000));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) saveOutboxFlushSoon(2000); });
+saveOutboxFlushSoon(6000);
 
 // ------------------------------------------------------------
 // 모달 확인 — 엔터 하나로 넘어가게 한다.
@@ -4445,15 +4711,7 @@ function renderSummary() {
       });
     });
     lazyJsSoon("relay"); } }   // 단추가 보이면 미리 받아 둔다(한가할 때)
-  { const b = document.getElementById("open-pray-topics"); if (b) b.addEventListener("click", () => {   // 📿 나의 기도제목 2027(2026-12-21 · 문 ptVisible) — 확인 번호 문을 지난다(ptVisible 위 주석)
-    markFeatSeen("pt");
-    logFeature("pray-topics", 1);   // 열기 = item 1(feature_log pray-topics — 값 표는 supabase/feature_log.sql 머리)
-    loadLazyJs("prayTopics").catch(() => {});   // 확인 번호 문을 묻는 동안 화면 코드(js/pray-topics.js)를 함께 받는다
-    lifeEnter(() => withLazyJs("prayTopics", () => {
-      if (typeof renderPtHome === "function") renderPtHome();
-      else appAlert("나의 기도노트 화면을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.");
-    }));
-  }); }
+  { const b = document.getElementById("open-pray-topics"); if (b) b.addEventListener("click", openPrayTopics); }   // 📿 나의 기도제목 2027(2026-12-21 · 문 ptVisible) — 확인 번호 문을 지난다(openPrayTopics · 안내 팝업의 「지금 적기」와 같은 길)
   { const b = document.getElementById("open-duty"); if (b) b.addEventListener("click", () => {
       markFeatSeen("duty");
       loadLazyJs("duty").catch(() => {});   // 아직 못 받았으면 확인 번호 문을 묻는 동안 함께 받는다
@@ -10354,6 +10612,9 @@ function dailyMsgActive(m) {
   return true;
 }
 let _skipAutoDaily = false; // 미리보기(?preview=daily) 때 자동 표시를 막아 중복 노출 방지
+// 오늘의 묵상 창이 다른 팝업(공지) 뒤에서 차례를 기다리는 동안 true(showMeditationModal 이 세우고 뜨는 순간 내린다 · 2026-12-24) —
+//   📿 안내(maybeShowPtPromo)가 이것을 보고 묵상보다 먼저 끼어들지 않는다(둘 다 0.3초마다 다시 보므로 표시가 없으면 누가 먼저 뜰지 모른다).
+let _medModalPending = false;
 
 // 활성(기간 내) 목록에서 표시할 하나 고르기 — 겹치면 가장 최근 등록(id 큰 것)
 function pickActiveDailyMessage(value) {
@@ -10474,9 +10735,15 @@ function maybeShowDailyMessage() {
         showDailyMessage(m);
       }
     }
-    maybeShowWeeklyMeditation();                  // ② 공지 유무와 무관하게 오늘의 묵상은 항상 표시(모달은 겹치지 않게 순서대로 뜸)
-    maybeShowSermonChatPromo();                   // ③ 평생 1회, '내게 주시는 말씀' 홍보 팝업(역시 겹치지 않게 순서대로 뜸)
-  }).catch(() => { maybeShowWeeklyMeditation(); maybeShowSermonChatPromo(); });
+    showAfterDailyMessage();                      // ② 오늘의 묵상 → ③ 📿 기도노트 안내(모달은 겹치지 않게 순서대로 뜸)
+  }).catch(() => { showAfterDailyMessage(); });
+}
+// ② 공지 유무와 무관하게 오늘의 묵상은 항상 표시 → ③ 📿 「기도제목을 적어 보세요」 안내(하루 한 번 · maybeShowPtPromo).
+//   ③ 은 묵상이 뜰지 정해진 뒤에 부른다 — 묵상은 설교 자료를 받은 뒤에야 떠서, 먼저 부르면 안내가 묵상을 앞지른다.
+//   ⚠️ '내게 주시는 말씀' 홍보 팝업(maybeShowSermonChatPromo)은 이제 부르지 않는다(친구 2026-12-24 「이제 띄우지 마세요」) — 함수는 남겨 두었다.
+function showAfterDailyMessage() {
+  const med = maybeShowWeeklyMeditation();
+  Promise.resolve(med).then(maybeShowPtPromo, maybeShowPtPromo);
 }
 
 // 긴 본문을 문장 경계에서 약 절반으로 줄인다(오늘의 묵상이 너무 길지 않게).
@@ -10553,7 +10820,8 @@ function buildWeeklyMeditations(verse, sermon) {
 function maybeShowWeeklyMeditation(force, withTabs, source) {
   const info = getWeeklyVerseInfo();
   if (!info || !info.verse) return;
-  loadSermons().then((sermons) => {
+  // 돌려주는 약속은 「묵상 창이 뜰지 정해졌을 때」 끝난다(showAfterDailyMessage 가 그 뒤에 📿 안내를 부른다 · 2026-12-24) — 실패해도 맨 끝 catch 가 삼킨다.
+  return loadSermons().then((sermons) => {
     // ── 교회의 실제 주기 (2026-09-12 성도님 확인 + 운영 기록 실측) ──────────────
     //   토요일 오후   주간 말씀 행(verses)이 들어온다 — 설교 제목·설교자까지 함께.
     //                 실측: 30~36번 입력이 토 16:12~21:02(34번만 일요일 아침 한 번).
@@ -10603,7 +10871,7 @@ function maybeShowWeeklyMeditation(force, withTabs, source) {
     //    실패는 그 안에서 삼킨다 — 여기서 새면 바깥 catch 에 걸려 **묵상 창이 통째로 안 뜬다.**
     const fetchSong = fetchTodaySong();
     const fetchBless = fetchTodayBlessing();   // 셋 다 나란히 — 체인으로 잇지 않는다(위 주석)
-    Promise.all([fetchPsalm, fetchSong, fetchBless]).then(([todayPsalm, todaySong, todayBless]) => {
+    return Promise.all([fetchPsalm, fetchSong, fetchBless]).then(([todayPsalm, todaySong, todayBless]) => {
       // ⚠️ 여기가 창이 **실제로 뜨는** 자리다 — 이 앞은 두 fetch 가 성공해야 도착한다.
       //    logFeature 를 여기로 옮겼다(2026-09-23 리뷰) — 예전엔 이 Promise.all 앞에서
       //    불러 「기록은 남는데 창은 안 뜨는」 좁은 틈이 있었다(지금은 두 fetch 가 각자
@@ -10642,8 +10910,10 @@ function showMeditationModal(items, startIdx, verse, sermon, showTabs, usingPrev
   // 발행 주기가 월~일이라 배열 인덱스도 월요일 시작(maybeShowWeeklyMeditation의 dayIdx와 동일 기준).
   const DAYS = ["월", "화", "수", "목", "금", "토", "일"];
   const tabLabel = (i) => (items.length === 7 ? DAYS[i] : String(i + 1));
+  _medModalPending = true;
   const open = () => {
     if (document.querySelector(".cheer-overlay")) { setTimeout(open, 300); return; }
+    _medModalPending = false;
     const wrap = document.createElement("div");
     wrap.id = "daily-message";
     wrap.className = "cheer-overlay";
@@ -12418,19 +12688,25 @@ function postChallenge(verse, mode) {
   if (!u || !u.user_id) return Promise.resolve(null);
   bumpTodayCount(); // 오늘 N회 즉시 +1(도전·복습 완료)
   saveSyncStatus("saving", "도전 기록을 서버에 저장하고 있습니다.");
-  return api.challenge(u.user_id, verse.no, mode)
+  const rec = saveRecNew(u.user_id, "challenge", { verse_no: verse.no, mode });   // 실패하면 다시 보낸다(위 「못 보낸 기록 다시 보내기」)
+  saveOutboxAdd(rec);   // 보내기 전에 먼저 적는다(postProgress 와 같다)
+  return api.challenge(u.user_id, verse.no, mode, undefined, { cid: rec.cid })
     .then((d) => {
+      saveOutboxDone(rec.cid);
       saveSyncStatus("success", "도전 기록이 서버에 저장되었습니다.");
       maybeShowDailyMilestone(d);
+      saveOutboxFlushSoon(1000);   // 통신이 살아 있다 — 밀린 기록이 있으면 이때 보낸다
       const countEl = document.getElementById("cd-today-count");
       if (countEl && d && d.todayCount != null && Number.isFinite(Number(d.todayCount))) {
         countEl.textContent = `${d.todayCount}회`;
       }
       return d;
     })
-    .catch(() => {
-      unbumpTodayCount(); // 저장 실패 → 낙관적 +1 취소
-      saveSyncStatus("error", "도전 기록 서버 저장에 실패했습니다. 기록은 이 기기에 저장되어 있습니다.");
+    .catch((e) => {
+      unbumpTodayCount(); // 저장 실패 → 낙관적 +1 취소(다시 보내져 들어가면 서버 수로 다시 맞춘다)
+      const kept = saveOutboxPut(rec, e);
+      saveSyncStatus("error", kept ? "도전 기록 서버 저장에 실패했습니다. 기록은 이 기기에 남겨 두었고, 잠시 뒤 다시 보냅니다."
+        : "도전 기록 서버 저장에 실패했습니다. 기록은 이 기기에 저장되어 있습니다.");
       return null;
     });
 }

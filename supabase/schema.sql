@@ -54,8 +54,12 @@ create table if not exists public.challenge_log (
                                             'learn-typing','learn-voice',
                                             'learn-typing-card','typing-card','review-typing-card')),
   score       smallint,                 -- 음성 채점 점수 등(선택)
-  created_at  timestamptz not null default now()
+  created_at  timestamptz not null default now(),
+  cid         text,                     -- 앱이 기록마다 만든 고유 번호(못 보낸 기록 다시 받기 · challenge_log_cid.sql · 옛 줄은 비어 있다)
+  late_min    smallint                  -- 다시 보내져 늦게 온 기록이면 쓴 때부터 도착까지 몇 분
 );
+create unique index if not exists challenge_log_user_cid_uq
+  on public.challenge_log (user_id, cid) where cid is not null;
 
 -- ---------- 5. 복습(간격 반복) 일정 ----------
 create table if not exists public.reviews (

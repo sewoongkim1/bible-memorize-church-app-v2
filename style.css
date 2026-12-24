@@ -9372,6 +9372,41 @@ body:has(.summary-screen.ha-grid) .logo-wrap img { width: 28px; }
 .home-a.ha-grid .weekly-title.is-ref { display: none; }
 .home-a.ha-grid .weekly-actions .weekly-primary, .home-a.ha-grid .weekly-actions .weekly-secondary { min-height: 44px; }
 /* ── 새해 첫 화면 격자 끝 ── */
+/* 격자 다듬기(2026-12-24 · app.js HOME_GRID_STYLE "solid" · 친구 「나」 앱 아이콘처럼 · 세 색) — 묶음 카드를 걷고 진한 색 아이콘을 크림 바탕에 바로 놓는다. 이 덩이는 모두 .ha-grid.ha-solid 아래라 스위치를 "card" 로 돌리면 하나도 안 걸린다(12/22 격자 그대로). 읽을 것 docs/superpowers/specs/2026-12-24-home-grid-polish-design.md */
+/* 묶음 — 두 칸 격자에 보통 묶음은 두 칸을 다, 작은 묶음 짝(.ha-half · app.js haPairGroups)은 한 칸씩. 기본 칸 색은 남색(매일 기도-묵상 · 함께 · 표에 없는 묶음). */
+.home-a.ha-grid.ha-solid .ha-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 16px; }
+.home-a.ha-grid.ha-solid .ha-group { grid-column: 1 / -1; min-width: 0; --hue-a: #51698f; --hue-b: #1a3a6b; --hue-ink: #fff; --hue-sh: rgba(26, 58, 107, .32); }
+.home-a.ha-grid.ha-solid .ha-group.ha-half { grid-column: auto; }
+.home-a.ha-grid.ha-solid .ha-group.ha-half .ha-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* 묶음 색(app.js HA_HUE → data-hue). ⚠️ 색 섞기 함수 금지 — 낡은 웹뷰가 모른다. 값을 그대로 적는다. 금색은 위 「말씀 도전」 단추와 같은 금색 · 남색 짝. */
+.home-a.ha-grid.ha-solid .ha-group[data-hue="gold"] { --hue-a: #d5bd76; --hue-b: #c8a84b; --hue-ink: #1a2540; --hue-sh: rgba(200, 168, 75, .32); }
+.home-a.ha-grid.ha-solid .ha-group[data-hue="green"] { --hue-a: #5f855f; --hue-b: #2c5f2d; --hue-sh: rgba(44, 95, 45, .32); }
+.home-a.ha-grid.ha-solid .ha-group[data-hue="gray"] { --hue-a: #828996; --hue-b: #5a6475; --hue-sh: rgba(90, 100, 117, .32); }
+/* 묶음 이름 — 오른쪽으로 가는 줄을 긋는다 */
+.home-a.ha-grid.ha-solid .ha-group-title { align-items: center; gap: 10px; margin: 0 0 13px; color: #2a3550; white-space: nowrap; }
+.home-a.ha-grid.ha-solid .ha-group-title::after { content: ""; flex: 1 1 auto; min-width: 12px; height: 1px; background: #e2d9c6; }
+/* 카드 걷기 — 흰 바탕 · 테두리 없이 아이콘을 바탕에 바로 */
+.home-a.ha-grid.ha-solid .ha-card { padding: 0 0 2px; gap: 16px 2px; background: transparent; border: 0; border-radius: 0; }
+/* 아이콘 — 진한 색 칸에 그림(그림 경로는 그대로 · 선만 조금 굵게). 배지 자리는 칸이 54 → 56px 로 커진 만큼만. */
+.home-a.ha-grid.ha-solid .ha-group .ha-ic { width: 56px; height: 56px; border-radius: 18px; background: linear-gradient(150deg, var(--hue-a), var(--hue-b)); color: var(--hue-ink); box-shadow: 0 5px 12px var(--hue-sh); }
+.home-a.ha-grid.ha-solid .ha-group .ha-ic svg { width: 27px; height: 27px; stroke-width: 2; }
+.home-a.ha-grid.ha-solid .ha-sub { right: calc(50% - 36px); }
+/* 좁은 폰(폭 340px 이하 · 보통 글씨) — 12/22 격자는 여기서 3칸으로 줄였지만, 카드 안쪽 여백이 없어져 칸이 넓으므로 4칸을 지킨다(2026-12-24 친구 폰 320px 에서 3칸이라 빈 자리가 컸다). 나란히 놓기도 넓은 폰과 같다. */
+@media (max-width: 340px) {
+  .home-a.ha-grid.ha-solid .ha-card { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .home-a.ha-grid.ha-solid .ha-group.ha-half .ha-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* 글씨 아주 크게 — 3칸(위 12/22 덩이의 html[data-fs="xl"] 줄이 그대로 이긴다). 작은 묶음 짝은 여기서도 나란히 · 반쪽 안은 2칸. */
+html[data-fs="xl"] .home-a.ha-grid.ha-solid .ha-group.ha-half .ha-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* 어두운 모드 짝 — 남색 · 초록 · 회색은 어두운 바탕에 묻히지 않게 한 단계 밝게, 그림자는 없다. ⚠️ 색 넷을 모두 적는다(기본 줄이 [data-hue] 줄과 무게가 같아 뒤에 온 쪽이 이긴다). */
+.dark .home-a.ha-grid.ha-solid .ha-group { --hue-a: #5b78a8; --hue-b: #2f5aa8; --hue-sh: transparent; }
+.dark .home-a.ha-grid.ha-solid .ha-group[data-hue="gold"] { --hue-a: #d5bd76; --hue-b: #c8a84b; --hue-sh: transparent; }
+.dark .home-a.ha-grid.ha-solid .ha-group[data-hue="green"] { --hue-a: #6f9a70; --hue-b: #3a7a3c; --hue-sh: transparent; }
+.dark .home-a.ha-grid.ha-solid .ha-group[data-hue="gray"] { --hue-a: #8d95a3; --hue-b: #6a7486; --hue-sh: transparent; }
+.dark .home-a.ha-grid.ha-solid .ha-group-title { color: #c9d0dc; }
+.dark .home-a.ha-grid.ha-solid .ha-group-title::after { background: #313a4a; }
+.dark .home-a.ha-grid.ha-solid .ha-card { background: transparent; border: 0; }
+/* ── 격자 다듬기 끝 ── */
 
 
 /* ── 🧑‍🤝‍🧑 성경 인물 찾기(2026-12-22 · js/bible-people.js) — 머리(.nv-head · .nv-title · .nv-lead)는 주제별 성경암송 것을 그대로 쓴다 ── */

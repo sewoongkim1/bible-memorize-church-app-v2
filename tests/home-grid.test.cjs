@@ -51,13 +51,13 @@ test('applyHomeA — 격자가 켜져 있을 때만 haApplyGrid 를 부른다(�
 });
 
 // ── haApplyGrid 를 가짜 화면으로 돌려 본다(이름 바꾸기 · 칩 만들기 · 거르기) ──
-function runGrid() {
+function runGrid(style = 'solid') {
   const a = APP.indexOf('const HA_SHORT = {'), b = APP.indexOf('\n}\n', APP.indexOf('function haApplyGrid(card) {')) + 3;
   assert.ok(a >= 0 && b > a, 'HA_SHORT · haApplyGrid 를 못 찾았다');
   const mkSet = () => ({ s: new Set(), add(c) { this.s.add(c); }, toggle(c, on) { if (on) this.s.add(c); else this.s.delete(c); }, contains(c) { return this.s.has(c); } });
   const row = (id, text) => { const lab = { textContent: text }; return { id, lab, attrs: {}, title: '', setAttribute(k, v) { this.attrs[k] = v; }, querySelector(sel) { return sel === '.ha-label' ? lab : null; } }; };
   const rows = [row('open-pray-topics', '나의 기도노트'), row('open-offering-consent', '헌금내역조회동의서'), row('open-event-list', '가을 말씀암송 동행')];
-  const groups = ['새 소식', '내 기록'].map((t) => ({ hidden: false, querySelector() { return { textContent: t }; } }));
+  const groups = ['새 소식', '내 기록'].map((t) => ({ hidden: false, dataset: {}, classList: mkSet(), querySelector() { return { textContent: t }; }, querySelectorAll: () => [] }));
   const root = { classList: mkSet() };
   const zone = { inserted: null, insertBefore(bar, ref) { this.inserted = [bar, ref]; } };
   const marker = {};
@@ -77,7 +77,7 @@ function runGrid() {
     addEventListener(t, f) { if (t === 'click') handler = f; },
     querySelectorAll: () => chips,
   };
-  const ctx = vm.createContext({ document: { createElement: () => bar } });
+  const ctx = vm.createContext({ document: { createElement: () => bar }, HOME_GRID_STYLE: style });
   vm.runInContext(APP.slice(a, b) + '\n;this.haApplyGrid = haApplyGrid;', ctx);
   ctx.haApplyGrid(card);
   return { root, rows, groups, zone, marker, bar, chips, click: (k) => handler({ target: chips.find((c) => c.key === k) }) };
@@ -331,4 +331,103 @@ test('안내 페이지(guide/index.html) ② 첫 화면 — 앱과 같은 규칙
   assert.match(G, /if \(guideHomeGridOn\(\)\) STEPS\[1\] = \{ img:"shots\/home-grid\.png"/, '② 걸음(STEPS[1])을 새 홈 모습으로 바꾸는 줄이 없다');
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'guide', 'shots', 'home-grid.png')), 'guide/shots/home-grid.png 사진이 없다');
   assert.ok(!/바로 밑/.test(G.slice(G.indexOf('if (guideHomeGridOn())'), G.indexOf('var i = (function')) ), '새 홈 모습의 글에 「바로 밑」(옛 위아래 단추 말)이 남았다');
+});
+
+// ── 격자 다듬기(2026-12-24 · HOME_GRID_STYLE "solid" — 진한 색 아이콘 · 카드 걷기 · 작은 묶음 나란히) ──
+//   읽을 것: docs/superpowers/specs/2026-12-24-home-grid-polish-design.md
+//   ⚠️ 색은 묶음표(HA_GROUPS)가 아니라 따로 표 HA_HUE 에 둔다 — 다른 시험 셋이 묶음표 줄을 글자 그대로 견준다.
+const HUES = ['gold', 'navy', 'green', 'gray'];
+const hueTable = () => {
+  const m = /const HA_HUE = \{([^}]*)\};/.exec(APP); assert.ok(m, 'HA_HUE 를 못 찾았다');
+  return Object.fromEntries([...m[1].matchAll(/"([^"]+)":\s*"([^"]+)"/g)].map((x) => [x[1], x[2]]));
+};
+
+test('격자 다듬기 — 스위치 HOME_GRID_STYLE("solid" | "card") · 모든 묶음에 색 이름이 있다(HA_HUE)', () => {
+  assert.match(APP, /^const HOME_GRID_STYLE = "(solid|card)";/m, 'HOME_GRID_STYLE 스위치가 없다');
+  const hue = hueTable();
+  const titles = [...slice('const HA_GROUPS = [', '\n];').matchAll(/\{ title: "([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(titles.length >= 6, '묶음 이름을 못 읽었다 — 이 검사가 낡았다');
+  assert.match(slice('function haGroupsFor() {', '\n}\n'), /title: "새 소식"/, '「새 소식」 묶음을 못 찾았다');
+  for (const t of ['새 소식', ...titles]) assert.ok(HUES.includes(hue[t]), '「' + t + '」 묶음에 색 이름이 없다 — 묶음을 더하면 HA_HUE 에도 한 줄');
+  for (const t of Object.keys(hue)) assert.ok(t === '새 소식' || titles.includes(t), 'HA_HUE 의 「' + t + '」 는 없는 묶음 이름(바뀌었나)');
+  const want = { '새 소식': 'gold', '내 기록': 'gold', '매일 기도-묵상': 'navy', '함께': 'navy', '교회 생활': 'green', '암송 과정': 'green', '교회 사이트': 'gray' };
+  for (const [t, h] of Object.entries(want)) assert.equal(hue[t], h, '「' + t + '」 색 — 친구가 고른 세 색 배치(2026-12-24). 바꾸려면 이 검사도 함께');
+});
+
+test('haApplyGrid — HOME_GRID_STYLE 이 "solid" 일 때만 .ha-solid 를 붙이고 묶음에 data-hue 를 단다("card" 는 12/22 흰 카드 격자 그대로)', () => {
+  const s = runGrid('solid');
+  assert.ok(s.root.classList.contains('ha-grid') && s.root.classList.contains('ha-solid'));
+  assert.deepEqual(s.groups.map((g) => g.dataset.hue), ['gold', 'gold'], '새 소식 · 내 기록');
+  const c = runGrid('card');
+  assert.ok(c.root.classList.contains('ha-grid') && !c.root.classList.contains('ha-solid'), '"card" 면 .ha-solid 가 없다');
+  assert.deepEqual(c.groups.map((g) => g.dataset.hue), [undefined, undefined], '"card" 면 data-hue 도 안 단다');
+});
+
+// 짝 판단 — 보이는 단추가 둘 이하인 묶음 둘이 이어지면 한 줄에 반씩(.ha-half). 따를지는 CSS 가 정한다(2026-12-24 친구 「3칸 모드 빈 자리도」 뒤로는 좁은 폰 · 큰 글씨에서도 따른다).
+function pairFns() {
+  const a = APP.indexOf('function haPairPlan(counts) {'), b = APP.indexOf('function haWatchPairs(card) {', a);
+  assert.ok(a >= 0 && b > a, 'haPairPlan · haPairGroups · haWatchPairs 를 못 찾았다');
+  const ctx = vm.createContext({});
+  vm.runInContext(APP.slice(a, b) + '\n;this.haPairPlan = haPairPlan; this.haPairGroups = haPairGroups;', ctx);
+  return ctx;
+}
+
+test('haPairPlan — 보이는 단추가 둘 이하인 묶음 둘이 이어지면 짝 · 위에서부터 · 한 번 짝이 된 묶음은 다시 쓰지 않는다', () => {
+  const plan = (c) => Array.from(pairFns().haPairPlan(c));   // vm 안의 배열은 다른 세계의 것이라 옮겨 담아 견준다
+  assert.deepEqual(plan([3, 3, 2, 2, 3, 4, 3]), [false, false, true, true, false, false, false], '보통 성도님 화면 — 내 기록 + 교회 생활');
+  assert.deepEqual(plan([2, 2, 2]), [true, true, false], '셋이 이어지면 앞 둘만');
+  assert.deepEqual(plan([1, 3, 2]), [false, false, false], '사이에 큰 묶음이 끼면 없음');
+  assert.deepEqual(plan([1, 2, 4]), [true, true, false], '하나짜리도 짝이 된다');
+  assert.deepEqual(plan([2, 0, 2]), [false, false, false], '보이는 단추가 없는 묶음은 짝이 아니다');
+  assert.deepEqual(plan([2]), [false]);
+  assert.deepEqual(plan([]), []);
+});
+
+test('haPairGroups — 숨긴 단추(hidden)는 세지 않는다 · 단추 수가 바뀌면 .ha-half 를 뗀다', () => {
+  const mkSet = () => ({ s: new Set(), toggle(c, on) { if (on) this.s.add(c); else this.s.delete(c); }, contains(c) { return this.s.has(c); } });
+  const grp = (flags) => ({ classList: mkSet(), rows: flags.map((h) => ({ hidden: h })), querySelectorAll(sel) { return sel === '.ha-row' ? this.rows : []; } });
+  const gs = [grp([false, false, false]), grp([false, false, true]), grp([false, false])];   // 보이는 단추 3 · 2 · 2
+  const card = { querySelectorAll: (sel) => (sel === '.ha-group' ? gs : []) };
+  const fns = pairFns();
+  fns.haPairGroups(card);
+  assert.deepEqual(gs.map((g) => g.classList.contains('ha-half')), [false, true, true]);
+  gs[1].rows[2].hidden = false;   // 문이 열려 셋이 됐다
+  fns.haPairGroups(card);
+  assert.deepEqual(gs.map((g) => g.classList.contains('ha-half')), [false, false, false], '셋이 되면 각자 한 줄로 돌아간다');
+});
+
+test('haApplyGrid — "solid" 일 때만 짝을 본다(haWatchPairs) · 묶음이 하나뿐이라 칩을 안 만드는 경우보다 먼저 · 지켜보는 속성은 hidden 뿐', () => {
+  const f = slice('function haApplyGrid(card) {', '\n}\n');
+  assert.match(f, /if \(solid\) \{[\s\S]*?haWatchPairs\(card\);\n  \}/, 'haWatchPairs 는 if (solid) 덩이 안에서 부른다');
+  assert.ok(f.indexOf('haWatchPairs(card)') < f.indexOf('if (groups.length < 2) return;'));
+  const w = slice('function haWatchPairs(card) {', '\n}\n');
+  assert.match(w, /attributeFilter: \["hidden"\]/, 'class 를 지켜보면 .ha-half 를 붙일 때마다 제 꼬리를 문다');
+  assert.match(w, /typeof MutationObserver !== "function"/, '지켜보기가 없는 곳(시험 · 낡은 브라우저)에서도 던지지 않는다');
+  assert.doesNotThrow(() => runGrid('solid'));
+});
+
+test('CSS — 격자 다듬기 덩이: 모든 규칙이 .ha-grid.ha-solid 아래 · 묶음 색 넷과 어두운 모드 짝 · color-mix 없음 · 좁은 폰은 4칸 · 큰 글씨에서도 나란히', () => {
+  const a = CSS.indexOf('/* 격자 다듬기(2026-12-24'), b = CSS.indexOf('/* ── 격자 다듬기 끝', a);
+  assert.ok(a >= 0 && b > a, '격자 다듬기 CSS 덩이(시작 · 끝 표시)를 못 찾았다');
+  const blk = CSS.slice(a, b);
+  const sels = [...blk.matchAll(/(^|\n)\s*([^\n{}@/\s][^{}]*)\{/g)].map((m) => m[2].trim());
+  assert.ok(sels.length >= 20, '규칙을 못 읽었다: ' + sels.length);
+  for (const s of sels) for (const one of s.split(',').map((x) => x.trim())) assert.match(one, /\.home-a\.ha-grid\.ha-solid/, '이 덩이의 규칙은 모두 .ha-grid.ha-solid 아래여야 한다("card" 로 돌리면 하나도 안 걸리게): ' + one);
+  assert.ok(!/color-mix/.test(blk), 'color-mix() 는 낡은 웹뷰가 모른다 — 색 값을 그대로 적는다');
+  assert.match(blk, /\.home-a\.ha-grid\.ha-solid \.ha-group \{[^}]*--hue-a: #51698f; --hue-b: #1a3a6b; --hue-ink: #fff;/, '기본(남색) 칸 색');
+  assert.match(blk, /\.home-a\.ha-grid\.ha-solid \.ha-group\[data-hue="gold"\] \{[^}]*--hue-a: #d5bd76; --hue-b: #c8a84b; --hue-ink: #1a2540;/, '금색 칸 · 남색 그림');
+  assert.match(blk, /\.home-a\.ha-grid\.ha-solid \.ha-group\[data-hue="green"\] \{[^}]*--hue-a: #5f855f; --hue-b: #2c5f2d;/);
+  assert.match(blk, /\.home-a\.ha-grid\.ha-solid \.ha-group\[data-hue="gray"\] \{[^}]*--hue-a: #828996; --hue-b: #5a6475;/);
+  assert.match(blk, /\.dark \.home-a\.ha-grid\.ha-solid \.ha-group \{/, '어두운 모드 짝(기본 남색)');
+  for (const h of ['gold', 'green', 'gray']) assert.match(blk, new RegExp('\\.dark \\.home-a\\.ha-grid\\.ha-solid \\.ha-group\\[data-hue="' + h + '"\\] \\{'), '어두운 모드 짝(' + h + ') — 빠지면 어두운 기본(남색)이 이 색을 덮는다');
+  assert.match(blk, /\.dark \.home-a\.ha-grid\.ha-solid \.ha-group-title \{/, '어두운 모드 짝(묶음 이름)');
+  assert.match(blk, /\.dark \.home-a\.ha-grid\.ha-solid \.ha-card \{/, '어두운 모드 짝(카드 바탕 걷기)');
+  assert.match(blk, /\.home-a\.ha-grid\.ha-solid \.ha-group\.ha-half \{ grid-column: auto; \}/, '짝은 한 칸씩');
+  // 2026-12-24 친구 폰(폭 320px · 보통 글씨)에서 3칸으로 떨어져 빈 자리가 컸다 → 카드 여백이 없어 칸이 넓으니 좁은 폰도 4칸 · 나란히 놓기도 그대로.
+  const m = /@media \(max-width: 340px\) \{([\s\S]*?)\n\}/.exec(blk);
+  assert.ok(m && /\.home-a\.ha-grid\.ha-solid \.ha-card \{ grid-template-columns: repeat\(4, /.test(m[1]), '좁은 폰(340px 이하 · 보통 글씨)도 4칸 — 12/22 덩이의 3칸 줄을 누른다');
+  assert.ok(m && /\.ha-group\.ha-half \.ha-card \{ grid-template-columns: repeat\(2, /.test(m[1]), '좁은 폰에서도 반쪽 묶음 안은 2칸(바로 위 4칸 줄이 누르지 않게 다시 적는다)');
+  assert.match(blk, /html\[data-fs="xl"\] \.home-a\.ha-grid\.ha-solid \.ha-group\.ha-half \.ha-card \{ grid-template-columns: repeat\(2, /, '글씨 아주 크게 — 반쪽 묶음 안은 2칸(12/22 덩이의 xl 3칸 줄을 누른다)');
+  assert.ok(!/grid-column: 1 \/ -1; \}[\s\S]*grid-column: 1 \/ -1; \}/.test(blk), '나란히 놓기를 되돌리는 줄(.ha-half 를 한 줄 다 쓰게)은 이제 없다 — 묶음 기본 줄 하나뿐');
+  assert.ok(!/html\[data-fs="xl"\] \.home-a\.ha-grid\.ha-solid \.ha-card \{/.test(blk), '큰 글씨 3칸은 12/22 덩이의 줄이 맡는다 — 이 덩이에서 다시 정하지 않는다');
 });

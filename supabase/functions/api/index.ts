@@ -3204,13 +3204,98 @@ async function saveHeart(b: any) {
 }
 
 // ---------- saveProgress: 단계 저장 + 학습 통과 이벤트 기록(통계용) ----------
+// ── 못 보낸 기록 — 순수 함수 (여기부터) ──
+// 앱이 실패한 저장을 다시 보낸다(2026-12-24 · docs/notes/save-outbox.md · SQL supabase/challenge_log_cid.sql).
+//   cid  — 앱이 기록마다 만든 고유 번호. 같은 번호가 다시 오면 넣지 않는다(응답만 잃고 저장은 된 경우).
+//   late — 「다시 보낸 것」 표시. 이때만(그리고 cid 가 있을 때만) 앱이 적은 쓴 시각(at)을 받는다 — 밤 11:58 에 쓴 것이 자정 넘어 도착해도 쓴 날로 센다.
+//          ⚠️ 처음 보낸 것은 늘 서버 시각이다(기기 시계를 돌려 날짜를 옮기지 못하게).
+//          ⚠️ 쓴 시각으로 넣어 주는 것은 **이틀 안**의 것뿐이다(SAVE_LATE_BACK_MS). 그보다 늦게 온 것은 도착한 날로 센다(late_min 은 남긴다).
+//             late 는 앱이 스스로 붙이는 표시라 서버는 「정말 한 번 실패했는지」 알 길이 없다 — 폭이 넓으면 비행기 모드 + 시계 돌리기로
+//             지난 날을 채울 수 있다(2026-12-24 검토). 날 수로 선물을 주는 회차를 열기 전에 late_min 이 큰 줄을 본다(docs/notes/save-outbox.md).
+//   ⚠️ 이 구간에는 타입 표기를 쓰지 않는다 — tests/save-outbox.test.cjs 가 잘라 node:vm 에서 돌린다.
+const SAVE_LATE_MAX_MS = 7 * 86400000;     // 이보다 오래된 것은 늦은 기록으로 보지 않는다 — 앱의 SAVE_OUTBOX_KEEP_MS 와 같다(시험이 본다)
+const SAVE_LATE_BACK_MS = 2 * 86400000;    // 쓴 시각을 created_at 으로 받아 주는 폭(이틀)
+const SAVE_LATE_AHEAD_MS = 5 * 60000;      // 기기 시계가 이만큼까지 앞서면 지금으로 맞춘다
+function saveCidOf(b) {
+  const c = b && b.cid;
+  return typeof c === "string" && /^[A-Za-z0-9_-]{8,40}$/.test(c) ? c : null;
+}
+// 다시 온 기록이면 { at: 쓴 시각(이틀 안일 때만 · 아니면 null = 서버 시각으로), lateMin: 쓴 때부터 몇 분 } · 아니면 null
+function saveLateOf(b, nowMs) {
+  if (!b || !b.late || !saveCidOf(b)) return null;
+  const raw = Date.parse(typeof b.at === "string" ? b.at : "");
+  if (!Number.isFinite(raw) || raw > nowMs + SAVE_LATE_AHEAD_MS || nowMs - raw > SAVE_LATE_MAX_MS) return null;
+  const t = Math.min(raw, nowMs);
+  return { at: nowMs - t <= SAVE_LATE_BACK_MS ? new Date(t).toISOString() : null, lateMin: Math.round((nowMs - t) / 60000) };
+}
+function saveWhyOf(b) {
+  const w = b && b.why;
+  return typeof w === "string" && /^[a-z0-9]{1,12}$/.test(w) ? w : "";
+}
+// 고유 제약 위반(23505)이 cid 색인에서 난 것인가 — 그때만 「이미 있음」이다(hasCid = 넣으려던 줄에 cid 가 실려 있었나).
+//   ⚠️ 다른 고유 제약(기본키 시퀀스가 어긋난 사고 등)까지 삼키면 기록이 안 들어갔는데 ok 가 나간다.
+function saveIsCidDup(e, hasCid) {
+  return !!e && e.code === "23505" && !!hasCid && /challenge_log_user_cid_uq/.test(String(e.message || "") + String(e.details || ""));
+}
+// ── 못 보낸 기록 — 순수 함수 (여기까지) ──
+
+// 다시 온 기록이 이미 들어와 있는가 — cid 칸이 아직 없는 DB 에서는 「없다」로 본다(넣는 쪽이 되돌리기 길을 탄다).
+async function challengeLogHas(userId: string, cid: string | null) {
+  if (!cid) return false;
+  const { data, error } = await db.from("challenge_log").select("id").eq("user_id", userId).eq("cid", cid).limit(1);
+  return !error && (data ?? []).length > 0;
+}
+
+// challenge_log 한 줄 넣기 — saveProgress · challenge 가 함께 쓴다. 「이미 있음」이면 "dup".
+//   fallbackMode: 제약이 아직 안 넓혀진 DB 에서 새 mode 값이 거부될 때 되돌릴 옛 값(없으면 null).
+async function challengeLogInsert(row: any, b: any, fallbackMode: string | null): Promise<"ok" | "dup"> {
+  const cid = saveCidOf(b);
+  const late = saveLateOf(b, Date.now());
+  const cur: any = { ...row };
+  if (cid) cur.cid = cid;
+  if (late) { if (late.at) cur.created_at = late.at; cur.late_min = late.lateMin; }
+  let { error } = await db.from("challenge_log").insert(cur);
+  // 칸(cid · late_min)이 아직 없는 DB — 구분보다 기록이 먼저다(쓴 시각 created_at 은 그대로 싣는다).
+  if (error && (cur.cid || cur.late_min != null) && /cid|late_min/.test(String((error as any).message ?? ""))
+      && (error as any).code !== "23505") {
+    delete cur.cid; delete cur.late_min;
+    error = (await db.from("challenge_log").insert(cur)).error;
+  }
+  // 같은 cid 가 거의 동시에 두 번(탭 둘 · 끊긴 줄 알았던 첫 요청) — cid 고유 색인이 막았다 = 이미 있음.
+  //   ⚠️ cid 색인(challenge_log_user_cid_uq)에서 난 것만 「이미 있음」이다 — 판정은 순수 함수 saveIsCidDup(시험이 돌려 본다).
+  const isCidDup = (e: any) => saveIsCidDup(e, cur.cid);
+  if (isCidDup(error)) return "dup";
+  if (error && (error as any).code !== "23505" && fallbackMode && fallbackMode !== cur.mode) {
+    cur.mode = fallbackMode;
+    error = (await db.from("challenge_log").insert(cur)).error;
+    if (isCidDup(error)) return "dup";
+  }
+  if (error) throw error;
+  if (b && b.late) console.log("late-save", String(row.mode), saveWhyOf(b), late ? late.lateMin : -1);   // 까닭 보기용 — 누구인지는 찍지 않는다
+  return "ok";
+}
+
 async function saveProgress(b: any) {
   const lang = progLang(b.lang);
-  const { error } = await db.from("progress").upsert({
-    user_id: b.user_id, verse_no: b.verse_no, stage: b.stage, lang,
-    updated_at: new Date().toISOString(),
-  }, { onConflict: "user_id,verse_no,lang" });
-  if (error) throw error;
+  // 다시 온 기록이 이미 들어와 있으면(응답만 잃었던 것) 아무것도 고치지 않는다.
+  if (b.late && await challengeLogHas(b.user_id, saveCidOf(b))) {
+    return { ok: true, dup: true, ...await dailyActivityMilestone(b.user_id) };
+  }
+  // 다시 온 기록은 진도를 낮추지 않는다 — 2단계 저장이 실패해 3단계 저장보다 늦게 도착하는 경우.
+  let keepProgress = false;
+  if (b.late) {
+    const { data: cur } = await db.from("progress").select("stage")
+      .eq("user_id", b.user_id).eq("verse_no", b.verse_no).eq("lang", lang).maybeSingle();
+    keepProgress = !!cur && Number(cur.stage) >= Number(b.stage);
+  }
+  if (!keepProgress) {
+    const late = saveLateOf(b, Date.now());
+    const { error } = await db.from("progress").upsert({
+      user_id: b.user_id, verse_no: b.verse_no, stage: b.stage, lang,
+      updated_at: late && late.at ? late.at : new Date().toISOString(),
+    }, { onConflict: "user_id,verse_no,lang" });
+    if (error) throw error;
+  }
 
   // 학습 통과를 활동 이벤트로 남긴다(관리자 사용현황/참여자/구절별 통계 원천).
   // ⚠️ mode는 challenge_log_mode_check 제약이 허용하는 값만 써야 한다.
@@ -3219,19 +3304,11 @@ async function saveProgress(b: any) {
 //    순위·통계의 `%typing%` 집계가 지금까지와 똑같이 유지된다.
   const m = b.mode === "voice" ? "learn-voice"
     : b.mode === "card" ? "learn-typing-card" : "learn-typing";
-  let { error: logError } = await db.from("challenge_log").insert({
-    user_id: b.user_id, verse_no: b.verse_no, mode: m,
-  });
   // 제약(migrate_modes_card.sql)이 아직 안 넓혀진 DB라면 새 값이 거부된다.
   // 그때는 기록을 잃지 말고 옛 값으로 되돌린다 — 예전에 이 자리에서 제약을 안 맞춰
-  // 암송 기록이 통째로 막힌 적이 있다. 구분보다 기록이 먼저다.
-  if (logError && m === "learn-typing-card") {
-    const retry = await db.from("challenge_log").insert({
-      user_id: b.user_id, verse_no: b.verse_no, mode: "learn-typing",
-    });
-    logError = retry.error;
-  }
-  if (logError) throw logError;
+  // 암송 기록이 통째로 막힌 적이 있다. 구분보다 기록이 먼저다(challengeLogInsert 의 fallbackMode).
+  await challengeLogInsert({ user_id: b.user_id, verse_no: b.verse_no, mode: m }, b,
+    m === "learn-typing-card" ? "learn-typing" : null);
 
   if (Number(b.stage) === 3 && !isNonWeeklyNo(b.verse_no)) {
     // 복습은 언어를 가리지 않는다 — 어느 쪽으로 마쳤든 그 구절 하나로 예약
@@ -3248,10 +3325,10 @@ async function challenge(b: any) {
   // 카드로 푼 도전은 'typing-card'로 따로 남긴다. 이름에 typing이 들어가야
   // 순위·통계의 %typing% 집계가 지금까지와 똑같이 유지된다.
   const m = b.mode === "card" ? "typing-card" : b.mode;
-  let { error } = await db.from("challenge_log").insert({
-    user_id: b.user_id, verse_no: b.verse_no,
-    mode: m, score: b.score ?? null,
-  });
+  // 다시 온 기록이 이미 들어와 있으면(응답만 잃었던 것) 넣지 않는다(위 「못 보낸 기록」).
+  if (b.late && await challengeLogHas(b.user_id, saveCidOf(b))) {
+    return { ok: true, dup: true, ...await dailyActivityMilestone(b.user_id) };
+  }
   // 제약(migrate_modes_card.sql · migrate_modes_review_card.sql)이 아직 안 넓혀진 DB면
   // 새 값이 거부된다. 그때는 기록을 잃지 말고 옛 값으로 되돌린다 — 구분보다 기록이 먼저다.
   // ⚠️ 되돌릴 값은 **접두사를 보존**해야 한다. 전부 "typing"으로 통일하면 복습과
@@ -3259,17 +3336,10 @@ async function challenge(b: any) {
   //    「도전」으로 둔갑해 전환율이 조용히 부풀어 오른다 —
   //    challenge_funnel.sql 의 도전 판정이 `mode not like 'learn%' and mode not like 'review%'` 다.
   //    2026-09-02 이전에 겪은 그 사고를 다시 만드는 셈이 된다.
-  if (error && typeof m === "string" && m.endsWith("-card")) {
-    const base = m.startsWith("review-") ? "review-typing"
-               : m.startsWith("learn-")  ? "learn-typing"
-               : "typing";
-    const retry = await db.from("challenge_log").insert({
-      user_id: b.user_id, verse_no: b.verse_no,
-      mode: base, score: b.score ?? null,
-    });
-    error = retry.error;
-  }
-  if (error) throw error;
+  const base = typeof m === "string" && m.endsWith("-card")
+    ? (m.startsWith("review-") ? "review-typing" : m.startsWith("learn-") ? "learn-typing" : "typing")
+    : null;
+  await challengeLogInsert({ user_id: b.user_id, verse_no: b.verse_no, mode: m, score: b.score ?? null }, b, base);
   return { ok: true, ...await dailyActivityMilestone(b.user_id) };
 }
 

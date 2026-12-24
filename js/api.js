@@ -2,25 +2,54 @@
 // 클라이언트 → API 미들웨어(Edge Function) 호출 래퍼
 //   모든 데이터 요청은 이 함수를 통해 Edge Function 'api' 로 전달된다.
 // ============================================================
-async function supaCall(action, payload = {}) {
+//   opts.timeoutMs(2026-12-24 · 못 보낸 기록 — docs/notes/save-outbox.md): 주면 그 시간 뒤에 끊고 e.timeout = true 로 던진다.
+//     암송·도전 저장만 쓴다(SAVE_CALL_OPTS) — 멈춘 요청이 기록을 붙잡고 있지 않게. 다른 부름은 지금처럼 끝까지 기다린다.
+//   던지는 오류: e.status = 서버 응답 번호(응답을 받았을 때만) · e.timeout · 둘 다 없으면 통신이 끊긴 것(app.js saveFailWhy 가 가른다).
+async function supaCall(action, payload = {}, opts) {
   // 교회 생활 확인 번호(2026-10-08) — 확인을 마친 기기 토큰을 모든 요청에 자동으로 싣는다(서버 lifeError 가 본다).
   //   payload 에 이미 device 가 있으면 그대로 둔다. 없거나 못 읽으면 안 싣는다(자물쇠가 꺼져 있으면 서버가 무시).
   let device = "";
   try { device = localStorage.getItem("life-device") || ""; } catch (_) {}
-  const res = await fetch(`${window.SUPA.URL}/functions/v1/api`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${window.SUPA.ANON}`,
-      "apikey": window.SUPA.ANON,
-    },
-    body: JSON.stringify({ action, ...(device ? { device } : {}), ...payload }),
-  });
-  let data = {};
-  try { data = await res.json(); } catch (_) {}
-  if (!res.ok || data.error) { const e = new Error(data.error || `HTTP ${res.status}`); e.data = data; throw e; }   // e.data = 거절에 딸린 값(봉사 당번의 with·max)
-  return data;
+  const ms = Number(opts && opts.timeoutMs) || 0;
+  const ctl = ms > 0 && typeof AbortController === "function" ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => { try { ctl.abort(); } catch (_) {} }, ms) : null;
+  const timedOut = () => { const e = new Error("timeout"); e.timeout = true; return e; };
+  let raceTimer = null;   // AbortController 가 없는 옛 기기 — 요청은 못 끊어도 기다리기는 그만둔다(안 그러면 다시 보내기가 그 화면에서 멈춘다)
+  try {
+    let res;
+    try {
+      const call = fetch(`${window.SUPA.URL}/functions/v1/api`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${window.SUPA.ANON}`,
+          "apikey": window.SUPA.ANON,
+        },
+        body: JSON.stringify({ action, ...(device ? { device } : {}), ...payload }),
+        ...(ctl ? { signal: ctl.signal } : {}),
+        ...(opts && opts.keepalive ? { keepalive: true } : {}),   // 화면이 닫혀도 보내던 요청은 끝까지 간다(모르는 브라우저는 무시한다)
+      });
+      res = ms > 0 && !ctl
+        ? await Promise.race([call, new Promise((_, rej) => { raceTimer = setTimeout(() => rej(timedOut()), ms); })])
+        : await call;
+    } catch (err) {
+      if (err && err.timeout) throw err;
+      if (ctl && ctl.signal.aborted) throw timedOut();
+      throw err;
+    }
+    let data = {};
+    try { data = await res.json(); } catch (_) {}
+    if (ctl && ctl.signal.aborted) throw timedOut();   // 본문을 받다 끊겼다 — 빈 응답을 성공으로 읽지 않게
+    if (!res.ok || data.error) { const e = new Error(data.error || `HTTP ${res.status}`); e.data = data; e.status = res.status; throw e; }   // e.data = 거절에 딸린 값(봉사 당번의 with·max)
+    return data;
+  } finally {
+    if (timer) clearTimeout(timer);
+    if (raceTimer) clearTimeout(raceTimer);
+  }
 }
+const SAVE_CALL_OPTS = { timeoutMs: 20000, keepalive: true };
+// 다시 보내기(late)는 keepalive 없이 — 아주 옛 크로미움은 「keepalive + 사전 요청」을 거절해 처음 보내기가 늘 실패할 수 있다. 그때도 이 길로는 들어간다.
+const SAVE_RETRY_OPTS = { timeoutMs: 20000 };
 
 // 흘려받기(2026-11-20 · 💬 「내게 주시는 말씀」 에이전트 — docs/superpowers/specs/2026-11-20-sermon-agent-design.md §1)
 //   서버가 한 줄에 JSON 하나씩(NDJSON · content-type application/x-ndjson) 흘려보내면 받는 대로 onEvent(줄) — 끝나면 { ok:true }.
@@ -102,11 +131,11 @@ async function sermonCall(action, payload = {}) {
 const api = {
   // 식별→진도·복습 동기화. u = {type, gu, mok, bu, grade, name}
   login: (u) => supaCall("login", u),
-  saveProgress: (user_id, verse_no, stage, mode, lang) => supaCall("saveProgress", { user_id, verse_no, stage, mode, lang }),
+  saveProgress: (user_id, verse_no, stage, mode, lang, x) => supaCall("saveProgress", { user_id, verse_no, stage, mode, lang, ...(x || {}) }, x && x.late ? SAVE_RETRY_OPTS : SAVE_CALL_OPTS),   // x = { cid } 또는 다시 보낼 때 { cid, at, late, why }(app.js 못 보낸 기록)
   saveHeart: (user_id, verse_no, hearted, lang) => supaCall("saveHeart", { user_id, verse_no, hearted, lang }),   // 내 마음에 두었나이다 체크/해제
   getConfig: (key) => supaCall("getConfig", { key }),                    // 앱 설정 읽기(공개 키)
   saveConfig: (pw, key, value) => supaCall("saveConfig", { pw, key, value }),   // 앱 설정 저장(관리자)
-  challenge: (user_id, verse_no, mode, score) => supaCall("challenge", { user_id, verse_no, mode, score }),
+  challenge: (user_id, verse_no, mode, score, x) => supaCall("challenge", { user_id, verse_no, mode, score, ...(x || {}) }, x ? (x.late ? SAVE_RETRY_OPTS : SAVE_CALL_OPTS) : undefined),   // x 는 saveProgress 와 같다(긴 본문 활동은 x 없이 — 지금처럼)
   advanceReview: (user_id, verse_no) => supaCall("advanceReview", { user_id, verse_no }),
   ranking: (from, to, includeLearn, me) => supaCall("ranking", { from, to, includeLearn, me }),   // 날짜(YYYY-MM-DD), includeLearn=학습 포함, me=내 user_id(응원 표시용)
   guRanking: (from, to) => supaCall("guRanking", { from, to }),   // 교구별 순위 { ok, list:[{rank,gu,count,people,avg}] }
