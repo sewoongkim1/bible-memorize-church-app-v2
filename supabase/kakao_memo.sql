@@ -38,7 +38,7 @@ create table if not exists public.kakao_memo_links (
   token_iv      text not null,                          -- 그 IV(base64 · 12바이트) — 크론의 「비교 후 바꾸기」 열쇠
   key_ver       smallint not null default 1,            -- 암호화 키 판(api 시크릿 KAKAO_MEMO_KEY_VER)
   connected_at  timestamptz not null default now(),     -- 연결(다시 연결 포함)한 때 — api 가 이보다 앞서 만든 state 를 거절한다
-  last_ok_at    timestamptz not null default now(),     -- 마지막 토큰 갱신 성공(진단용 — 정리 기준은 sent_on · 합치기도 보지 않는다)
+  last_ok_at    timestamptz not null default now(),     -- 마지막 토큰 갱신 성공(진단용 — 정리 기준은 greatest(sent_on, 연결한 날) · 합치기도 보지 않는다)
   claimed_at    timestamptz,                            -- 회차가 잡은 때 — 10분 지나면 다시 잡을 수 있다
   sent_on       date,                                   -- 마지막으로 보낸 날(KST)
   broken_at     timestamptz,                            -- 카카오 쪽 끊김을 안 때 — 앱이 「다시 연결」 · 7일 뒤 줄째 지움

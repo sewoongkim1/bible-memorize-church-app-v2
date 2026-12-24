@@ -226,9 +226,10 @@ export function kmWelcomeTemplate() {
 }
 
 // ── 카카오 결과 나누기(설계 「카카오 결과 나누기」 표) — HTTP 상태가 아니라 kauth 의 error · error_code, kapi 의 code 로 ──
-//   입력 r = { status, body, err } — body 는 JSON 으로 읽은 것(못 읽으면 null) · err = "timeout"(AbortSignal.timeout) · "network"(그 밖의 던짐) · null
+//   입력 r = { status, body, err } — body 는 JSON 으로 읽은 것(못 읽으면 null) · err = "timeout"(AbortSignal.timeout — 요청 뒤) · "network"(연결 전 — 요청이 가지 않았다) ·
+//      "lost"(그 밖의 던짐 — 보낸 뒤 끊겼을 수 있다) · null — 던짐 나누기는 kmThrowKind(최종 검토 daily-2)
 //   → { kind, reason, code } — kind: ok · person(사람 끊김 · reason token | scope | not-talk-user) · system(회차 멈춤 · 경보 · 토큰 그대로) ·
-//      temp(일시 — 잡힌 채 두면 05:20 회차가) · unknown(보낸 뒤 시간 초과 — 두 통 막기로 보낸 것으로 친다) · other(그 밖 — 줄 그대로 · note 에 코드별 건수)
+//      temp(일시 — 잡힌 채 두면 05:20 회차가) · unknown(보낸 뒤 시간 초과 · 보낸 뒤 끊김(lost) — 도착 모름 · 두 통 막기로 보낸 것으로 친다) · other(그 밖 — 줄 그대로 · note 에 코드별 건수)
 //   code 는 note 에 싣는 짧은 글자(카카오 오류 코드 · 없으면 "http{상태}") — 토큰 · 회원번호 · 카카오가 보낸 설명 글은 들어가지 않는다.
 function kmRes(kind, reason, code) {
   return { kind, reason: reason || "", code: kmSafeCode(code) };
@@ -409,12 +410,13 @@ export function kmMonitorProblems(v) {
   const out = [];
   // system: 칸에는 회차를 멈춘 코드와, kmRunNote 가 붙인 other{코드}(그 밖 코드 하나가 잡은 수의 절반을 넘음 · 회차는 끝까지 돌았다)가 함께 온다 — 글을 가른다
   //   decrypt 는 회차를 멈추지 않는다(풀 수 없는 줄만 건너뛰고 다른 분은 보냈을 수 있다 · 검토 반영) — 「멈췄습니다」에서 빼고 건너뛴 줄 수(undec)로 따로 알린다
+  //   연결이 적으면(그 판에서 푼 줄이 없거나 못 푼 수 ≥ 푼 수) 키가 맞아도 그 줄만 깨진 경우(계정 합치기 경합)가 이 글로 온다 — 그 갈래도 글에 둔다(최종 검토 고침 C)
   const hard = sys.filter((c) => c.indexOf("other") !== 0 && c !== "decrypt"), many = sys.filter((c) => c.indexOf("other") === 0);
   // 건너뛴 줄 수 — 05:20 회차가 같은 줄을 다시 잡으니 더하지 않고 큰 쪽 · undec 칸이 없는 옛 줄(system:decrypt 만)이면 줄 수 없이
   let undecN = 0;
   for (const r of rows) undecN = Math.max(undecN, num(kmNoteGet(noteOf(r), "undec")));
   const undecMsg = undecN > 0 || sys.indexOf("decrypt") >= 0
-    ? ["💬 카톡 묵상 — " + (undecN > 0 ? undecN + "줄을" : "몇 줄을") + " 풀 수 없어 건너뛰었습니다(끊김으로 적지 않았고 토큰은 그대로입니다 · 다른 분은 보냈을 수 있습니다) — 살필 곳: api 시크릿 KAKAO_MEMO_ENC_KEY · KAKAO_MEMO_KEY_VER · KAKAO_MEMO_ENC_KEY_PREV(키를 되돌리면 다음 회차부터 다시 받습니다)"] : [];
+    ? ["💬 카톡 묵상 — " + (undecN > 0 ? undecN + "줄을" : "몇 줄을") + " 풀 수 없어 건너뛰었습니다(끊김으로 적지 않았고 토큰은 그대로입니다 · 다른 분은 보냈을 수 있습니다) — 살필 곳: api 시크릿 KAKAO_MEMO_ENC_KEY · KAKAO_MEMO_KEY_VER · KAKAO_MEMO_ENC_KEY_PREV(키를 되돌리면 다음 회차부터 다시 받습니다) · 키가 맞다면 그 줄만 깨진 것일 수 있습니다(연결이 적을 때 · 계정 합치기 — 그때는 그분께 앱에서 끄고 다시 연결해 달라고 부탁합니다)"] : [];
   if (hard.length) {
     // 살필 곳을 코드에 맞춘다 — door-read · med · claim · read · sent-write · guardian-del · broken-write · throw 는 DB · 코드 쪽(카카오 콘솔을 볼 일이 아니다) · 그 밖(KOE… · refresh-… · send-5)은 카카오 콘솔 · api 시크릿
     const dbStops = ["door-read", "med", "claim", "read", "sent-write", "guardian-del", "broken-write", "throw"];
@@ -443,7 +445,7 @@ export function kmMonitorProblems(v) {
 
 // 어린 부서 보호자 확인을 인정하는 때(ISO 시각) — 카카오 회원번호 · 토큰 보관이 적힌 개인정보 방침이 운영에 나간 때(친구 12-24 「한 번 더 받기」 · 설계서 끝 절 31).
 //   그보다 앞의 확인은 카카오 항목이 없던 안내로 받은 것이라 인정하지 않는다(켤 때 보호자 확인 판에서 한 번 더 — kmFront).
-//   빈 값 = 아직 정하지 않음 → 어린 부서는 모두 막힌다(모름은 닫힘 — 앞단은 closed · 매일 회차는 철회 + 삭제). T24 가 방침이 나간 때로 채운다("2026-12-28T05:00:00Z" 꼴).
+//   빈 값 = 아직 정하지 않음 → 어린 부서는 모두 막힌다(모름은 닫힘 — 앞단은 closed · 매일 회차는 철회 + 삭제). T24 Step 10b 가 방침을 라이브에서 확인한 때 + 6시간 뒤 첫 정시로 채운다("2026-12-28T17:00:00+09:00" 꼴 — KST 정시 · 채운 꼴은 tests/kakao-memo-pure.test.cjs ⑦ 이 본다).
 //   ⚠️ 방침이 바뀔 때만 늦춘다 — 늦추면 그 전 확인으로 연결된 어린이 줄은 매일 회차가 철회 + 삭제한다.
 export const KM_GUARDIAN_SINCE = "";
 
@@ -845,7 +847,8 @@ export async function kmPurge(b, deps) {
 //   사람마다: 줄이 없음(그사이 꺼짐) 건너뜀 → 보호자 확인 안 한 어린 부서면 철회 + 줄 삭제(guardian · 못 지우면 한 번 더 · 또 못 지우면 system:guardian-del) → 풀기(못 풀면 그 줄만 건너뜀 — 끝에서 가른다) → 갱신 한 번
 //   → 새 refresh token 이거나 옛 판(key_ver) 줄이면 지금 판으로 먼저 저장(실패면 한 번 더 · 또 실패면 savefail · 보내지 않음 · 0줄이면 changed) → 보내기 → 결과 표대로
 //   (성공 sent_on — 못 적으면 한 번 더 · 또 못 적으면 system:sent-write 로 멈춤 · 0줄(그사이 다시 연결)이면 user_id 로만 sent_on · 사람 끊김 broken_at · 시스템 회차 멈춤 · 일시 잡힌 채 · 모름 보낸 것으로 · 그 밖 줄 그대로).
-//   끊김 표시: 못 적으면 한 번 더 · 또 못 적으면 system:broken-write(멈춤) · 0줄(그사이 끄기 · 다시 연결)이면 changed 로만 센다(note 의 broken = 끊김으로 적은 줄 수).
+//   끊김 표시: 못 적으면 한 번 더 · 또 못 적으면 system:broken-write(멈춤) · 0줄(그사이 끄기 · 다시 연결)이면 changed 로만 센다(note 의 broken = 끊김으로 적은 줄 수 —
+//     단 차단기가 걸린 회차(breaker:1)에서는 사람 끊김으로 판정했지만 적지 않은 줄 수다: judge 가 먼저 세고, 차단기는 그 줄들을 적지 않고 버린다).
 //   풀 수 없는 줄(최종 검토 daily-5 · 검토 반영): 끝에서 판(key_ver)별로 가른다 — 그 판에서 이번 회차에 푼 줄이 있고 못 푼 수가 푼 수보다 적으면 그 줄들만 끊김(decrypt · note decrypt:N · 그분들은 다시 연결) ·
 //     아니면 건너뛰기만(system:decrypt · note undec:N · 끊김 표시 없음 · 토큰 그대로 — 키 · 판 · PREV 를 잘못 넣었을 수 있다. 키를 되돌리면 다 살아난다).
 //   갱신에 성공했으면 보내기가 끊김 · 일시 · 그 밖으로 끝나도 last_ok_at 을 적는다(스펙 「마지막으로 토큰 갱신에 성공한 때」). 쓰기는 모두 kmCas(비교 후 바꾸기).

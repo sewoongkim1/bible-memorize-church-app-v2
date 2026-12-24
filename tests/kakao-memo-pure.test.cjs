@@ -511,6 +511,8 @@ test('⑥ kmMonitorProblems — 시간 한도(budget:1) · 풀 수 없어 끊김
   assert.equal(skip.length, 1, skip.join(' / '));
   assert.ok(has(skip, '4줄') && has(skip, '건너뛰었습니다') && !has(skip, '멈췄습니다') && !has(skip, '끊김으로 표시했습니다'), skip[0]);
   for (const w of ['KAKAO_MEMO_ENC_KEY', 'KAKAO_MEMO_KEY_VER', 'KAKAO_MEMO_ENC_KEY_PREV', 'api 시크릿', '토큰은 그대로']) assert.ok(has(skip, w), w + ': ' + skip[0]);
+  // 연결이 적으면 키가 맞아도 그 줄만 깨진 경우(계정 합치기 경합)가 이 글로 온다(판에서 푼 줄이 없거나 못 푼 수 ≥ 푼 수) — 그 갈래도 함께(최종 검토 고침 C)
+  for (const w of ['키가 맞다면', '그 줄만 깨진 것일 수 있습니다', '끄고 다시 연결']) assert.ok(has(skip, w), w + ': ' + skip[0]);
   // 두 회차가 같은 줄을 건너뛰었으면 더하지 않고 큰 쪽(05:20 회차가 같은 줄을 다시 잡는다)
   const skip2 = one([ROW({ sent: 1, total: 5 }, { state: 'system', system: 'decrypt', undec: 4 }), ROW({ sent: 0, total: 4 }, { run: 'b', state: 'system', system: 'decrypt', undec: 4 })]);
   assert.ok(has(skip2, '4줄') && !has(skip2, '8줄'), skip2.join(' / '));
