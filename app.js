@@ -874,6 +874,50 @@ function kmOpen(from) {   // from = "med" · "settings" · "nudge" — 지연 �
     else appAlert("카톡 묵상 화면을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.");
   });
 }
+// 💬 자리 셋 — 상태(kmState)를 모르면 아무 단추도 그리지 않는다(잘못된 「꺼짐」 안내를 하지 않게) · 글은 모두 고정 글(서버 글자 없음).
+//   ① 묵상 창 #km-med-slot(kmMedHtml) ② 설정 #km-set-body(kmSettingHtml) ③ 첫 화면 띠 #km-nudge(renderKmNudge). 상태가 바뀌면 kmSetState 가 보이는 자리를 다시 그린다.
+//   ⚠️ 이 기능을 「알림」이라 부르지 않는다(「알림 소리 없음」만 — tests/kakao-memo-front.test.cjs ⑦).
+function kmMedHtml() {   // ① 묵상 창 — 문이 열려 있을 때만(닫혔으면 「받는 중」도 사실이 아닐 수 있다)
+  if (!kmVisible()) return "";
+  const s = kmState();
+  if (s === "on") return `<div class="km-med-on">✓ 카톡으로 받는 중</div>`;
+  if (s === "off") return `<button class="km-med-btn" id="med-km">💬 카톡으로 매일 받기</button>`;
+  if (s === "broken") return `<button class="km-med-btn km-broken" id="med-km">카톡 연결이 끊겼어요 · 다시 연결</button>`;
+  return "";
+}
+function kmSettingHtml(failed) {   // ② 설정 칸 안 — failed = 열 때 물었는데 끝내 모름(통신이 끊김)
+  const s = kmState(), vis = kmVisible();
+  const line = s === "on" ? (vis ? "켜져 있어요" : "연결돼 있어요")
+    : s === "off" ? "꺼져 있어요"
+    : s === "broken" ? "카톡 연결이 끊겼어요"
+    : (failed ? "지금은 확인할 수 없어요. 잠시 뒤 다시 열어 주세요" : "확인하는 중이에요…");
+  // 켜기 · 다시 연결은 문이 열려 있을 때만(닫혔으면 서버가 closed) · 끄기는 연결한 분께 늘(문 · 명단과 상관없이 — 서버 kmOff 도 문을 안 본다)
+  const on = vis && (s === "off" || s === "broken")
+    ? `<button class="km-set-btn" id="km-set-on">${s === "broken" ? "다시 연결" : "켜기"}</button>` : "";
+  const off = s === "on" || s === "broken" ? `<button class="km-set-btn km-set-off" id="km-set-off">끄기</button>` : "";
+  return `<div class="km-set-state${s === "broken" ? " km-broken" : ""}">${line}</div>` +
+    (on || off ? `<div class="km-set-btns">${on}${off}</div>` : "") +
+    `<div class="km-set-line">새벽 5시 무렵 · 나와의 채팅 · 알림 소리 없음</div>`;
+}
+function renderKmNudge() {   // ③ 첫 화면 띠 — 상태가 확실히 꺼짐 · 문이 열림 · 접기 안 함일 때만(renderSummary 끝 · kmSetState)
+  const el = document.getElementById("km-nudge");
+  if (!el) return;
+  let snoozed = false;
+  try { const t = Number(localStorage.getItem(KM_NUDGE_KEY) || 0); snoozed = !!t && Date.now() < t; } catch (e) {}
+  if (kmState() !== "off" || !kmVisible() || snoozed) { el.hidden = true; el.innerHTML = ""; return; }
+  el.innerHTML = `<div class="km-nudge">
+      <span class="km-nudge-ic">💬</span>
+      <span class="km-nudge-tx">오늘의 묵상을 카톡으로 받아 보세요</span>
+      <button class="km-nudge-go" id="km-nudge-go">받기</button>
+      <button class="km-nudge-x" id="km-nudge-x" aria-label="30일 동안 안 보기">✕</button>
+    </div>`;
+  el.hidden = false;
+  document.getElementById("km-nudge-go").addEventListener("click", () => kmOpen("nudge"));
+  document.getElementById("km-nudge-x").addEventListener("click", () => {
+    try { localStorage.setItem(KM_NUDGE_KEY, String(Date.now() + 30 * 86400000)); } catch (e) {}
+    el.hidden = true; el.innerHTML = "";
+  });
+}
 // 📝 헌금내역조회동의서(2026-12-11 · 설계 docs/superpowers/specs/2026-12-11-offering-consent-design.md §3-1) — 문은 **서버**가 판정한다
 //   (받는 기간 app_config offeringConsent + 교구 계정 + 명단의 한 줄과 이름·교구·목장이 같음). 첫 화면은 동기 렌더라 사람마다 캐시(oc-show-<user_id> = "1"/"0")를 본다.
 //   ⚠️ "1" 만 참이다(스킬 gated-feature ②). 모르면(캐시 없음 · 서버에 못 물음) 숨긴다 — 못 물었을 때 캐시를 바꾸지 않는다(통신이 끊긴 것을 「명단에서 빠짐」으로 읽지 않게).
@@ -4192,6 +4236,7 @@ function renderSummary() {
     <!-- 홈 화면 정리: 알림 켜기 배너·신기능 홍보 카드 숨김(코드는 유지, 필요 시 되살리면 됨) -->
     <div id="push-nudge" hidden></div>
     <div id="store-nudge" hidden></div>
+    <div id="km-nudge" hidden></div>
     <button class="todo-go ${TODO.cls}" id="${TODO.id}">
       <span class="todo-ic">${TODO.ic}</span>
       <span class="todo-body"><span class="todo-tx">${TODO.tx}</span>${TODO.sub ? `<span class="todo-sub">${TODO.sub}</span>` : ""}</span>
@@ -4309,6 +4354,7 @@ function renderSummary() {
   fillStampPill(u);  // 가을 말씀 동행 — 이벤트 단추 안 진행 알약(●●○)
   renderEventButton();  // 이미 로드된 설정이 있으면 즉시 표시
   renderStoreNudge();   // 웹으로 오신 분께 스토어 앱 안내 한 줄(2026-10-09)
+  renderKmNudge();   // 💬 카톡으로 묵상 받기 띠(2026-12-24) — 상태가 확실히 꺼짐 · 문 열림 · 접기 안 함일 때만(자리는 T20 에서 격자 첫 화면을 보고 확정)
   loadEventState();     // 서버에서 설정·응모여부 갱신 후 다시 표시
   document.getElementById("open-board").addEventListener("click", renderBoard);
   // 💌 축복기도 말씀카드 — 판은 누를 때 받는다(js/pray-share.js) · 맨 위에서 카드를 고른다(openCardPick · 수험생 카드는 기간 안에만 맨 앞) · 두 번 눌러도 판은 하나
@@ -6367,6 +6413,12 @@ function renderSettings() {
           <div id="pushevening-msg" class="btn-sub" style="text-align:center;color:#2f6b4f;min-height:16px"></div>
         </div>
         ` : ""}
+        ${kmSlotShown() ? `
+        <div class="setting-block" id="km-setting">
+          <div class="setting-label">💬 카톡으로 묵상 받기</div>
+          <div id="km-set-body">${kmSettingHtml()}</div>
+        </div>
+        ` : ""}
         ${(typeof isNativeApp === "function" && isNativeApp()) ? `
         <div class="app-status">🔔 알림은 로그인하시면 자동으로 설정됩니다. 안 오면 아이폰 설정 → 고척교회 성경암송 → 알림을 확인해 주세요.</div>
         ` : `
@@ -6401,6 +6453,20 @@ function renderSettings() {
   document.getElementById("disable-push")?.addEventListener("click", () => { if (typeof disablePush === "function") disablePush(); });
   document.getElementById("clear-me").addEventListener("click", clearMeOnThisDevice);
   document.getElementById("test-push").addEventListener("click", () => { if (typeof testMyPush === "function") testMyPush(); });
+  // 💬 카톡으로 묵상 받기 칸(2026-12-24) — 안의 단추는 상태가 바뀌면 다시 그려지므로(kmSetState) 칸 하나에 받이 하나
+  document.getElementById("km-set-body")?.addEventListener("click", (ev) => {
+    const b = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+    if (!b || b.disabled) return;
+    if (b.id === "km-set-on") kmOpen("settings");
+    else if (b.id === "km-set-off") withLazyJs("kakaoMemo", () => {
+      if (typeof kmConfirmOff === "function") kmConfirmOff();
+      else appAlert("카톡 묵상 화면을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.");
+    });
+  });
+  if (document.getElementById("km-setting")) refreshKmState().then((s) => {   // 설정을 열 때 새로 받는다 · 끝내 모르면 「확인할 수 없어요」
+    const body = document.getElementById("km-set-body");
+    if (!s && body) body.innerHTML = kmSettingHtml(true);
+  });
   updateAppStatus();
   startPushLiveStatus();
   setupSyncRetry();
@@ -6423,7 +6489,7 @@ function renderSettings() {
 //   ⚠️ 「로그인 정보변경」 · 「홈 화면에 추가」가 맨 위에서 「내 정보 · 앱」으로 내려갔다(친구가 알고 고름 — 샘플 ①은 차례 그대로였다).
 //   그림 글자는 선 아이콘 · 고르는 칸은 회색 판 위 흰 칸 · 단추는 [아이콘 · 이름 · ›] 줄 · 「‹ 첫 화면」(옛 「← 뒤로」도 첫 화면으로 갔다).
 const SET_LABEL_ICON = { "theme-row": "sun", "fontsize-row": "type", "wfont-row": "pen", "cardstart-row": "keyboard", "lang-row": "globe",
-  "tts-rate-row": "speaker", "pushhour-row": "clock", "pushevening-row": "moon" };
+  "tts-rate-row": "speaker", "pushhour-row": "clock", "pushevening-row": "moon", "km-set-body": "message" };
 const SET_BTN_ICON = { "change-user": "user", "install-btn": "house", "enable-push": "bell", "test-push": "flask", "share-btn": "share",
   "open-manage": "lock", "privacy-info": "shield", "disable-push": "belloff", "clear-me": "trash" };
 function setStripEmoji(el) {
@@ -10594,6 +10660,7 @@ function showMeditationModal(items, startIdx, verse, sermon, showTabs, usingPrev
         <div class="dmsg-title" id="med-title"></div>
         <div class="cheer-msg dmsg-body" id="med-body"></div>
         ${sermon && medShareVisible() ? `<button class="pr-share" id="med-share">${haSvg("share", "pra-ic")}카톡·문자로 보내기</button>` : ""}
+        <div id="km-med-slot">${kmMedHtml()}</div>
         <div class="med-actions">
           ${verse && verse.url ? `<a class="med-more" id="med-watch" href="${verse.url}" target="_blank" rel="noopener">설교</a>` : ""}
           ${sermon ? `<button class="med-more" id="med-sermon">요약</button>` : ""}
@@ -10650,6 +10717,19 @@ function showMeditationModal(items, startIdx, verse, sermon, showTabs, usingPrev
         else appAlert(typeof openPrayShare === "function" ? "앱이 새 판으로 바뀌었어요. 앱을 껐다가 다시 열어 주세요." : "보내기 화면을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.");
       }), 260);
     });
+    // 💬 카톡으로 묵상 받기(2026-12-24) — 꺼짐 · 끊김 단추는 이 창을 먼저 걷고 연결 판을 연다(📤 보내기와 같은 까닭 — 이 창의 Esc · Enter 받이가 판보다 먼저 잡는다) ·
+    //   자리 안은 상태가 바뀌면 kmSetState 가 다시 그리므로 자리 하나에 받이 하나 · 창을 열 때 상태를 새로 받는다
+    const kmSlot = wrap.querySelector("#km-med-slot");
+    if (kmSlot) {
+      kmSlot.addEventListener("click", (ev) => {
+        const b = ev.target && ev.target.closest ? ev.target.closest("#med-km") : null;
+        if (!b || b.disabled) return;
+        b.disabled = true;
+        done();
+        setTimeout(() => kmOpen("med"), 260);
+      });
+      refreshKmState();
+    }
     const sBtn = wrap.querySelector("#med-sermon");   // 묵상 → 설교 요약으로 이동
     if (sBtn) sBtn.addEventListener("click", () => {
       done();

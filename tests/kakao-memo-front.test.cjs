@@ -405,4 +405,115 @@ test('⑥ 끄기 확인 판 → 끄기 — 「그대로 두기」 · 끈 뒤 띠
   assert.deepEqual([E.calls.length, E.alerts], [0, ['잠시 뒤 다시 해 주세요']]);
 });
 
-// ── 여기부터 Task 19 가 잇는다 ──
+// ── 자리 셋 · CSS(T19) ──
+test('⑦ 자리 셋 그리기 — 묵상 창 · 설정 칸 · 첫 화면 띠(모르면 안 그림 · 문 · 어린 부서 · 접기)', () => {
+  const draw = (o) => {
+    const E = kmCtx(o, ['kmMedHtml', 'kmSettingHtml', 'renderKmNudge']);
+    const h = {};
+    const mk = (id) => ({ id, hidden: true, innerHTML: '', addEventListener: (t, f) => { h[id] = f; } });
+    for (const id of ['km-nudge', 'km-nudge-go', 'km-nudge-x']) E.els[id] = mk(id);
+    E.c.renderKmNudge();
+    return { E, h, med: E.c.kmMedHtml(), set: E.c.kmSettingHtml(), setFail: E.c.kmSettingHtml(true), nudge: E.els['km-nudge'] };
+  };
+  const ON = { 'kakaoMemoOpen:v1': 'on' };
+  const withState = (s, base) => Object.assign({ 'km-state::u1': s }, base || {});
+  // 모름 — 아무 단추도 없다(잘못된 「꺼짐」 안내를 하지 않게)
+  let D = draw({ ls: ON });
+  assert.equal(D.med, '');
+  assert.match(D.set, /<div class="km-set-state">확인하는 중이에요…<\/div><div class="km-set-line">/);
+  assert.match(D.setFail, /지금은 확인할 수 없어요\. 잠시 뒤 다시 열어 주세요/);
+  assert.equal(D.nudge.hidden, true);
+  // 꺼짐 — 묵상 창 단추 · 설정 「켜기」 · 첫 화면 띠
+  D = draw({ ls: withState('off', ON) });
+  assert.equal(D.med, '<button class="km-med-btn" id="med-km">💬 카톡으로 매일 받기</button>');
+  assert.match(D.set, /<div class="km-set-state">꺼져 있어요<\/div><div class="km-set-btns"><button class="km-set-btn" id="km-set-on">켜기<\/button><\/div>/);
+  assert.equal(D.nudge.hidden, false);
+  assert.match(D.nudge.innerHTML, /💬[\s\S]*오늘의 묵상을 카톡으로 받아 보세요[\s\S]*id="km-nudge-go">받기<[\s\S]*id="km-nudge-x" aria-label="30일 동안 안 보기">✕</);
+  const opened = [];
+  D.E.c.renderKmPanel = (from) => { opened.push(from); };
+  D.h['km-nudge-go']();
+  assert.deepEqual(opened, ['nudge'], '띠 「받기」 → 연결 판');
+  const t0 = Date.now();
+  D.h['km-nudge-x']();
+  assert.equal(D.nudge.hidden, true);
+  assert.ok(Number(D.E.c.localStorage.getItem('km-nudge-snooze')) >= t0 + 30 * 86400000 - 1000, '✕ — 30일 접기');
+  D.E.c.renderKmNudge();
+  assert.equal(D.nudge.hidden, true, '접은 동안은 다시 그려도 안 보인다');
+  D = draw({ ls: Object.assign(withState('off', ON), { 'km-nudge-snooze': String(Date.now() - 1000) }) });
+  assert.equal(D.nudge.hidden, false, '접기가 끝나면 다시');
+  // 켜짐
+  D = draw({ ls: withState('on', ON) });
+  assert.equal(D.med, '<div class="km-med-on">✓ 카톡으로 받는 중</div>');
+  assert.match(D.set, /<div class="km-set-state">켜져 있어요<\/div><div class="km-set-btns"><button class="km-set-btn km-set-off" id="km-set-off">끄기<\/button><\/div>/);
+  assert.equal(D.nudge.hidden, true, '연결하면 띠는 사라진다');
+  // 끊김
+  D = draw({ ls: withState('broken', ON) });
+  assert.equal(D.med, '<button class="km-med-btn km-broken" id="med-km">카톡 연결이 끊겼어요 · 다시 연결</button>');
+  assert.match(D.set, /<div class="km-set-state km-broken">카톡 연결이 끊겼어요<\/div><div class="km-set-btns"><button class="km-set-btn" id="km-set-on">다시 연결<\/button><button class="km-set-btn km-set-off" id="km-set-off">끄기<\/button><\/div>/);
+  assert.equal(D.nudge.hidden, true);
+  // 문 닫힘 — 연결한 분은 설정에서 끄기만 · 묵상 창 · 띠 없음
+  D = draw({ ls: withState('on') });
+  assert.equal(D.med, '', '문이 닫히면 「받는 중」도 그리지 않는다');
+  assert.match(D.set, /<div class="km-set-state">연결돼 있어요<\/div>[\s\S]*id="km-set-off"/);
+  assert.doesNotMatch(D.set, /km-set-on/);
+  D = draw({ ls: withState('broken') });
+  assert.doesNotMatch(D.set, /km-set-on/, '문이 닫혔으면 「다시 연결」 없음(서버가 closed)');
+  assert.match(D.set, /id="km-set-off"/);
+  assert.equal(draw({ ls: withState('off') }).nudge.hidden, true);
+  // 어린 부서 — 문이 열려도 없다
+  D = draw({ ls: withState('off', ON), user: { user_id: 'u1', name: '가', kid: true } });
+  assert.deepEqual([D.med, D.nudge.hidden], ['', true]);
+  assert.doesNotMatch(D.set, /km-set-on/);
+  // 설정 한 줄 · copy-truth
+  for (const s of ['on', 'off', 'broken', '']) {
+    const x = draw({ ls: s ? withState(s, ON) : ON });
+    assert.ok(x.set.includes('<div class="km-set-line">새벽 5시 무렵 · 나와의 채팅 · 알림 소리 없음</div>'), s);
+    const all = x.med + x.set + x.setFail + x.nudge.innerHTML;
+    for (const w of BAN) assert.ok(!all.includes(w), '금지 낱말: ' + w);
+    assert.doesNotMatch(all, /알림(?! 소리)/, '이 기능을 「알림」이라 부르지 않는다');
+  }
+});
+
+test('⑧ 자리 셋 배선 — 첫 화면 자리 · 설정 칸(저녁 칸 다음 · isNativeApp 앞) · 묵상 창(#med-share 다음) · 받이 · SET_LABEL_ICON', () => {
+  const RS = fnSrc('renderSummary');
+  assert.match(RS, /<div id="store-nudge" hidden><\/div>\n\s*<div id="km-nudge" hidden><\/div>\n\s*<button class="todo-go/, '#store-nudge 다음 · .todo-go 앞');
+  assert.match(RS, /renderStoreNudge\(\);[^\n]*\n\s*renderKmNudge\(\);/, 'renderStoreNudge 옆에서 채운다');
+  const ST = fnSrc('renderSettings');
+  assert.match(ST, /id="pushevening-msg"[\s\S]*?` : ""\}\n\s*\$\{kmSlotShown\(\) \? `\n\s*<div class="setting-block" id="km-setting">\n\s*<div class="setting-label">💬 카톡으로 묵상 받기<\/div>\n\s*<div id="km-set-body">\$\{kmSettingHtml\(\)\}<\/div>\n\s*<\/div>\n\s*` : ""\}\n\s*\$\{\(typeof isNativeApp === "function" && isNativeApp\(\)\) \? `/,
+    '설정 칸 — 저녁 알림 칸 다음 · isNativeApp 갈래 앞(웹 · 아이폰 앱 같은 자리)');
+  const iT = ST.indexOf('document.getElementById("test-push").addEventListener("click"'), iK = ST.indexOf('document.getElementById("km-set-body")?.addEventListener("click"');
+  assert.ok(iT > 0 && iK > iT, '설정 받이 — 칸 하나에 받이 하나(안의 단추는 다시 그려진다)');
+  const kSet = ST.slice(iK, iK + 1400);
+  assert.match(kSet, /if \(b\.id === "km-set-on"\) kmOpen\("settings"\);/);
+  assert.match(kSet, /else if \(b\.id === "km-set-off"\) withLazyJs\("kakaoMemo", \(\) => \{\n\s*if \(typeof kmConfirmOff === "function"\) kmConfirmOff\(\);/);
+  assert.match(kSet, /if \(document\.getElementById\("km-setting"\)\) refreshKmState\(\)\.then\(\(s\) => \{/, '설정을 열 때 상태를 새로 받는다');
+  assert.match(APP, /\n  "tts-rate-row": "speaker", "pushhour-row": "clock", "pushevening-row": "moon", "km-set-body": "message" \};/, 'A안 — 칸 제목 선 아이콘');
+  assert.match(APP, /\n  message: "M/, 'HA_ICON 에 message 가 있어야 한다');
+  const MM = fnSrc('showMeditationModal');
+  assert.match(MM, /id="med-share">[^\n]*\n\s*<div id="km-med-slot">\$\{kmMedHtml\(\)\}<\/div>\n\s*<div class="med-actions">/, '묵상 창 — #med-share 다음 · med-actions 앞');
+  const iS = MM.indexOf('const kmSlot = wrap.querySelector("#km-med-slot");'), iB = MM.indexOf('const sBtn = wrap.querySelector("#med-sermon");');
+  assert.ok(iS > 0 && iB > iS, '묵상 창 받이 — 요약 단추 받이 앞');
+  const kMed = MM.slice(iS, iB);
+  assert.match(kMed, /closest\("#med-km"\)/);
+  assert.match(kMed, /b\.disabled = true;\n\s*done\(\);\n\s*setTimeout\(\(\) => kmOpen\("med"\), 260\);/, '이 창을 먼저 걷고 판을 연다(📤 보내기와 같은 까닭)');
+  assert.match(kMed, /\n\s*refreshKmState\(\);/, '묵상 창을 열 때 상태를 새로 받는다');
+});
+
+test('⑨ style.css — .km-* 구간 · 새 글자색의 .dark 짝 · 첫 화면 차례 · 빈 자리 숨김', () => {
+  const CSS = read('style.css');
+  const a = CSS.indexOf('/* ── 💬 카톡으로 묵상 받기('), b = CSS.indexOf('/* ── 💬 카톡으로 묵상 받기 (끝) ── */');
+  assert.ok(a >= 0 && b > a, 'style.css 의 카톡 묵상 구간 표식');
+  const sec = CSS.slice(a, b);
+  for (const s of ['.km-panel', '.km-med-on', '.km-broken', '.km-nudge', '.km-set-']) assert.ok(sec.includes(s), s);
+  assert.ok(sec.includes('#km-med-slot:empty { display: none; }'), '상태를 모르면 묵상 창에 빈 틈을 남기지 않는다');
+  assert.ok(sec.includes('.home-b .summary-card > #km-nudge { order: 4; }'), '첫 화면 B안 — #store-nudge 와 같은 차례');
+  const rules = [...sec.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map((m) => ({ sel: m[1].trim(), body: m[2] }));
+  const darkSels = new Set(rules.filter((r) => /^\.dark /.test(r.sel)).flatMap((r) => r.sel.split(',').map((s) => s.trim().replace(/^\.dark /, ''))));
+  let n = 0;
+  for (const r of rules) {
+    if (/^\.dark /.test(r.sel)) continue;
+    if (!/(^|;|\s)color:\s*(#|var\(--(navy|gold|green|error|white)\))/.test(r.body)) continue;
+    for (const s of r.sel.split(',').map((x) => x.trim())) { assert.ok(darkSels.has(s), s + ' — 새 글자색에 .dark 짝이 없다(CLAUDE.md)'); n++; }
+  }
+  assert.ok(n >= 8, '글자색 규칙을 못 읽었다(' + n + ') — 이 시험이 낡았다');
+});
