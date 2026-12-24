@@ -27,7 +27,7 @@
 | 💬 「내게 주시는 말씀」 **AI 에이전트**(문 `scAgent` · `sermon-agent.ts`·`js/sc-agent.js` · ⚠️ AI 부르는 시험 전에 친구께 수를) | `docs/notes/sermon-agent.md` |
 | 게시판 글·답글·사진 | `docs/notes/board.md` |
 | 첫 화면·묶음·색·아래 고정 단추 · 「새 소식」(`HA_NEWS`) · 「💬 나눔」 · 게시판 이름 「문의·응원·기도」 | `docs/notes/home-screen.md` 끝 「나눔」 |
-| 🎆 **새해 첫 화면 격자**(`HOME_GRID` 꺼 둠 · **날짜 문 `HOME_GRID_FROM` = 2027-01-01 이 저절로 연다** — 안내 `guide/index.html` ② 걸음도 같은 규칙 · 두 곳 상수 같게 · `?home=grid`(미리 보기 · 그 폰에 고정) · `?home=reset`(고정 풀기)) · 새해 스플래시(`NEWYEAR_COPY` · 임시 문구) | `docs/notes/home-screen.md` 끝 「새해 첫 화면」 |
+| 🎆 **새해 첫 화면 격자**(`HOME_GRID` 꺼 둠 · **날짜 문 `HOME_GRID_FROM` = 2027-01-01 이 저절로 연다** — 안내 `guide/index.html` ② 걸음도 같은 규칙 · 두 곳 상수 같게 · `?home=grid`(미리 보기 · 그 폰에 고정) · `?home=reset`(고정 풀기)) · **격자 다듬기**(2026-12-24 · `HOME_GRID_STYLE` `"solid"`/`"card"` · 묶음 색 `HA_HUE` — ⚠️ 묶음표에 칸을 넣지 말 것) · 새해 스플래시(`NEWYEAR_COPY` · 임시 문구) | `docs/notes/home-screen.md` 끝 「새해 첫 화면」 |
 | 「이번 주 말씀」 보내기(`VERSE_SHARE_OPEN` · 카카오 SDK) | `docs/notes/prayer-book.md` 끝 「📖 이번 주 말씀도 보내기」 |
 | 디자인(A안 운영 중) — 화면별 롤백 상수 `*_LAYOUT` · ⚠️ 구절 띠(`.test-ref-sticky`)에는 아무것도 넣지 말 것(아이폰 앱이 읽는다) | `docs/notes/design-refresh.md` |
 | **교회 일 — 사역 · 교육 · 행사 · 명부** | |
