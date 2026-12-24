@@ -60,7 +60,8 @@ test('① 앱 배선 — 지연 파일 · 문 갱신 · 첫 화면 단추 · 「
   if (since) assert.match(since[1], /^"\d{4}-\d{2}-\d{2}"$/, 'FEAT_SINCE.pt 는 날짜(YYYY-MM-DD)');
   const b0 = APP.indexOf('const b = document.getElementById("open-pray-topics");'), b1 = APP.indexOf('const b = document.getElementById("open-duty");', b0);
   assert.ok(b0 > 0 && b1 > b0, '누름 배선이 없다(open-duty 블록 바로 앞이어야 한다)');
-  const click = APP.slice(b0, b1);
+  assert.ok(APP.slice(b0, b1).includes('if (b) b.addEventListener("click", openPrayTopics);'), '누름은 openPrayTopics 한 길로(안내 팝업의 「지금 적기」와 같은 길 · 2026-12-24)');
+  const click = fnSrc('openPrayTopics');
   assert.ok(click.includes('markFeatSeen("pt");'), 'NEW 배지를 본 것으로 적는다');
   assert.ok(click.includes('logFeature("pray-topics", 1);'), '열기 기록(feature_log pray-topics · item 1)');
   assert.ok(click.includes('loadLazyJs("prayTopics").catch(() => {});'), '확인 번호 문을 묻는 동안 화면 코드를 함께 받는다');
@@ -810,4 +811,116 @@ test('⑰ 기도문 공유 — 폰 공유 창이 있으면 그것으로 · 없�
   E.c.navigator = { clipboard: { writeText: (t) => { sent.push({ copied: t }); return Promise.resolve(); } } };
   click(E, 'prayer-share'); await tick();
   assert.ok(sent[1].copied.startsWith('기도문 글'), '공유 창이 없으면 복사');
+});
+
+// ── 📿 「적어 보세요」 안내 팝업(2026-12-24 · 친구 「로그인 시 팝업 · 적으러 갈 때까지 · 오늘부터」) ──
+//   하루 한 번 · 📿 단추(또는 「지금 적기」)를 눌러 보신 기기에는 그친다 · 공지 → 오늘의 묵상 뒤에 · 「내게 주시는 말씀」 안내는 이제 안 띄운다(친구 같은 날)
+function promoCtx(o) {
+  o = Object.assign({ visible: true, seen: false, user: { user_id: 'u1' }, today: '2026-12-24', store: {}, home: true, overlay: false }, o || {});
+  const ls = memStore(o.store), timers = [], opened = [], calls = [];
+  const mkBtn = () => ({ handlers: {}, addEventListener(t, f) { this.handlers[t] = f; } });
+  const ctx = { localStorage: ls,
+    ptVisible: () => o.visible, featSeen: (k) => { assert.equal(k, 'pt'); return o.seen; }, loadUser: () => o.user, todayYmd: () => o.today,
+    openPrayTopics: () => { calls.push('open'); },
+    setTimeout: (f, ms) => { timers.push([f, ms]); }, requestAnimationFrame: (f) => f(),
+    document: {
+      querySelector: (s) => (s === '.cheer-overlay' ? (o.overlay ? {} : null) : s === '.todo-go' ? (o.home ? {} : null) : null),
+      createElement: () => { const el = { id: '', className: '', innerHTML: '', handlers: {}, btns: {}, cls: new Set(), removed: false,
+        classList: { add: (c) => el.cls.add(c), remove: (c) => el.cls.delete(c) },
+        querySelector: (q) => (el.btns[q] = el.btns[q] || mkBtn()), addEventListener(t, f) { el.handlers[t] = f; }, remove() { el.removed = true; } }; return el; },
+      body: { appendChild: (el) => opened.push(el) },
+    } };
+  vm.createContext(ctx);
+  vm.runInContext('let _medModalPending = false;\n' + constLine('PT_PROMO_ON') + '\n' + constLine('PT_PROMO_DAY_KEY') + '\n' + fnSrc('ptPromoDue') + '\n' + fnSrc('maybeShowPtPromo'), ctx);
+  const runTimers = () => { const t = timers.splice(0); t.forEach(([f]) => f()); return t.map(([, ms]) => ms); };
+  return { ctx, o, ls, timers, opened, calls, runTimers };
+}
+
+test('⑱ ptPromoDue — 문이 열렸고 · 로그인했고 · 📿 를 눌러 본 적 없고 · 오늘 아직 안 띄웠을 때만 · 저장소가 막혔으면 안 띄운다', () => {
+  assert.equal(constLine('PT_PROMO_ON'), 'const PT_PROMO_ON = true;', '되돌리기 상수(끄면 안내가 안 뜬다)');
+  const due = (o) => promoCtx(o).ctx.ptPromoDue();
+  assert.equal(due(), true);
+  assert.equal(due({ visible: false }), false, '문이 닫혔으면 안 띄운다');
+  assert.equal(due({ seen: true }), false, '📿 단추를 눌러 보신 기기에는 그친다');
+  assert.equal(due({ user: null }), false, '로그인 전');
+  assert.equal(due({ user: {} }), false, 'user_id 없는 사람');
+  assert.equal(due({ store: { 'pt-promo-day::u1': '2026-12-24' } }), false, '오늘 이미 띄웠다');
+  assert.equal(due({ store: { 'pt-promo-day::u1': '2026-12-23' } }), true, '「나중에」 다음 날에는 다시');
+  assert.equal(due({ store: { 'pt-promo-day::u2': '2026-12-24' } }), true, '날짜는 사람마다');
+  const P = promoCtx(); P.ctx.localStorage.getItem = () => { throw new Error('blocked'); };
+  assert.equal(P.ctx.ptPromoDue(), false, '저장소가 막혔으면(날짜를 못 적으니 열 때마다 뜬다) 안 띄운다');
+});
+
+test('⑱ maybeShowPtPromo — 뜨는 순간 오늘 날짜를 적는다 · 문구 · 「나중에」는 닫기만 · 「지금 적기」는 openPrayTopics(첫 화면 단추와 같은 길)', () => {
+  const P = promoCtx(); P.ctx.maybeShowPtPromo();
+  assert.equal(P.opened.length, 1);
+  const w = P.opened[0];
+  assert.equal(w.id, 'pt-promo'); assert.equal(w.className, 'cheer-overlay'); assert.ok(w.cls.has('show'));
+  assert.equal(P.ls.map.get('pt-promo-day::u1'), '2026-12-24', '뜨는 순간 날짜를 적는다(하루 한 번)');
+  for (const t of ['role="dialog"', '📿 나의 기도노트', '2027년 기도제목을 적어 보세요', '새해에 드릴 기도제목을 적어 두고, 기도한 날을 하루하루 남겨 보세요.', 'id="pt-promo-later">나중에<', 'id="pt-promo-go">지금 적기<'])
+    assert.ok(w.innerHTML.includes(t), t + ' 가 없다');
+  assert.doesNotMatch(w.innerHTML, /\$\{/, '팝업에 사람 글 · 서버 글을 끼우지 않는다(정해 둔 문구만)');
+  // 「나중에」 — 닫기만(📿 를 본 것으로 적지 않는다 → 다음 날 다시)
+  w.btns['#pt-promo-later'].handlers.click();
+  assert.ok(!w.cls.has('show')); P.runTimers(); assert.ok(w.removed);
+  assert.deepEqual(P.calls, [], '「나중에」는 기도노트를 열지 않는다');
+  P.ctx.maybeShowPtPromo(); assert.equal(P.opened.length, 1, '같은 날 다시 부르면 안 뜬다');
+  // 바깥을 누르면 닫는다 · 카드 안을 누르면 그대로
+  const Q = promoCtx(); Q.ctx.maybeShowPtPromo(); const q = Q.opened[0];
+  q.handlers.click({ target: {} }); assert.ok(q.cls.has('show'), '카드 안을 누른 것으로는 닫지 않는다');
+  q.handlers.click({ target: q }); assert.ok(!q.cls.has('show'));
+  // 「지금 적기」 — 닫고 나서 openPrayTopics
+  const R = promoCtx(); R.ctx.maybeShowPtPromo(); const r = R.opened[0];
+  r.btns['#pt-promo-go'].handlers.click();
+  assert.ok(!r.cls.has('show')); assert.deepEqual(R.calls, [], '닫히는 동안에는 아직');
+  R.runTimers(); assert.ok(r.removed); assert.deepEqual(R.calls, ['open']);
+});
+
+test('⑱ maybeShowPtPromo — 띄울 차례가 아니면 아무것도 안 한다 · 다른 팝업(공지 · 묵상) 뒤에서 기다린다 · 기다린 사이 다른 화면이면 쉬고 날짜를 안 적는다', () => {
+  for (const o of [{ visible: false }, { seen: true }, { user: null }, { store: { 'pt-promo-day::u1': '2026-12-24' } }]) {
+    const P = promoCtx(o); P.ctx.maybeShowPtPromo();
+    assert.equal(P.opened.length, 0); assert.equal(P.timers.length, 0, '기다리지도 않는다');
+  }
+  // 다른 팝업이 떠 있으면 0.3초마다 다시 본다
+  const A = promoCtx({ overlay: true }); A.ctx.maybeShowPtPromo();
+  assert.equal(A.opened.length, 0); assert.deepEqual(A.runTimers(), [300]); assert.equal(A.opened.length, 0);
+  assert.equal(A.ls.map.has('pt-promo-day::u1'), false, '아직 안 떴으면 날짜를 적지 않는다');
+  A.o.overlay = false; A.runTimers(); assert.equal(A.opened.length, 1);
+  // 오늘의 묵상이 공지 뒤에서 차례를 기다리는 동안(_medModalPending) — 묵상이 먼저다
+  const B = promoCtx(); vm.runInContext('_medModalPending = true', B.ctx); B.ctx.maybeShowPtPromo();
+  assert.equal(B.opened.length, 0); assert.deepEqual(B.runTimers(), [300]); assert.equal(B.opened.length, 0);
+  vm.runInContext('_medModalPending = false', B.ctx); B.runTimers(); assert.equal(B.opened.length, 1);
+  // 기다리는 사이 다른 화면으로 가셨다 — 덮지 않는다 · 날짜도 안 적는다(다음에 여실 때 다시)
+  const C = promoCtx({ overlay: true }); C.ctx.maybeShowPtPromo();
+  C.o.overlay = false; C.o.home = false; C.runTimers();
+  assert.equal(C.opened.length, 0); assert.equal(C.timers.length, 0); assert.equal(C.ls.map.has('pt-promo-day::u1'), false);
+  // 기다리는 사이 📿 를 눌러 보셨다 — 안 띄운다
+  const D = promoCtx({ overlay: true }); D.ctx.maybeShowPtPromo();
+  D.o.overlay = false; D.o.seen = true; D.runTimers(); assert.equal(D.opened.length, 0);
+});
+
+test('⑱ 차례 — 공지 → 오늘의 묵상 → 📿 안내 · 묵상이 뜰지 정해진 뒤에 부른다 · 「내게 주시는 말씀」 안내는 부르지 않는다', async () => {
+  const DM = fnSrc('maybeShowDailyMessage');
+  assert.equal((DM.match(/showAfterDailyMessage\(\);/g) || []).length, 2, '공지를 받았을 때 · 못 받았을 때 둘 다 같은 뒤 차례');
+  assert.doesNotMatch(DM, /maybeShowWeeklyMeditation|maybeShowPtPromo/, '뒤 차례는 showAfterDailyMessage 한 곳에서');
+  assert.equal((codeOnly(APP).match(/maybeShowSermonChatPromo\(/g) || []).length, 1, '「내게 주시는 말씀」 안내 팝업은 부르는 곳이 없어야 한다(친구 2026-12-24 「이제 띄우지 마세요」 — 남은 하나는 함수 선언)');
+  const MW = fnSrc('maybeShowWeeklyMeditation');
+  assert.ok(MW.includes('return loadSermons().then(') && MW.includes('return Promise.all([fetchPsalm, fetchSong, fetchBless]).then('), '묵상이 뜰지 정해졌을 때 끝나는 약속을 돌려준다');
+  const MM = fnSrc('showMeditationModal');
+  assert.match(MM, /_medModalPending = true;\n  const open = \(\) => \{\n    if \(document\.querySelector\("\.cheer-overlay"\)\) \{ setTimeout\(open, 300\); return; \}\n    _medModalPending = false;/, '묵상 창이 차례를 기다리는 동안 표시를 세우고 · 뜨는 순간 내린다');
+  assert.match(APP, /\nlet _medModalPending = false;/);
+  // 동작 — 묵상 쪽이 끝난 뒤에만 부른다 · 묵상이 없어(undefined) 도 · 실패해도 부른다
+  const run = async (med) => {
+    const calls = []; const ctx = { Promise, maybeShowWeeklyMeditation: () => { calls.push('med'); return med(calls); }, maybeShowPtPromo: () => { calls.push('pt'); } };
+    vm.createContext(ctx); vm.runInContext(fnSrc('showAfterDailyMessage'), ctx);
+    ctx.showAfterDailyMessage(); const first = calls.slice();
+    await tick(); await tick();
+    return [first, calls];
+  };
+  let release;
+  const [first, calls] = await run(() => new Promise((r) => { release = r; }));
+  assert.deepEqual(first, ['med']); assert.deepEqual(calls, ['med'], '묵상이 정해지기 전에는 부르지 않는다');
+  release(); await tick(); await tick(); assert.deepEqual(calls, ['med', 'pt']);
+  assert.deepEqual((await run(() => undefined))[1], ['med', 'pt'], '이번 주 말씀이 없어 묵상이 바로 끝나도');
+  assert.deepEqual((await run(() => Promise.reject(new Error('x'))))[1], ['med', 'pt'], '묵상 쪽이 실패해도');
 });

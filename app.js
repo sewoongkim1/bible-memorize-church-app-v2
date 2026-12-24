@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261223b";
+const APP_BUILD = "20261224a";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -793,6 +793,58 @@ function refreshPtOpen() {   // 값은 "on" · "test" 만 담는다(스킬 gated
 function ptVisible() {
   const v = ptCached();
   return v === "on" || (v === "test" && ministryTesterCached());
+}
+// 📿 기도노트로 들어가는 한 길 — 첫 화면 단추(#open-pray-topics)와 안내 팝업의 「지금 적기」가 함께 쓴다(2026-12-24). 확인 번호 문을 지난다(ptVisible 위 주석).
+function openPrayTopics() {
+  markFeatSeen("pt");
+  logFeature("pray-topics", 1);   // 열기 = item 1(feature_log pray-topics — 값 표는 supabase/feature_log.sql 머리)
+  loadLazyJs("prayTopics").catch(() => {});   // 확인 번호 문을 묻는 동안 화면 코드(js/pray-topics.js)를 함께 받는다
+  lifeEnter(() => withLazyJs("prayTopics", () => {
+    if (typeof renderPtHome === "function") renderPtHome();
+    else appAlert("나의 기도노트 화면을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.");
+  }));
+}
+// ── 📿 「2027년 기도제목을 적어 보세요」 안내 팝업(2026-12-24 · 친구 「로그인 시 팝업 · 적으러 갈 때까지 · 오늘부터」 · docs/notes/prayer-topics.md 「안내 팝업」) ──
+//   앱을 여실 때 하루 한 번(공지 → 오늘의 묵상 뒤 · showAfterDailyMessage). 📿 단추나 「지금 적기」를 눌러 보신 기기에는 그친다(feat-seen-pt).
+//   「나중에」 · 바깥 누름은 닫기만 — 다음 날 다시 뜬다. 문(ptVisible)이 닫히면 함께 안 뜬다. 되돌리기는 PT_PROMO_ON 한 줄.
+//   ⚠️ 서버를 부르지 않는다 — 「적으셨는지」는 확인 번호 문 뒤라 여기서 모른다(그래서 「눌러 보셨는지」로 가른다). 팝업에는 정해 둔 문구만(개인 글 없음).
+//   ⚠️ 기기에 남기는 것은 띄운 날짜 하나(pt-promo-day::<user_id>) — 서버로 가지 않는다(새로 모으는 것 없음 · 방침 그대로).
+const PT_PROMO_ON = true;
+const PT_PROMO_DAY_KEY = "pt-promo-day::";
+function ptPromoDue() {
+  if (!PT_PROMO_ON || !ptVisible()) return false;
+  if (featSeen("pt")) return false;
+  const u = loadUser();
+  if (!u || !u.user_id) return false;
+  try { return localStorage.getItem(PT_PROMO_DAY_KEY + u.user_id) !== todayYmd(); } catch (e) { return false; }   // 저장소가 막혔으면 날짜를 못 적어 열 때마다 뜬다 — 안 띄운다
+}
+function maybeShowPtPromo() {
+  if (!ptPromoDue()) return;
+  const open = () => {
+    if (_medModalPending || document.querySelector(".cheer-overlay")) { setTimeout(open, 300); return; }   // 공지 · 오늘의 묵상이 닫힌 뒤에(묵상이 차례를 기다리는 중이면 묵상이 먼저)
+    if (!ptPromoDue() || !document.querySelector(".todo-go")) return;   // 기다리는 사이 📿 를 누르셨거나 다른 화면으로 가셨다 — 덮지 않고 날짜도 안 적는다(다음에 여실 때 다시)
+    try { localStorage.setItem(PT_PROMO_DAY_KEY + loadUser().user_id, todayYmd()); } catch (e) {}   // 하루 한 번 — 뜨는 순간 적는다
+    const wrap = document.createElement("div");
+    wrap.id = "pt-promo";
+    wrap.className = "cheer-overlay";
+    wrap.innerHTML = `
+      <div class="cheer-card dmsg-card" role="dialog" aria-modal="true">
+        <div class="cheer-ref dmsg-badge">📿 나의 기도노트</div>
+        <div class="dmsg-title">2027년 기도제목을 적어 보세요</div>
+        <div class="cheer-msg">새해에 드릴 기도제목을 적어 두고, 기도한 날을 하루하루 남겨 보세요.</div>
+        <div class="song-modal-actions">
+          <button class="summary-help" id="pt-promo-later">나중에</button>
+          <button class="cheer-ok" id="pt-promo-go">지금 적기</button>
+        </div>
+      </div>`;
+    document.body.appendChild(wrap);
+    requestAnimationFrame(() => wrap.classList.add("show"));
+    const close = () => { wrap.classList.remove("show"); setTimeout(() => { try { wrap.remove(); } catch (e) {} }, 250); };
+    wrap.querySelector("#pt-promo-later").addEventListener("click", close);
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) close(); });
+    wrap.querySelector("#pt-promo-go").addEventListener("click", () => { close(); setTimeout(openPrayTopics, 260); });   // 닫히는 것을 기다렸다가 — 첫 화면 단추와 같은 길(확인 번호 문)
+  };
+  open();
 }
 // 📝 헌금내역조회동의서(2026-12-11 · 설계 docs/superpowers/specs/2026-12-11-offering-consent-design.md §3-1) — 문은 **서버**가 판정한다
 //   (받는 기간 app_config offeringConsent + 교구 계정 + 명단의 한 줄과 이름·교구·목장이 같음). 첫 화면은 동기 렌더라 사람마다 캐시(oc-show-<user_id> = "1"/"0")를 본다.
@@ -4318,15 +4370,7 @@ function renderSummary() {
       });
     });
     lazyJsSoon("relay"); } }   // 단추가 보이면 미리 받아 둔다(한가할 때)
-  { const b = document.getElementById("open-pray-topics"); if (b) b.addEventListener("click", () => {   // 📿 나의 기도제목 2027(2026-12-21 · 문 ptVisible) — 확인 번호 문을 지난다(ptVisible 위 주석)
-    markFeatSeen("pt");
-    logFeature("pray-topics", 1);   // 열기 = item 1(feature_log pray-topics — 값 표는 supabase/feature_log.sql 머리)
-    loadLazyJs("prayTopics").catch(() => {});   // 확인 번호 문을 묻는 동안 화면 코드(js/pray-topics.js)를 함께 받는다
-    lifeEnter(() => withLazyJs("prayTopics", () => {
-      if (typeof renderPtHome === "function") renderPtHome();
-      else appAlert("나의 기도노트 화면을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.");
-    }));
-  }); }
+  { const b = document.getElementById("open-pray-topics"); if (b) b.addEventListener("click", openPrayTopics); }   // 📿 나의 기도제목 2027(2026-12-21 · 문 ptVisible) — 확인 번호 문을 지난다(openPrayTopics · 안내 팝업의 「지금 적기」와 같은 길)
   { const b = document.getElementById("open-duty"); if (b) b.addEventListener("click", () => {
       markFeatSeen("duty");
       loadLazyJs("duty").catch(() => {});   // 아직 못 받았으면 확인 번호 문을 묻는 동안 함께 받는다
@@ -10207,6 +10251,9 @@ function dailyMsgActive(m) {
   return true;
 }
 let _skipAutoDaily = false; // 미리보기(?preview=daily) 때 자동 표시를 막아 중복 노출 방지
+// 오늘의 묵상 창이 다른 팝업(공지) 뒤에서 차례를 기다리는 동안 true(showMeditationModal 이 세우고 뜨는 순간 내린다 · 2026-12-24) —
+//   📿 안내(maybeShowPtPromo)가 이것을 보고 묵상보다 먼저 끼어들지 않는다(둘 다 0.3초마다 다시 보므로 표시가 없으면 누가 먼저 뜰지 모른다).
+let _medModalPending = false;
 
 // 활성(기간 내) 목록에서 표시할 하나 고르기 — 겹치면 가장 최근 등록(id 큰 것)
 function pickActiveDailyMessage(value) {
@@ -10327,9 +10374,15 @@ function maybeShowDailyMessage() {
         showDailyMessage(m);
       }
     }
-    maybeShowWeeklyMeditation();                  // ② 공지 유무와 무관하게 오늘의 묵상은 항상 표시(모달은 겹치지 않게 순서대로 뜸)
-    maybeShowSermonChatPromo();                   // ③ 평생 1회, '내게 주시는 말씀' 홍보 팝업(역시 겹치지 않게 순서대로 뜸)
-  }).catch(() => { maybeShowWeeklyMeditation(); maybeShowSermonChatPromo(); });
+    showAfterDailyMessage();                      // ② 오늘의 묵상 → ③ 📿 기도노트 안내(모달은 겹치지 않게 순서대로 뜸)
+  }).catch(() => { showAfterDailyMessage(); });
+}
+// ② 공지 유무와 무관하게 오늘의 묵상은 항상 표시 → ③ 📿 「기도제목을 적어 보세요」 안내(하루 한 번 · maybeShowPtPromo).
+//   ③ 은 묵상이 뜰지 정해진 뒤에 부른다 — 묵상은 설교 자료를 받은 뒤에야 떠서, 먼저 부르면 안내가 묵상을 앞지른다.
+//   ⚠️ '내게 주시는 말씀' 홍보 팝업(maybeShowSermonChatPromo)은 이제 부르지 않는다(친구 2026-12-24 「이제 띄우지 마세요」) — 함수는 남겨 두었다.
+function showAfterDailyMessage() {
+  const med = maybeShowWeeklyMeditation();
+  Promise.resolve(med).then(maybeShowPtPromo, maybeShowPtPromo);
 }
 
 // 긴 본문을 문장 경계에서 약 절반으로 줄인다(오늘의 묵상이 너무 길지 않게).
@@ -10406,7 +10459,8 @@ function buildWeeklyMeditations(verse, sermon) {
 function maybeShowWeeklyMeditation(force, withTabs, source) {
   const info = getWeeklyVerseInfo();
   if (!info || !info.verse) return;
-  loadSermons().then((sermons) => {
+  // 돌려주는 약속은 「묵상 창이 뜰지 정해졌을 때」 끝난다(showAfterDailyMessage 가 그 뒤에 📿 안내를 부른다 · 2026-12-24) — 실패해도 맨 끝 catch 가 삼킨다.
+  return loadSermons().then((sermons) => {
     // ── 교회의 실제 주기 (2026-09-12 성도님 확인 + 운영 기록 실측) ──────────────
     //   토요일 오후   주간 말씀 행(verses)이 들어온다 — 설교 제목·설교자까지 함께.
     //                 실측: 30~36번 입력이 토 16:12~21:02(34번만 일요일 아침 한 번).
@@ -10456,7 +10510,7 @@ function maybeShowWeeklyMeditation(force, withTabs, source) {
     //    실패는 그 안에서 삼킨다 — 여기서 새면 바깥 catch 에 걸려 **묵상 창이 통째로 안 뜬다.**
     const fetchSong = fetchTodaySong();
     const fetchBless = fetchTodayBlessing();   // 셋 다 나란히 — 체인으로 잇지 않는다(위 주석)
-    Promise.all([fetchPsalm, fetchSong, fetchBless]).then(([todayPsalm, todaySong, todayBless]) => {
+    return Promise.all([fetchPsalm, fetchSong, fetchBless]).then(([todayPsalm, todaySong, todayBless]) => {
       // ⚠️ 여기가 창이 **실제로 뜨는** 자리다 — 이 앞은 두 fetch 가 성공해야 도착한다.
       //    logFeature 를 여기로 옮겼다(2026-09-23 리뷰) — 예전엔 이 Promise.all 앞에서
       //    불러 「기록은 남는데 창은 안 뜨는」 좁은 틈이 있었다(지금은 두 fetch 가 각자
@@ -10494,8 +10548,10 @@ function showMeditationModal(items, startIdx, verse, sermon, showTabs, usingPrev
   // 발행 주기가 월~일이라 배열 인덱스도 월요일 시작(maybeShowWeeklyMeditation의 dayIdx와 동일 기준).
   const DAYS = ["월", "화", "수", "목", "금", "토", "일"];
   const tabLabel = (i) => (items.length === 7 ? DAYS[i] : String(i + 1));
+  _medModalPending = true;
   const open = () => {
     if (document.querySelector(".cheer-overlay")) { setTimeout(open, 300); return; }
+    _medModalPending = false;
     const wrap = document.createElement("div");
     wrap.id = "daily-message";
     wrap.className = "cheer-overlay";
