@@ -241,6 +241,11 @@ const api = {
   ptDay: (user_id, on, note) => supaCall("ptDay", { user_id, on: on === true, note }),   // 하루 한 줄(기도제목과 상관없이) — on = 오늘 기도했어요(true) · 지우기(false) · note 를 안 주면 옛 메모를 그대로 두고 "" 이면 메모만 지운다
   ptMonth: (user_id, month) => supaCall("ptDay", { user_id, month }),   // 📅 달력 — 그 달에 기도한 날(읽기만 · 2026-12-22 친구)
   ptPrayer: (user_id, op, text) => supaCall("ptPrayer", text === undefined ? { user_id, op } : { user_id, op, text }),   // 기도문(AI) — op make(하루 3번까지 · 기도제목이 바뀌었을 때만) · delete
+  // 💬 카톡으로 묵상 받기(2026-12-24) — 상태(on · off · broken) · 연결 시작(카카오 동의 주소) · 끄기(동의 철회 + 우리 줄 삭제).
+  //   연결 끝내기는 여기 없다 — 콜백 페이지 kakao/ 가 fetch 로 직접 부른다(이 파일은 그 페이지에 안 실린다).
+  kmStatus: (user_id) => supaCall("kmStatus", { user_id }),
+  kmStart: (user_id, env) => supaCall("kmStart", { user_id, env }),   // env = pushEnv() 아홉 값 · device(확인 번호)는 supaCall 이 저절로 싣는다
+  kmOff: (user_id) => supaCall("kmOff", { user_id }),
   // 수료(3단계 · 2026-10-05) — eduCert 는 내 줄·수료·안 취소일 때만 수료증 자료 · eduVerify 는 로그인 없이(cert/ 진위 확인 페이지 · 가린 이름만)
   eduCert: (enrollment_id, user_id) => supaCall("eduCert", { enrollment_id, user_id }),
   eduVerify: (no) => supaCall("eduVerify", { no }),

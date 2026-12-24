@@ -217,6 +217,8 @@ PURE_TESTS += ["tests/kakao-memo-api.test.cjs"]
 PURE_TESTS += ["tests/kakao-memo-daily.test.cjs"]
 # 💬 카톡 묵상(2026-12-24) — 콜백 페이지 kakao/: CSP · referrer · 스크립트 둘 · textContent 만 · replaceState 가 fetch 앞 · 결과 글 = 설계서 표 · 돌아가기 단추(PLAY_APP_ID) · 새로 고침 · kakao.js 문법(preflight [1] 은 이 파일을 안 본다)
 PURE_TESTS += ["tests/kakao-memo-callback.test.cjs"]
+# 💬 카톡 묵상(2026-12-24) — 앱 화면: 문(kakaoMemoOpen · 「모름」은 닫힘) · 사람별 상태 캐시 · ?w=kmed · meditation-kakao · 공용 기기 지우기 · api 메서드 셋(T18 판 · T19 자리 셋 · CSS 가 이어 붙인다)
+PURE_TESTS += ["tests/kakao-memo-front.test.cjs"]
 
 print("\n[3] 순수 함수 검사 (node --test)")
 for t in PURE_TESTS:

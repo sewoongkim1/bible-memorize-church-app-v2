@@ -202,6 +202,7 @@ var LAZY_JS = {
   relay: { src: "js/relay.js", fn: "renderRelayHome" },   // ✍️ 릴레이 성경쓰기(2026-12-02 · 문 relayVisible 은 app.js · 첫 화면 단추가 보이면 한가할 때 · 누를 때 · 초대 링크로 들어왔을 때 받는다)
   people: { src: "js/bible-people.js", fn: "renderPeopleHome" },   // 🧑‍🤝‍🧑 성경 인물 찾기(2026-12-22 · 문 peopleVisible 은 app.js · 시험 참여자만 · 서버를 안 부른다 — 누를 때 받는다)
   prayTopics: { src: "js/pray-topics.js", fn: "renderPtHome" },   // 📿 나의 기도제목 2027(2026-12-21 · 문 ptVisible 은 app.js · 첫 화면 「매일 기도-묵상」의 단추를 누를 때 — 확인 번호 문을 묻는 동안 받는다 · 미리 받지 않는다)
+  kakaoMemo: { src: "js/kakao-memo.js", fn: "renderKmPanel" },   // 💬 카톡으로 묵상 받기(2026-12-24 · 문 · 상태 · 자리 셋은 app.js — 이 파일은 연결 판 · 끄기 판만 · kmOpen 이 받은 뒤 연다)
 };
 var _lazyJsP = {};
 function lazyJsTag() {
@@ -405,6 +406,7 @@ function routeAfterLoad() {
   refreshCardSeasons();   // 💌 카드 기간(수험생 철 · 성탄 · 새해 — 교회 어드민) — 첫 화면 · 설명서 · 옛 판이 둔 값을 본다
   refreshMinistryPeriod();
   refreshEventOpen();
+  refreshKakaoMemoOpen();   // 💬 카톡으로 묵상 받기 문(app_config kakaoMemoOpen) — 맨 끝(relay-front · pt-front 의 붙은 줄 검사를 건드리지 않게) · 바뀌면 첫 화면을 다시 그린다
   // 어드민 테스트 진입(?passages=1): 홈을 거치지 않고 곧바로 핵심 암송 목록으로.
   if (_passagesPreview) { renderPassageList(); return; }
   // 어드민 미리보기(?psalm=1): 시편 말씀 액자 화면으로 곧바로 진입.
@@ -444,6 +446,12 @@ function routeAfterLoad() {
     // 쉴만한 물가(2026-10-07 · 아이폰 「돌려 보기」 위젯의 넷째 장) — 첫 화면 단추와 같은 게이트.
     // 게이트가 꺼져 있으면 아래로 흘러 평소 첫 화면이 열린다(위젯도 그때는 이 장을 싣지 않는다).
     if (widgetTo === "psalm" && psalmVisible() && typeof renderPsalmHome === "function") { renderPsalmHome(); return; }
+    // 💬 카톡으로 묵상 받기(2026-12-24) — 카드(「묵상 펴 보기」 단추 · 카드 누름)의 ?w=kmed. 몸은 아래 meditation 갈래와 같고 기록 이름만 가른다(meditation-kakao).
+    if (widgetTo === "kmed") {
+      _skipAutoDaily = true; enterAfterLogin(); _skipAutoDaily = false;
+      maybeShowWeeklyMeditation(true, true, "kakao");
+      return;
+    }
     if (widgetTo === "meditation") {
       // 하루 1회 자동 묵상(maybeShowDailyMessage → maybeShowWeeklyMeditation)과 겹치지 않게 막고,
       // 「매일 묵상」 단추와 똑같이 연다(요일 탭 있음). ?preview=daily 와 같은 방식이다.
@@ -529,7 +537,7 @@ function routeAfterLoad() {
 function getWidgetTarget() {
   try {
     const w = new URLSearchParams(location.search).get("w");
-    if (w === "meditation" || w === "prayer" || w === "psalm") {
+    if (w === "meditation" || w === "prayer" || w === "psalm" || w === "kmed") {   // kmed = 💬 카톡 묵상 카드(「묵상 펴 보기」 · 카드 누름 — 확인 메시지는 「앱 열기」 / 라 여기로 안 온다 · 2026-12-24)
       history.replaceState(null, "", location.pathname);
       return w;
     }
@@ -793,6 +801,78 @@ function refreshPtOpen() {   // 값은 "on" · "test" 만 담는다(스킬 gated
 function ptVisible() {
   const v = ptCached();
   return v === "on" || (v === "test" && ministryTesterCached());
+}
+// 💬 카톡으로 묵상 받기(2026-12-24 · 설계 docs/superpowers/specs/2026-12-24-kakao-memo-daily-meditation-design.md) — app_config('kakaoMemoOpen'):
+//   "on" = 모두 · "test" = 🧪 시험 참여자 · 그 밖(빈 값 · 없음 · 문자열 "true" · 모르는 값)은 닫힘. 「모름」(캐시 없음 · 못 받음)도 닫힘 쪽.
+//   막는 것은 서버다(kmStart · kmFinish 가 같은 문을 보고 closed). 여기는 단추를 숨길 뿐. 판(연결 · 끄기)은 js/kakao-memo.js(지연 · LAZY_JS.kakaoMemo).
+//   연결 상태는 사람별 캐시(km-state::<user_id> = "on" · "off" · "broken") — **모르면 아무 단추도 안 보인다**(잘못된 「꺼짐」 안내를 하지 않게) ·
+//   못 물으면 캐시를 바꾸지 않는다. 이미 연결한 분(on · broken)은 문이 닫혀도 · 명단에서 빠져도 설정 칸이 보인다(끌 수 있게 — 서버 kmStatus · kmOff 도 문을 안 본다).
+//   ⚠️ 문이 닫혀 있고 연결한 적 없으면 서버에 아무것도 묻지 않는다(코드만 먼저 main 에 들어가도 아무 일 없게).
+//   ⚠️ 이 이름들(km · KM_ 로 시작)은 js/kakao-memo.js 의 맨 위 이름과 겹치면 안 된다(tests/lazy-load.test.cjs).
+const KM_KEY = "kakaoMemoOpen:v1";
+const KM_STATE_KEY = "km-state::";   // + user_id — clearPersonalData 가 앞자리로 지운다(공용 기기)
+const KM_NUDGE_KEY = "km-nudge-snooze";   // 첫 화면 띠 ✕ · 끈 뒤 30일 — 기기 키 · 값 = 다시 보여도 되는 때(ms)
+function kmCached() {
+  try { const v = localStorage.getItem(KM_KEY); return v === "on" || v === "test" ? v : ""; } catch (e) { return ""; }
+}
+function refreshKakaoMemoOpen() {   // 값은 "on" · "test" 만 담는다(스킬 gated-feature ② — 다른 값을 참으로 읽지 않게)
+  if (!window.api || !api.getConfig) return Promise.resolve();
+  const before = kmCached();
+  return api.getConfig("kakaoMemoOpen").then((d) => {
+    const v = d && (d.value === "on" || d.value === "test") ? d.value : "";
+    try { localStorage.setItem(KM_KEY, v); } catch (e) {}
+    if (before !== v) {   // 여는 날 앱을 두 번 켜야 단추가 보이면 안 된다 — 첫 화면이면 다시 그리고, 칸이 보이면 상태를 묻는다
+      if (document.querySelector(".todo-go")) renderSummary();
+      if (kmSlotShown()) refreshKmState();
+    }
+  }).catch(() => {});   // 못 받으면 캐시를 그대로 둔다(통신이 잠깐 끊긴 것을 「닫힘」으로 바꾸지 않는다)
+}
+function kmVisible() {
+  const u = loadUser();
+  if (!u || !u.user_id) return false;
+  const v = kmCached();
+  return (v === "on" || (v === "test" && ministryTesterCached())) && !needsGuardian(u);
+}
+function kmState() {
+  const u = loadUser();
+  if (!u || !u.user_id) return "";
+  try { const v = localStorage.getItem(KM_STATE_KEY + u.user_id); return v === "on" || v === "off" || v === "broken" ? v : ""; } catch (e) { return ""; }
+}
+function kmSlotShown() {
+  const s = kmState();
+  return kmVisible() || s === "on" || s === "broken";
+}
+function kmSetState(v) {
+  const u = loadUser();
+  if (!u || !u.user_id || (v !== "on" && v !== "off" && v !== "broken")) return;
+  const before = kmState();
+  try { localStorage.setItem(KM_STATE_KEY + u.user_id, v); } catch (e) {}
+  if (before === v) return;
+  // 보이는 자리만 그 자리에서 다시 그린다(첫 화면 띠 · 설정 칸 · 묵상 창) — 없는 자리는 다음에 그릴 때 새 값을 본다
+  if (typeof renderKmNudge === "function") renderKmNudge();
+  const box = document.getElementById("km-setting");
+  if (box) box.hidden = !kmSlotShown();
+  const body = document.getElementById("km-set-body");
+  if (body && typeof kmSettingHtml === "function") body.innerHTML = kmSettingHtml();
+  const med = document.getElementById("km-med-slot");
+  if (med && typeof kmMedHtml === "function") med.innerHTML = kmMedHtml();
+}
+function refreshKmState() {   // 돌려주는 값 = 지금 아는 상태("" = 모름) — 칸이 안 보이면 묻지 않는다
+  const u = loadUser();
+  if (!u || !u.user_id || !window.api || !api.kmStatus || !kmSlotShown()) return Promise.resolve(kmState());
+  const uid = u.user_id;
+  return api.kmStatus(uid).then((d) => {
+    const v = d && (d.link === "on" || d.link === "off" || d.link === "broken") ? d.link : "";
+    const now = loadUser();
+    if (v && now && now.user_id === uid) kmSetState(v);   // 그사이 다른 분으로 바뀌었으면(공용 기기) 버린다
+    return kmState();
+  }).catch(() => kmState());   // 못 물으면 캐시를 바꾸지 않는다(통신이 끊긴 것을 「꺼짐」으로 읽지 않게)
+}
+function kmOpen(from) {   // from = "med" · "settings" · "nudge" — 지연 파일을 받은 뒤 연결 판을 연다
+  withLazyJs("kakaoMemo", () => {
+    if (typeof renderKmPanel === "function") renderKmPanel(from);
+    else appAlert("카톡 묵상 화면을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.");
+  });
 }
 // 📝 헌금내역조회동의서(2026-12-11 · 설계 docs/superpowers/specs/2026-12-11-offering-consent-design.md §3-1) — 문은 **서버**가 판정한다
 //   (받는 기간 app_config offeringConsent + 교구 계정 + 명단의 한 줄과 이름·교구·목장이 같음). 첫 화면은 동기 렌더라 사람마다 캐시(oc-show-<user_id> = "1"/"0")를 본다.
@@ -2101,6 +2181,7 @@ async function enterAfterLogin(opts) {
   if (uidBeforeSync !== ((loadUser() || {}).user_id || "")) { refreshMinistryTester(); refreshOcVisible(); }
   // 이 기기의 웹 푸시 구독을 지금 계정으로 맞춘다(「로그인 정보변경」 뒤 — js/push.js syncPushOwner · 구독이 없으면 아무것도 안 한다 · 기다리지 않는다)
   if (typeof syncPushOwner === "function") syncPushOwner();
+  refreshKmState();   // 💬 카톡 묵상 연결 상태(앱 시작 · 로그인 뒤 한 번) — 칸이 보일 때만 묻는다(문이 닫혀 있고 연결한 적 없으면 아무것도 안 한다)
   if (document.getElementById("go-list")) renderSummary();
 }
 
@@ -2346,7 +2427,7 @@ function clearPersonalData() {
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
-      if (k && (k.indexOf("event-stamp::") === 0 || k.indexOf("guardian-") === 0 || k.indexOf("board-rules::") === 0 ||
+      if (k && (k.indexOf("event-stamp::") === 0 || k.indexOf("guardian-") === 0 || k.indexOf("board-rules::") === 0 || k.indexOf(KM_STATE_KEY) === 0 ||
                 k.indexOf(MIN_TESTER_KEY) === 0 || k.indexOf(OC_SHOW_KEY) === 0 || k.indexOf(OC_VIEW_KEY) === 0)) {
         localStorage.removeItem(k);
       }
@@ -10471,6 +10552,7 @@ function maybeShowWeeklyMeditation(force, withTabs, source) {
       //    숫자를 부풀리는 오염원이다. 쌓인 행에는 day·feature·item 만 남아 나중에 못 갈라낸다.
       if (source !== "preview") {
         logFeature(source === "widget" ? "meditation-widget"
+                                       : source === "kakao" ? "meditation-kakao"   // 💬 카톡 묵상 카드(「묵상 펴 보기」 · 카드 누름)의 ?w=kmed(2026-12-24) — 위젯처럼 길이 달라 따로 센다
                                        : (force ? "meditation" : "meditation-auto"), info.verse.no);
       }
       // 자동 팝업·어드민 미리보기는 '오늘 것 하나만'. 요일 탭은 매일 묵상 버튼으로 열 때만.
@@ -13743,6 +13825,8 @@ function showUpdateBanner(fresh) {
 }
 setTimeout(checkForUpdate, 4000); // 시작 몇 초 뒤 1회
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForUpdate(); }); // 앱 복귀 시
+// 💬 카톡 묵상 — 다시 보일 때 연결 상태를 새로 받는다(아이폰 앱은 카카오 동의가 사파리에서 끝나 앱이 모른다 · 로그인 · 칸이 보일 때만)
+document.addEventListener("visibilitychange", () => { if (!document.hidden && loadUser() && kmSlotShown()) refreshKmState(); });
 
 if (!routeKakaoCard()) promptOpenExternal();   // 카톡 카드에서 온 길(?kk=1)이 먼저 — 아니면 카톡 안 브라우저 넘기기
 loadVerses();
