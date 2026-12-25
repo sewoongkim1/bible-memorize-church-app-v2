@@ -39,4 +39,4 @@ description: 유튜브 설교 영상 URL을 받아 말씀 아카이브(gocheok-s
 
 `img/verse/암송말씀_그림_만들기.md`(이 저장소 안)를 열어 그 순서(심상 문장 →
 Higgsfield 생성 → 사람 눈 검수 → `tools/verse-img.py` → `app.js` 등록 →
-`tools/bump.py` → 커밋·푸시)로 따른다.
+커밋)로 따르고, 화면 배포(bump · 푸시)는 친구에게 `/release` 를 부탁한다.

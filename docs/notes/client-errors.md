@@ -46,11 +46,11 @@
 ## 켜는 차례 (친구가 정한 뒤)
 1. 친구가 **개인정보 방침을 고치기로 정한다** — 스토어 심사 중이면 심사 뒤(스킬 `copy-truth` ③).
 2. main 에 머지(이 가지 `feat/client-errors`).
-3. 운영 SQL: `supabase/client_errors.sql` 을 운영 link 폴더로(스킬 `sql-migrate` ⑤⑧) → 파일 맨 아래 「확인」 → `python tools/sql-applied.py record supabase/client_errors.sql --prod` → 교회 어드민 `check-authenticated-exposure.sql` **0행**.
+3. 운영 SQL(친구가 `/sql-migrate` 로 시작): `supabase/client_errors.sql` 을 운영 link 폴더로(`.claude/skills/sql-migrate/SKILL.md` ⑤⑧) → 파일 맨 아래 「확인」 → `python tools/sql-applied.py record supabase/client_errors.sql --prod` → 교회 어드민 `check-authenticated-exposure.sql` **0행**.
    새 표에 새 액션만 얹는 경우라 **표가 먼저**다(빈 표는 아무도 안 읽는다 · 문이 닫혀 있으면 api 는 표를 보지도 않는다).
-4. 운영 api: `python tools/deploy-fn.py api --prod`(스킬 `fn-deploy`) → 닫힌 채 `clientError` 를 불러 `{"ok":true,"skipped":"closed"}` 가 오는지(= 이번 판에만 있는 표식).
-5. 화면: `python tools/bump.py` → 푸시(스킬 `release`) — 닫힌 채 나가도 아무것도 안 보낸다.
-6. **방침 세 자리를 한 커밋에**(아래 문장 안) → bump → 푸시.
+4. 운영 api(친구가 `/fn-deploy` 로 시작): `python tools/deploy-fn.py api --prod` → 닫힌 채 `clientError` 를 불러 `{"ok":true,"skipped":"closed"}` 가 오는지(= 이번 판에만 있는 표식).
+5. 화면(친구가 `/release` 로 시작): `python tools/bump.py` → 푸시 — 닫힌 채 나가도 아무것도 안 보낸다.
+6. **방침 세 자리를 한 커밋에**(아래 문장 안) → bump → 푸시(친구가 `/release` 로 시작).
 7. 친구가 정한 날 **문 열기**(운영 SQL Editor):
    ```sql
    insert into app_config(key, value) values ('errorLogOn', 'true'::jsonb)

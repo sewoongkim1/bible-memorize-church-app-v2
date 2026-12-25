@@ -28,6 +28,7 @@ localhost·미리보기·브랜치·github.io는 전부 개발이다. 개발일 
 (`tests/*.cjs` 는 npm 꾸러미가 있어야 해서 못 넣었다).
 **푸시 전에도 저절로 돈다(2026-10-12)** — `.githooks/pre-push` 가 main 으로 가는 푸시마다 preflight 를 돌려, 걸리면 푸시를 멈춘다(깨진 판이 main 에 올라 **모든 세션의 배포가 막히는 것**을 그 앞에서 막는다). 체크아웃마다 한 번 `git config core.hooksPath .githooks` (이 PC 의 공유 체크아웃은 켜 둠).
 **위 1~4 차례는 스킬 `release` 로 — 친구가 `/release` 로 시작한다**(2026-12-25부터 `release`·`fn-deploy`·`sql-migrate`·`store-release` 넷은 머리말에 `disable-model-invocation: true` 가 있어 Claude 가 스스로 부르지 못한다 — 운영에 닿는 절차는 사람이 시작한다) — bump → preflight → 경로 지정 커밋 → 푸시 → Actions 대기 → 이번 판 표식 확인(`.claude/skills/release/SKILL.md`).
+**운영에 닿는 걸음은 친구가 `/이름` 을 친 뒤에만 한다(2026-12-25 친구 결정).** main 푸시(`/release`) · `--prod` 함수 배포(`/fn-deploy`) · 운영 DB 쓰기(`/sql-migrate`) · 스토어 제출(`/store-release`)이 그렇다. 「배포해 줘」라는 말이나 계획서·노트의 「스킬 `release`」 단계만으로는 하지 않는다 — Claude 는 커밋 · 개발 배포 · 개발 SQL 까지 해 두고 멈춰 `/이름` 을 부탁한다(Skill 도구로 넷을 부르면 거절된다 — 차례 글은 `.claude/skills/<이름>/SKILL.md` 를 파일로 읽는다). 친구가 말로 시키면 되는 것은 셋 — 문서만 바꾼 푸시 · 운영 읽기 질의 · 급히 문 닫기(`app_config` 한 줄). 옛 계획서(`docs/superpowers/plans/`)와 노트에 남은 「스킬 `release` 로 올린다」·「bump → 푸시」도 이 규칙으로 읽는다. worktree 가지에서 올릴 때는 `git merge origin/main` 뒤 `git push origin HEAD:main`(`main` 이라고 쓰면 여러 worktree 가 함께 쓰는 로컬 main 이 올라간다).
 
 ### 백엔드(Edge Function)를 고쳤을 때 — **개발 먼저**
 ```bash
@@ -36,11 +37,13 @@ python tools/deploy-fn.py api --dev [--allow-ahead]   # 1) 개발
 python tools/deploy-fn.py api --prod                  # 2) 운영 — origin/main 과 같은 판만 올라간다
 ```
 ⚠️ **`supabase functions deploy` 를 직접 부르지 말고 배포 가드로(2026-10-12).** 작업 트리를 통째로 올리므로 남의 커밋 안 된 코드가 실려 나가거나, 낡은 체크아웃이면 남의 액션이 조용히 빠진다 — 가드가 둘 다 막고 빠지는 액션 이름을 찍는다. 읽을 것 `docs/notes/backend-api.md` 「배포 가드」
+차례는 스킬 `fn-deploy` — 친구가 `/fn-deploy` 로 시작한다(`.claude/skills/fn-deploy/SKILL.md` — 개발 배포까지는 Claude 가 이 파일을 읽고 따른다 · `--prod` 는 친구가 시작한 뒤).
 
 ### SQL(마이그레이션)을 만들었을 때 — **개발 먼저** ⚠️
 지금까지는 운영 SQL Editor에 바로 붙여 넣었다. **이제 개발에서 먼저 돌린다.**
 운영 DB의 마이그레이션은 되돌릴 수 없고, 성도님 기록 위에서 실패하면 손쓸 방법이 없다.
 개발에서 한 번 돌려 보는 데 드는 시간이 그 위험보다 훨씬 싸다.
+넣는 법 · 적용 기록은 `docs/notes/sql-applied.md`. 차례는 스킬 `sql-migrate` — 친구가 `/sql-migrate` 로 시작한다(`.claude/skills/sql-migrate/SKILL.md` — 개발 DB 까지는 Claude 가 이 파일을 읽고 따른다 · 운영에 넣는 것은 친구가 시작한 뒤).
 
 ### 협업(2026-08-27~)
 `main`은 PR로만 들어간다(관리자는 예외 — 친구는 그대로 푸시하면 되고 `Bypassed rule violations` 줄이 함께 뜬다).

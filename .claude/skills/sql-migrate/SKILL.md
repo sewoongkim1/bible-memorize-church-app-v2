@@ -65,7 +65,7 @@ supabase --workdir "$SP/supa-dev" db query --linked -f "C:/…/worktree/supabase
 ## ⑧ 운영에 넣는다
 - 같은 파일을 `--workdir "$SP/supa-prod"` 로. 직전에 `select count(*) from users` 로 운영인지 한 번 더.
 - 기록: `python tools/sql-applied.py record supabase/<이름>.sql --prod`(도구가 있을 때).
-- 넣은 뒤 그 기능의 운영 스모크(`EVT_ENV=prod …` — 스킬 `fn-deploy` ⑤).
+- 넣은 뒤 그 기능의 운영 스모크(`EVT_ENV=prod bash tests/<기능>-smoke.sh` — `EVT_ENV=prod` 를 빼면 개발을 본다 · 스위치 이름은 스모크마다 다르니 각 파일 머리 주석을 본다).
 - 새 표·정책·함수를 열었으면 교회 어드민 `check-authenticated-exposure.sql` 이 운영에서 **0행**인지(스킬 `new-table`).
 
 ## ⑨ 커밋 · 보고

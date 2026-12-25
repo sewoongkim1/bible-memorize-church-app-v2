@@ -1,6 +1,7 @@
 # 아이폰 앱 — 껍데기와 웹
 
 > **언제 읽나:** `ios-app/` 의 Swift 를 고칠 때, 또는 웹(app.js)에서 「아이폰 앱이면 …」 을 새로 짤 때
+> 스토어에 낼 때 차례는 스킬 `store-release` — 친구가 `/store-release` 로 시작한다(`.claude/skills/store-release/SKILL.md`).
 
 ## 무엇이 어디서 오나
 

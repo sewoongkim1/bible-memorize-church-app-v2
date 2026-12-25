@@ -14,7 +14,7 @@ description: 성경암송 앱에 아직 성도님께 보이면 안 되는 기능
 |---|---|---|---|
 | **데이터 자체** | 열린 회차·구절이 없으면 안 보임 | 행을 넣는다 | 가능하면 이것 — 캐시 층이 없어 「서버는 열렸는데 화면은 닫힘」이 안 생긴다 |
 | **app_config 설정값** | `psalmPublic`·`songPublic`·`eduOpen`·`dutyOpen` | 운영 `app_config` 값 하나 | 날을 정해 여는 기능 · 코드 배포 없이 열고 닫아야 할 때 |
-| **코드 상수** | `EVENING_LIVE`(`js/push.js`) · `WIDGET_GUIDE`·`MINISTRY_HIDE_ON_PLAY`(`app.js`) | 값 바꿈 → `python tools/bump.py` → 푸시 | 여는 조건이 「크론이 돌기 시작한 날」·「스토어에 나간 날」처럼 배포 사건일 때 |
+| **코드 상수** | `EVENING_LIVE`(`js/push.js`) · `WIDGET_GUIDE`·`MINISTRY_HIDE_ON_PLAY`(`app.js`) | 값 바꿈 → 커밋 → 친구가 `/release`(bump · 푸시) | 여는 조건이 「크론이 돌기 시작한 날」·「스토어에 나간 날」처럼 배포 사건일 때 |
 | **🧪 시험 참여자** | `ministryTesterCached()` · 서버 `ministryTesterIds()`(`app_config.ministryTesters` — 교회 어드민 🧪 메뉴가 고친다) | 명단에 넣기 | 위 어느 것과도 겹쳐 쓴다(「열림이거나 시험 참여자」) |
 | 미리보기 주소 | `?psalm=1`·`?song=1`(`_psalmPreview`) | 주소 | 개발·화면 점검용 |
 
@@ -41,13 +41,13 @@ description: 성경암송 앱에 아직 성도님께 보이면 안 되는 기능
 ## ⑤ 여는 날
 1. **방침 먼저:** 새로 모으거나 보여 주는 것이 있으면 개인정보 안내(`privacy/` + 앱 안 `renderPrivacyInfo`·`renderHelp`)를 같은 날 · 스토어 심사 중이면 심사 뒤 — 스킬 `copy-truth`.
 2. **NEW 배지:** `app.js` `FEAT_SINCE` 에 **여는 날짜**를 적는다(개발 날짜가 아니다 — 성도님이 보기도 전에 14일이 지나 버린다). ⚠️ 이미 쓴 키를 다시 쓰지 않는다(`event` — 한 번 눌러 본 분께 영영 안 뜬다).
-3. **차례:** 서버(`api` — 스킬 `fn-deploy`) → 화면(스킬 `release`) → 마지막에 문을 연다. 화면이 서버보다 먼저면 시험 참여자 단추가 「지금 불러올 수 없어요」가 된다.
+3. **차례:** 서버(`api`) → 화면 → 마지막에 문을 연다. 서버와 화면의 운영 반영은 **친구가 시작한다**(`/fn-deploy` → `/release` — Claude 는 이 둘을 Skill 도구로 못 부른다): 커밋 · 개발 배포까지 해 두고 멈춰 부탁한다. 화면이 서버보다 먼저면 시험 참여자 단추가 「지금 불러올 수 없어요」가 된다.
 4. **문 열기:** 개발에서 먼저 —
    ```sql
    insert into app_config(key, value) values ('dutyOpen', 'true'::jsonb)
    on conflict (key) do update set value = excluded.value, updated_at = now();
    ```
-   운영은 **친구가 정한 날 · 친구 확인 뒤**(스킬 `sql-migrate` ⑤의 link 폴더). 상수 문이면 값 바꿈 → bump → 푸시.
+   운영은 **친구가 정한 날 · 친구 확인 뒤**(운영 `app_config` 를 바꾸는 일이다 — 여는 것은 친구가 `/sql-migrate` 로 시작한다 · link 폴더는 `.claude/skills/sql-migrate/SKILL.md` ⑤). 상수 문이면 값 바꿈 → 커밋 → 친구가 `/release`.
 5. 시험 자료(시험 당번·시험 강좌·시험 회차)를 열기 **전에** 치운다 — 열린 뒤에는 성도님 화면·담당자 수에 섞인다(`duty-roster.md` 「4단계 앞에」).
 6. 확인: 시험 참여자 **아닌** 계정으로 운영 화면에서 보이는지 · `EVT_ENV=prod` 스모크.
 

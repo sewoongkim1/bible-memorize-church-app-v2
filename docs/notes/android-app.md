@@ -1,6 +1,8 @@
 # 안드로이드 앱(TWA) · 위젯 · 플레이스토어
 
 > 2026-10-12 CLAUDE.md 를 다시 줄이며 새로 만든 문서다. 앱 콘텐츠 답·함정 `docs/analysis/2026-09-30-play-production-rejected-org-account.md` 9-5 · `자료/store/README.md`.
+>
+> ⚠️ **`bubblewrap update` · `android-app/tools/generate.cjs` 를 다시 돌리지 않는다** — 고친 파일(위젯 · applicationId/namespace 분리)을 덮어쓴다(2026-12-25 스킬 `store-release` 에서 옮겨 적음). 스토어에 낼 때 차례는 스킬 `store-release` — 친구가 `/store-release` 로 시작한다(`.claude/skills/store-release/SKILL.md`).
 
 ## CLAUDE.md 에서 옮김 2026-10-12
 

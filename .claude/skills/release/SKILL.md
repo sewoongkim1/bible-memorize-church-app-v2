@@ -10,7 +10,7 @@ disable-model-invocation: true
 > 문서·도구만 바꾼 커밋(사이트로 안 나가는 것 — `python tools/site.py` 로 확인)은 ①을 건너뛰고 ②부터.
 
 ## 0. 먼저 볼 것
-- `git fetch origin` → `git status -sb` — 내 main 이 origin/main 보다 **뒤처졌으면** 먼저 맞춘다(남의 커밋 위에 올린다).
+- `git fetch origin` → `git status -sb` — 내 main 이 origin/main 보다 **뒤처졌으면** 먼저 맞춘다(남의 커밋 위에 올린다). worktree 가지에서 일했으면 `git merge origin/main` 으로 맞춘다.
 - `git status -s` — **남의 변경**(내가 안 고친 파일)이 보이면 그 파일은 담지 않는다. 공유 체크아웃이다.
 - 같은 파일을 남도 고치는 중이면(`app.js`·`style.css`·`index.html`) `git apply --cached` 로 **내 헝크만** 담는다.
 
@@ -46,6 +46,7 @@ git push origin main
 ID=$(gh run list --branch main --limit 1 --json databaseId -q '.[0].databaseId')
 gh run watch "$ID" --exit-status --interval 15
 ```
+worktree 가지에서 올릴 때는 `git push origin main` 대신 `git push origin HEAD:main` — `main` 이라고 쓰면 내 HEAD 가 아니라 여러 worktree 가 함께 쓰는 로컬 main 이 올라간다.
 
 ## ⑤ 배포 확인 — 「이번 판에만 있는 표식」
 ```bash

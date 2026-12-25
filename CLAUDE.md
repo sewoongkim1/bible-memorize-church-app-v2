@@ -31,6 +31,9 @@
 - ⚠️ `bump.py` 는 `?v=` 캐시태그 · 스플래시 판 · `APP_BUILD` 를 함께 올린다(하나를 빠뜨리면 옛 파일이 브라우저에 남는다). 판 번호는 항상 **소수점 3자리**(`v3.000 → v3.001`).
 - **Edge Function:** 개발 먼저 · `tools/deploy-fn.py` 로만(Supabase CLI 로 직접 올리기 금지) — 스킬 `fn-deploy`(친구가 `/fn-deploy` 로 시작한다).
 - **SQL:** 개발 먼저 · 운영은 되돌릴 수 없다 — 스킬 `sql-migrate`(친구가 `/sql-migrate` 로 시작한다).
+- **운영에 닿는 걸음은 친구가 `/이름` 을 친 뒤에만(2026-12-25 친구 결정):** main 푸시(`/release`) · `--prod` 함수 배포(`/fn-deploy`) · 운영 DB 쓰기(`/sql-migrate`) · 스토어 제출(`/store-release`). 이 넷은 Claude 가 Skill 도구로 못 부른다.
+- 「배포해 줘」라는 말이나 계획서·노트의 「스킬 `release`」 단계만으로는 하지 않는다 — 커밋 · 개발 배포 · 개발 SQL 까지 해 두고 멈춰 `/이름` 을 부탁한다(차례 글은 `.claude/skills/<이름>/SKILL.md` 를 파일로 읽는다).
+- 친구가 말로 시키면 되는 것: 문서만 바꾼 푸시 · 운영 읽기 질의 · 급히 문 닫기(`app_config` 한 줄).
 - **깨진 판은 배포되지 않는다:** `python tools/preflight.py`(Actions · pre-push 훅). 준비물이 필요한 검사는 넣지 말 것.
 
 ## 여러 세션 · 협업 (자세한 것 `docs/notes/dev-deploy.md`)

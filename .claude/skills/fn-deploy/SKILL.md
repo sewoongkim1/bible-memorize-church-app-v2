@@ -16,7 +16,7 @@ disable-model-invocation: true
 - `git fetch origin` → `git status -sb`. 가지가 origin/main 보다 **뒤처졌으면** `git merge origin/main` 부터.
   **왜:** 낡은 나무로 올리면 남이 main 에 넣은 액션(봉사 당번 일곱·교육)이 **오류 없이 사라진다** — 가을 이벤트 `perDay` 가 조용히 1 로 돌아간 일이 그것이다.
 - 고친 것은 **커밋까지** 해 둔다 — 커밋 안 된 변경·추적 안 된 파일이 함수 경로(`supabase/functions/<이름>/` + 상대 import 한 `_shared` 류)에 있으면 개발에서도 막힌다.
-- 새 표·새 칸을 읽는 코드면 **SQL 이 먼저**다 → 스킬 `sql-migrate`.
+- 새 표·새 칸을 읽는 코드면 **SQL 이 먼저**다 → 여기서 멈추고 친구에게 `/sql-migrate` 를 부탁한다(Claude 는 그 스킬을 못 부른다).
   **왜:** 2026-09-10 `verses.track` 을 읽는 코드가 SQL 없이 남의 배포에 실려 나가 `getVerses` 가 통째로 실패했다.
 
 ## ① 개발에 올린다
@@ -66,7 +66,7 @@ EVT_ENV=prod EXPECT_PER_DAY=3 bash tests/event-smoke.sh
 - 내 기능만 보지 말고 **남의 경로도 한 번**(`getVerses`·`ranking`) — 함께 실려 나간 남의 코드가 깨졌는지는 내 스모크로 안 보인다.
 
 ## ⑥ 친구에게 보고
-올린 커밋(`git rev-parse --short HEAD`) · 개발·운영 각각 통과한 스모크와 수 · 새로 더한/뺀 액션 이름 · 화면도 고쳤으면 「화면은 release 로 따로」.
+올린 커밋(`git rev-parse --short HEAD`) · 개발·운영 각각 통과한 스모크와 수 · 새로 더한/뺀 액션 이름 · 화면도 고쳤으면 「화면은 `/release` 로 따로」.
 
 ## 하지 않는 것
 - 가드를 피해 `supabase functions deploy` 직접 · 얼려 둔 액션(`eventImport`·`eventSave`·`eventSetNote`)을 되살린 판 배포.

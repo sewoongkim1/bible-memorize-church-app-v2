@@ -71,7 +71,7 @@ cd android-app
 - `app.js` `ANDROID_ROTATE_GUIDE` — 설명서 안드로이드 위젯 장이 넷째 「말씀 · 묵상 · 기도 돌려 보기」를 말한다(**versionCode 5 프로덕션이 나간 날** · 내부 테스트만으로는 켜지 않는다). 아이폰은 판 표식(`iosAppAtLeast("1.1.1")`)이라 스위치가 없다.
 - `app.js` `MINISTRY_HIDE_ON_PLAY` · 교회 어드민 `PLAY_HIDDEN`(`js/menus/duty/duty-logic.js`) — 플레이 앱에서만 숨기던 것(2026-10-09 false)
 - 새로 숨긴 것이 있으면 같은 꼴로 상수를 두고 이 목록에 더한다 — 스킬 `gated-feature`
-→ 값 바꿈 → `python tools/bump.py` → 스킬 `release`. 교회 어드민은 그 저장소에서 따로.
+→ 값 바꿈 → 커밋 → 친구에게 `/release` 를 부탁한다(bump 는 그 차례 ①). 교회 어드민은 그 저장소에서 따로.
 그리고 성도님·테스터 안내(새 앱 받기 · 알림 한 번 다시 켜기)는 친구가 정한다 — 문구는 스킬 `copy-truth`.
 
 ## 하지 않는 것

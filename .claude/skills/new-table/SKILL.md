@@ -1,6 +1,6 @@
 ---
 name: new-table
-description: 성경암송 Supabase 에 새 표·뷰·함수(RPC)·storage 칸을 만들 때 그 자리에서 닫는다 — RLS 켜기 · anon·authenticated revoke · TO authenticated 금지 · 뷰 security_invoker · user_id 를 응답·뷰에 안 싣기 · 공개 키로 행이 안 오는지 · 교회 어드민 check-authenticated-exposure.sql 0행. "표 만들어줘", "새 테이블", "뷰 추가", "RPC 함수 추가", "storage 버킷", "create table" 같은 요청이나, 새 기능이 저장할 곳을 설계할 때 사용. 넣는 차례(개발 먼저·코드와의 순서)는 sql-migrate.
+description: 성경암송 Supabase 에 새 표·뷰·함수(RPC)·storage 칸을 만들 때 그 자리에서 닫는다 — RLS 켜기 · anon·authenticated revoke · TO authenticated 금지 · 뷰 security_invoker · user_id 를 응답·뷰에 안 싣기 · 공개 키로 행이 안 오는지 · 교회 어드민 check-authenticated-exposure.sql 0행. "표 만들어줘", "새 테이블", "뷰 추가", "RPC 함수 추가", "storage 버킷", "create table" 같은 요청이나, 새 기능이 저장할 곳을 설계할 때 사용. 넣는 차례(개발 먼저·코드와의 순서)는 .claude/skills/sql-migrate/SKILL.md 를 파일로 읽는다(운영에 넣는 것은 친구가 /sql-migrate 로 시작).
 ---
 
 # 새 표 (new-table)
@@ -31,8 +31,8 @@ revoke all on sequence public.xxx_id_seq from public, anon, authenticated;   -- 
 ## ④ `user_id` 는 어디에도 싣지 않는다
 - 응답(목록·순위·게시판) · 뷰 · 로그 · 알림 글 · 내려받기 파일 어디에도. 남을 가리켜야 하면 그 표의 행 번호나 화면용 키를 쓴다.
   **왜:** `user_id` 가 곧 신원이다 — 순위 응원이 응답에 `user_id` 를 실을 뻔했다(`docs/notes/ranking-cheer.md`). 게시판도 `user_id` 미노출이 규칙이다.
-- `user_id` 칸이 있는 표면 `supabase/member_merge.sql` 의 네 자리를 함께(스킬 `sql-migrate` ③).
-- 값 목록 칸이면 CHECK 를 화면·서버와 같은 목록으로(세 곳 — `sql-migrate` ④).
+- `user_id` 칸이 있는 표면 `supabase/member_merge.sql` 의 네 자리를 함께(그 파일 머리의 ⚠️ 「새 사용자 연관 표를 만들면」 줄 — 표를 통째로 빠뜨리면 preflight 가 잡지만 기록 수 · 트리거는 못 본다).
+- 값 목록 칸이면 CHECK 를 화면·서버와 같은 목록으로(세 곳 — 화면의 상수 · `api/index.ts` 허용 목록 · DB `CHECK`).
 
 ## ⑤ 공개 키로 찔러 본다 — 개발 먼저, 운영도
 ```bash
@@ -47,7 +47,7 @@ curl -s -w "\nHTTP %{http_code}\n" "https://ktpwthwqzgcqcrmsafdo.supabase.co/res
 ```bash
 supabase --workdir "<운영 link 폴더>" db query --linked -f C:/Projects/church-admin/supabase/sql/check-authenticated-exposure.sql
 ```
-**0행**이어야 한다(일곱 가지 — 로그인 전용 정책 · auth 로 가르는 정책 · authenticated 만 가진 권한·함수 · 교인 사진 칸 공개 …). link 폴더 만드는 법은 스킬 `sql-migrate` ⑤ — `supabase/.temp` 복사 금지. `-f` 는 절대 경로.
+**0행**이어야 한다(일곱 가지 — 로그인 전용 정책 · auth 로 가르는 정책 · authenticated 만 가진 권한·함수 · 교인 사진 칸 공개 …). link 폴더 만드는 법은 `.claude/skills/sql-migrate/SKILL.md` ⑤(파일로 읽는다 — Skill 도구로는 못 부른다) — `supabase/.temp` 복사 금지. `-f` 는 절대 경로.
 덤으로 `python tools/security-check.py --only AE` — A(공개 키로 행이 오나)·E(RLS 없는 표·revoke 없는 뷰·`to authenticated`·revoke 없는 DEFINER — SQL 파일 기준). 결과는 저장소 밖 `C:\Projects\보안점검\결과\` 에 쌓인다(저장소에 넣지 말 것).
 
 ## 하지 않는 것
