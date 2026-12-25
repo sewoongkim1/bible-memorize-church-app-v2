@@ -1123,3 +1123,31 @@ test('⑭ 최종 검토 고침 B 검토 반영(front-4) — 다시 보일 때 �
   E = await fire({ ls: { 'kakaoMemoOpen:v1': '' } }, openSettings);
   assert.ok(!asked(E), '칸이 안 보이면(문 닫힘 · 상태 모름) 설정이 열려 있어도 묻지 않는다');
 });
+{
+  // T26 설명서(앱 안 📖 MANUAL) 「매일 묵상」 장 — 문이 보일 때만(kmVisible) 「💬 카톡으로 묵상 받기」 한 줄 · 「알림」이라 부르지 않는다
+  const { test: kmT26 } = require("node:test");
+  const kmA26 = require("node:assert/strict");
+  const kmFs26 = require("node:fs");
+  const kmPath26 = require("node:path");
+  const kmVm26 = require("node:vm");
+  kmT26("T26 설명서 「매일 묵상」 — 문이 보일 때만 카톡 한 줄(km-manual)", () => {
+    const src = kmFs26.readFileSync(kmPath26.join(__dirname, "..", "app.js"), "utf8");
+    const head = 'icon: "🌿", title: "매일 묵상",';
+    const a = src.indexOf(head);
+    kmA26.ok(a > 0, "설명서 「매일 묵상」 장을 못 찾았다");
+    const tail = 'tip: "짧아서 아침에 한 번 읽기 좋습니다.",';
+    const b = src.indexOf(tail, a);
+    kmA26.ok(b > a, "「매일 묵상」 장의 tip 을 못 찾았다");
+    const body = "({" + src.slice(a, b + tail.length) + "})";
+    const stepsWhen = (on) => kmVm26.runInNewContext(body, { kmVisible: () => on }).steps;
+    const off = stepsWhen(false);
+    const on = stepsWhen(true);
+    kmA26.equal(off.length, 4, "문이 안 보일 때는 원래 네 줄");
+    kmA26.equal(on.length, 5, "문이 보일 때만 한 줄 더");
+    const line = on[4];
+    for (const w of ["카톡으로 묵상 받기", "묵상이 준비된 날", "나와의 채팅", "알림 소리는 나지 않아요", "설정"]) kmA26.ok(line.includes(w), "설명서 카톡 줄에 「" + w + "」가 없다");
+    for (const w of ["카톡 알림", "카카오톡 알림", "알려 드려요", "알려드려요", "내일 새벽 5시부터"]) kmA26.ok(!line.includes(w), "설명서 카톡 줄에 금지 낱말 「" + w + "」");
+    kmA26.ok(!line.includes("카톡으로 매일 받기"), "설명서 카톡 줄이 숨긴 묵상 창 단추를 켜는 곳으로 말한다(12-24 — 켜는 곳은 ⚙️ 설정 하나)");
+    kmA26.ok(src.slice(a - 400, b).includes("km-manual"), "라이브 표식 km-manual 이 없다");
+  });
+}

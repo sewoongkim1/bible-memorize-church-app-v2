@@ -26,8 +26,12 @@ const CR = String.fromCharCode(13);
 function fnSlice(src, head) {
   const s = src.indexOf(head);
   assert.ok(s >= 0, head + ' 를 못 찾았다 — 이 검사가 낡았다');
-  const e = src.indexOf(NL + 'function ', s + head.length);
-  return src.slice(s, e > s ? e : undefined);
+  // 함수 끝 = 맨 앞 칸의 「}」(다음 function 이 더 앞이면 거기까지) — 함수 뒤 상수(설명서 MANUAL 등)를 끌어들이지 않는다
+  //   (T26 · 설명서 「매일 묵상」 장의 카톡 한 줄 때문에 MANUAL 의 아이폰 설명 「알려 드려요」가 카톡 안내 덩어리로 잡혔다)
+  const f = src.indexOf(NL + 'function ', s + head.length);
+  const c = src.indexOf(NL + '}', s + head.length);
+  const ends = [f, c >= 0 ? c + 2 : -1].filter((x) => x > s);
+  return src.slice(s, ends.length ? Math.min(...ends) : undefined);
 }
 function cut(src, a, b, where) {
   const s = src.indexOf(a);
@@ -45,6 +49,7 @@ function plain(s) {
 const privacy = read('privacy/index.html');
 const app = read('app.js');
 const PI = fnSlice(app, 'function renderPrivacyInfo(');
+assert.ok(!PI.includes('const MANUAL = ['), 'renderPrivacyInfo 자르기가 설명서(MANUAL)까지 들어갔다 — fnSlice 가 함수 끝에서 멈추지 않는다');
 const HELP = cut(fnSlice(app, 'function renderHelp('), '<h3>🔒 개인정보 안내</h3>', '</section>', 'renderHelp');
 const PLACES = [['privacy/index.html', privacy], ['app.js renderPrivacyInfo', PI], ['app.js renderHelp 🔒', HELP]];
 
