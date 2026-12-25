@@ -72,7 +72,7 @@ FOOT_PT = 9.5
 #   따라 쓰기 글씨 크기 후보(pt)를 큰 것부터 재서, 가장 빽빽한 쪽에서도 줄 간격이 LINE_OK 이상 나오는
 #   첫 크기를 고른다. 하나도 없으면 줄 간격이 가장 넓게 나오는 크기.
 TRACE_PTS = [19.0, 18.0, 17.0, 16.0, 15.0]
-VT_PT, VT_LINE = 13.5, 6.5                           # 말씀(검정) 글씨 pt · 줄 mm — 머리의 장절(12pt)과 달라야 한다
+VT_PT, VT_LINE = 13.5, 7.6                           # 말씀(검정) 글씨 pt · 줄 mm — 머리의 장절(12pt)과 달라야 한다
 V_PAD_B = 1.8                                        # 구절 칸 아래 여백(mm) — 남는 자리 셈에도 쓴다
 LINE_FLOOR = 8.0                                     # 잴 때 쓰는 가장 좁은 줄(mm) — 이것도 안 들어가는 크기는 버린다
 LINE_OK = 11.0                                       # 이만하면 넉넉하다고 보는 줄 간격(mm)
@@ -252,9 +252,11 @@ i.o{display:inline-block;width:.78em;height:.78em;border:.28mm solid #222;border
 .verse{flex:1 1 auto;display:flex;flex-direction:column;padding:2.6mm 0 __VPB__mm}
 .verse+.verse{border-top:.35mm solid #222}
 .vh{display:flex;align-items:baseline;gap:2.4mm;margin-bottom:2mm}
-.wk{font-size:9pt;font-weight:700;border:.3mm solid #222;border-radius:1.2mm;padding:.5mm 2mm;line-height:1.2;white-space:nowrap}
-.ref{font-family:'BookKRB',serif;font-size:12pt;line-height:1.2}   /* 말씀 단계 크기(13.5·12.5·11.5)와 겹치지 않게 — 검수가 크기로 가른다 */
-.dt{margin-left:auto;font-size:8.5pt;color:#444;white-space:nowrap}
+.wk{font-size:9pt;font-weight:700;border:.3mm solid #222;border-radius:1.2mm;padding:.5mm 2mm;line-height:1.2;white-space:nowrap;flex:none}
+.ref{font-family:'BookKRB',serif;font-size:12pt;line-height:1.2;white-space:nowrap;flex:none}   /* 말씀 글자(13.5pt)와 크기가 달라야 한다 — 검수가 크기로 가른다 */
+/* 설교 제목 — 장절과 날짜 사이 오른쪽에 굵게(친구 12/25). 길면 두 줄로 접힌다(자르지 않는다) */
+.st{flex:1;min-width:0;text-align:right;font-size:9.5pt;font-weight:700;color:#222;line-height:1.25;word-break:keep-all}
+.dt{margin-left:auto;font-size:8.5pt;color:#444;white-space:nowrap;flex:none}
 .vt{font-family:'BookKRB',serif;word-break:keep-all}
 .lab{font-size:7.6pt;font-weight:700;letter-spacing:.3pt;color:#333;margin:1.8mm 0 0;line-height:1.2}
 .lab small{font-weight:400;font-size:7.2pt;color:#555;margin-left:1.2mm}
@@ -278,7 +280,7 @@ __TIERS__
 /* 힌트 옆(오른쪽)에 그 주 설교 제목 — 친구 12/25. 길면 줄이지 않고 말줄임(지금 가장 긴 것 23자는 들어간다) */
 .hint{font-family:'BookKRB',serif;font-size:14.5pt;line-height:1.25;margin-top:1mm;white-space:nowrap;display:flex;align-items:baseline;gap:3mm}
 .hint span{flex:none}
-.hint em{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-family:'Malgun Gothic','맑은 고딕',sans-serif;font-style:normal;font-size:9.5pt;color:#333}
+.hint em{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-family:'Malgun Gothic','맑은 고딕',sans-serif;font-style:normal;font-size:9.5pt;font-weight:700;color:#222}
 .ql{flex:1 1 0;min-height:__QMIN__mm;max-height:__QMAX__mm;border-bottom:.25mm solid __RULE__}
 
 /* 차례 */
@@ -353,8 +355,10 @@ def rules(n):
 
 def verse_block(v, no, n_lines, n_more=0):
     d = sunday(no)
-    head = ('<div class="vh"><span class="wk">%d주</span><span class="ref">%s</span>'
-            '<span class="dt">%d/%d</span></div>') % (no, esc(v['ref']) if v else '', d.month, d.day)
+    head = ('<div class="vh"><span class="wk">%d주</span><span class="ref">%s</span>%s'
+            '<span class="dt">%d/%d</span></div>') % (
+        no, esc(v['ref']) if v else '', '<span class="st">%s</span>' % esc(v['title']) if v and v['title'] else '',
+        d.month, d.day)
     if not v:
         return ('<div class="verse">%s<div class="wait">(말씀이 올라오면 다시 뽑습니다)</div>'
                 '<div class="mem">%s</div></div>') % (head, rules(4))
