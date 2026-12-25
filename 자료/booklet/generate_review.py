@@ -27,6 +27,8 @@ WEEK1 = datetime.date(2026, 1, 4)          # 1주 주일
 WEEKS = 52
 TITLE_MAIN = '성경말씀 암송 52주'
 TITLE_SUB = '따라 쓰고 외워 쓰는 복습 수첩'      # 임시 제목(친구가 바꾸면 이 두 줄만)
+# 표지 맨 위의 말(친구 12/25) — 아래에 작게 뜻. 뜻은 개역개정 마 1:23 과 글자를 맞췄다. 비우면 안 찍힌다.
+COVER_WORD, COVER_WORD_SUB = '임마누엘', '하나님이 우리와 함께 계시다'
 TEAM = '제자양육부'                          # 뒷장 마크 옆에 작게(「신앙운동팀」은 뺀다 · 표지에는 안 넣는다 — 친구 12/25)
 BOOK_VER = 'V1.0'
 INSTALL_URL = 'https://gocheok.onlybible.kr/install/'
@@ -310,6 +312,9 @@ __TIERS__
 .cv-logo{margin:13mm 0 3mm;height:18mm}
 .cv-logo img{height:100%;display:block}
 .cv-logo b{font-family:'BookKRB',serif;font-weight:400;font-size:22pt;color:__NAVY__}
+.cv-word{margin-top:13mm;font-family:'BookKRB',serif;font-size:21pt;line-height:1.2;letter-spacing:9pt;text-indent:9pt;color:__GOLDD__}
+.cv-wsub{margin-top:2mm;font-size:11pt;line-height:1.3;letter-spacing:1.2pt;color:#222}
+.cv-word~.cv-year{margin-top:8mm}
 .cv-year{margin-top:27mm;font-family:'BookKRB',serif;font-size:72pt;line-height:1;letter-spacing:2pt;color:__NAVY__}
 .cv-main{margin-top:8mm;font-family:'BookKRB',serif;font-size:32pt;line-height:1.3;color:__NAVY__}
 .cover .orn{margin:8mm 0}
@@ -474,11 +479,16 @@ def cover_page(V):
     verse = ('<div class="cv-verse">%s<small>%s</small></div>' % (esc(v1['text']), esc(v1['ref']))) if v1 \
         else '<div class="cv-verse"></div>'
     logo = '<img src="%s" alt="">' % LOGO if LOGO else '<b>고척교회</b>'
+    word = ''
+    if COVER_WORD:
+        word = '<div class="cv-word">%s</div>' % esc(COVER_WORD)
+        if COVER_WORD_SUB:
+            word += '<div class="cv-wsub">%s</div>' % esc(COVER_WORD_SUB)
     return ('<div class="page odd cover" data-p="1"><div class="in">'
-            '<div class="cv-year">%d</div><div class="cv-main">%s</div>'
+            '%s<div class="cv-year">%d</div><div class="cv-main">%s</div>'
             '%s<div class="cv-sub">%s</div>%s'
             '<div class="cv-name">이름<span></span></div><div class="cv-logo">%s</div>'
-            '</div></div>') % (YEAR, esc(TITLE_MAIN), ORN, esc(TITLE_SUB), verse, logo)
+            '</div></div>') % (word, YEAR, esc(TITLE_MAIN), ORN, esc(TITLE_SUB), verse, logo)
 
 
 def back_page():
