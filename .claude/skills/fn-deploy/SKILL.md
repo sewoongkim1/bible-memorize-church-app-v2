@@ -15,8 +15,9 @@ disable-model-invocation: true
   공유 체크아웃의 남의 미완성 `index.ts` 가 개발에 나갔다.
 - `git fetch origin` → `git status -sb`. 가지가 origin/main 보다 **뒤처졌으면** `git merge origin/main` 부터.
   **왜:** 낡은 나무로 올리면 남이 main 에 넣은 액션(봉사 당번 일곱·교육)이 **오류 없이 사라진다** — 가을 이벤트 `perDay` 가 조용히 1 로 돌아간 일이 그것이다.
+- 맞춘 뒤에는 **일하는 그 폴더의** 이 파일(`.claude/skills/fn-deploy/SKILL.md`)을 다시 읽는다 — `/fn-deploy` 로 붙은 글은 세션을 연 폴더의 사본이라, 그 폴더가 뒤처져 있으면 낡은 글이다.
 - 고친 것은 **커밋까지** 해 둔다 — 커밋 안 된 변경·추적 안 된 파일이 함수 경로(`supabase/functions/<이름>/` + 상대 import 한 `_shared` 류)에 있으면 개발에서도 막힌다.
-- 새 표·새 칸을 읽는 코드면 **SQL 이 먼저**다 → 여기서 멈추고 친구에게 `/sql-migrate` 를 부탁한다(Claude 는 그 스킬을 못 부른다).
+- 새 표·새 칸을 읽는 코드면 **SQL 이 먼저**다 — 개발 DB 에는 `.claude/skills/sql-migrate/SKILL.md` 0~⑥을 파일로 읽고 넣은 뒤 ①로 간다. 운영 DB 에 아직 없으면 ③(main 에 넣기) 앞 — 아래 ⛔ 줄에서 멈출 때 — 친구에게 `/sql-migrate` 를 먼저 부탁한다(Claude 는 그 스킬을 못 부른다 · main 에 들어간 코드는 SQL 없이도 남의 배포에 실려 나간다).
   **왜:** 2026-09-10 `verses.track` 을 읽는 코드가 SQL 없이 남의 배포에 실려 나가 `getVerses` 가 통째로 실패했다.
 
 ## ① 개발에 올린다
@@ -42,7 +43,7 @@ bash tests/store-review-smoke.sh
   `ministry-history-smoke.sh`·`sermon-staff-smoke.py`·`life-pin-smoke.py` 는 **개발 전용**이다 — 머리 주석의 준비물을 먼저 본다.
 - 이번에 더한 액션은 한 번 직접 불러 **이번 판에만 있는 표식**(새 액션 이름·새 칸)이 오는지 본다.
 
-> ⛔ **여기부터는 운영에 닿는다 — 친구가 `/fn-deploy` 를 친 뒤에만.** 이 파일을 읽고 개발(①②)까지 왔으면 여기서 멈춰 보고하고 `/fn-deploy` 를 부탁한다.
+> ⛔ **여기부터는 운영에 닿는다 — 친구가 `/fn-deploy` 를 친 뒤에만.** 이 파일을 읽고 개발(①②)까지 왔으면 여기서 멈춰 보고하고 부탁한다 — 새 표·새 칸을 읽는 코드면 `/sql-migrate` 먼저 · main 에 아직 없으면 `/release` · 그다음 `/fn-deploy`(차례 표는 `docs/notes/dev-deploy.md` 「멈춘 뒤 부탁할 `/이름` 의 차례」 · 보고에는 폴더 · 가지 · 나가는 커밋 수를 함께 적는다).
 
 ## ③ main 에 넣는다
 main 에 아직 없으면 여기서 멈추고 친구에게 `/release` 를 부탁한다(main 푸시는 `/release` 로만 — 서버 코드만이면 그 차례의 ① bump 는 건너뛴다) → 끝나면 `git fetch origin` · `git merge origin/main` 뒤 ④로. 협업자 PR 이면 머지된 뒤 같은 걸음.
@@ -68,7 +69,7 @@ EVT_ENV=prod EXPECT_PER_DAY=3 bash tests/event-smoke.sh
 - 내 기능만 보지 말고 **남의 경로도 한 번**(`getVerses`·`ranking`) — 함께 실려 나간 남의 코드가 깨졌는지는 내 스모크로 안 보인다.
 
 ## ⑥ 친구에게 보고
-올린 커밋(`git rev-parse --short HEAD`) · 개발·운영 각각 통과한 스모크와 수 · 새로 더한/뺀 액션 이름 · 화면도 고쳤으면 「화면은 `/release` 로 따로」.
+올린 커밋(`git rev-parse --short HEAD`) · 개발·운영 각각 통과한 스모크와 수 · 새로 더한/뺀 액션 이름 · 화면도 고쳤으면 ③의 `/release` 에서 함께 나갔는지(나갔으면 그 판 번호 · 아직 main 에 없으면 「화면은 `/release` 가 남았다」).
 
 ## 하지 않는 것
 - 가드를 피해 `supabase functions deploy` 직접 · 얼려 둔 액션(`eventImport`·`eventSave`·`eventSetNote`)을 되살린 판 배포.

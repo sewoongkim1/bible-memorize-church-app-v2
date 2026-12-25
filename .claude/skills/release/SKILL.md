@@ -10,10 +10,10 @@ disable-model-invocation: true
 > 문서·도구만 바꾼 커밋(사이트로 안 나가는 것 — `python tools/site.py` 로 확인)은 ①을 건너뛰고 ②부터.
 
 ## 0. 먼저 볼 것
-- `git fetch origin` → `git status -sb` — 내 main 이 origin/main 보다 **뒤처졌으면** 먼저 맞춘다(남의 커밋 위에 올린다). worktree 가지에서 일했으면 `git merge origin/main` 으로 맞춘다.
+- `git fetch origin` → `git status -sb` — 내 main 이 origin/main 보다 **뒤처졌으면** 먼저 맞춘다(남의 커밋 위에 올린다). worktree 가지에서 일했으면 `git merge origin/main` 으로 맞춘다. 맞춘 뒤에는 **그 폴더의** 이 파일(`.claude/skills/release/SKILL.md`)을 다시 읽는다 — `/release` 로 붙은 글은 세션을 연 폴더의 사본이라, 그 폴더가 뒤처져 있으면 낡은 글이다.
 - `git status -s` — **남의 변경**(내가 안 고친 파일)이 보이면 그 파일은 담지 않는다. 공유 체크아웃이다.
 - 같은 파일을 남도 고치는 중이면(`app.js`·`style.css`·`index.html`) `git apply --cached` 로 **내 헝크만** 담는다.
-- **어느 폴더인가부터 적는다.** worktree 가지에서 일했으면 아래 모든 명령을 그 폴더에서(`cd C:/Projects/v2-wt/<이름> && …` 를 명령마다 — 도구는 매번 세션 기본 폴더로 돌아온다). 기본 폴더에서 `bump.py` 를 돌리면 공유 체크아웃의 판이 오른다.
+- **어느 폴더인가부터 적는다.** worktree 가지에서 일했으면 아래 모든 명령을 그 폴더에서(`cd C:/Projects/v2-wt/<이름> && …` 를 명령마다 — 도구는 매번 세션 기본 폴더로 돌아온다). 기본 폴더에서 `bump.py` 를 돌리면 공유 체크아웃의 판이 오른다. 이 세션이 한 일이 아니고 친구가 폴더를 말하지 않았으면 `git worktree list` 로 짐작하지 말고 묻는다.
 - 공유 체크아웃이 맞춰지지 않으면(남의 대기 파일 때문에 합치기가 안 됨) 억지로 맞추지 않는다 — `git worktree add C:/Projects/v2-wt/<이름> -b <가지> origin/main` 뒤 내 커밋만 `git cherry-pick` 해 거기서 올린다.
 - ①을 했으면: ④에서 합치기 전에 `git log --oneline HEAD..origin/main -- index.html` 에 줄이 있으면(남이 그사이 bump 했다) 합친 뒤 — 충돌이 없어도 — `python tools/bump.py` 를 다시 돌리고 ②부터 다시 한다. 같은 날 같은 글자면 두 bump 가 조용히 합쳐져 내 화면이 이미 나간 태그로 실린다.
 
@@ -60,11 +60,13 @@ curl -s "https://gocheok.onlybible.kr/app.js?v=$V" | grep -o 'APP_BUILD = "[0-9a
 ```
 그리고 **이번에 새로 넣은 것**(새 함수 이름·새 문구)이 라이브에 있는지, 지운 것이 **사라졌는지** `curl … | grep` 으로 본다.
 ⚠️ 이전 판에도 있던 이름으로 확인하면 CDN 이 옛 파일을 줘도 통과한다(2026-08-25 두 번 오인).
+배포 뒤 성도님께 틀린 글이 보이거나 닫혀야 할 것이 보이면 스스로 되돌리거나 닫지 않는다 — 무엇이 어디에 보이는지와 되돌릴 커밋(또는 닫는 SQL 한 줄)을 적어 친구에게 바로 알린다(2026-12-25 임시 — 친구가 정하면 고친다).
 
 ## ⑥ 친구에게 보고
 - 올린 커밋 범위(`옛..새`) · 판(`v3.xxx` · 태그) · ⑤의 결과.
 - 실기기에서 볼 것이 있으면 목록으로(예: 시험 참여자 폰 · 아이폰 앱 · 알림 눌러 들어오기).
 - 문이 닫힌 기능이면 「성도님께는 아직 안 보인다」를 함께.
+- 남은 `/이름` 이 있으면 함께 — 서버 코드(`supabase/functions/`)가 나갔으면 「운영 함수는 아직 옛 판 · `/fn-deploy` 가 남았다」, SQL 파일이 나갔으면 운영에 넣었는지(`/sql-migrate`).
 
 ## 하지 않는 것
 - Edge Function 은 `python tools/deploy-fn.py api --dev|--prod`(배포 가드) — `supabase functions deploy` 직접 금지.

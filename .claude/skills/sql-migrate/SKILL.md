@@ -31,7 +31,7 @@ disable-model-invocation: true
 ⚠️ 운영에 돌리기 전에 **origin/main 의 것과 같은지** 본다(`git diff origin/main -- supabase/member_merge.sql` 이 비어야) — 옛 사본은 교육·봉사 당번을 모른다.
 
 ## ④ 값 목록(CHECK)이면 세 곳
-화면 상수(`app.js`) · 서버 허용 목록(`supabase/functions/api/index.ts`) · DB `CHECK` — 셋을 함께. 두 곳만 고치면 화면은 열리는데 저장이 HTTP 500 → 성도님께는 「연결이 고르지 않아」로 보인다(2026-09-10 `ministry_orders_position_chk` 「사모」).
+화면 상수(`app.js`) · 서버 허용 목록(`supabase/functions/api/index.ts`) · DB `CHECK` — 셋을 함께. 두 곳만 고치면 화면은 열리는데 저장이 HTTP 500 → 성도님께는 「연결이 고르지 않아」로 보인다(2026-09-10 `ministry_orders_position_chk` 「사모」). 고친 뒤에는 **실제로 저장까지** 해 본다(화면이 열리는 것은 증거가 아니다). 예외 — `event_signups.position` 에는 CHECK 를 일부러 두지 않았다: 옮겨 온 명단 줄에 앱 목록(`MIN_POSITIONS`)에 없는 직분(교인명부 직분 · 옛 표기)이 들어 있다. 앱에서 낸 것은 서버가 같은 목록으로 거른다(`bad-position`).
 
 ## ⑤ CLI 는 저장소 밖 link 폴더로
 ```bash
@@ -52,7 +52,7 @@ supabase --workdir "$SP/supa-dev" db query --linked -f "C:/…/worktree/supabase
 - 한 번 더 돌려 **두 번째도 오류 없이** 끝나는지(①).
 - 기대값을 아는 행 하나로 되짚는다 — 「0건」은 「없다」가 아니라 「못 읽었다」일 수 있다.
 - 사용자 표면 `supabase/tests/member_merge_*.dev.sql`(BEGIN … ROLLBACK · **개발에서만**).
-- 기록: `python tools/sql-applied.py record supabase/<이름>.sql --dev` — SQL 적용 기록 도구(다른 작업이 만드는 중 · 아직 없으면 건너뛰고 보고에 「기록 못 함」).
+- 기록: `python tools/sql-applied.py record supabase/<이름>.sql --dev` — SQL 적용 기록 도구(`docs/notes/sql-applied.md`).
 
 ## ⑦ 코드와의 차례를 정한다 — 기능마다 다르다
 | 경우 | 먼저 | 왜 |
@@ -62,14 +62,14 @@ supabase --workdir "$SP/supa-dev" db query --linked -f "C:/…/worktree/supabase
 | 칸을 지우거나 이름을 바꾼다 | 그 칸을 안 읽는 코드를 먼저 운영에 → SQL | 옛 코드가 없는 칸을 읽으면 그 액션이 통째로 실패 |
 「SQL 먼저」를 규칙으로 외우지 말 것 — 두 번째 경우에 오류가 아니라 숫자가 달라지는 식으로 틀어진다.
 
-> ⛔ **⑧은 친구가 `/sql-migrate` 를 친 뒤에만.** 이 파일을 읽고 개발(⑥)까지 왔으면 SQL 파일을 커밋하고 ⑦의 차례를 적어 보고한 뒤 멈춘다.
+> ⛔ **⑧은 친구가 `/sql-migrate` 를 친 뒤에만.** 친구가 치지 않았으면(이 파일을 읽고 개발 ⑥까지 온 것이면) SQL 파일을 커밋하고 ⑦의 차례를 적어 보고한 뒤 멈춰 `/sql-migrate` 를 부탁한다(차례 표는 `docs/notes/dev-deploy.md` 「멈춘 뒤 부탁할 `/이름` 의 차례」) — 친구가 친 차례면 ⑦에서 정한 차례가 SQL 일 때 ⑧로 간다.
 
 ## ⑧ 운영에 넣는다
 - 같은 파일을 `--workdir "$SP/supa-prod"` 로. 직전에 `select count(*) from users` 로 운영인지 한 번 더.
-- 기록: `python tools/sql-applied.py record supabase/<이름>.sql --prod`(도구가 있을 때).
+- 기록: `python tools/sql-applied.py record supabase/<이름>.sql --prod` — 운영에 기록 표가 없다고 멈추면 `docs/notes/sql-applied.md` 「처음 한 번」 차례로(친구에게 알리고 그 SQL 부터).
 - 넣은 뒤 그 기능의 운영 스모크(`tests/<기능>-smoke.sh` · `.py` 인 것도 있다). ⚠️ 운영 스위치는 스모크마다 다르다 — 돌리기 전에 `grep -oE '[A-Z_]+_ENV|--prod' tests/<기능>-smoke.* | sort -u` 로 그 파일의 스위치를 본다(`EVT_ENV` 가 아닌 것이 여덟 · 인자로 받는 것도 있다 — 머리 주석). 스위치를 빼거나 이름이 틀리면 **개발을 보고 통과한다.**
 - 새 표·정책·함수를 열었으면 교회 어드민 `check-authenticated-exposure.sql` 이 운영에서 **0행**인지(스킬 `new-table`).
 - 문 열기처럼 `app_config` 한 줄이면 저장소에 파일(0) · 적용 기록 · 커밋(⑨)을 남기지 않는다 — 스크래치 폴더의 파일로 ⑤ → 개발 → 운영 → 스모크, 연 날짜와 값은 그 기능 노트에 적는다.
 
 ## ⑨ 커밋 · 보고
-`git add -- supabase/<이름>.sql` (경로 명시 · `git add -A` 금지) → 커밋. 보고에는 개발·운영 각각 넣은 시각 · 확인한 수 · 차례(⑦ 어느 경우였나).
+`git add -- supabase/<이름>.sql` (경로 명시 · `git add -A` 금지) → 커밋(⛔ 줄에서 이미 했으면 건너뛴다). 그 파일이 main 에 가려면 `/release` 가 남는다(SQL 파일뿐이면 ① bump 없이). 보고에는 개발·운영 각각 넣은 시각 · 확인한 수 · 차례(⑦ 어느 경우였나) · 남은 `/이름`.

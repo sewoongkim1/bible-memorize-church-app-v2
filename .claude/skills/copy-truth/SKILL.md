@@ -23,6 +23,7 @@ description: 성경암송 앱에서 성도님께 보이는 문구(화면 안내�
 3. `app.js` `renderHelp` 의 「🔒 개인정보 안내」 절
 4. 교회 어드민 쪽 일(담당자가 명부를 이름으로 찾는 것 등)이면 `c:\Projects\church-admin\privacy.html` 도
 5. 스토어 신고가 달라지면 `자료/store/`(플레이 데이터 보안 CSV · App Privacy) — 담당자 확인 목록에 올린다
+- 로그인 화면의 요약 상자(`app.js` `renderEntryScreen` 의 `.privacy-box` 「개인정보 수집·이용 안내」 — 동의 체크 위)도 모으는 것이 바뀌면 함께 읽는다. 「세 자리」에 세지는 않는다 — 「…등을 쓰실 때 더 모으는 것」으로 묶은 요약이라, 새로 모으는 것이 그 묶음에 들지 않을 때 고친다(2026-12-24 카톡 묵상 때 고쳤다).
 - `python tools/preflight.py` 가 세 자리가 같은 말을 하는지 일부 본다(`tests/store-review.test.cjs`·`event-auto.test.cjs`) — 통과해도 **새 문장은 눈으로** 본다.
 - 담당자 휴대폰 번호는 싣지 않는다(수집 로봇이 HTML 주석까지 읽는다). 삭제 요청 길은 이메일·게시판·교회 사무실·로비 넷.
 

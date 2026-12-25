@@ -24,7 +24,7 @@ grep -c "MARKETING_VERSION = 1.1.2;" "$F"                    # 4
 
 ### ② 컴파일은 Codemagic 이 한다
 - 이 PC 에는 맥이 없다 — Swift 컴파일 오류는 Codemagic 빌드에서 처음 드러난다. 「Mac 컴파일 미확인」인 코드(2026-10-12 현재 1.1.1 의 판 표식·「돌려 보기」 위젯)는 첫 빌드 로그를 끝까지 본다.
-- 껍데기 변경을 경로 명시로 커밋·푸시(`ios-app/` 는 사이트로 안 나간다 — `python tools/bump.py` 불필요) → Codemagic 콘솔에서 워크플로 `ios-testflight` 를 시작한다(`codemagic.yaml` 에 자동 시작(triggering)이 없다).
+- 껍데기 변경을 경로 명시로 커밋 → 친구에게 `/release` 를 부탁한다(main 푸시는 `/release` 로만 — `ios-app/` 는 사이트로 안 나가니 그 차례의 ① bump 는 건너뛴다) → 푸시가 끝나면 Codemagic 콘솔에서 워크플로 `ios-testflight` 를 시작한다(`codemagic.yaml` 에 자동 시작(triggering)이 없다).
 - 번들 `kr.onlybible.gocheok.memorize` · 위젯 `…memorize.todayverse` · 앱 ID `6811724527`.
 
 ### ③ TestFlight 로 받아 확인
@@ -63,13 +63,13 @@ cd android-app
 
 ### ④ `.well-known/assetlinks.json`
 - ⚠️ **옛 패키지 `kr.onlybible.gocheok.memorize` 줄을 지우지 않는다** — 테스터 25명 폰에 옛 앱이 남아 있고, 지우면 그 앱 위에 주소창이 뜬다. `app.js` referrer 의 `memorize` 도 그대로.
-- 서명 키가 바뀌면 지문을 **더한다**(지우지 않는다). 이 파일은 웹이라 푸시 = 배포다.
+- 서명 키가 바뀌면 지문을 **더한다**(지우지 않는다). 이 파일은 웹이라 푸시 = 배포다 — 커밋 → 친구에게 `/release` 를 부탁한다(`.well-known` 은 사이트로 나간다 · 화면 파일이 아니라 ① bump 는 건너뛴다).
 
 ## 나간 날 — 켤 스위치
 심사 동안 숨기거나 기다리던 것은 **상수 하나**로 묶여 있다. 스토어 공개 주소가 열리는 것을 확인한 뒤:
 - `app.js` `WIDGET_GUIDE.ios`/`.android` — 설명서 위젯 안내(위젯 판이 나간 날 · 둘 다 2026-10-09 까지 true)
 - `app.js` `ANDROID_ROTATE_GUIDE` — 설명서 안드로이드 위젯 장이 넷째 「말씀 · 묵상 · 기도 돌려 보기」를 말한다(**versionCode 5 프로덕션이 나간 날** · 내부 테스트만으로는 켜지 않는다). 아이폰은 판 표식(`iosAppAtLeast("1.1.1")`)이라 스위치가 없다.
-- `app.js` `MINISTRY_HIDE_ON_PLAY` · 교회 어드민 `PLAY_HIDDEN`(`js/menus/duty/duty-logic.js`) — 플레이 앱에서만 숨기던 것(2026-10-09 false)
+- (걷음) `app.js` `MINISTRY_HIDE_ON_PLAY` · 교회 어드민 `PLAY_HIDDEN` — 플레이 앱에서만 숨기던 것. 2026-10-09 에 끄고 2026-10-12 에 둘 다 걷어 코드에 없다
 - 새로 숨긴 것이 있으면 같은 꼴로 상수를 두고 이 목록에 더한다 — 스킬 `gated-feature`
 → 값 바꿈 → 커밋 → 친구에게 `/release` 를 부탁한다(bump 는 그 차례 ①). 교회 어드민은 그 저장소에서 따로.
 그리고 성도님·테스터 안내(새 앱 받기 · 알림 한 번 다시 켜기)는 친구가 정한다 — 문구는 스킬 `copy-truth`.

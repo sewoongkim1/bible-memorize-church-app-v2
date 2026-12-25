@@ -38,13 +38,13 @@ python tools/screen-sweep.py --seed --compare tmp/sweep-old/results.json --port 
 - ⚠️ **app 모드의 위쪽 「(fits)」 경고는 실기기로 한 번 보고 믿는다** — 🔒 관리 페이지에서 도구는 「깔림」이라 했는데 실기기는 멀쩡했다(2026-09-20).
 
 ## ④ 헤드리스 크롬으로 직접 찍을 때의 함정
-- **뷰포트가 526px 로 고정**된다(`--window-size` 무관) — 430px 로 찍으면 잘린 그림이 넘친 것처럼 보인다. 폭 고정 `div` 여러 개를 한 장에 늘어놓아 찍는다.
-- `--dump-dom` 이 **통째로 빈 출력**으로 나온 적이 있다(2026-08-15 · 까닭은 모른다). 2026-12-25 크롬 159 에서는 `file://` 하네스로 잘 나온다 — 인쇄물 생성기들도 `--dump-dom --virtual-time-budget=…` 로 재고 결과를 `<title>` 에 적어 읽는다(`자료/booklet/generate_classics.py` 의 `measure()`). 비어 나오면 `--screenshot` 으로 찍어 PNG 를 읽는다.
+- **뷰포트가 526px 아래로 줄지 않는다**(`--window-size=430,…` 을 줘도 526 — 넓히는 쪽은 듣는다 · 2026-12-25 크롬 159) — 430px 로 찍으면 잘린 그림이 넘친 것처럼 보인다. 폭 고정 `div` 여러 개를 한 장에 늘어놓아 찍는다.
+- `--dump-dom` 이 **통째로 빈 출력**으로 나온 적이 있다(2026-08-15 · 까닭은 모른다). 2026-12-25 크롬 159 에서는 `file://` 하네스로 잘 나온다 — 인쇄물 생성기들도 `--dump-dom --virtual-time-budget=…` 로 재고 결과를 `<title>` 에 적어 읽는다(`자료/booklet/generate_classics.py` 의 `measure()`). 비어 나오면 `--screenshot` 으로 찍어 PNG 를 읽는다. `--dump-dom` 으로 잴 때는 뷰포트가 창보다 26px 좁고 156px 낮다(`--window-size=1620,300` → `innerWidth` 1594 · `innerHeight` 144) — `--screenshot` 은 창 크기 그대로다. 출력은 파이프보다 파일로 받는다 — 2026-12-25 에 `--dump-dom … | grep` 이 제목을 찍고도 안 끝난 적이 한 번 있다(크롬 본체는 끝났는데 자식 프로세스 둘이 파이프를 쥐고 있었다 — 내 `--user-data-dir` 이 든 프로세스만 번호로 끈다 · ⑤).
 - `?go=` 캡처 JS 에 `+ < # %` 백틱을 쓰지 않는다 — 조용히 깨진다(2026-09-03 네 번).
 - `--virtual-time-budget` 은 CSS 트랜지션을 안 돌린다 — 픽셀 높이가 아니라 클래스·aria 값으로 판단.
 - 스크롤한 뒤엔 `position:fixed` 가 사진에 안 찍힌다 — 숫자(`getBoundingClientRect`)로 잰다.
 - 하네스 HTML 은 스크래치에. 저장소 안에 만들었으면 커밋 전에 지운다.
-- 하네스에는 외부 글꼴 `<link>`(`fonts.googleapis.com`)를 넣지 않는다 — 로드가 멈출 수 있다. `"Malgun Gothic"` 으로 대신한다(한글 폭이 비슷해 넘침 판정에는 지장 없다). 앱의 클래스 사슬을 그대로 쓰되 `#app` 은 id 가 아니라 클래스로 복제해야 여러 벌 놓인다 · `style.css` 는 스크래치에 복사해 `./style.css` 로 부른다.
+- 하네스에는 외부 글꼴 `<link>`(`fonts.googleapis.com`)를 넣지 않는다 — 로드가 멈출 수 있다. 글꼴을 `"Malgun Gothic"` 으로 바꾸지도 않는다 — 한글이 8.7% 넓고(한 글자 1em 대 0.92em) 「」 · 가운뎃점 · 영문 소문자는 오히려 좁아 넘침 판정이 양쪽으로 틀어진다. 이 PC 에는 Noto Sans KR 이 깔려 있어(`C:/Windows/Fonts/NotoSansKR-VF.ttf` · 2026-12-25 확인) `style.css` 의 `font-family` 를 그대로 두면 본문은 앱과 같은 폭으로 나온다. `Nanum Myeongjo` 는 깔려 있지 않아 `serif` 로 대신 나오니, 그 글꼴을 쓰는 줄의 폭은 localhost 화면(①②)으로 본다. 앱의 클래스 사슬을 그대로 쓰되 `#app` 은 id 가 아니라 클래스로 복제해야 여러 벌 놓인다 · `style.css` 는 스크래치에 복사해 `./style.css` 로 부른다.
 - 찍는 꼴: `--headless --disable-gpu --no-sandbox --hide-scrollbars --user-data-dir=<스크래치> --window-size=1620,<높이> --screenshot=<스크래치>/out.png`(폭 320·360·390·430 네 벌이 한 장에).
 
 ## ⑤ 끝나면 — 내가 띄운 것만 끈다
