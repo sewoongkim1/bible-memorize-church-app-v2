@@ -18,9 +18,10 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 두 가지(2026
    - 한 명령 조각(`;` `&` `|` 줄바꿈 사이) 안에서 괄호 · 중괄호 · 백틱으로 이어 적힌 둘째 git 도 본다 — 조각을 그 자리에서도
      끊어 한 번 더 훑는다(`if (…) { git commit -m "x" -- a.js } else { git add -A }` · `git add a.js $(git commit -a)`).
      그런 것 없이 이어 적힌 `git add a.js git commit -a` 는 셸에서도 명령이 아니다 — 앞 명령의 인자로 읽는다.
-     여는 `{` `(` 바로 앞에서 빈칸 없이 끊긴 낱말이 그 뒤로 이어지는 낱말이면 끝난 낱말로 읽지 않는다 — `git add ./{a,b}.js` ·
+     괄호 · 중괄호 바로 앞에서 끊긴 조각의 인자가 그 뒤로 이어지면 거기서 끝난 것으로 읽지 않는다 — `git add ./{a,b}.js` ·
      `git add "./(group)/page.tsx"` 는 파일을 짚은 것이다(잘린 앞머리 `./` 를 「전부」로 읽지 않는다). 이어지는 자리는
-     따옴표 안의 `{` `(`(어느 셸에서나 글자다)와, bash 방식으로 읽을 때의 따옴표 밖 `{`(펼침) · 역빗금으로 넘긴 것뿐이다.
+     따옴표 안의 `{` `}` `(` `)`(어느 셸에서나 글자다)와, bash 방식으로 읽을 때의 따옴표 밖 `{`(펼침 — 빈칸으로 떨어져 있어도
+     인자가 더 온다: `git add ':!x' {a,b}.js` 는 빼기 경로뿐이 아니다) · 역빗금으로 넘긴 것뿐이다.
      파워셸은 따옴표 밖의 `(` `{` 에서 낱말을 끊는다 — `git add .($null)` 은 `git add .` 을 돌리므로 막는다(파워셸 5.1 로 확인).
    - 큰따옴표 글 안의 명령 치환에 큰따옴표가 또 있어도 본다(`echo "$(git add "a b" -A)"` · `OUT="$(git add "my file" . 2>&1)"`).
      따옴표를 평평하게 짝지으면 `"$(git add "` 와 `" -A)"` 두 글이 되어 통째 표기가 글 안에 든다 — 그런 치환은 여는 `$(` 부터
@@ -400,13 +401,16 @@ def _scan_git(seg: str):
     return None
 
 
-def _word_goes_on(seg: str, nxt: str, ps: bool) -> bool:
-    """여는 { ( 바로 앞에서(빈칸 없이) 끊긴 조각의 끝 낱말이 그 뒤로 이어지는 낱말인가.
-    - 따옴표 안의 { ( 는 어느 셸에서나 글자다("./(group)/page.tsx") — _skeleton 이 그런 낱말의 따옴표를 남겨 둔다
-    - bash: 역빗금으로 넘긴 것은 글자(./\\(old\\)/x.js), 따옴표 밖의 { 는 펼침(./{a,b}.js)이라 낱말이 이어진다
-    - 파워셸: 따옴표 밖의 ( { 에서 낱말이 끝난다 — `git add .($null)` 은 `git add .` 을 돌린다. bash 의 따옴표 밖 ( 는 문법 오류다"""
-    last = seg.rsplit(None, 1)[-1]
-    if last.count('"') % 2 or last.count("'") % 2:
+def _goes_on(seg: str, nxt: str, ps: bool) -> bool:
+    """조각이 { } ( ) 앞에서 끊겼다 — 이 명령의 인자가 그 뒤로 꼭 이어지는가(이어지면 _scan 이 표시를 붙인다).
+    - 따옴표 안의 { } ( ) 는 어느 셸에서나 글자다("./(group)/page.tsx") — _skeleton 이 그런 낱말을 큰따옴표로 싸 둔다
+    - bash: 따옴표 밖의 { 는 펼침이다 — 붙어 있으면 낱말이 이어지고(./{a,b}.js), 떨어져 있어도 인자가 하나 이상 더 온다
+      (git add ':!x' {a,b}.js 는 빼기 경로뿐이 아니다). 역빗금으로 넘긴 것은 글자다(./\\(old\\)/x.js). 따옴표 밖의 ( 는 문법 오류다
+    - 파워셸: 따옴표 밖의 ( { 에서 낱말이 끝나고, 그 뒤는 없을 수도 있는 인자다 — `git add .($null)` 은 `git add .` 을 돌린다
+    - 따옴표 밖의 닫는 ) } 는 묶음의 끝이다 — 낱말도 명령도 거기서 끝난다((git add .) · { git add . })"""
+    if seg[-1].isspace():
+        return not ps and nxt == "{"
+    if seg.rsplit(None, 1)[-1].count('"') % 2:
         return True
     if ps:
         return False
@@ -421,10 +425,11 @@ def _scan(text: str, ps: bool = False):
         for m in segment.finditer(text):
             seg = m.group()
             if HAS_GIT.search(seg):
-                # 끝나지 않은 낱말의 잘린 앞머리(./ · . · * · :/)를 「전부」 경로로 읽지 않게 표시를 붙인다
-                if segment is SEGMENT_FINE and not seg[-1].isspace():
+                # 인자가 더 이어지는 자리에서 끊겼으면 표시를 붙인다 — 끝나지 않은 낱말의 잘린 앞머리(./ · . · * · :/)를
+                # 「전부」 경로로, 뒤에 인자가 더 있는 빼기 경로를 「빼기 경로뿐」으로 읽지 않게
+                if segment is SEGMENT_FINE:
                     nxt = text[m.end():m.end() + 1]
-                    if nxt and nxt in "{(" and _word_goes_on(seg, nxt, ps):
+                    if nxt and nxt in "{}()" and _goes_on(seg, nxt, ps):
                         seg += "_"
                 why = _scan_git(seg)
                 if why:
@@ -465,9 +470,8 @@ def _skeleton(inner: str) -> str:
     if QUOTED_SUPABASE.search(inner):
         return "supabase"
     if inner and not re.search(r"\s", inner) and not RISKY_IN_QUOTES.search(inner):
-        if FINE_AT.search(inner):         # 글자인 { } ( ) 가 들었다 — 따옴표를 남긴다(_scan 이 거기서 끊어도 낱말이 이어짐을 알게)
-            q = '"' if '"' not in inner else "'" if "'" not in inner else ""
-            return q + inner + q
+        if FINE_AT.search(inner):         # 글자인 { } ( ) 가 들었다 — 큰따옴표로 싸 둔다(_scan 이 거기서 끊어도 글자임을 알게)
+            return '"' + inner + '"'
         return inner                      # 낱말 하나 — 따옴표만 벗긴다(git add "." · '-A')
     return TEXT
 

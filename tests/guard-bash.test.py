@@ -668,6 +668,7 @@ VERIFY = [
 NESTED = ['x%d="$(basename "$a%d")"; ' % (i, i) for i in range(32)]     # 흔한 꼴의 겹친 치환(서로 다른 것 32개)
 LONGSUB = ['x="$(echo "a%d b" ' % i + "y " * 2000 + ')"; ' for i in range(4)]   # 치환 하나가 4000자를 넘는 것(서로 다른 것 4개)
 BAD_SUB = 'y="$(git add "a b" -A)"'
+SAME_LONG = ('x="$(echo "a b" ' + "y " * 300 + ')"; ') * 30     # 같은 치환(600자 남짓) 서른 번 — 한 번만 읽고 한 번만 센다
 VERIFY2 = [
     ("V2-1 큰따옴표 글 안의 치환 속 큰따옴표 뒤의 -A", 'echo "$(git add "a b.txt" -A)"', BLOCK),
     ("V2-1 변수에 받는 꼴 뒤의 .", 'OUT="$(git add "docs/a b.md" . 2>&1)"; echo "$OUT"', BLOCK),
@@ -770,6 +771,32 @@ VERIFY2 = [
     ("V2-2 묶음 안 — 괄호가 든 이름 뒤의 .", '(git add "a(b)" .)', BLOCK),
     ("V2-2 파워셸 if — 괄호가 든 경로 뒤", 'if (Test-Path "x(1)") { git add . }', BLOCK),
     ("V2-2 치환 속 — 괄호가 든 이름 뒤의 -A", 'echo "$(git add "./(x)" -A)"', BLOCK),
+    # 빼기 경로 뒤에 떨어져 있는 중괄호 펼침 — bash 는 인자를 하나 이상 더 만든다(빼기 경로뿐이 아니다) · 파워셸은 아니다
+    ("V2-2 빼기 경로 뒤의 중괄호 펼침", "git add ':!secret' {a,b}.js", (PASS, BLOCK)),
+    ("V2-2 commit — 빼기 경로 뒤의 중괄호 펼침", "git commit -m x -- ':!a.js' {b,c}.js", (PASS, BLOCK)),
+    ("V2-2 빼기 경로 뒤의 따옴표로 싼 중괄호 이름", "git add ':!secret' \"{a}.js\"", PASS),
+    ("V2-2 빼기 경로 뒤의 괄호(파워셸에서는 없을 수도 있는 인자다)", "git add ':!secret' ($null)", BLOCK),
+    ("V2-2 역빗금 둘 뒤의 괄호(넘긴 것이 아니다)", "git add .\\\\(x)", BLOCK),
+    # 변이 시험(훅의 갈래를 하나씩 망가뜨린 사본)이 살아남던 자리 — V2-1 의 치환 읽기
+    ("V2-1 치환 안의 괄호 식 뒤(파워셸 꼴)", '$o = "$(git add (Get-Item x) "a b" -A)"', BLOCK),
+    ("V2-1 치환 속 따옴표 글 안의 닫는 괄호", 'echo "$(git add "a)b" -A)"', BLOCK),
+    ("V2-1 치환 앞에 괄호 글자가 있는 큰따옴표 글", 'echo "결과(1): $(git add "a b" -A)"', BLOCK),
+    ("V2-1 치환 앞에 닫는 괄호 글자가 있는 큰따옴표 글", 'echo "a) b $(git add "a b" -A)"', BLOCK),
+    ("V2-1 같은 긴 치환 서른 번 뒤(같은 것은 한 번만 센다)", SAME_LONG + BAD_SUB, BLOCK),
+    ("V2-1 작은따옴표 글의 $( 는 치환이 아니다", "echo '$(git add '-A')'", PASS),
+    ("V2-1 치환 뒤의 글자(치환은 짝 맞는 괄호에서 끝난다)", 'x="$(basename "$a")"; echo "git add -A 는 쓰지 않는다"', PASS),
+    ("V2-1 치환 속 넘긴 따옴표가 든 글의 -A(bash 에서는 글자다 — 치환도 바깥과 같은 방식으로 읽는다)",
+     'echo "$(git add "x y" "a\\" -A")"', (PASS, BLOCK)),
+    ("V2-1 닫힌 치환 마흔 개 뒤(닫힌 것은 세지 않는다)", 'a="$(date)"; ' * 40 + BAD_SUB, BLOCK),
+    ("V2-1 안쪽 치환이 닫힌 뒤의 -A(가장 바깥 치환부터 읽는다)", 'echo "$(git add $(echo "a b") -A)"', BLOCK),
+    # 닫는 괄호 · 중괄호도 따옴표 안이거나 bash 에서 역빗금으로 넘겼으면 글자다(낱말이 이어진다)
+    ("V2-2 따옴표로 싼 닫는 괄호 이름", 'git add "./)x"', PASS),
+    ("V2-2 작은따옴표로 싼 닫는 중괄호 이름", "git add './}x'", PASS),
+    ("V2-2 commit -- 따옴표로 싼 닫는 괄호 이름", 'git commit -m "fix" -- "./)x"', PASS),
+    ("V2-2 역빗금으로 넘긴 닫는 괄호", "git add ./\\)x", (PASS, BLOCK)),
+    ("V2-2 묶음 안 — 윈도 경로 .\\ 뒤의 닫는 괄호(bash 에서는 문법 오류 · 파워셸에서는 통째)", "(git add .\\)", BLOCK),
+    ("V2-2 묶음 안 — 따옴표로 싼 . 뒤의 닫는 괄호", '(git add ".")', BLOCK),
+    ("V2-2 파워셸 덩이 안 — 따옴표로 싼 .", 'if ($x) { git add "." }', BLOCK),
     # 닫는 쪽 · 빈칸으로 떨어진 것은 그대로 막는다
     ("V2-2 (git add .)", "(git add .)", BLOCK),
     ("V2-2 { git add .; }", "{ git add .; }", BLOCK),
