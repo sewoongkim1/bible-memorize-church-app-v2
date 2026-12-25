@@ -298,90 +298,31 @@ else:
 # 경로에 묶이는 주의는 CLAUDE.md 가 아니라 .claude/rules/*.md 에 둔다(2026-12-25) — 머리말 paths 에 맞는 파일을 읽을 때만 붙는다.
 #  ① 머리말(--- … ---)이나 paths 목록이 없으면 **오류 없이 세션마다 통째로 읽힌다**(조건 없는 규칙이 된다)
 #  ② paths 의 패턴에 맞는 파일이 하나도 없으면(파일 이름을 바꿨다) 규칙이 **조용히 죽는다**
-#  ③ 상한이 없으면 CLAUDE.md 에서 줄인 글이 여기서 다시 자란다 — 파일 하나 1000자(친구 2026-12-25)
-# 패턴 읽는 법(새 세션의 기록으로 확인 · 2026-12-25): 빗금이 없으면 어느 폴더든 맞고("*.html" 은 자료/ 아래에도),
-# 빗금이 있으면 뿌리부터다("/*.html" · "js/relay.js" · "supabase/**"). 검사가 넘어지면 배포는 막지 않는다(검사 버그).
-RULE_MAX = 1000
-
-def _rule_glob(frag):
-    out, i = "", 0
-    while i < len(frag):
-        c = frag[i]
-        if frag.startswith("**/", i): out += "(?:.*/)?"; i += 3
-        elif frag.startswith("**", i): out += ".*"; i += 2
-        elif c == "*": out += "[^/]*"; i += 1
-        elif c == "?": out += "[^/]"; i += 1
-        elif c == "{" and "}" in frag[i:]:
-            j = frag.index("}", i)
-            out += "(?:" + "|".join(_rule_glob(x) for x in frag[i + 1:j].split(",")) + ")"; i = j + 1
-        else: out += re.escape(c); i += 1
-    return out
-
-def _rule_re(pat):
-    p = pat.strip()
-    rooted = p.startswith("/") or "/" in p.strip("/")
-    p = p.lstrip("/")
-    if p.endswith("/"): p += "**"
-    return re.compile(("" if rooted else "(?:.*/)?") + _rule_glob(p) + r"\Z")
-
-def _rule_paths(text):
-    """머리말의 paths 목록. 머리말이 없으면 None, paths 가 없으면 []."""
-    lines = text.split("\n")
-    if not lines or lines[0].strip() != "---": return None
-    try: end = [l.strip() for l in lines[1:]].index("---") + 1
-    except ValueError: return None
-    pats, inside = [], False
-    for l in lines[1:end]:
-        m = re.match(r"paths\s*:\s*(.*)$", l)
-        if m:
-            inside, rest = True, m.group(1).strip()
-            if rest.startswith("["): pats += [x.strip().strip("\"'") for x in rest.strip("[]").split(",") if x.strip()]
-            elif rest: pats.append(rest.strip("\"'"))
-        elif inside and re.match(r"\s*-\s+\S", l): pats.append(l.split("-", 1)[1].strip().strip("\"'"))
-        elif l.strip() and not l.startswith((" ", "\t")): inside = False
-    return pats
-
-def _repo_files():
-    try:
-        r = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-                           cwd=ROOT, capture_output=True, timeout=60)
-        if r.returncode == 0 and r.stdout:
-            return [f for f in r.stdout.decode("utf-8", "replace").split("\0") if f]
-    except Exception: pass
-    out = []                                  # git 이 없으면 폴더를 직접 훑는다
-    for d, dirs, names in os.walk(ROOT):
-        dirs[:] = [x for x in dirs if x not in (".git", "node_modules")]
-        out += [os.path.relpath(os.path.join(d, n), ROOT).replace(os.sep, "/") for n in names]
-    return out
-
+#  ③ 상한이 없으면 CLAUDE.md 에서 줄인 글이 여기서 다시 자란다 — 파일 하나 1000자(친구 2026-12-25) · 하위 폴더 CLAUDE.md 도 같다
+# 검사는 tools/rules_check.py 에 있다(머리말 꼴 · 패턴 읽는 법 · 커밋 목록 — 시험 tests/rules-check.test.py). 여기서는 불러서 찍기만 한다.
+# 규칙 파일이 틀린 것은 「실패」로 나온다. 검사 자체가 넘어지면(모듈을 못 부른다 · 검사 버그) 배포는 막지 않는다.
 print("\n[규칙] .claude/rules/")
+_rc_n = 0                                             # 이 블록이 적은 실패 수 — 적은 뒤에 넘어지면 「막지 않는다」고 말하지 않는다
 try:
-    _rules = sorted(glob.glob(os.path.join(ROOT, ".claude", "rules", "**", "*.md"), recursive=True))
-    _files, _nbad, _npat, _longest = None, len(fail), 0, (0, "")
-    for _p in _rules:
-        _name = os.path.relpath(_p, ROOT).replace(os.sep, "/")
-        _text = read(_name)
-        _pats = _rule_paths(_text)
-        if _pats is None:
-            bad("%s — 머리말이 없다(첫 줄 --- 로 열고 --- 로 닫는다). 이대로면 조건 없이 세션마다 읽힌다" % _name)
-        elif not _pats:
-            bad("%s — 머리말에 paths 목록이 없다. 이대로면 조건 없이 세션마다 읽힌다(늘 읽혀야 하는 말은 CLAUDE.md 에)" % _name)
-        else:
-            if _files is None: _files = _repo_files()
-            for _pat in _pats:
-                _npat += 1
-                _rx = _rule_re(_pat)
-                if not any(_rx.match(f) for f in _files):
-                    bad("%s — paths 의 \"%s\" 에 맞는 파일이 없다(이름을 바꿨나 · 규칙이 조용히 죽는다)" % (_name, _pat))
-        if len(_text) > RULE_MAX:
-            bad("%s 가 %d자 — %d자를 넘었다. 사연은 docs/notes/ 로 옮기고 여기에는 주의 한두 줄과 노트 경로만" % (_name, len(_text), RULE_MAX))
-        _longest = max(_longest, (len(_text), _name))
-    if len(fail) == _nbad:
-        if _rules: ok("규칙 파일 %d개 — 머리말 · 경로 패턴 %d개에 맞는 파일 · 길이(가장 긴 것 %s %d자 · 상한 %d)"
-                      % (len(_rules), _npat, os.path.basename(_longest[1]), _longest[0], RULE_MAX))
-        else: ok("규칙 파일 없음")
-except Exception as _e:
-    print("  \033[33m건너뜀\033[0m  규칙 검사가 넘어졌다(검사 버그 — 배포는 막지 않는다): %r" % (_e,))
+    import importlib.util as _rc_ilu
+    _rc_spec = _rc_ilu.spec_from_file_location("rules_check", os.path.join(ROOT, "tools", "rules_check.py"))
+    _rc_mod = _rc_ilu.module_from_spec(_rc_spec); _rc_spec.loader.exec_module(_rc_mod)
+    _rc_res = _rc_mod.check(ROOT)
+    for _rc_m in _rc_res["bad"]:
+        _rc_n += 1
+        bad(_rc_m)
+    for _rc_m in _rc_res["ok"]: ok(_rc_m)
+    for _rc_m in _rc_res.get("note", ()): print("  \033[33m주의\033[0m  " + _rc_m)
+except Exception as _rc_e:
+    _rc_why = "%s — %s" % (type(_rc_e).__name__, " ".join(str(_rc_e).split())[:120])
+    if not os.path.isfile(os.path.join(ROOT, "tools", "rules_check.py")):   # 검사 버그가 아니라 파일이 빠졌다
+        print("  \033[33m건너뜀\033[0m  tools/rules_check.py 가 없다 — tools/preflight.py 와 같은 커밋에 넣었는지 볼 것"
+              "([규칙] 검사가 꺼진 채다 · 배포는 막지 않는다)")
+    elif _rc_n:                                       # 실패를 이미 적었다 — 끝 코드는 그 실패 때문에 1 이다
+        print("  \033[33m건너뜀\033[0m  규칙 검사가 실패를 적다가 넘어졌다(검사 버그): %s — 위에 적힌 실패 %d건은 그대로다"
+              "(실패가 더 있을 수 있다)" % (_rc_why, _rc_n))
+    else:
+        print("  \033[33m건너뜀\033[0m  규칙 검사가 넘어졌다(검사 버그 — 배포는 막지 않는다): %s" % _rc_why)
 
 # ── 노트 색인 ──────────────────────────────────────────────────────
 # 「어디에 무엇이 적혀 있나」 표를 CLAUDE.md 에서 docs/notes/README.md 로 옮겼다(2026-12-22).
