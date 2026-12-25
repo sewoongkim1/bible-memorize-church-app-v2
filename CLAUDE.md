@@ -46,7 +46,7 @@
 ## 여러 세션 · 협업 (자세한 것 `docs/notes/dev-deploy.md`)
 - ⚠️ 여러 세션이 같은 저장소에서 일한다. `git add -A` 금지 · 남도 고치는 파일은 `git apply --cached` 로 내 헝크만 · 커밋 직전 `git diff --cached`.
 - ⚠️ **push 가 곧 배포** — 미완성 기능은 처음부터 노출 게이트(스킬 `gated-feature`). 함수 배포는 작업 트리를 올리므로 `git status` 먼저.
-- 배포 순서: 새 표+새 액션은 **표 먼저**, 이미 쓰는 표에 칸·행 추가는 **코드 먼저**.
+- 배포 순서: 새 표·새 칸을 새 코드가 읽으면 **SQL 먼저**, 이미 쓰는 표에 행·값을 더해 옛 코드가 주워 가면 **코드 먼저**(세 경우의 표는 `.claude/skills/sql-migrate/SKILL.md` ⑦).
 - 협업자(`uichan8`)는 PR, 친구는 그대로 푸시. `bump.py` 는 PR 에 넣지 않는다. main 보호는 저장소 시크릿을 지키지 못한다.
 
 ## 보안 · 새어 나가는 길 (2026-08-25 · 원문 `docs/notes/security-check.md` 끝)
