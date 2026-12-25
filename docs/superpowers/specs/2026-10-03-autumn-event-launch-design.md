@@ -214,5 +214,5 @@
 
 - 규칙·구조: `docs/superpowers/specs/2026-09-23-autumn-streak-event-design.md`(§3 규칙 · §9 기준선 · §13 배포 순서 · §14 남은 결정)
 - 회차 행: `supabase/event_stamp_2026.sql` · 교회 어드민 고칠 수 있는 칸 `church-admin/supabase/functions/church-admin/events-rules.ts`(`EV_EDIT_KEYS` · `checkEvent`)
-- 지난 공지물: `자료/marketing/event-posters/` · 메모 `pilsa-event-2026`(주보 문구 모양)
+- 지난 공지물: `자료/marketing/event-posters/` · 그 안의 `bulletin-ad.html`(주보 문구 모양)
 - 교회 어드민 이전: `docs/notes/bible-events-admin.md`

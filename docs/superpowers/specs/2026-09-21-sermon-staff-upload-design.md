@@ -177,7 +177,7 @@ alter table public.sermon_jobs enable row level security;   -- ⚠️ 그 자리
 revoke all on public.sermon_jobs from anon, authenticated;
 ```
 정책은 두지 않는다(서비스 키로만 읽고 쓴다). 자막은 공개 영상의 자막이라 개인정보가 아니다.
-`category` 에는 CHECK 를 두지 않는다 — 목록은 화면 `CATS` 와 서버 두 곳이다(메모리 `allowlist-lives-in-three-places`: 셋으로 늘리지 않는다).
+`category` 에는 CHECK 를 두지 않는다 — 목록은 화면 `CATS` 와 서버 두 곳이다(`.claude/rules/supabase.md` 「허용 목록은 세 곳」: 셋으로 늘리지 않는다).
 
 ### `api` 함수에 더하는 액션
 

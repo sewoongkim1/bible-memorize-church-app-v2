@@ -2254,7 +2254,7 @@ Expected: 두 번째에 진행된다. (이 영상의 시험 작업은 끝까지 
 
 - [ ] **Step 6: 권한 스모크 한 번 더** — `ADMIN_PW=… STAFF_PW=… python tests/sermon-staff-smoke.py` → `실패 0`
 
-- [ ] **Step 7: 화면 조건 둘러보기** — 좁은 폰(360px)에서 ②·📜 화면이 가로로 넘치지 않는지 (`docs/notes/capture-tools.md` 를 먼저 읽고 헤드리스 크롬 캡처 · ⚠️ 헤드리스 뷰포트는 526px 고정이라 잘린 그림을 레이아웃 버그로 오인하지 말 것 — 메모리 `headless-chrome-viewport`)
+- [ ] **Step 7: 화면 조건 둘러보기** — 좁은 폰(360px)에서 ②·📜 화면이 가로로 넘치지 않는지 (`docs/notes/capture-tools.md` 를 먼저 읽고 헤드리스 크롬 캡처 · ⚠️ 헤드리스 뷰포트는 526px 고정이라 잘린 그림을 레이아웃 버그로 오인하지 말 것 — 스킬 `screen-check`)
 
 - [ ] **Step 8: 가지 올리기**
 
