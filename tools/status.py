@@ -10,7 +10,7 @@
     그래서 기준을 **origin/main** 하나로 두고, 실제로 올라가 있는 것을 거기에 견준다.
 
 칸 넷:
-  1. 화면 — 운영 index.html 이 부르는 ?v= · 그 주소의 app.js 의 APP_BUILD · origin/main 의 태그(CLAUDE.md 「배포 확인」).
+  1. 화면 — 운영 index.html 이 부르는 ?v= · 그 주소의 app.js 의 APP_BUILD · origin/main 의 태그(docs/notes/dev-deploy.md 「배포 확인」).
   2. 함수 — 운영에 올라간 api·mcp 를 `supabase functions download --use-api` 로 **저장소 밖 임시 폴더**에 받아
             origin/main 의 supabase/functions/<이름>/ (+ 상대 import 로 끌어오는 _shared 류)와 견준다.
             api 는 `case "…"` 액션을 파일 전체에서 모아 「운영에만」·「main 에만」을 찍는다.

@@ -50,7 +50,7 @@ AI 프롬프트를 못 쓰는 담당자가 매주 설교를 올리도록, 친구
 운영 `praise`(praise-songs main `13d903b`) → 화면 main `7f148b5`(v3.499) → 텔레그램 시험(`job_id=999999` · 도착 확인).
 진행 원장: `C:\Projects\bm-sermon-staff\.superpowers\sdd\progress.md`.
 
-⚠️ 운영 SQL·함수 배포는 자동 모드가 막는다 — 친구가 `Bash(supabase:*)` 를 허용했고, **명령이 `supabase` 로 시작해야** 그 규칙에 맞는다.
+⚠️ 운영 SQL · 함수 배포가 자동 권한 검사에 막히면 우회하지 않고 친구에게 알린다 — 운영 SQL 은 `/sql-migrate`, 운영 함수는 `/fn-deploy` 를 친 뒤에 한다(2026-12-25). 2026-09-30 이 반영 때는 친구가 `Bash(supabase:*)` 를 허용해 넣었다(그날의 기록).
 
 ## 남은 것
 

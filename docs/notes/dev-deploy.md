@@ -28,7 +28,8 @@ localhost·미리보기·브랜치·github.io는 전부 개발이다. 개발일 
 (`tests/*.cjs` 는 npm 꾸러미가 있어야 해서 못 넣었다).
 **푸시 전에도 저절로 돈다(2026-10-12)** — `.githooks/pre-push` 가 main 으로 가는 푸시마다 preflight 를 돌려, 걸리면 푸시를 멈춘다(깨진 판이 main 에 올라 **모든 세션의 배포가 막히는 것**을 그 앞에서 막는다). 체크아웃마다 한 번 `git config core.hooksPath .githooks` (이 PC 의 공유 체크아웃은 켜 둠).
 **위 1~4 차례는 스킬 `release` 로 — 친구가 `/release` 로 시작한다**(2026-12-25부터 `release`·`fn-deploy`·`sql-migrate`·`store-release` 넷은 머리말에 `disable-model-invocation: true` 가 있어 Claude 가 스스로 부르지 못한다 — 운영에 닿는 절차는 사람이 시작한다) — bump → preflight → 경로 지정 커밋 → 푸시 → Actions 대기 → 이번 판 표식 확인(`.claude/skills/release/SKILL.md`).
-**운영에 닿는 걸음은 친구가 `/이름` 을 친 뒤에만 한다(2026-12-25 친구 결정).** main 푸시(`/release`) · `--prod` 함수 배포(`/fn-deploy`) · 운영 DB 쓰기(`/sql-migrate`) · 스토어 제출(`/store-release`)이 그렇다. 「배포해 줘」라는 말이나 계획서·노트의 「스킬 `release`」 단계만으로는 하지 않는다 — Claude 는 커밋 · 개발 배포 · 개발 SQL 까지 해 두고 멈춰 `/이름` 을 부탁한다(Skill 도구로 넷을 부르면 거절된다 — 차례 글은 `.claude/skills/<이름>/SKILL.md` 를 파일로 읽는다). 친구가 말로 시키면 되는 것은 셋 — 문서만 바꾼 푸시(= **나가는 범위 전체** `git diff --name-only origin/main...HEAD` 가 `*.md` 이거나 `docs/` 아래뿐일 때 — 내 커밋만이 아니라 함께 나가는 남의 커밋까지 본다. 그 밖의 파일이 하나라도 있으면(`tools/` · `tests/` · `supabase/` · `자료/` · `.github/` · `.githooks/` · `.claude/hooks/` · `.claude/settings.json` · 화면 파일) `/release`) · 운영 읽기 질의 · 급히 문 닫기(`app_config` 한 줄 — 차례는 스킬 `gated-feature` 「급히 닫기」). 옛 계획서(`docs/superpowers/plans/`)와 노트에 남은 「스킬 `release` 로 올린다」·「bump → 푸시」·「👤 친구 확인 → 운영 SQL」도 이 규칙으로 읽는다 — 친구의 「예」는 말이고, 운영 DB 쓰기는 `/sql-migrate` 뒤다. 멈출 때 화면 · 서버 코드 커밋은 worktree 가지에 둔다 — 공유 체크아웃의 main 에 두면 남의 푸시에 bump 없이 실려 나간다. worktree 가지에서 올릴 때는 `git merge origin/main` 뒤 `git push origin HEAD:main`(`main` 이라고 쓰면 여러 worktree 가 함께 쓰는 로컬 main 이 올라간다).
+**운영에 닿는 걸음은 친구가 `/이름` 을 친 뒤에만 한다(2026-12-25 친구 결정).** main 푸시(`/release`) · `--prod` 함수 배포(`/fn-deploy`) · 운영 DB 쓰기(`/sql-migrate`) · 스토어 제출(`/store-release`)이 그렇다. 「배포해 줘」라는 말이나 계획서·노트의 「스킬 `release`」 단계만으로는 하지 않는다 — Claude 는 커밋 · 개발 배포 · 개발 SQL 까지 해 두고 멈춰 `/이름` 을 부탁한다(Skill 도구로 넷을 부르면 거절된다 — 차례 글은 **일하는 폴더의** `.claude/skills/<이름>/SKILL.md` 를 파일로 읽는다 · 세션을 연 폴더가 origin/main 보다 뒤처져 있으면 그 폴더의 사본과 `/이름` 으로 붙는 글은 낡은 글이다 — `git fetch origin` 뒤 `git diff --stat origin/main -- .claude/skills CLAUDE.md` 에 줄이 있으면 낡았다). 친구가 말로 시키면 되는 것은 셋 — 문서만 바꾼 푸시(= **나가는 범위 전체** `git diff --name-only origin/main...HEAD` 가 `*.md` 이거나 `docs/` 아래뿐일 때 — 내 커밋만이 아니라 함께 나가는 남의 커밋까지 본다. 폴더가 아니라 파일 하나하나로 가른다 — `*.md` 도 아니고 `docs/` 아래도 아닌 파일이 하나라도 있으면(`tools/` · `tests/` · `supabase/` 의 SQL·함수 · `자료/` 의 스크립트·산출물 · `.github/` · `.githooks/` · `.claude/hooks/` · `.claude/settings.json` · 화면 파일) `/release`. `supabase/README.md` · `자료/store/README.md` 처럼 그 폴더 아래의 `*.md` 는 문서 쪽이다. `*.md` 라도 `.claude/skills/*/SKILL.md` · `.claude/rules/*.md` 의 머리말(`disable-model-invocation` · `paths`)을 바꾼 커밋이 섞였으면 푸시 전에 그 줄을 친구에게 짚어 말한다 — 글이 아니라 설정이다. 걸음은 `.claude/skills/release/SKILL.md` 의 0 · ② · ④를 파일로 읽고 그대로 한다(① bump 와 ⑤ 표식 확인만 뺀다) — `git fetch origin` 을 먼저 하고, 푸시 앞에 `gh run list --branch main --limit 1` 이 도는 중이면 끝나기를 기다린다(`deploy.yml` 은 문서 푸시에도 돌고, 돌던 배포를 취소한다)) · 운영 읽기 질의 · 급히 문 닫기(`app_config` 한 줄 — 차례는 스킬 `gated-feature` 「급히 닫기」). 옛 계획서(`docs/superpowers/plans/`)와 노트에 남은 「스킬 `release` 로 올린다」·「bump → 푸시」·「👤 친구 확인 → 운영 SQL」도 이 규칙으로 읽는다 — 친구의 「예」는 말이고, 운영 DB 쓰기는 `/sql-migrate` 뒤다. 멈출 때 화면 · 서버 코드 커밋은 worktree 가지에 둔다 — 공유 체크아웃의 main 에 두면 남의 푸시에 bump 없이 실려 나간다. worktree 가지에서 올릴 때는 `git merge origin/main` 뒤 `git push origin HEAD:main`(`main` 이라고 쓰면 여러 worktree 가 함께 쓰는 로컬 main 이 올라간다).
+**넷에도 셋에도 들지 않는 운영 쓰기(2026-12-25 임시 — 친구가 정하면 고친다):** 운영 api 의 쓰기 액션을 관리자 암호 · 서비스 키로 부르기(`docs/notes/kakao-memo.md` 「카톡 묵상만 꺼 주세요」 · 설교 반영의 `saveVerse`) · 운영 시크릿 넣기/지우기 · 형제 저장소(gocheok-sermons 등) main 푸시 · 교회 어드민 화면을 크롬으로 조작해 넣기 — 는 친구가 **그 일을 짚어** 시킨 뒤에만 한다. 묶음 말(「다 해 주세요」)이나 노트의 단계만으로는 하지 않는다.
 
 ### 백엔드(Edge Function)를 고쳤을 때 — **개발 먼저**
 ```bash
@@ -44,6 +45,20 @@ python tools/deploy-fn.py api --prod                  # 2) 운영 — origin/mai
 운영 DB의 마이그레이션은 되돌릴 수 없고, 성도님 기록 위에서 실패하면 손쓸 방법이 없다.
 개발에서 한 번 돌려 보는 데 드는 시간이 그 위험보다 훨씬 싸다.
 넣는 법 · 적용 기록은 `docs/notes/sql-applied.md`. 차례는 스킬 `sql-migrate` — 친구가 `/sql-migrate` 로 시작한다(`.claude/skills/sql-migrate/SKILL.md` — 개발 DB 까지는 Claude 가 이 파일을 읽고 따른다 · 운영에 넣는 것은 친구가 시작한 뒤).
+
+### 멈춘 뒤 부탁할 `/이름` 의 차례 (2026-12-25)
+Claude 는 커밋 · 개발 배포 · 개발 SQL 까지 해 두고 멈춘다. 그때 보고에 **폴더 · 가지 · 나가는 커밋 수 · 친구가 칠 차례**를 적는다(worktree 가 여럿이라, 친구가 다른 세션에서 치면 어느 폴더의 일인지 알 길이 없다). 아래 차례는 Claude 가 이 문서와 스킬의 규칙을 이어 정리한 것이다 — 친구가 따로 정하면 이 표를 고치고, 스킬들은 이 표를 가리킨다.
+
+| 무엇을 바꿨나 | 친구가 치는 차례 | 까닭 |
+|---|---|---|
+| 화면만 | `/release` | bump 는 그 차례 ① |
+| 서버 코드만(새 표·새 칸 없음) | `/release`(bump 건너뜀) → `/fn-deploy` | 운영 함수는 `origin/main` 과 같은 판만 올라간다 |
+| 새 표·새 칸을 **새 코드가 읽는다** | `/sql-migrate` → `/release` → `/fn-deploy` | main 에 들어간 코드는 SQL 없이도 남의 배포에 실려 나간다(2026-09-10 `verses.track`) |
+| 이미 쓰는 표에 **행·값**을 더해 옛 코드가 주워 간다 | `/release` → (서버 코드가 있으면 `/fn-deploy`) → `/sql-migrate` | 옛 코드가 새 행을 주워 화면 숫자가 조용히 틀어진다 |
+| 서버와 화면이 한 가지에 | `/release` → `/fn-deploy` | `/release` 는 그 가지의 HEAD 를 통째로 올려 화면도 함께 나간다 — 운영 함수가 올라갈 때까지의 틈은 문이 닫혀 있으면 🧪 시험 참여자에게만 보인다 |
+
+- 마지막 줄의 틈까지 없애려면 세 번으로 나눈다 — 서버 커밋만 든 가지에서 `/release` → `/fn-deploy` → 화면 커밋이 든 가지에서 `/release`. 서버 커밋만 든 가지는 `git worktree add C:/Projects/v2-wt/<이름>-srv -b <가지>-srv origin/main` 뒤 서버 커밋만 `git cherry-pick`(스킬 `release` 0 의 꼴).
+- 칸을 지우거나 이름을 바꿀 때는 그 칸을 안 읽는 코드가 먼저 운영에 — 세 경우의 표는 `.claude/skills/sql-migrate/SKILL.md` ⑦.
 
 ### 협업(2026-08-27~)
 `main`은 PR로만 들어간다(관리자는 예외 — 친구는 그대로 푸시하면 되고 `Bypassed rule violations` 줄이 함께 뜬다).

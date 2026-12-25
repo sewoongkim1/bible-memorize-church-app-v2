@@ -7,7 +7,7 @@
 
 ## 문
 코드 상수 `PEOPLE_LIVE`(app.js · 지금 `false`) 또는 🧪 시험 참여자(`ministryTesterCached`) · 미리보기 `?people=1`. 첫 화면 「함께」 맨 끝 단추 `#open-people`.
-**여는 날:** `PEOPLE_LIVE = true` → `python tools/bump.py` → 푸시. 서버 문은 없다(새로 모으는 정보 · 읽는 서버가 없음). 열 때 `FEAT_SINCE` 에 날짜를 적는다.
+**여는 날:** `PEOPLE_LIVE = true` → 커밋 → 친구가 `/release`(bump · 푸시). 서버 문은 없다(새로 모으는 정보 · 읽는 서버가 없음). 열 때 `FEAT_SINCE` 에 날짜를 적는다.
 
 ## 자료
 - 원본 Theographic(**CC BY-SA 4.0**) people.json · verses.json — 저장소에 넣지 않는다(37MB). `python tools/people-data-gen.py --people … --verses …` 로 다시 만든다.

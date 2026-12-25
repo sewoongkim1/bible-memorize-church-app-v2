@@ -84,7 +84,7 @@ def main():
         print('     1) 한 장씩 열어 **사람 눈으로** 보기 — 글자·사람·액자화·그림도구')
         print('     2) app.js 의 VERSE_IMG 에 한 줄 더하기(그 값이 alt 텍스트입니다)')
         print('     3) img/verse/prompts.md 에 쓴 심상 문장 남기기')
-        print('     4) 커밋 → 화면 배포(bump · 푸시)는 /release 로 — Claude 는 커밋까지 하고 친구에게 부탁한다')
+        print('     4) 커밋 → 화면 배포(bump · 푸시)는 /release 로 — Claude 는 bump 없이 worktree 가지에 커밋까지 하고 친구에게 부탁한다')
 
 
 if __name__ == '__main__':

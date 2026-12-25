@@ -536,7 +536,7 @@ def main():
     ch = write_links(b)
     print('  QR 넘김 쪽  %d개 바뀜%s' % (len(ch), ''.join('\n     ' + c for c in ch)))
     if ch:
-        print('   → 커밋·푸시해야 QR 이 새 곳으로 넘어간다(go/ 는 사이트로 나간다).')
+        print('   → 커밋한 뒤 사이트 반영(푸시)은 /release 로 — 그래야 QR 이 새 곳으로 넘어간다(go/ 는 사이트로 나간다).')
 
     fit = measure(b)
     if fit is None:

@@ -124,7 +124,7 @@ def judge(env, dirty, diff_files, behind, missing_actions, allow_ahead):
         if env == "prod":
             ok = False
             msgs.append(("막음", "origin/main 과 내용이 다르다 — 운영에는 main 의 판만 올린다.\n%s\n"
-                                  "        → PR 을 머지한 뒤 main 에서(또는 git merge origin/main 해 같아진 뒤) 다시" % lines))
+                                  "        → main 에 넣은 뒤(친구가 /release 로 · 협업자는 PR 머지) git fetch origin · git merge origin/main 해 같아진 다음 다시" % lines))
         elif allow_ahead:
             msgs.append(("경고", "origin/main 과 다르지만 --allow-ahead 로 개발에 올린다(main 에 아직 없는 내 가지).\n%s" % lines))
         else:
@@ -272,7 +272,7 @@ def main():
         if env == "dev":
             print("  · localhost(python -m http.server)에서 화면으로 확인 — 「개발 DB」 띠가 떠야 개발이다")
             print("  · bash tests/duty-smoke.sh · bash tests/edu-smoke.sh · bash tests/event-smoke.sh")
-            print("  · 운영(--prod)은 친구가 /fn-deploy 를 친 뒤에만 — 아직이면 여기서 멈추고 부탁한다(그 뒤: main 에 넣기 → python tools/deploy-fn.py api --prod)")
+            print("  · 운영(--prod)은 친구가 /fn-deploy 를 친 뒤에만 — 아직이면 여기서 멈추고 부탁한다(그 뒤: main 에 아직 없으면 그 푸시도 친구가 /release 로 → python tools/deploy-fn.py api --prod · 차례는 .claude/skills/fn-deploy/SKILL.md ③④)")
         else:
             print("  · EVT_ENV=prod bash tests/duty-smoke.sh")
             print("  · EVT_ENV=prod bash tests/edu-smoke.sh")
@@ -282,7 +282,7 @@ def main():
     else:
         print("  · 「%s」 에는 스모크 시험이 없다 — 이번에 고친 동작을 한 번 직접 불러 확인" % a.name)
         if env == "dev":
-            print("  · 운영(--prod)은 친구가 /fn-deploy 를 친 뒤에만 — 아직이면 여기서 멈추고 부탁한다(그 뒤: main 에 넣기 → python tools/deploy-fn.py %s --prod)" % a.name)
+            print("  · 운영(--prod)은 친구가 /fn-deploy 를 친 뒤에만 — 아직이면 여기서 멈추고 부탁한다(그 뒤: main 에 아직 없으면 그 푸시도 친구가 /release 로 → python tools/deploy-fn.py %s --prod · 차례는 .claude/skills/fn-deploy/SKILL.md ③④)" % a.name)
     return 0
 
 

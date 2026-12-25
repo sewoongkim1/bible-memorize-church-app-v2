@@ -321,7 +321,7 @@ flagging features that allow users to report or flag offensive content to develo
 5항 「지워지는 것」에 위 다섯과 새로 모으는 것(가린 분 목록 · 이용 규칙 동의 · AI 답 알림 · 보호자 확인)을 더했다.
 
 **⑥ 방침에서 빠진 것** — 구글: 방침은 "comprehensively disclose how your app accesses, collects, uses, and shares user data" [10].
-⚠️ `privacy/` 와 **앱 안 화면 두 곳**(`renderPrivacyInfo` · 로그인 화면 안내)을 **함께** 고친다(CLAUDE.md 「개인정보」).
+⚠️ `privacy/` 와 **앱 안 두 곳**(`renderPrivacyInfo` · `renderHelp` 의 「🔒 개인정보 안내」)을 **함께** 고치고, 로그인 화면의 요약 상자도 함께 읽는다(CLAUDE.md 「개인정보」 · 스킬 `copy-truth` ②).
 - **열람 기록**(`feature_log` · 2026-09-23~ — 사람별로 어떤 기능을 언제 열었는지) — 1항 표에 없다
 - **공감 · 순위 응원 · 이벤트 신청** — 1항 표에 없다(이벤트는 4항에만)
 - **음성 암송** — 소리는 브라우저·기기의 음성 인식이 처리하고(구글·애플 서버로 갈 수 있다) 우리 서버엔 「음성으로 했다」만 온다.
@@ -733,7 +733,7 @@ registration fee"로 검색) → 정책 위반 점검 → Play Console에서 이
       `sessionStorage['play-app-session']` · `document.referrer` · `matchMedia('(display-mode: browser)').matches` 를 본다 —
       앱 창이면 `sessionStorage` 쪽이 `"1"` 이거나, `localStorage` 쪽이 `"1"` 이고 `matchMedia` 가 `false` 여야 숨는다.
       읽을 것 `docs/notes/ministry-history-check.md` 「플레이스토어 앱에서 숨김(2026-10-02)」
-- [ ] ⏰ **플레이스토어 심사가 통과한 날 app.js `MINISTRY_HIDE_ON_PLAY = false` → bump → 푸시**(사역현황 묶음이 플레이스토어 앱에서
+- [x] ⏰ **플레이스토어 심사가 통과한 날 app.js `MINISTRY_HIDE_ON_PLAY = false` → bump → 푸시** — ✅ 2026-10-09 끄고 2026-10-12 스위치째 걷었다(`docs/notes/ministry-history-check.md` ✅ 줄)(사역현황 묶음이 플레이스토어 앱에서
       다시 보인다) — 2026-10-02 심사 동안 플레이스토어 앱(TWA 창)에서만 숨겼다. 읽을 것 `docs/notes/ministry-history-check.md`
       「플레이스토어 앱에서 숨김(2026-10-02)」
 
