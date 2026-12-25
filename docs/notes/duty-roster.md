@@ -531,7 +531,7 @@
 
 ## 운영 반영 차례 (1단계에서 밟은 길 — 다음에 SQL 을 고칠 때도 같다)
 
-(2026-12-25부터: 운영 SQL 은 어느 저장소의 파일이든 `/sql-migrate` · 이 저장소 main 푸시는 `/release` · `api` 는 `/fn-deploy`(`tools/deploy-fn.py`) · 교회 어드민의 함수 배포와 main 푸시는 친구가 그 일을 짚어 시킨 뒤 그 저장소의 `tools/deploy-fn.py` 로 — 아래 `--workdir` 배포는 두 저장소 모두 가드 전의 길이다.)
+(2026-12-25부터: 운영 SQL 은 어느 저장소의 파일이든 `/sql-migrate` · 이 저장소 main 푸시는 `/release` · `api` 는 `/fn-deploy`(`tools/deploy-fn.py`) · 교회 어드민의 함수 배포(그 저장소의 `tools/deploy-fn.py`)와 main 푸시는 친구가 그 일을 짚어 시킨 뒤 — 아래 `--workdir` 배포는 두 저장소 모두 가드 전의 길이다.)
 
 단계마다 **같은 link 로** 확인 질의를 돌려 운영임(users 400 넘음)과 들어간 것(표·함수·역할 수 · 합치기가 당번을 아는가 · 쓰기 연결 트리거)을 본다 — 확인 없이 다음으로 가지 않는다.
 
