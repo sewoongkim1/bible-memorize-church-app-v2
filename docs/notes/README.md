@@ -71,6 +71,7 @@
 | 성경 필사노트(`bible-note/` · 만든 HTML·PDF·원문 커밋 금지 · 만들기 화면 `필사노트_화면.bat` · ⚠️ render·generate 는 고치지 않는다) | `docs/notes/bible-note.md` 「⚠️ 손대기 전에」 · 「만들기 화면」 |
 | 성경 필사노트 표지 말씀 후보(개정개역4 · 책마다 · 2026-12-17) | `docs/notes/cover-verse-candidates.md` |
 | 기독교 고전 소책자(2026-09-14 완료 · 다시 뽑을 때만) | `docs/notes/classics-booklet.md` |
+| 말씀 암송 복습 수첩(A5 40쪽 · 흑백 중철 · `자료/booklet/generate_review.py` · 52주 말씀이 올라오면 다시 뽑는다 · 본문·PDF 커밋 금지) | `docs/notes/review-booklet.md` |
 | **스토어 · 앱 껍데기** | |
 | 구글 출시 심사 전 고친 것(2026-10-01) — 어린 부서 **보호자 확인** · 게시판 **이용 규칙**·**🙈 가리기** · AI **답 알리기** · 방침의 유튜브 문구 | `docs/notes/store-review.md` · 결정 근거 `자료/store/README.md` 「구글 출시 심사 전 결정」 |
 | 아이폰 앱(Swift)·「앱이면 …」 웹 코드·껍데기 판 표식 | `docs/notes/ios-app.md` |
