@@ -154,10 +154,27 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 두 가지(2026
    것은 되짚기 · 되풀이 훑기가 터진 훅이다. 위 「느려지지 않게 묶어 둔 것」의 상한을 하나씩 없앤 사본은 「20만 자」 줄에서
    30초를 넘기거나 끝나지 않았다(겹친 치환의 상한만은 [속도] 가 아니라 [한계] 줄이 잡는다).
 
-등록: .claude/settings.json 의 hooks.PreToolUse 에 matcher "Bash|PowerShell" 로
-      python "$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.py" || exit 0
-      (`|| exit 0` — 훅 파일이 없는 옛 체크아웃에서 일이 멈추지 않게. 그 대신 python 이라는 이름이 없는 기기
-       (python3 만 있는 맥 · 리눅스)에서는 훅이 말없이 꺼진다. 제한 시간(timeout)은 따로 두지 않았다.)
+등록: .claude/settings.json 의 hooks.PreToolUse 에 matcher "Bash|PowerShell" 로 "timeout": 30 과 함께
+      command -v python >/dev/null 2>&1 && python "$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.py" || python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.py" || exit 0
+      (2026-12-26 친구 결정으로 python3 · 제한 시간을 더했다. 아래는 2.1.206 코드 · 2.1.358 설명 글 · 그날 실제 세션으로 본 것)
+      · 셸: Claude Code 는 이 줄을 사용자의 $SHELL 이 아니라 정해진 셸로 돌린다 — 윈도는 Git Bash(`bash -c` · 로그인 셸
+        아님), 맥 · 리눅스는 `/bin/sh -c`(우분투는 dash). 그래서 POSIX sh 문법만 쓴다(`[[ ]]` · `&>` · `source` 금지).
+        Git Bash 가 없는 윈도에서는 PowerShell 로 돌아 이 줄이 맞게 읽히지 않는다(5.1 은 && · || 부터 못 읽는다) — 가드가
+        꺼진다(옛 줄도 같았다).
+      · python 을 먼저 부른다 — 윈도의 python3 은 흔히 WindowsApps 껍데기(이 PC: 표준 입력을 읽지 않고 stderr 에 "Python" ·
+        끝 코드 49)라, 먼저 부르면 명령마다 껍데기가 한 번 헛돈다(0.4~0.6초 늦다 · 막기는 그대로). python3 만 부르면 이 PC
+        에서는 훅이 꺼진다.
+      · python 이 없거나 이 스크립트를 끝까지 못 돌리면(파이썬 2 · 껍데기 · 훅 파일이 없는 옛 체크아웃) python3 로 한 번 더
+        돈다(이 PC 에서는 그때 껍데기가 한 번 더 떠 0.4초쯤 늦다). 변수로 하나만 고르는 꼴(PY=python; command -v … ||
+        PY=python3; "$PY" …)은 쓰지 않는다 — python 이 있는데 넘어지면(파이썬 2) python3 로 넘어가지 않아 훅이 꺼진다(Git Bash ·
+        dash · busybox 로 견줌). python 과 python3 이 둘 다 없으면 말없이 꺼진다.
+      · ⚠️ 막을 때 JSON 을 찍은 뒤 0 이 아닌 코드로 끝나면 python3 이 다시 돌아 JSON 이 두 번 찍히고, Claude Code 는 그것을
+        평문으로 쳐서 막기가 사라진다 — main() 은 찍은 뒤 늘 0 을 돌려준다(바꾸지 말 것).
+      · `|| exit 0` — 이것이 없으면 훅 파일이 없는 옛 체크아웃에서 파이썬이 2 로 끝나 「막기」로 읽히고 모든 명령이 멈춘다.
+      · 제한 시간 30초(칸이 없으면 2.1.206 은 600초) — 판정만 잰 가장 느린 꼴이 20만 자에서 1.2~1.3초 · 100만 자에서 6초쯤
+        (위)이라, 기기가 바빠 몇 배 느려지고 셸을 띄우는 시간이 더해져도 보통 길이의 명령에는 넉넉하다. ⚠️ 넘으면 막지
+        못한다 — Claude Code 가 훅을 끊고 명령은 검사 없이 그대로 돈다(2.1.358 은 "A hook didn't answer in time, so it
+        didn't check this action." 한 줄을 띄우고 2.1.206 은 말없이 — timeout 3 으로 잼).
 막을 때는 permissionDecision "deny" 와 까닭을 돌려준다. 그 밖에는 아무것도 찍지 않고 0 으로 끝난다(그대로 진행).
 입력을 못 읽거나 판정하다 넘어져도 0 이다(훅 고장으로 일이 멈추지 않게 — 그때는 막지 못한다).
 표준 입력은 UTF-8 로 읽는다(윈도 파이썬이 파이프를 cp949 로 읽는 기본값에 기대지 않는다).

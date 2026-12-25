@@ -1489,9 +1489,9 @@ def doc_blocks():
 
 
 def registered():
-    """.claude/settings.json 에 적힌 이 훅의 (matcher, 명령 줄) 들."""
+    """.claude/settings.json 에 적힌 이 훅의 (matcher, 명령 줄, 제한 시간 — 칸이 없으면 None) 들."""
     cfg = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
-    return [(entry.get("matcher", ""), h.get("command", ""))
+    return [(entry.get("matcher", ""), h.get("command", ""), h.get("timeout"))
             for entry in cfg.get("hooks", {}).get("PreToolUse", [])
             for h in entry.get("hooks", []) if "guard-bash.py" in h.get("command", "")]
 
@@ -1579,7 +1579,7 @@ print("[main] 표준 입력을 읽어 판정하고, 못 읽으면 막지 않는�
 for name, stdin, want in MAIN:
     check(name, read_out(*call_main(stdin)), want)
 
-print("[등록] 훅 머리말의 등록 줄 = .claude/settings.json 의 줄")
+print("[등록] 훅 머리말의 등록 줄 = .claude/settings.json 의 줄(명령 줄 · matcher · 제한 시간)")
 try:
     reg = registered()
 except Exception as e:  # noqa
@@ -1587,9 +1587,14 @@ except Exception as e:  # noqa
     check(".claude/settings.json 을 읽는다", "%s: %s" % (type(e).__name__, e), "읽음")
 if reg is not None:
     check("settings.json 에 이 훅이 적혀 있다", len(reg) >= 1, True)
-    for matcher, command in reg:
+    for matcher, command, timeout in reg:
         check("머리말에 명령 줄: %s" % command, command in (guard.__doc__ or ""), True)
         check("머리말에 matcher: %s" % matcher, '"%s"' % matcher in (guard.__doc__ or ""), True)
+        # 제한 시간(초)을 바꾸면 머리말의 「"timeout": 30」 도 함께 — 칸을 지웠으면 머리말에서도 뺀다.
+        if timeout is None:
+            check("제한 시간 칸이 없으면 머리말에도 없다", '"timeout":' in (guard.__doc__ or ""), False)
+        else:
+            check("머리말에 제한 시간: %s" % timeout, '"timeout": %s' % timeout in (guard.__doc__ or ""), True)
 
 # 프로세스는 한 번에 하나씩만 띄운다(스레드로 미리 한꺼번에 띄워 두지 않는다) — 한꺼번에 띄우면 윈도에서 띄우기 하나가
 # 꼭 5초씩 멈추는 때가 있었다(2026-12-25 · 파이썬 3.14: 6개씩 4번에 4~5번 멈춤 · 하나씩 120번에는 0번).
