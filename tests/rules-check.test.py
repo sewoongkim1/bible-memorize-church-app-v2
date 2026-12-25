@@ -11,6 +11,8 @@ V7(줄 꼴에 맞는 글 · 건너뛴 수) · V8(.claude/CLAUDE.md) · V9(검사
 두 번째 재현 검증에서 남은 것도 — V2-1(중괄호를 Claude Code 처럼 펼친다) · V2-2(여는 줄의 보이지 않는 글자) · V2-3(끝의 /** 를 뗀다) ·
 V2-4(죽은 까닭을 말한다) · V2-5(통과 줄의 커밋 전 파일) · V2-6(실패를 적은 뒤 넘어짐) · V2-7(시험 구멍). BOM 은 실제 세션으로 재서 실패로 바꿨다.
 V3-1 — Claude Code 판마다 다르게 읽는 꼴(끝의 **/ · *** · 잇단 **/**/ · 빈 { })은 받지 않는다(묶인 ignore 꾸러미가 판마다 다르다).
+끝 검증(2026-12-25)에서 남은 것도 — 살아남은 변이를 잡는 줄([더함]) · 펼친 조각의 끝 빈칸 · 짝 없는 } · 한 이름 안의 별표 수 ·
+본문의 @경로([가져오기] — 실제 세션으로 쟀다) · CR CR LF · 정션 · claude.md / CLAUDE.local.md · 폴더 이름 대소문자 · 건너뛴 검사를 끝 줄에.
 패턴 맞추기가 진짜 ignore 꾸러미 두 판과 같은지는 tests/rules-check.oracle.py 가 본다(node · npm 이 있어야 해서 따로 손으로 돌린다).
 
 ⚠️ [커밋 목록] 묶음은 임시 폴더에서 git init · commit 을 한다. 이 시험이 git 훅 안에서 불려도 진짜 저장소를 건드리지 않게
@@ -171,6 +173,15 @@ def main():
         ("supabase/functions", "supabase/functions/api/index.ts", True), ("supabase/functions", "x/supabase/functions/a.ts", False),
         ("supabase/", "supabase/a.sql", True), ("tools", "tools/site.py", True), ("tools", "tools2/site.py", False),
         ("JS/RELAY.JS", "js/relay.js", True), ("*.HTML", "guide/index.html", True),
+        # [더함] 별표 하나는 폴더를 못 넘는다 · 별표는 빈 글에도 맞는다 · 점 · + · ( ) 는 글자 그대로 · 앞뒤 빈칸은 뗀다
+        ("guide/*/index.html", "guide/a/index.html", True), ("guide/*/index.html", "guide/a/b/index.html", False), ("*/b.js", "x/y/b.js", False),
+        ("js/relay*.js", "js/relay.js", True), ("a.js", "axjs", False), ("a+b(c).js", "a+b(c).js", True), (" style.css ", "style.css", True),
+        # 끝 검증(G-F1) — 끝의 /** 를 떼므로 "js/*/**" 는 "js/*" 다(js/ 바로 아래 파일에도 붙는다). 폴더들 안의 것만은 "js/*/*"
+        ("js/*/**", "js/a.js", True), ("js/*/*", "js/a.js", False), ("js/*/*", "js/x/a.js", True), ("js/*/*", "js/x/y/a.js", True),
+        ("js/**", "x/js/a.js", True), ("/js", "x/js/a.js", False), ("/js", "js/x/a.js", True),
+        # 변이 뒤 — 펼친 조각의 **앞** 빈칸은 글자 그대로다(막는 것은 끝 빈칸뿐) · 이름 안의 ** 는 * 하나다. 진짜 ignore 두 판과 맞대 봤다(2026-12-25)
+        ("{,a} b", " b", True), ("{,a} b", "x/ b", True), ("{,a} b", "a b", True), ("{,a} b", "b", False),
+        ("a**b**c**d.js", "axbxcxd.js", True), ("a**b**c**d.js", "abcd.js", True), ("a**b**c**d.js", "a/b/c/d.js", False),
     ]:
         got = bool(RC.pattern_re(pat).match(path))
         t('"%s" 대 %s → %s' % (pat, path, want), got == want, "실제: %s" % got)
@@ -185,16 +196,46 @@ def main():
                      ("{a/**,b}/", "끝의 빗금을 뗀다"), ("a/**//**", "끝의 빗금을 뗀다"),      # 펼친 뒤 · 끝의 /** 를 뗀 뒤에 그 꼴이 돼도
                      ("a/***/b", "별표를 셋 이상"), ("***/b", "별표를 셋 이상"), ("a***", "별표를 셋 이상"), ("{***,a}.js", "별표를 셋 이상"),
                      ("a/**/**/b", "잇달아"), ("**/**/x", "잇달아"), ("{**,a}/**/x", "잇달아"), ("a/**/**", "잇달아"),
-                     ("x{}.js", "빈 중괄호"), ("{}", "빈 중괄호"), ("a{}{b,c}", "빈 중괄호")]:
+                     ("x{}.js", "빈 중괄호"), ("{}", "빈 중괄호"), ("a{}{b,c}", "빈 중괄호"),
+                     ("a[b.js", "[ ]"), ("a]b.js", "[ ]"), ("{!a,#b}.css", "! 로 시작"), ("js\\a.js, b.css", "역빗금"),
+                     ("{a,b,c,d,e}{1,2,3,4,5,6,7,8,9,10,11,12,13}.css", "65개"),
+                     # 끝 검증 — G-F2 펼친 조각의 끝 빈칸(ignore 두 판이 갈린다) · G-F3 짝 없는 }(Claude Code 가 쉼표를 다르게 나눈다) ·
+                     #   G-F5 한 이름 안의 별표 묶음 수(정규식이 되짚다 선다)
+                     ("docs /**", "끝에 빈칸"), ("docs" + chr(9) + "/**", "끝에 빈칸"), ("a {,b}", "끝에 빈칸"),
+                     ("docs" + chr(0x3000) + "/**", "끝에 빈칸"), ("docs" + chr(0xFEFF) + "/**", "끝에 빈칸"), ("{a,b} /**", "끝에 빈칸"),
+                     ("}{a,b}", "여는 { 없이"), ("x}/*.{js,ts}", "여는 { 없이"), ("{a,b}}/{c,d}", "여는 { 없이"), ("a}{b,c}.js", "여는 { 없이"),
+                     ("*.{js,ts}}", "여는 { 없이"), ("a}, b", "여는 { 없이"),
+                     ("*a*a*a*a*a*b", "별표가 너무 많다"), ("*?*?*?*?*?.zzz", "별표가 너무 많다"), ("js/*a*a*a*a*a.js", "별표가 너무 많다"),
+                     ("{x,*a*a*a*a*a}", "별표가 너무 많다"), ("a/*b*c*d*e*f/**", "별표가 너무 많다"), ("a**b**c**d**e**f", "별표가 너무 많다")]:
         why = RC.pattern_problem(pat)
         t('읽지 못하는 패턴 "%s" → 까닭에 「%s」' % (pat, sub), bool(why) and sub in why, "실제: %r" % (why,))
     for pat in ["*.html", "/*.html", "guide/**/*.html", "js/*.{js,ts}", "supabase/**", "자료/**/*.html", "a?.js", "supabase/", " style.css ",
                 "*.{ ts, tsx }", "{js/nope.js,page.html}", "a!b.css", "a#b.css", ".claude/rules/*.md",
                 "a**/", "**/a/**/b", "a{b.js", "{a,}.js", "{ }.js", "js/*/", "a**b",   # V3-1 의 이웃 — 판이 갈리지 않는 꼴은 그대로 받는다
-                "{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}.css"]:                                   # 64개까지는 받는다
+                "{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}.css", "js/**/**.js",
+                # 끝 검증 — 막는 꼴의 이웃: 가운데 빈칸 · 갈래 안의 빈칸 · 닫히지 않은 { · 별표 넷까지 · 이름마다 하나씩인 별표
+                "a b.css", "docs /x/**", "{js ,css }x/{a, }", "a{b,c", "*a*a*a*a.js", "*/*/*/*/*/*.js", "a*b*c*d*/e*f*g*h*", "*?*?*?*?.zzz",
+                "{,a} b", "a**b**c**d.js"]:                      # 변이 뒤 — 앞 빈칸이 남는 조각 · 별표는 글자 수가 아니라 묶음 수로 센다(묶음 셋 · 글자 여섯)                                   # 64개까지는 받는다
         t('읽을 수 있는 패턴 "%s" → 까닭 없음' % pat, RC.pattern_problem(pat) is None, "실제: %r" % (RC.pattern_problem(pat),))
     t("중괄호를 펼친 수가 상한을 넘는 패턴도 정규식을 만들다 느려지지 않는다(막는 것은 pattern_problem)",
       RC.pattern_problem("{a,b}" * 40 + ".css") is not None)
+    try:
+        RC.pattern_re("{a,b}" * 7 + ".css")
+        over = False
+    except ValueError:
+        over = True
+    t("[더함] 상한을 넘는 패턴을 pattern_re 에 바로 넣으면 ValueError(끝없이 펼치지 않는다)", over)
+    why = RC.pattern_problem("js/**/") or ""
+    t('끝이 **/ 인 패턴의 안내 — 폴더들 안의 것만은 "폴더/*/*" · 뿌리 것만은 "/폴더"(G-F1: "폴더/*/**" 는 "폴더/*" 와 같아 틀린 안내였다)',
+      '"폴더/*/*"' in why and '"/폴더"' in why and '"폴더/*/**"' not in why, "실제: %r" % why)
+    for pat in ["js/**/", "a/***", "a/**/**/b"]:
+        why = RC.pattern_problem(pat) or ""
+        t('판마다 갈릴 수 있는 꼴 "%s" — 「읽힐 수 있다」(늘 갈리는 것은 아니다 · G-F6)' % pat, "판마다 다르게 읽힐 수 있다" in why, "실제: %r" % why)
+    t("별표와 물음표가 번갈아 나오는 긴 패턴도 막는다(맞춰 보다 서지 않는다 · G-F5)", RC.pattern_problem("*?" * 30 + ".zzz") is not None)
+    t("별표 상한은 넷(STARS_MAX)", getattr(RC, "STARS_MAX", None) == 4)
+    res = RC.check(make({R + "a.md": rule("*a*a*a*a*a*a*b"), "a" * 44: "x", "style.css": "x"}))
+    t("별표가 많은 패턴의 규칙 → 실패 1건 「별표가 너무 많다」(맞춰 보기 전에 막는다)",
+      *one_bad(res, R + "a.md", '"*a*a*a*a*a*a*b"', "별표가 너무 많다", "나눈다"))
     end()
 
     # ── 중괄호 · 끝의 /** ────────────────────────────────────────────
@@ -339,6 +380,21 @@ def main():
         ("b67.md", fm("paths:", '  - "js/***/a.js"'), ('"js/***/a.js"', "별표를 셋 이상", "판마다")),
         ("b68.md", fm("paths:", '  - "js/**/**/a.js"'), ('"js/**/**/a.js"', "잇달아", "판마다")),
         ("b69.md", fm("paths:", '  - "style{}.css"'), ('"style{}.css"', "빈 중괄호", "판")),
+        # [더함] 여는 줄이 --- 뿐이 아닌 꼴 · 줄표 뒤 빈칸 없는 항목 · 닫는 따옴표 뒤 글자 · 경계 글자 · 틀린 줄 둘 · 긴 줄 · 빈 항목
+        ("b70.md", '---x\npaths:\n  - "style.css"\n---\n본문\n', ("머리말이 없다", ALWAYS)),
+        ("b71.md", '----\npaths:\n  - "style.css"\n----\n본문\n', ("머리말이 없다",)),
+        ("b72.md", 'x ---\npaths:\n  - "style.css"\n---\n본문\n', ("머리말이 없다",)),
+        ("b73.md", fm("paths:", '  -"style.css"'), GEN),
+        ("b74.md", fm("paths:", '  - "style.css"' + chr(0xA0)), GEN + ("닫는 따옴표 뒤",)),
+        ("b75.md", fm("# 화면" + chr(0x7F), "paths:", '  - "style.css"'), ("보이지 않는 글자(U+007F)",)),
+        ("b76.md", fm("# 화면" + chr(0x9F), "paths:", '  - "style.css"'), ("보이지 않는 글자(U+009F)",)),
+        ("b77.md", fm("# 화면" + chr(0x2029), "paths:", '  - "style.css"'), ("보이지 않는 글자(U+2029)",)),
+        ("b78.md", fm("# 화면" + chr(0xFFFF), "paths:", '  - "style.css"'), ("보이지 않는 글자(U+FFFF)",)),
+        ("b79.md", fm("paths:", "  - *.html", "note: x"), GEN + ("'  - *.html'", "1개 더", "싸지 않았다")),
+        ("b80.md", fm("paths:", "  - " + "x" * 900), GEN),
+        ("b81.md", fm("paths:", "  - "), GEN + ("패턴이 비어 있다",)),
+        # 끝 검증(P-F5) — CR CR LF(CRLF 를 한 번 더 바꿔 쓴 꼴)는 「CR 하나뿐」이 아니다
+        ("b82.md", rule("style.css").replace("\n", "\r\r\n"), ("CR 이 하나 더", "LF 나 CRLF")),
     ]
     files = {"style.css": "x", "index.html": "x", "js/relay.js": "x", "js/a.js": "x", "supabase/a.sql": "x"}
     files.update({R + n: c for n, c, _ in B})
@@ -346,6 +402,10 @@ def main():
     for n, _c, subs in B:
         t("%s → 실패 1건" % n, *one_bad(res, R + n, *subs))
     t("실패 수 = 파일 수(%d)" % len(B), len(res["bad"]) == len(B), "실제 %d건" % len(res["bad"]))
+    t("[더함] 틀린 줄이 하나뿐이면 「더 있다」가 없다", not has(mine(res, "bad", R + "b01.md"), "더 있다"), "실제: %r" % mine(res, "bad", R + "b01.md"))
+    t("CR CR LF 의 글에는 「옛 맥 꼴」이 없고 「읽힐 수 있다」고 말한다 · CR 하나뿐인 글은 그대로(P-F5)",
+      not has(mine(res, "bad", R + "b82.md"), "옛 맥") and has(mine(res, "bad", R + "b82.md"), "읽힐 수 있다")
+      and has(mine(res, "bad", R + "b35.md"), "CR 하나뿐", "옛 맥", "세션마다 읽힌다"), "실제: %r" % (mine(res, "bad", R + "b82.md") + mine(res, "bad", R + "b35.md"),))
     t("실패가 있으면 통과 줄이 없다", res["ok"] == [], "실제: %r" % res["ok"])
     t("실패가 있으면 끝에 「규칙 파일 쓰는 법」 한 줄(P8)", res["note"][-1:] == [RC.HOWTO] and RC.HOWTO.startswith("규칙 파일 쓰는 법: "),
       "실제: %r" % res["note"][-1:])
@@ -369,6 +429,8 @@ def main():
         ('paths: ["style.css"]', "paths: 줄에는 다른 글을 붙이지 못한다"), ("paths:  # 대상", "paths: 줄에는 다른 글을 붙이지 못한다"),
         ('  - ""', "패턴이 비어 있다"), ('  - "style.css" x', "닫는 따옴표 뒤에는 아무것도 적지 않는다"),
         ('"paths":', "받는 꼴이 아니다"), (chr(9) + '- "style.css"', "들여쓰지 못한다"),
+        ("  - ''", "패턴이 비어 있다"), ("description : 글자색", "다른 키(description)는 둘 수 없다"), ('  - "  "', "패턴이 비어 있다"),
+        ("  -", "패턴이 비어 있다"), ("  - 'style.css", "닫는 작은따옴표가 없다"),
         ("  - \u201cstyle.css\u201d", "곧은 따옴표"), ("  - \u2019style.css\u2019", "곧은 따옴표"),      # V2-4 — 둥근 따옴표
     ]:
         pats, err = RC.front_paths(fm("paths:", line, '  - "style.css"'))
@@ -377,6 +439,68 @@ def main():
           pats is None and sub in err and '`  - "패턴"` 꼴로만' in err and ("YAML 이 깨져" in err) == ("싸지 않았다" in sub), "실제: %s" % err)
     pats, err = RC.front_paths(fm('  - "style.css"', "paths:"))
     t("줄 꼴에 맞는 한마디(V7): paths: 보다 앞선 항목 → 「paths: 를 먼저 적는다」", pats is None and "paths: 를 먼저 적는다" in (err or ""), "실제: %s" % err)
+    end()
+
+    # ── 본문의 @경로 ────────────────────────────────────────────────
+    begin("가져오기] 끝 검증(P-F1 · X1) — 본문의 @경로 는 그 파일을 통째로 가져온다(상한 밖에서 세션 문맥이 자란다 · 실제 세션으로 쟀다)")
+    BIG = {"docs/notes/big.md": "가" * 3000, "docs/notes/my file.md": "x", "style.css": "x"}
+    AT = "통째로 가져온다"
+
+    def imp(tail, **more):
+        files = dict(BIG)
+        files[R + "a.md"] = GOOD + tail
+        files.update(more)
+        return RC.check(make(files))
+
+    for title, txt, hit in [
+        ("줄 머리", "@../../docs/notes/big.md\n", "@../../docs/notes/big.md"),
+        ("글 가운데(빈칸 뒤)", "자세한 것은 @../../docs/notes/big.md 에\n", "@../../docs/notes/big.md"),
+        ("탭 뒤", "보기" + chr(9) + "@../../docs/notes/big.md\n", "@../../docs/notes/big.md"),
+        ("# 뒤(절 이름)는 잘라 읽는다", "@../../docs/notes/big.md#절\n", "docs/notes/big.md 를"),
+        ("대소문자가 달라도(윈도 · 맥은 연다)", "@../../DOCS/notes/BIG.md\n", "docs/notes/big.md 를"),
+        ("./ 로 시작", "@./../../docs/notes/big.md\n", "docs/notes/big.md 를"),
+        ("넘긴 빈칸(역빗금 + 빈칸)이 든 이름", "@../../docs/notes/my" + chr(92) + " file.md\n", "docs/notes/my file.md 를"),
+        ("목록 항목 안", "- @../../docs/notes/big.md\n", "docs/notes/big.md 를"),
+        ("코드 블록 안(Claude Code 는 건너뛰지만 이 검사는 가리지 않는다 — 안전한 쪽)", chr(96) * 3 + "\nsee @../../docs/notes/big.md\n" + chr(96) * 3 + "\n",
+         "docs/notes/big.md 를"),
+    ]:
+        res = imp(txt)
+        t("규칙 본문의 @경로 — %s → 실패 1건" % title, one_bad(res, R + "a.md", AT, hit, "@ 를 빼")[0] and len(res["bad"]) == 1, "실제: %r" % res["bad"])
+    for title, txt in [
+        ("그 폴더 기준으로 없는 파일(@docs/notes/big.md — 규칙 폴더 아래에는 없다)", "@docs/notes/big.md\n"),
+        ("@ 앞이 빈칸이 아니다(백틱 · 괄호 · 글자)", chr(96) + "@../../docs/notes/big.md" + chr(96) + " (@../../docs/notes/big.md) a@../../docs/notes/big.md\n"),
+        ("끝에 마침표가 붙어 다른 이름이 된다", "@../../docs/notes/big.md.\n"),
+        ("폴더를 가리킨다", "@../../docs/notes/\n"),
+        ("저장소 밖을 가리킨다", "@../../../outside.md @~/notes.md @/etc/hosts\n"),
+        ("사람 이름 · 꾸러미 이름", "@홍길동 @types/node\n"),
+        ("@ 뿐", "@ 와 @\n"),
+    ]:
+        res = imp(txt)
+        t("규칙 본문의 %s → 통과" % title, res["bad"] == [] and len(res["ok"]) == 1, "실제: %r" % res["bad"])
+    res = RC.check(make(dict(BIG, **{R + "a.md": fm("# @../../docs/notes/big.md", "paths:", '  - "style.css"')})))
+    t("머리말 안 주석 줄의 @경로 는 본문이 아니다 → 통과", res["bad"] == [] and len(res["ok"]) == 1, "실제: %r" % res["bad"])
+    res = RC.check(make(dict(BIG, **{R + "a.md": "@../../docs/notes/big.md\n"})))
+    t("머리말이 없는 규칙은 글 전체가 본문이다 → 「머리말이 없다」 + 가져오기 = 2건", len(mine(res, "bad", R + "a.md")) == 2
+      and has(res["bad"], "머리말이 없다") and has(res["bad"], AT), "실제: %r" % res["bad"])
+    res = imp("@../../docs/notes/big.md 와 @../../style.css 와 @../../docs/notes/big.md\n")
+    t("가져오기가 여럿이면 한 건에 첫째를 들고 수를 밝힌다(같은 파일은 한 번만 센다)",
+      *one_bad(res, R + "a.md", AT, "@../../docs/notes/big.md", "1개 더"))
+    res = imp("@../../docs/notes/big.md\n")
+    t("규칙의 가져오기 글 — 조건 없이 읽힌다는 것과 상한 밖이라는 것을 말한다",
+      *one_bad(res, R + "a.md", "세션을 열 때부터", "1000자 상한", "백틱"))
+    t("가져오기가 하나뿐이면 「더 있다」가 없다", not has(res["bad"], "더 있다"), "실제: %r" % res["bad"])
+    res = RC.check(make(dict(BIG, **{R + "a.md": fm("paths:", '  - "style.css"').replace("본문 한 줄", "@../../docs/notes/big.md")})))
+    t("머리말 바로 다음 줄(본문의 첫 줄)의 @경로 도 본다", *one_bad(res, R + "a.md", AT, "@../../docs/notes/big.md"))
+    res = RC.check(make(dict(BIG, **{"CLAUDE.md": "지도\n@docs/notes/big.md\n", R + "a.md": GOOD})))
+    t("뿌리 CLAUDE.md 의 @docs/notes/big.md → 실패 — preflight [길이] 의 상한에 세이지 않는다(X1)",
+      *one_bad(res, "CLAUDE.md", AT, "@docs/notes/big.md", "[길이]"))
+    res = RC.check(make(dict(BIG, **{".claude/CLAUDE.md": "@../docs/notes/big.md\n", R + "a.md": GOOD})))
+    t(".claude/CLAUDE.md 의 @경로 → 실패", has(mine(res, "bad", ".claude/CLAUDE.md"), AT, "docs/notes/big.md 를") and len(res["bad"]) == 1, "실제: %r" % res["bad"])
+    res = RC.check(make(dict(BIG, **{"CLAUDE.md": "메일 a@b.c · " + chr(96) + "@docs/notes/big.md" + chr(96) + " 는 가져오기가 아니다\n", R + "a.md": GOOD})))
+    t("뿌리 CLAUDE.md — 메일 주소 · 백틱에 붙은 @ 는 통과", res["bad"] == [] and mine(res, "note", "CLAUDE.md") == [], "실제: %r" % (res,))
+    res = RC.check(make(dict(BIG, **{"bible-note/CLAUDE.md": "주의\n@../docs/notes/big.md\n", R + "a.md": GOOD})))
+    t("하위 CLAUDE.md 의 @경로 — git 목록이 없으면 알림(「막지 않는다」)", res["bad"] == []
+      and has(mine(res, "note", "bible-note/CLAUDE.md"), AT, "docs/notes/big.md 를", "막지 않는다"), "실제: %r" % (res,))
     end()
 
     # ── 글자 판 ──────────────────────────────────────────────────────
@@ -411,6 +535,10 @@ def main():
     files.update({"d/f%d.txt" % i: "x" for i in range(8)})
     res = RC.check(make(files))
     t("10개 가운데 8개(80%) → 통과(절반 같은 낮은 문턱은 쓰지 않는다)", res["bad"] == [] and len(res["ok"]) == 1, "실제: %r" % res["bad"])
+    files = {R + "a.md": rule("d/**"), "e/x.txt": "x"}
+    files.update({"d/f%02d.txt" % i: "x" for i in range(17)})
+    res = RC.check(make(files))
+    t("[더함] 19개 가운데 17개(89.5%) → 통과(문턱은 꼭 90%)", res["bad"] == [] and len(res["ok"]) == 1, "실제: %r" % res["bad"])
     end()
 
     # ── 규칙 파일 찾기 ───────────────────────────────────────────────
@@ -449,6 +577,50 @@ def main():
         inside = bool(mine(res, "bad", R + "linked/nofm.md"))
         t("V9: 링크 폴더 — 들어가지 않았으면 「검사 밖」이라고 알리고, 들어갔으면 그 안의 파일을 본다(둘 중 하나)",
           inside != has(res["note"], R + "linked", "링크 폴더 안은", "보지 않는다"), "실제: %r / %r" % (res["bad"], res["note"]))
+        _islink, _isj, _key = os.path.islink, getattr(os.path, "isjunction", None), os.path.normcase(os.path.abspath(dst))
+        os.path.islink = lambda p: True if os.path.normcase(os.path.abspath(p)) == _key else _islink(p)
+        if _isj: os.path.isjunction = lambda p: False
+        try: res = RC.check(lk)
+        finally:
+            os.path.islink = _islink
+            if _isj: os.path.isjunction = _isj
+        t("[더함] 들어가지 않는 링크 폴더(심볼릭 링크 흉내) → 그 안은 보지 않고 「검사 밖」이라고 알린다",
+          not mine(res, "bad", R + "linked/nofm.md") and has(res["note"], R + "linked", "링크 폴더 안은", "보지 않는다"), "실제: %r / %r" % (res["bad"], res["note"]))
+    try:
+        import _winapi as _wa
+        bj = make({R + "a.md": GOOD, "style.css": "x", "gone/x.md": NOFM})
+        _wa.CreateJunction(os.path.join(bj, "gone"), os.path.join(bj, ".claude", "rules", "linked"))
+        shutil.rmtree(os.path.join(bj, "gone"))
+    except (ImportError, OSError, AttributeError):
+        bj = None
+    if bj:
+        res = RC.check(bj)
+        t("[더함] 끊긴 정션(들어갈 수 없는 링크 폴더)도 「검사 밖」이라고 알린다", res["bad"] == [] and has(res["note"], R + "linked", "링크 폴더 안은"),
+          "실제: %r / %r" % (res["bad"], res["note"]))
+    lp = make({R + "a.md": GOOD, "style.css": "x"})
+    loop = os.path.join(lp, ".claude", "rules", "loop")
+    try:
+        import _winapi as _wa2
+        _wa2.CreateJunction(lp, loop)                # 뿌리를 가리키는 정션 — 들어가면 같은 규칙 파일을 수십 번 센다
+        looped = True
+    except (ImportError, OSError, AttributeError):
+        try:
+            os.symlink(lp, loop, target_is_directory=True)
+            looped = True
+        except (OSError, NotImplementedError, AttributeError):
+            looped = False
+    if not looped:
+        print("  건너뜀 — 뿌리를 가리키는 링크 폴더를 만들 수 없다")
+    else:
+        try: res = RC.check(lp)
+        finally:
+            try: os.rmdir(loop)                      # 임시 폴더를 지울 때 돌지 않게 링크부터 뗀다
+            except OSError:
+                try: os.unlink(loop)
+                except OSError: pass
+        t("끝 검증(P-F7): 뿌리를 가리키는 링크 폴더 안으로 들어가지 않는다 → 규칙 파일 1개 · 「검사 밖」 알림",
+          res["bad"] == [] and len(res["ok"]) == 1 and res["ok"][0].startswith("규칙 파일 1개 —")
+          and has(res["note"], R + "loop", "링크 폴더 안은", "보지 않는다"), "실제: %r / %r" % (res["ok"], res["note"]))
     res = RC.check(make({R + "a.md": rule("*.zzz"), "style.css": "x", ".git/only.zzz": "x", "node_modules/p/only.zzz": "x"}))
     t("git 없이 폴더를 훑을 때 .git · node_modules 안의 파일은 세지 않는다(V6)", one_bad(res, R + "a.md", "맞는 파일이 없다")[0]
       and has(res["note"], "훑었다"), "실제: %r / %r" % (res["bad"], res["note"]))
@@ -464,14 +636,23 @@ def main():
     try: RC.check(make({R + "a.md": NOFM, R + "b.md": GOOD, "style.css": "x"}))
     finally: sys.stdout = old
     t("check 는 찍지 않는다(돌려주기만)", buf.getvalue() == "", "찍힌 것: %r" % buf.getvalue()[:200])
+    res = RC.check(make({".claude/Rules/a.md": GOOD, "style.css": "x"}))
+    t("끝 검증(P-F3): 폴더 이름의 대소문자가 다른 규칙 폴더 — git 목록이 없어도 실패(커밋 목록이 없으면 작업 폴더로 판정한다)",
+      has(res["bad"], ".claude/Rules/a.md", "대소문자", "소문자"), "실제: %r" % (res,))
     end()
 
     # ── 하위 폴더 CLAUDE.md ──────────────────────────────────────────
     begin("하위 CLAUDE.md] C10 — 뿌리 밖 CLAUDE.md 도 1000자")
     res = RC.check(make({"CLAUDE.md": "가" * 9000, "bible-note/CLAUDE.md": "가" * 1000, "자료/깊은/폴더/CLAUDE.md": "나" * 10,
-                         "y/CLAUDE.md": "가\r\n" * 500, "docs/claude.md": "가" * 5000, "docs/CLAUDE.md.bak": "가" * 5000}))
+                         "y/CLAUDE.md": "가\r\n" * 500, "docs/claude-notes.md": "가" * 5000, "docs/CLAUDE.md.bak": "가" * 5000}))
     t("1000자까지 통과 · 뿌리 CLAUDE.md 와 이름이 다른 파일은 세지 않는다 · CRLF 는 LF 로 센다",
       res["bad"] == [] and res["ok"] == ["규칙 파일 없음 · 하위 CLAUDE.md 3개"], "실제: %r / %r" % (res["bad"], res["ok"]))
+    res = RC.check(make({"docs/claude.md": "가" * 1001, "x/CLAUDE.local.md": "가" * 1001, "y/Claude.MD": "가" * 10, "CLAUDE.local.md": "가" * 5000,
+                         "claude.md": "가" * 5000}))
+    t("끝 검증(P-F4): 하위 폴더의 claude.md(소문자) · CLAUDE.local.md 도 같은 자리다(윈도 · 맥은 그 이름으로 연다) → 넘으면 알림(git 목록 없음)",
+      res["bad"] == [] and res["ok"] == ["규칙 파일 없음 · 하위 CLAUDE.md 3개"]
+      and has(mine(res, "note", "docs/claude.md"), "1001자") and has(mine(res, "note", "x/CLAUDE.local.md"), "1001자")
+      and not has(res["note"], "5000자"), "실제: %r" % (res,))
     res = RC.check(make({"CLAUDE.md": "가" * 9000, "bible-note/CLAUDE.md": "가" * 1001, "x/CLAUDE.md": "한글 본문".encode("cp949"),
                          R + "a.md": GOOD, "style.css": "x"}))
     t("V3: git 목록이 없으면(폴더를 훑었다) 넘은 것도 실패가 아니라 알림 — .gitignore 된 폴더의 것일 수 있다",
@@ -486,6 +667,10 @@ def main():
       and res8["ok"] == [ok_line(1, 1, "a.md", len(GOOD), "하위 CLAUDE.md 1개")]
       and has(mine(res8, "note", ".claude/CLAUDE.md"), "뿌리 CLAUDE.md 와 같은 자리"), "실제: %r" % (res8,))
     t("통과 줄에 「하위 CLAUDE.md 1개」", res["ok"] == [want], "기대: %s\n        실제: %r" % (want, res["ok"]))
+    res = RC.check(make({".claude/CLAUDE.md": "한글 본문".encode("cp949"), "CLAUDE.md": "한글 본문".encode("utf-16"), R + "a.md": GOOD, "style.css": "x"}))
+    t("뿌리 자리의 CLAUDE.md 가 UTF-8 이 아니면 실패(세션마다 깨진 글로 읽힌다) — 길이는 여전히 여기서 세지 않는다",
+      one_bad(res, ".claude/CLAUDE.md", "UTF-8 로 읽히지 않는다")[0] and one_bad(res, "CLAUDE.md", "UTF-8 로 읽히지 않는다")[0] and len(res["bad"]) == 2,
+      "실제: %r" % res["bad"])
     end()
 
     # ── 커밋 목록 ────────────────────────────────────────────────────
@@ -592,6 +777,7 @@ def main():
             ("따옴표 없는 패턴 → 고쳐서 스테이징만", fm("paths:", "  - *.css"), rule("*.css"), True, ("읽을 수 없다", "따옴표로 싸지 않았다")),
             ("1001자 → 줄임", pad(body, 1001), pad(body, 900), False, ("1001자", "1000자를 넘었다")),
             ("죽은 패턴의 규칙을 작업 폴더에서 지움", rule("js/old.js"), None, False, ("맞는 파일이 없다", "작업 폴더에서는 지워졌다", "지운 것을 커밋할 것")),
+            ("[더함] BOM 붙은 판 → BOM 을 뗌", b"\xef\xbb\xbf" + GOOD.encode("utf-8"), GOOD, False, ("BOM 이 있다",)),
             ("UTF-8 이 아님 → 고침", GOOD.encode("utf-16"), GOOD, False, ("UTF-8 로 읽히지 않는다",)),
         ]:
             fresh({A_MD: old, "style.css": "x", "other.txt": "x"})
@@ -724,6 +910,120 @@ def main():
         res = RC.check(g)
         t("V2-5: 멀쩡한 초안(커밋 전)은 따로 밝히지 않는다", res["bad"] == [] and res["ok"] == [ok_line(2, 2, "draft.md", len(GOOD), "하위 CLAUDE.md 없음")],
           "실제: %r" % (res,))
+        # [더함] 살아남은 변이를 잡는 줄
+        fresh({A_MD: rule("js/gone.js", "also/gone.js"), "style.css": "x"})
+        res = RC.check(g)
+        t("[더함] 커밋된 규칙의 죽은 패턴 둘 → 실패 2건 · 「넘어졌다」 없음", len(mine(res, "bad", A_MD)) == 2 and not has(res["note"], "넘어졌다"), "실제: %r" % (res,))
+        fresh({A_MD: rule("js/*.js"), "style.css": "x"})
+        put(g, {"js/a.js": "x", "js/b.js": "x"})
+        res = RC.check(g)
+        t("[더함] 「작업 폴더에만 있다」는 맞는 파일 가운데 첫째를 보기로 든다", *one_bad(res, A_MD, "작업 폴더에만 있다: js/a.js"))
+        fresh({A_MD: NOFM, "style.css": "x"})
+        put(g, {A_MD: GOOD})
+        ms = mine(RC.check(g), "bad", A_MD)
+        t("[더함] 「커밋된 판」 글머리에 이름이 한 번만 나온다", len(ms) == 1 and ms[0].startswith(A_MD + " " + HEADV + " — "), "실제: %r" % ms)
+        fresh({A_MD: GOOD, "style.css": "x", R + "README.txt": "메모\n", R + "UP.MD": NOFM})
+        res = RC.check(g)
+        t("[더함] .claude/rules/ 에 커밋된 md 아닌 파일(README.txt · UP.MD)은 규칙 파일로 보지 않는다", res["bad"] == [] and len(res["ok"]) == 1, "실제: %r" % (res,))
+        fresh({"sub/" + A_MD: NOFM, "sub/style.css": "x"})
+        put(g, {"sub/" + A_MD: GOOD})
+        res = RC.check(os.path.join(g, "sub"))
+        t("[더함] 뿌리가 저장소의 하위 폴더여도 커밋된 판을 읽는다", one_bad(res, A_MD, HEADV, "머리말이 없다")[0] and not has(res["note"], "읽지 못했다"), "실제: %r" % (res,))
+        fresh({"style.css": "x"})
+        put(g, {R + "b.md": rule("js/other.js"), "js/other.js": "x"})
+        res = RC.check(g)
+        t("[더함] 새 규칙 파일 + 새 파일(둘 다 추적 전)의 알림 글 · 통과 줄", res["bad"] == [] and len(res["ok"]) == 1
+          and has(mine(res, "note", R + "b.md"), "아직 커밋 전", "같은 커밋에 넣을 것") and not has(res["note"], "작업 폴더에만 있다")
+          and "알림만" not in res["ok"][0], "실제: %r" % (res,))
+        fresh({A_MD: rule("js/old.js"), "style.css": "x"})
+        put(g, {A_MD: GOOD, "js/old.js": "x"})
+        res = RC.check(g)
+        t("[더함] 커밋된 판의 패턴은 커밋 목록에 댄다 — 추적 전 파일이 있어도 「맞는 파일이 없다」", *one_bad(res, A_MD, HEADV, '"js/old.js"', "맞는 파일이 없다"))
+        fresh({A_MD: GOOD, "style.css": "x", "bible-note/CLAUDE.md": "가" * 1001})
+        os.remove(os.path.join(g, "bible-note", "CLAUDE.md"))
+        res = RC.check(g)
+        t("[더함] 넘은 하위 CLAUDE.md 를 작업 폴더에서만 지움 → 실패 「커밋된 판 … 지워졌다」", *one_bad(res, "bible-note/CLAUDE.md", HEADV, "1001자", "작업 폴더에서는 지워졌다"))
+        git("rm", "-q", "--cached", "--", "bible-note/CLAUDE.md")
+        res = RC.check(g)
+        t("[더함] 색인에서도 지움(커밋 전) → 여전히 실패", *one_bad(res, "bible-note/CLAUDE.md", HEADV, "1001자", "작업 폴더에서는 지워졌다"))
+        g = make({A_MD: GOOD, "style.css": "x", "bible-note/CLAUDE.md": "가" * 1001})
+        git("init", "-q")
+        res = RC.check(g)
+        t("[더함] 커밋이 하나도 없는 저장소의 넘은 하위 CLAUDE.md → 실패(알림 아님)", one_bad(res, "bible-note/CLAUDE.md", "1001자")[0] and not has(res["note"], "커밋 전"),
+          "실제: %r" % (res,))
+        fresh({A_MD: GOOD, "style.css": "x", "bible-note/CLAUDE.md": "가" * 1001})
+        put(g, {"bible-note/CLAUDE.md": "나" * 1001})
+        res = RC.check(g)
+        t("[더함] 하위 CLAUDE.md 두 판이 같은 글자 수로 넘었으면 실패 1건", len(res["bad"]) == 1, "실제: %r" % res["bad"])
+        fresh({A_MD: rule("js/relay.js"), "js/relay.js": "x", "style.css": "x"})
+        put(g, {A_MD: GOOD})
+        real_fp = RC.front_paths
+
+        def boom2(text):
+            if "relay" in text: raise RuntimeError("검사 버그")
+            return real_fp(text)
+
+        RC.front_paths = boom2
+        try: res = RC.check(g)
+        finally: RC.front_paths = real_fp
+        t("[더함] 커밋된 판을 보다 넘어지면 그렇게 알린다", res["bad"] == [] and has(mine(res, "note", A_MD), "커밋된 판을 검사하다 넘어졌다", "RuntimeError"),
+          "실제: %r" % (res,))
+        # 끝 검증(P-F1 · X1) — 가져오기도 커밋 기준
+        NOTE = "docs/notes/big.md"
+        fresh({A_MD: GOOD + "@../../docs/notes/big.md\n", "style.css": "x", NOTE: "가" * 3000,
+               "bible-note/CLAUDE.md": "@../docs/notes/big.md\n", "CLAUDE.md": "@docs/notes/big.md\n"})
+        res = RC.check(g)
+        t("커밋된 규칙 · 하위 CLAUDE.md · 뿌리 CLAUDE.md 의 @경로 → 실패 3건", len(res["bad"]) == 3 and one_bad(res, A_MD, AT)[0]
+          and one_bad(res, "bible-note/CLAUDE.md", AT, "읽을 때마다")[0] and one_bad(res, "CLAUDE.md", AT)[0]
+          and not has(res["bad"], HEADV), "실제: %r" % res["bad"])
+        put(g, {A_MD: GOOD, "bible-note/CLAUDE.md": "주의\n", "CLAUDE.md": "지도\n"})
+        res = RC.check(g)
+        t("작업 폴더에서만 고쳤다 → 셋 다 「커밋된 판(HEAD)」 실패", len(res["bad"]) == 3 and all(HEADV in m and AT in m for m in res["bad"]),
+          "실제: %r" % res["bad"])
+        git("add", "--", A_MD, "bible-note/CLAUDE.md", "CLAUDE.md")
+        git("commit", "-q", "-m", "fix-import")
+        res = RC.check(g)
+        t("고친 것을 커밋하면 통과 · 알림 없음", res["bad"] == [] and res["note"] == [], "실제: %r" % (res,))
+        put(g, {R + "b.md": GOOD + "@../../docs/notes/big.md\n", "x/CLAUDE.md": "@../docs/notes/big.md\n"})
+        res = RC.check(g)
+        t("추적 전인 규칙 · 하위 CLAUDE.md 의 @경로 → 알림만(「이대로 커밋하면 실패한다」)", res["bad"] == []
+          and has(mine(res, "note", R + "b.md"), AT, "아직 커밋 전") and has(mine(res, "note", "x/CLAUDE.md"), AT, "아직 커밋 전"), "실제: %r" % (res,))
+        fresh({A_MD: GOOD + "@../../notes.md\n", "style.css": "x", "CLAUDE.md": "@notes.md\n"})
+        res = RC.check(g)
+        t("가리키는 파일이 없으면 가져오기가 아니다 → 통과", res["bad"] == [] and res["note"] == [], "실제: %r" % (res,))
+        put(g, {"notes.md": "x"})
+        res = RC.check(g)
+        t("가리키는 파일이 추적 전(커밋 밖의 일 — Actions 는 통과한다) → 실패 아님 · 알림 2건", res["bad"] == []
+          and has(mine(res, "note", A_MD), AT, "notes.md", "아직 커밋 전") and has(mine(res, "note", "CLAUDE.md"), AT, "아직 커밋 전"), "실제: %r" % (res,))
+        git("add", "--", "notes.md")
+        git("commit", "-q", "-m", "note")
+        res = RC.check(g)
+        t("그 파일까지 커밋하면 실패 2건", len(res["bad"]) == 2 and one_bad(res, A_MD, AT)[0] and one_bad(res, "CLAUDE.md", AT)[0], "실제: %r" % res["bad"])
+        # 끝 검증(P-F4) — 커밋된 하위 claude.md · CLAUDE.local.md 도 상한을 본다
+        fresh({A_MD: GOOD, "style.css": "x", "docs/claude.md": "가" * 1001, "x/CLAUDE.local.md": "가" * 1001})
+        res = RC.check(g)
+        t("P-F4: 커밋된 하위 claude.md · CLAUDE.local.md 1001자 → 실패 2건", len(res["bad"]) == 2
+          and one_bad(res, "docs/claude.md", "1001자")[0] and one_bad(res, "x/CLAUDE.local.md", "1001자")[0], "실제: %r" % res["bad"])
+        # 끝 검증(P-F3) — 폴더 이름의 대소문자가 다른 규칙 폴더(.claude/Rules/): 윈도 · 맥은 규칙으로 읽고 리눅스(Actions)는 못 본다
+        fresh({".claude/Rules/a.md": NOFM, "style.css": "x"})
+        res = RC.check(g)
+        t("P-F3: 커밋된 .claude/Rules/a.md → 실패 「대소문자」(틀린 규칙이 알림으로만 지나가지 않는다)",
+          has(res["bad"], ".claude/Rules/a.md", "대소문자", "소문자") and res["ok"] == [], "실제: %r" % (res,))
+        git("rm", "-q", "--", ".claude/Rules/a.md")
+        res = RC.check(g)
+        t("P-F3: 지웠어도 커밋하기 전에는 실패 그대로(커밋된 판에 남아 있다 — Actions 가 보는 것)",
+          has(res["bad"], ".claude/Rules/a.md", "대소문자"), "실제: %r" % (res,))
+        git("commit", "-q", "-m", "rm")
+        res = RC.check(g)
+        t("P-F3: 지운 것을 커밋하면 통과", res["bad"] == [] and not has(res["note"], "대소문자"), "실제: %r" % (res,))
+        put(g, {".claude/Rules/b.md": GOOD})
+        res = RC.check(g)
+        t("P-F3: 커밋 전인 .claude/Rules/b.md → 실패 아님 · 알림(「이대로 커밋하면 실패한다」)", not has(res["bad"], "대소문자")
+          and has(res["note"], ".claude/Rules/b.md", "대소문자", "이대로 커밋하면 실패한다"), "실제: %r" % (res,))
+        fresh({A_MD: GOOD, "style.css": "x"})
+        put(g, {".Claude/rules2/x.md": NOFM, "docs/.claude/Rules/y.md": NOFM})
+        res = RC.check(g)
+        t("P-F3: 이름이 다른 폴더(.Claude/rules2/ · 하위 폴더의 것)는 그 까닭으로 막지 않는다", not has(res["bad"] + res["note"], "대소문자"), "실제: %r" % (res,))
     end()
 
     # ── preflight 배선 ───────────────────────────────────────────────
@@ -783,18 +1083,22 @@ def main():
         got = {"ok": [], "bad": []}
         buf, old = io.StringIO(), sys.stdout
         sys.stdout = buf
+        env = {"os": os, "ROOT": root, "ok": got["ok"].append, "bad": (bad(got) if bad else got["bad"].append)}
         try:
-            exec(compile(block, "preflight.py [규칙]", "exec"),
-                 {"os": os, "ROOT": root, "ok": got["ok"].append, "bad": (bad(got) if bad else got["bad"].append)})
+            exec(compile(block, "preflight.py [규칙]", "exec"), env)
         finally:
             sys.stdout = old
+        skipped_flag[0] = env.get("_rc_skipped")
         return got, buf.getvalue()
+
+    skipped_flag = [None]
 
     with open(os.path.join(ROOT, "tools", "rules_check.py"), "rb") as f:
         module = f.read()
     got, out = run_block(make({R + "a.md": GOOD, "style.css": "x", "tools/rules_check.py": module}))
     t("블록만 떼어 돌려도 된다(다른 검사의 변수에 기대지 않는다) — 통과 줄은 ok() 로", got["bad"] == [] and len(got["ok"]) == 1
       and got["ok"][0].startswith("규칙 파일 1개") and "건너뜀" not in out, "실제: %r / %r" % (got, out))
+    t("끝 검증(P-F2): 검사가 돌았으면 「건너뜀」 표시가 꺼져 있다", skipped_flag[0] is False, "실제: %r" % (skipped_flag[0],))
     got, out = run_block(make({R + "a.md": NOFM, "style.css": "x", "tools/rules_check.py": module}))
     t("틀린 규칙 파일 → bad() 1건 · 알림은 노란 「주의」 줄", len(got["bad"]) == 1 and got["ok"] == []
       and "주의" in out and "규칙 파일 쓰는 법" in out and "건너뜀" not in out, "실제: %r / %r" % (got, out))
@@ -806,6 +1110,46 @@ def main():
     t("check 가 넘어지면 「건너뜀」 한 줄 — 예외 종류와 짧은 글만", got == {"ok": [], "bad": []} and out.count("건너뜀") == 1
       and "ValueError" in out and len(out) < 400, "실제: %r / 찍힌 글 %d자" % (got, len(out)))
     t("그때는 「배포는 막지 않는다」고 말한다(실패가 하나도 적히지 않았다)", "배포는 막지 않는다" in out, "실제: %r" % out)
+    t("끝 검증(P-F2): 검사가 넘어졌으면 「건너뜀」 표시가 켜진다", skipped_flag[0] is True, "실제: %r" % (skipped_flag[0],))
+    got, out = run_block(make({R + "a.md": NOFM}))
+    t("끝 검증(P-F2): 모듈이 없어도 「건너뜀」 표시가 켜진다", skipped_flag[0] is True and out.count("건너뜀") == 1, "실제: %r / %r" % (skipped_flag[0], out))
+    a2 = src.find("# ── 결과")
+    tail = src[a2:] if a2 > 0 else ""
+
+    def run_tail(skipped, fail=()):
+        """preflight 의 끝(결과) 블록만 떼어 돌린다 → (끝 코드, 찍힌 글)."""
+        buf, old = io.StringIO(), sys.stdout
+        sys.stdout = buf
+        code = 0
+        try:
+            exec(compile(tail, "preflight.py 결과", "exec"), {"sys": sys, "os": os, "fail": list(fail), "_rc_skipped": skipped})
+        except SystemExit as e:
+            code = e.code or 0
+        finally:
+            sys.stdout = old
+        return code, buf.getvalue()
+
+    t("결과 블록이 있다", bool(tail) and "_rc_skipped" in tail)
+    code, out = run_tail(False)
+    t("끝 검증(P-F2): 모두 돌고 통과 → 「모두 통과 — 배포해도 된다」 · 끝 코드 0", code == 0 and "모두 통과 — 배포해도 된다" in out and "[규칙]" not in out, "실제: %r / %r" % (code, out))
+    code, out = run_tail(True)
+    t("끝 검증(P-F2): [규칙] 검사가 건너뛰어졌으면 끝 줄이 그것을 밝힌다(끝 코드는 0 그대로 — 배포는 막지 않는다)",
+      code == 0 and "모두 통과" not in out and "[규칙] 검사는 돌지 못했다" in out and "건너뜀" in out, "실제: %r / %r" % (code, out))
+    code, out = run_tail(True, fail=["x"])
+    t("끝 검증(P-F2): 실패가 있으면 그대로 멈춘다(끝 코드 1)", code == 1 and "배포를 멈춘다" in out, "실제: %r / %r" % (code, out))
+    saved = os.environ.pop("GITHUB_ACTIONS", None)
+    try:
+        code, out = run_tail(True)
+        t("끝 검증(P-F2): Actions 밖에서는 경고 표시 줄(::warning)을 찍지 않는다", "::warning" not in out, "실제: %r" % out)
+        os.environ["GITHUB_ACTIONS"] = "true"
+        code, out = run_tail(True)
+        t("끝 검증(P-F2): Actions 에서는 경고 표시 한 줄을 단다(요약 화면에 보인다 · 끝 코드 0)",
+          code == 0 and out.count("::warning ") == 1 and "[규칙]" in out.split("::warning ")[1].split("\n")[0], "실제: %r / %r" % (code, out))
+        code, out = run_tail(False)
+        t("끝 검증(P-F2): 검사가 돌았으면 Actions 에서도 경고 표시가 없다", "::warning" not in out and "모두 통과" in out, "실제: %r" % out)
+    finally:
+        if saved is None: os.environ.pop("GITHUB_ACTIONS", None)
+        else: os.environ["GITHUB_ACTIONS"] = saved
     # V2-6 — 실패를 이미 적은 뒤에 넘어지면 「배포는 막지 않는다」고 말하지 않는다(끝 코드는 그 실패 때문에 1 이다)
     got, out = run_block(make({R + "a.md": NOFM, "tools/rules_check.py": 'def check(root):\n    return {"ok": [], "bad": ["x"]}\n'}))
     t("V2-6: note 가 빠진 결과도 넘어지지 않고 받는다", got == {"ok": [], "bad": ["x"]} and "건너뜀" not in out, "실제: %r / %r" % (got, out))

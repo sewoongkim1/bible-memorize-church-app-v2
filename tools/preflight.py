@@ -300,9 +300,12 @@ else:
 #  ② paths 의 패턴에 맞는 파일이 하나도 없으면(파일 이름을 바꿨다) 규칙이 **조용히 죽는다**
 #  ③ 상한이 없으면 CLAUDE.md 에서 줄인 글이 여기서 다시 자란다 — 파일 하나 1000자(친구 2026-12-25) · 하위 폴더 CLAUDE.md 도 같다
 # 검사는 tools/rules_check.py 에 있다(머리말 꼴 · 패턴 읽는 법 · 커밋 목록 — 시험 tests/rules-check.test.py). 여기서는 불러서 찍기만 한다.
-# 규칙 파일이 틀린 것은 「실패」로 나온다. 검사 자체가 넘어지면(모듈을 못 부른다 · 검사 버그) 배포는 막지 않는다.
+# 규칙 파일이 틀린 것은 「실패」로 나온다. 검사 자체가 넘어지면(모듈을 못 부른다 · 검사 버그) 배포는 막지 않는다 —
+# 그 대신 끝 줄이 「모두 통과」라고 말하지 않는다(_rc_skipped · Actions 에서는 경고 표시도 단다).
+# 뿌리 CLAUDE.md 본문의 @경로 가져오기도 여기서 본다 — 가져온 글은 위 [길이] 의 상한에 세이지 않는다.
 print("\n[규칙] .claude/rules/")
 _rc_n = 0                                             # 이 블록이 적은 실패 수 — 적은 뒤에 넘어지면 「막지 않는다」고 말하지 않는다
+_rc_skipped = False                                   # 검사가 돌지 못했나(끝까지 못 갔나)
 try:
     import importlib.util as _rc_ilu
     _rc_spec = _rc_ilu.spec_from_file_location("rules_check", os.path.join(ROOT, "tools", "rules_check.py"))
@@ -314,6 +317,7 @@ try:
     for _rc_m in _rc_res["ok"]: ok(_rc_m)
     for _rc_m in _rc_res.get("note", ()): print("  \033[33m주의\033[0m  " + _rc_m)
 except Exception as _rc_e:
+    _rc_skipped = True
     _rc_why = "%s — %s" % (type(_rc_e).__name__, " ".join(str(_rc_e).split())[:120])
     if not os.path.isfile(os.path.join(ROOT, "tools", "rules_check.py")):   # 검사 버그가 아니라 파일이 빠졌다
         print("  \033[33m건너뜀\033[0m  tools/rules_check.py 가 없다 — tools/preflight.py 와 같은 커밋에 넣었는지 볼 것"
@@ -344,4 +348,9 @@ print()
 if fail:
     print("\033[31m배포를 멈춘다 — %d가지가 걸렸다.\033[0m 위 내용을 고치고 다시 푸시할 것.\n" % len(fail))
     sys.exit(1)
-print("\033[32m모두 통과 — 배포해도 된다.\033[0m\n")
+if _rc_skipped:                                       # 통과이지만 검사 하나가 돌지 못했다 — 「모두 통과」라고 말하지 않는다(끝 코드는 0 그대로)
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print("::warning title=preflight::[규칙] 검사가 돌지 못했다 — 로그의 「건너뜀」 줄을 볼 것")
+    print("\033[33m통과 — 다만 [규칙] 검사는 돌지 못했다\033[0m(위 「건너뜀」 줄을 볼 것 · 배포는 막지 않는다).\n")
+else:
+    print("\033[32m모두 통과 — 배포해도 된다.\033[0m\n")

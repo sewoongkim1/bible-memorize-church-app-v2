@@ -21,7 +21,8 @@ Claude Code 는 규칙 파일의 paths 를 다듬은 뒤(중괄호 펼치기 →
   · 「파이썬만 맞음」 = 죽은 규칙을 통과시킬 수 있다 · 「실제만 맞음」 = 멀쩡한 규칙을 막을 수 있다.
   · ③ 이 나오면 새로 갈리는 꼴이 생긴 것이다 — pattern_problem 에 막을 꼴을 더한다(정규식을 한 판에 맞추지 말 것).
   · 펼치기는 모듈의 _pieces 를 그대로 쓴다 — 펼치기 자체는 tests/rules-check.test.py 의 [글롭] · [중괄호] 묶음이 본다.
-  · pattern_problem 이 막는 패턴은 ①②③ 에서 빼고, 그 가운데 두 판이 갈리는 것이 몇인지만 알린다.
+  · pattern_problem 이 막는 패턴은 ①②③ 에서 빼고, 그 가운데 두 판이 갈리는 것이 몇인지만 알린다(막은 까닭마다 따로 센다).
+    만드는 패턴에는 막히는 꼴도 일부러 섞는다 — 끝 빈칸이 남는 것(" /**" · " {,b}") · 한 이름에 별표가 많은 것.
 
 임시 폴더에 package.json 을 두고 그 안에 두 판을 깐 뒤(npm install … --prefix 임시폴더) 끝나면 지운다 — 저장소와 홈 폴더는 건드리지 않는다.
 node 나 npm 이 없거나 설치가 안 되면 「건너뜀」으로 끝난다(끝 코드 0).
@@ -63,7 +64,7 @@ SEG = ["a", "b", "js", "css", "*.js", "*", "**", "?", "a*", "*.css", "x.js", "a.
        "한 글.md", "a b", "{js/a.js,page.html}", "{relay.js,foo/x.js}", "{a,/**}", "{**,a}", "{a/**,b}", "***", "a!b", "a#b", "x{}.js",
        "{.js,a.js}", "*.ts", "y.tsx", "a**", "**a", "a**b", "*a*", "??", "*?", ".*", "*.", "a.*", "**.js", "j**", "**s", "*.JS", "S*",
        "{a**,b}", "{ **a , b }", "{*,x}", "a..b", "$x", "a+b", "(a)", "a|b", "^a", "a$", "a~", "@a", "a=b", "a;b", "a&b", "%20", "{a}",
-       "{ a }", "a.b.c", "-a", "--", "ab"]
+       "{ a }", "a.b.c", "-a", "--", "ab", "*a*b*", "*a*b*c*", "a*b*c*d*e", "*a*b*c*d*", "*.{a*b*c,js}"]
 
 JS = r"""
 const libs = [require('ignore-old'), require('ignore-new')];
@@ -102,6 +103,9 @@ def make_patterns(rnd, n):
         elif r < 0.30: p += "/**"
         elif r < 0.34: p += "/**/"
         elif r < 0.38: p += "/*"
+        elif r < 0.40: p += " /**"                      # 끝의 /** 를 떼면 끝 빈칸이 남는다 — pattern_problem 이 막는 꼴(두 판이 갈리는지 센다)
+        elif r < 0.41: p += "\t/**"
+        elif r < 0.43: p += " {,b}"                     # 펼치면 한 갈래의 끝에 빈칸이 남는다
         if rnd.random() < 0.08: p = " " + p + "  "
         if p not in seen:
             seen.add(p)
@@ -137,7 +141,7 @@ def main():
         WHO = ("옛 판", "지금 판")
         total = {"받는 패턴": 0, "막은 패턴": 0, "쌍": 0, "두 판이 갈림": 0, "막은 것 가운데 갈림": 0}
         miss = {(who, kind): 0 for who in WHO for kind in ("파이썬만 맞음", "실제만 맞음")}
-        shown, versions = 0, ["?", "?"]
+        shown, versions, why = 0, ["?", "?"], {}          # why = 막은 까닭마다 [막은 수, 그 가운데 두 판이 갈리는 수]
         for seed in seeds:
             rnd = random.Random(seed)
             paths = sorted(set(["/".join(rnd.choice(NAMES) for _ in range(rnd.randint(1, 4))) for _ in range(260)] + FIXED))
@@ -145,7 +149,7 @@ def main():
             for p in make_patterns(rnd, PER_SEED):
                 try: g = refined(p)
                 except ValueError: continue                      # 너무 많이 펼쳐지는 패턴 — 견줄 것이 없다
-                pats.append(p); globs.append(g); open_.append(RC.pattern_problem(p) is None)
+                pats.append(p); globs.append(g); open_.append(RC.pattern_problem(p))
             job, res = os.path.join(tmp, "job.json"), os.path.join(tmp, "res.json")
             with io.open(job, "w", encoding="utf-8") as f:
                 json.dump({"globs": [g or ["**"] for g in globs], "paths": paths}, f, ensure_ascii=False)
@@ -164,9 +168,11 @@ def main():
                 real = [[True if g is None else ch == "1" for ch in row] for row in rows]
                 skip = [("2" in (a, b)) for a, b in zip(*rows)]
                 split = [i for i in range(len(paths)) if not skip[i] and real[0][i] != real[1][i]]
-                if not ok:
+                if ok is not None:                               # ok = 막은 까닭(받는 패턴이면 None)
                     total["막은 패턴"] += 1
                     total["막은 것 가운데 갈림"] += bool(split)
+                    row = why.setdefault(ok.split(" — ")[0][:34], [0, 0])
+                    row[0] += 1; row[1] += bool(split)
                     continue
                 total["받는 패턴"] += 1
                 if split:
@@ -195,6 +201,8 @@ def main():
             w("  파이썬 ↔ %s: 파이썬만 맞음 %d · 실제만 맞음 %d" % (who, miss[(who, "파이썬만 맞음")], miss[(who, "실제만 맞음")]))
         w("  받는 패턴인데 두 판이 갈리는 것: %d개" % total["두 판이 갈림"])
         w("  (pattern_problem 이 막은 패턴 %d개 — 그 가운데 두 판이 갈리는 것 %d개)" % (total["막은 패턴"], total["막은 것 가운데 갈림"]))
+        for k in sorted(why, key=lambda k: -why[k][0]):          # 까닭마다 — 갈림이 0 인 까닭은 「옮기지 못해서 · 죽은 꼴이라서 · 느려서 · Claude Code 의 펼치기가 판마다 달라서(빈 { })」 막는 것이다
+            w("      %5d개 · 갈림 %4d개  %s" % (why[k][0], why[k][1], k))
         if not bad:
             w("모두 일치")
         else:
