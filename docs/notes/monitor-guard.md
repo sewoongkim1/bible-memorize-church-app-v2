@@ -1,6 +1,6 @@
 # 매일 점검(monitor)을 넓힌 것 — GitHub 60일 멈춤 대비 · 교회 어드민 점검 (2026-10-12)
 
-매일 07:12 KST 에 `.github/workflows/monitor.yml` 이 `api` 의 `monitor` 액션을 부르고, 문제가 있으면 텔레그램으로 알린다(CLAUDE.md 「모니터링」).
+매일 07:12 KST 에 `.github/workflows/monitor.yml` 이 `api` 의 `monitor` 액션을 부르고, 문제가 있으면 텔레그램으로 알린다(원문은 이 문서 끝 「CLAUDE.md 에서 옮김 (2026-12-22 · 지도 줄이기)」의 「모니터링」 — CLAUDE.md 의 그 마디는 2026-12-25 에 뺐다).
 여기에 두 가지를 더했다.
 
 ## GitHub 60일 멈춤 대비

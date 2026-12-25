@@ -1,6 +1,8 @@
 @echo off
 chcp 65001 > nul
 cd /d "%~dp0"
+rem ── 출력을 nul 로 돌리면 파이썬이 cp949 로 찍다가 「—」 줄에서 멈춥니다. 그래서 UTF-8 로 찍게 합니다.
+set PYTHONIOENCODING=utf-8
 rem ── 한 분 몫으로 여섯 판을 한 번에 뽑습니다(모양을 확인할 때 씁니다).
 rem    이름을 바꾸려면 아래 한 줄만 고치세요.
 set NAME=김세웅

@@ -272,7 +272,7 @@ def main():
         if env == "dev":
             print("  · localhost(python -m http.server)에서 화면으로 확인 — 「개발 DB」 띠가 떠야 개발이다")
             print("  · bash tests/duty-smoke.sh · bash tests/edu-smoke.sh · bash tests/event-smoke.sh")
-            print("  · 확인이 끝나면 main 에 머지한 뒤: python tools/deploy-fn.py api --prod")
+            print("  · 운영(--prod)은 친구가 /fn-deploy 를 친 뒤에만 — 아직이면 여기서 멈추고 부탁한다(그 뒤: main 에 넣기 → python tools/deploy-fn.py api --prod)")
         else:
             print("  · EVT_ENV=prod bash tests/duty-smoke.sh")
             print("  · EVT_ENV=prod bash tests/edu-smoke.sh")
@@ -282,7 +282,7 @@ def main():
     else:
         print("  · 「%s」 에는 스모크 시험이 없다 — 이번에 고친 동작을 한 번 직접 불러 확인" % a.name)
         if env == "dev":
-            print("  · 확인이 끝나면 main 에 머지한 뒤: python tools/deploy-fn.py %s --prod" % a.name)
+            print("  · 운영(--prod)은 친구가 /fn-deploy 를 친 뒤에만 — 아직이면 여기서 멈추고 부탁한다(그 뒤: main 에 넣기 → python tools/deploy-fn.py %s --prod)" % a.name)
     return 0
 
 

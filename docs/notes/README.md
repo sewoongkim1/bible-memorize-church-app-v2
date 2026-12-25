@@ -2,9 +2,10 @@
 
 > **언제 읽나:** 어느 기능·도구를 **손대기 전에** — 해당 노트를 아래 표에서 찾는다. 「이 앱이 하는 일」도 이 문서 끝에 있다.
 > 2026-12-22 — CLAUDE.md 에 있던 「어디에 무엇이 적혀 있나」 표와 「주요 기능」 절을 **한 글자도 안 고치고** 이리로 옮겼다(줄이기 전 CLAUDE.md 는 커밋 `04d5709`). CLAUDE.md 에는 ⚠️ 가 걸린 자리만 남겼다(상한 8,000자).
+> 2026-12-25 — CLAUDE.md 에 사연을 쌓지 않는 까닭: 5만 자까지 불어 한 번 나눴다(2026-09-12 · 49,880자 → 15,521자 · 커밋 `a6bd0c91`). 그 뒤로도 세 번 더 덜어 냈다(10-12 · 12-16 · 12-22). CLAUDE.md 의 그 목록 이름은 「함정이 적힌 자리」로 바꿨다.
 
 ⚠️ **그 자리를 손대기 전에 해당 노트를 먼저 읽는다.** 여기 한 줄 요약만 보고 고치면, 그 노트에 적힌 「한 번씩 사고를 낸 자리」를 그대로 다시 밟는다.
-⚠️ **노트를 새로 만들면 아래 표의 맞는 갈래에 한 줄(무엇을 손댈 때 | 읽을 것)을 더한다.** `python tools/preflight.py` 의 [색인] 이 노트마다 이 표에 있는지 본다 — 없으면 배포가 멈춘다. 기능을 만들거나 함정을 발견했을 때도 같다: **자세한 것은 노트에, 여기에는 한 줄 + 읽을 곳만**(CLAUDE.md 에는 더하지 않는다 — ⚠️ 가 걸린 자리만 거기에 둔다).
+⚠️ **노트를 새로 만들면 아래 표의 맞는 갈래에 한 줄(무엇을 손댈 때 | 읽을 것)을 더한다.** `python tools/preflight.py` 의 [색인] 이 노트마다 이 표에 있는지 본다 — 없으면 배포가 멈춘다. 기능을 만들거나 함정을 발견했을 때도 같다: **자세한 것은 노트에, 여기에는 한 줄 + 읽을 곳만**(CLAUDE.md 에는 더하지 않는다 — 이 표에서 ⚠️ 가 걸린 자리만 거기 「함정이 적힌 자리」 목록에 한 줄로 두고, 그 파일을 읽을 때만 필요한 주의는 `.claude/rules/` 에 둔다. CLAUDE.md 안의 ⚠️ 는 「한 번 어기면 사고인 규칙」에만 붙인다 — 2026-12-25 친구 결정).
 
 | 무엇을 손댈 때 | 읽을 것 |
 |---|---|
@@ -59,7 +60,7 @@
 | 백업(`tools/backup-db.py --prod` → 저장소 밖 `C:\Projects\백업` · 작업 스케줄러 `gocheok-weekly-backup`) | `docs/notes/backup.md` |
 | **반영 현황 한 장**(`python tools/status.py [--dev]` — 운영 화면 판·api 파일·문(스위치)·Actions 를 origin/main 과 견준다 · 「다름」이면 종료코드 1) | `tools/status.py` 머리 |
 | **SQL 적용 기록**(SQL 을 넣은 뒤 `python tools/sql-applied.py record <파일> --dev\|--prod` · `status` — 운영 표 `schema_applied`) | `docs/notes/sql-applied.md` |
-| **감시의 감시**(크론 `monitor-watch` · GitHub 60일 멈춤 대비) | `docs/notes/monitor-guard.md` |
+| **매일 점검**(`monitor.yml` 07:12 KST · 텔레그램 경보 · 관리자 암호가 아니라 전용 키 `MONITOR_KEY`) · **감시의 감시**(크론 `monitor-watch` · GitHub 60일 멈춤 대비) | `docs/notes/monitor-guard.md` |
 | **화면 오류 모으기**(2026-10-12 운영 · **문 `errorLogOn` 닫힘** — 켜기 전에 개인정보 방침 세 자리를 먼저 · 표 `client_errors` 90일) | `docs/notes/client-errors.md` |
 | 화면 캡처·안내 그림 만들기 | `docs/notes/capture-tools.md` |
 | style.css 쓰이지 않는 규칙 걷기(2026-10 · 걷어 낸 모양을 되살릴 때 · 같은 정리를 다시 할 때) | `docs/notes/css-cleanup-2026-10.md` |

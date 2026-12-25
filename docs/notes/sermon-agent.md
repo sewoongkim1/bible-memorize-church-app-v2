@@ -25,7 +25,7 @@ AI 가 하는 일을 **실제로 하는 그때** 단계 줄로 보여 준다(「
 - 빈 값 · `null` · 그 밖 = **닫힘** · `"test"` = 🧪 시험 참여자(`ministryTesters` — 화면 `ministryTesterCached` · 서버 `ministryIsTester`) · `"on"` = 모두.
 - 화면과 서버가 같은 규칙으로 문을 본다(서버 `scAgentGate(value, isTester)` · 화면 `scAgentVisible`). 서버는 문을 **맨 먼저** 본다 — 닫혔으면 사람 · 기록 · 캐시를 보기 전에 `{"t":"fallback"}` 한 줄 → 화면이 `sermonChat` 으로 다시 묻는다.
 - 공개 설정 키(`PUBLIC_CONFIG_KEYS`)에 `scAgent` 가 있다. 화면은 받아 둔 값(`localStorage` `"scAgent:v1"`)을 본다 — 문을 바꾼 날 성도님은 앱을 한 번 닫았다 열어야 바뀐다.
-- 여닫기는 운영 `app_config` 한 줄(코드 배포 없음 · 친구 확인 뒤 · 스킬 `gated-feature` ⑤4 의 link 폴더 SQL):
+- 여닫기는 운영 `app_config` 한 줄(코드 배포 없음 · 여는 것은 친구가 `/sql-migrate` · 닫는 것은 친구 말로 — 스킬 `gated-feature` ⑤4 · 「급히 닫기」):
   `insert into app_config(key, value) values ('scAgent', '"test"'::jsonb) on conflict (key) do update set value = excluded.value, updated_at = now();` (닫기 `'null'` · 모두 `'"on"'`)
 - 어린 부서도 같다(지금 「내게 주시는 말씀」이 모두에게 열려 있고, 새로 모으거나 AI 에 보내는 개인 정보가 없다).
 - NEW 배지는 아직 없다 — `"on"` 으로 열 때 새 키 `FEAT_SINCE.scAgent` 를 더하고 `newestNewFeat` 에서 문이 열린 분께만 보이게 거른다(계획 Task 11 Step 19). ⚠️ 옛 키 `sermon` 은 다시 쓰지 않는다 — 2026-07 부터 「💬」 를 눌러 본 분께는 영영 안 뜬다.
