@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 두 가지(2026-10-12 · 놓친 표기 더함 2026-12-25 · 검토 · 검증 · 두 번째 검증 · 실제 세션 뒤 고침 2026-12-25).
+r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 두 가지(2026-10-12 · 놓친 표기 더함 2026-12-25 · 검토 · 검증 · 두 번째 검증 · 실제 세션 · 끝 검증 뒤 고침 2026-12-25).
 
 1. `supabase functions deploy` 를 직접 부르지 않는다 → `python tools/deploy-fn.py <함수> --dev|--prod`(배포 가드).
    직접 부르면 작업 트리를 통째로 올려, 남의 커밋 안 된 코드가 실리거나 낡은 체크아웃이면 남의 액션이 조용히 빠진다.
@@ -21,9 +21,14 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 두 가지(2026
      값 자리에 add · stage · commit 이 그대로 온 `git --git-dir add -A`) 같은 명령 조각 뒤쪽의 add · stage · commit 을
      보고 막는다 — 그래서 폴더 이름이 꼭 add · stage · commit 인 `git -C commit log -- .` 도 막힌다(드물다).
    - 명령 조각은 `;` `&` `|` 줄바꿈에서 끊는다. 돌려 쓰기의 `&`(`2>&1` · `>&2`)에서는 끊지 않는다 — 그 뒤에 인자가 더 올 수
-     있다(`git add a.js 2>&1 -A`).
+     있다(`git add a.js 2>&1 -A`). `&>` · `>|` 가 있는 줄은 거기서 끊지 않은 조각으로도 한 번 더 훑는다
+     (`git add a.js &> log.txt -A` · `git add >| out.txt -A`).
    - 한 명령 조각 안에서 괄호 · 중괄호 · 백틱으로 이어 적힌 둘째 git 도 본다 — 조각을 그 자리에서도
      끊어 한 번 더 훑는다(`if (…) { git commit -m "x" -- a.js } else { git add -A }` · `git add a.js $(git commit -a)`).
+     git 의 인자는 닫는 `}` 뒤가 else · elseif · catch · finally · while · until 일 때와, git 앞에 열린 `(` 를 닫는 `)` 에서
+     끊고 그 뒤의 git 을 이어서 본다(여덟 번까지 — 아래 「느려지지 않게」). 그래서 한 줄 덩이의 다른 명령
+     (`if (…) { git add a.js } else { Write-Host "none" -ForegroundColor Red }`)을 git 의 인자로 읽지 않고, 둘째 덩이 git 의
+     괄호 식 뒤(`… } else { git commit -m (Get-Content m.txt) -a }`)도 본다. 그 밖의 `}` 뒤에서는 끊지 않는다(아래 「글자여도」).
      그런 것 없이 이어 적힌 `git add a.js git commit -a` 는 셸에서도 명령이 아니다 — 앞 명령의 인자로 읽는다.
      괄호 · 중괄호 바로 앞에서 끊긴 조각의 인자가 그 뒤로 이어지면 거기서 끝난 것으로 읽지 않는다 — `git add ./{a,b}.js` ·
      `git add "./(group)/page.tsx"` 는 파일을 짚은 것이다(잘린 앞머리 `./` 를 「전부」로 읽지 않는다). 이어지는 자리는
@@ -60,9 +65,20 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 두 가지(2026
    - 주석인데 걷지 못하는 꼴 — 주석 글에 따옴표 · 백틱 · `$(` · `#>` 가 있을 때(`git status  # don't: git add -A` —
      마지막 그것 뒤에 `#` 가 또 있으면 거기서부터 걷는다. 금지 표기가 닫힌 따옴표 글 안에만 있으면 echo 의 글처럼
      지나간다) · 빈칸 없이 붙은 `;#` · 역빗금 · 백틱 바로 뒤(넘긴 빈칸 `a\ #b` · 이어진 줄의 맨 앞) · `--%` 가 있는 줄 ·
-     다른 셸에 넘긴 따옴표 글 안의 주석(`bash -c '… # …'`)
+     다른 셸에 넘긴 따옴표 글 안의 주석(`bash -c '… # …'`). 빼기 경로뿐인지는 주석 자리에서 끊은 인자로도 보므로
+     (`git add ':!docs'  # don't add docs` 는 막는다), `#` 로 시작하는 이름의 파일을 빼기 경로와 같이 적어도 막히고
+     (`git add ':!docs' '#notes.md'`), 빼기 경로와 파일 사이에 닫힌 덩이 주석을 적어도 막힌다(파워셸 `git add ':!docs' <# x #> a.js`
+     — 덩이 주석은 닫는 `#>` 를 찾지 않고 `<#` 에서 끊는다: 짝을 찾는 정규식은 닫히지 않은 `<#` 가 많은 줄에서 제곱으로 느려진다)
    - 따옴표 없는 낱말을 옵션 · 경로로 읽는 꼴 — `-m (Get-Content msg.txt -Raw)` 의 `-Raw` 를 `-a` 로,
-     `-m "fix<.>"` 의 `.` 을 경로로(`<` `>` 에서 낱말을 가른다)
+     `-m "fix<.>"` 의 `.` 을 경로로(`<` `>` 에서 낱말을 가른다). 한 줄 덩이의 닫는 `}` 뒤가 else · catch … 가 아니면
+     인자를 거기서 끊지 않아 뒤 덩이의 글도 git 의 것으로 읽는다 — `… ForEach-Object { git add $_.Name } -End { Write-Host
+     done -ForegroundColor Green }` 의 `-ForegroundColor` 를 `-u` 로(덩이를 여러 줄로 적으면 지나간다)
+   - 빼기 경로 뒤의 `&>` + 파일(`git add ':!docs' &>/dev/null a.js`) — `&` 에서 끊은 앞 조각이 빼기 경로뿐이다
+   - 줄 끝 역빗금을 bash 방식으로 이어 읽은 쪽이 다음 줄을 앞 명령의 인자로 세는 꼴 — 파워셸 도구의 `git add .\docs\`
+     다음 줄 `git status -u` · `git >> log.txt commit -m x -- .\docs\` 다음 줄(CRLF) `Set-Location ..`(파워셸에서는 줄 잇기가
+     아니다). 낱말에 붙은 백틱 + 줄바꿈도 줄 잇기로 읽는다(``git commit -m x` `` 다음 줄의 `-a` — 파워셸에서는 줄바꿈까지
+     한 낱말이고 bash 에서는 문법 오류다) · Bash 도구에서 역빗금 셋으로 끝난 `--\\\` 다음 줄의 `-a` 를 옵션으로 읽는다
+     (진짜 git 은 `\` 를 모르는 옵션으로 보고 멈춘다)
    - 커밋 글의 명령 치환 속 따옴표 글에 든 글자 — `git commit -m "$(echo "fix: -a . 처리")" -- a.js`(따옴표가 평평하게
      짝지어져 `fix: -a . 처리` 가 글 밖으로 나온다) · 「전부」 경로 앞머리에 백틱 치환이 붙은 낱말(``git add ./`basename $f` ``)
    - 파워셸 도구에 적은 bash 중괄호 펼침 · 역빗금으로 넘긴 괄호(`git add ./{a,b}.js` · `git add ./\(old\)/x.js`) —
@@ -81,13 +97,24 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 두 가지(2026
 파워셸 — 도구 이름(tool_name)이 PowerShell 이면 한 번 더, 큰따옴표 글의 넘김 글자를 백틱으로 읽어 본다(bash 는 역빗금).
    `if (Test-Path "C:\x\") { git add . }` 의 `"C:\x\"` 는 파워셸에서 거기서 닫힌 글이다 — bash 방식으로만 읽으면
    뒤의 명령이 다음 따옴표까지 글로 삼켜진다. bash 방식으로도 그대로 읽는다(파워셸 도구에도 bash 습관대로 `\"` 를 쓴
-   명령이 들어온다) — 어느 쪽으로든 막을 것이 보이면 막는다. 그 밖의 읽기(줄 잇기 · 주석 · 커밋 글)는 두 도구가 같다.
+   명령이 들어온다) — 어느 쪽으로든 막을 것이 보이면 막는다. 그 전에 따옴표 밖 `*>` · `*>>`(모든 출력 돌려 쓰기)의 `*` 를
+   지운다(`git add a.js *> $null` 의 `*` 는 경로가 아니다 — Bash 도구에서는 글롭이라 막는다).
+   줄 끝 역빗금은 파워셸에서 줄 잇기가 아니다(bash 도 역빗금이 짝수 개면 아니다) — 이어 읽어 막을 것이 안 보이면 잇지 않고
+   한 번 더 읽는다(`git commit -m "x" -- docs\` 다음 줄의 `git commit -a -m "y"` 를 파워셸 도구에서 막는다 · Bash 도구에서는
+   이어진 한 명령이라 지나간다). 그래서 줄 끝이 역빗금인 여러 줄 따옴표 글도 다음 줄의 git 글자로 막힌다(위 「글자여도」의
+   여러 줄 따옴표 글과 같다). 그 밖의 읽기(주석 · 커밋 글)는 두 도구가 같다.
 ⚠️ 못 보는 것:
    - 파일에 적어 두고 돌리는 스크립트 · 별칭(alias — `git ci -a`) · `python -c`/`node -e` 안에서 부르는 git.
    - 셸이 펼친 뒤에야 전부가 되는 것 — `git add */` · `git add .*` · `git add "$PWD"` · `git add $(pwd)` ·
      저장소 뿌리의 절대 경로 · `git add $(git diff --name-only)` · `git ls-files -m | xargs git add`.
-   - 드문 경로 표기 — 낱 `:` · `:(glob)**`(git 2.52 에서 전부를 담는다) ·
-     역빗금으로 넘긴 점 · 별표(`git add \.` · `git add \*` — bash 가 역빗금을 벗겨 git 에게는 `.` · `*` 다).
+   - 드문 경로 표기 — 낱 `:` · `:(glob)**`(git 2.52 에서 전부를 담는다) · `':/**'`(전부) ·
+     역빗금으로 넘긴 점 · 별표(`git add \.` · `git add \*` — bash 가 역빗금을 벗겨 git 에게는 `.` · `*` 다) ·
+     드물게 적은 빼기 경로뿐 — 역빗금으로 빈칸을 넘긴 `:^my\ file.txt` · 따옴표를 이어 붙인 `':!'my\ file.txt` ·
+     역빗금으로 넘긴 `:\!docs`.
+   - 드문 커밋 글 · 옵션 — 돌려 쓰기 글자만으로 된 커밋 글(`-m ">" -a` · `-m "<" -a` — 뒤의 `-a` 를 돌려 쓰는 곳으로 읽는다) ·
+     역빗금으로 넘긴 `&`(`-m R\&D -a`) · 빈 따옴표에 붙인 옵션(`git add ''-A`) · Bash 도구에 적은 파워셸 here-string 커밋 글
+     (`-m @'…'@` — 그 안의 줄이 bash 에서는 명령이다) · 괄호 식 커밋 글 안의 `|`
+     (`git commit -m (Get-Content m.txt | ForEach-Object { $_ }) ':!docs'` — 조각이 `|` 에서 끊겨 뒤의 빼기 경로뿐을 못 본다).
    - 큰따옴표 글 안의 **백틱** 치환 속에 큰따옴표가 또 있는 꼴(``echo "`git add "a b" -A`"`` — `$( )` 꼴은 본다).
    - 드문 실행기에 넘긴 따옴표 글 안의 명령 — `script -c "…"` · `npx -c "…"` · `tmux send-keys "…"` ·
      `git rebase -x "…"`(`--exec` 는 본다) · `source <(echo "…")`.
@@ -96,17 +123,36 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 두 가지(2026
    - 낱말에 붙여 쓴 여러 줄 작은따옴표 글(`python -c'⏎…⏎' && git commit -m 'msg' -a`) — 접지 않고 줄마다만 읽는다.
    - git 바로 뒤에 옵션 없이 온 모르는 낱말은 하위 명령으로 본다(별칭일 수 있다 — `git $변수 …` 만 막는 쪽으로).
      모르는 옵션의 값이 우연히 git 명령 이름인 꼴(`git --새옵션 log add -A`)도 그 이름을 하위 명령으로 읽는다.
+     git 과 하위 명령 사이의 돌려 쓰기 낱말은 건너뛰고 읽는다(`git 2>&1 add -A` · `git > out.txt add .` 는 막는다) —
+     배포 줄의 functions 와 deploy 사이는 아니다: `supabase functions 2>&1 deploy api` 를 놓친다.
+   - 닫는 `}` 뒤의 else · catch … 가 진짜로 git 의 인자인 꼴(`git commit -m fix} else -a` · `git add a.js } else -A` ·
+     `& { git add $args } else -A`) — 덩이가 닫힌 것으로 읽어 뒤를 끊는다. 떼어 쓴 꼴은 그 이름(`}` · `else` · `catch`)의
+     파일이 저장소에 있을 때만 구멍이다(없으면 진짜 git 이 멈춘다 · 그런 파일이 있는 저장소에서는 돌려 보지 않았다).
+     따옴표 없는 커밋 글 낱말에 붙여 쓴 꼴(`git commit -m fix}else -a` · `-m }catch -a` · `-m x}while -a`)은 Bash 도구에서
+     그런 파일 없이도 전부 담긴다(진짜 git 으로 확인 · 파워셸에서는 `}` 가 문법 오류라 돌지 않는다).
    - Bash 도구에서 다른 셸에 넘긴 파워셸 글(`pwsh -c '…'`) — bash 방식으로 읽는다(위의 `"C:\x\"` 꼴을 놓친다).
    - 느려지지 않게 묶어 둔 것 — supabase 와 functions · deploy 사이의 옵션은 12개까지(옵션의 값이 꼭 functions ·
      deploy 라는 낱말이면 값으로 읽지 않는다 — `supabase --workdir functions functions deploy` 를 놓친다),
      한 조각에서 「확실하지 않은」 git 은 넷까지(다섯째부터는 확실한 것만 본다), 그 git 하나마다 뒤쪽의
-     add · stage · commit 낱말은 둘까지. 큰따옴표 글 안의 겹친 치환(위 2 의 끝 줄)은 한 번 읽을 때 앞에서부터 32개,
+     add · stage · commit 낱말은 둘까지, 끊은 자리 뒤의 git 을 이어 보는 것은 여덟 번까지(한 줄 덩이 열째의 git 부터는
+     못 본다). 큰따옴표 글 안의 겹친 치환(위 2 의 끝 줄)은 한 번 읽을 때 앞에서부터 32개,
      따로 읽는 글자는 모두 16,000자, 치환 하나는 4,000자까지 — 통째 표기가 그 뒤에 있으면 놓친다.
 
 어떤 입력에도 금방 끝나야 한다(훅이 서면 일이 선다) — 정규식은 한 가지로만 읽히게 쓰고, 되풀이는 수를 묶거나
-파이썬에서 한 번씩만 훑는다. tests/guard-bash.test.py 의 [속도] 가 못 박는다(점 · 따옴표 · 옵션 · 괄호 · 「supabase@」 수천 개 · 10만 자 heredoc).
-걸리는 시간은 명령 길이에 비례한다(제곱으로 늘지 않는다) — 20만 자까지는 어떤 꼴도 1초 안이고([속도] 의 「20만 자」 줄),
-100만 자쯤이면 1초를 넘는다. 그런 길이는 도구 부름 하나에 담기지 않으니 따로 끊지 않았다.
+파이썬에서 한 번씩만 훑는다. tests/guard-bash.test.py 의 [속도] 가 못 박는다(점 · 따옴표 · 옵션 · 괄호 · 「supabase@」 수천 개 · 10만 자 heredoc ·
+닫히지 않은 덩이 주석 `<#` 10만 개).
+걸리는 시간은 명령 길이에 비례한다(제곱으로 늘지 않는다) — 20만 자면 1초 안팎이고(시험 줄은 0.5초쯤 · 가장 느린 꼴 1.2초쯤)
+100만 자면 그 다섯 배다(가장 느린 꼴 6초쯤). 그런 길이는 도구 부름 하나에 담기지 않으니 따로 끊지 않았다. 잰 값(2026-12-25 끝 검증 · 이 PC · 판정 함수만 잰 것):
+   - [속도] 의 「20만 자」 줄 가운데 가장 느린 꼴(파워셸 도구 · heredoc 여는 꼴 7000개) — 끝 검증에서 고치기 전 판 0.38~0.77초,
+     고친 뒤 판 0.84~1.07초(점검자 · 파이썬 3.14 · 낮과 저녁이 두 배쯤 달랐고 느릴 때도 CPU 부하는 3%),
+     다른 일이 없을 때 0.49~0.50초(3.14) · 0.51~0.52초(3.11)(마지막 점검). 다른 일과 함께 돌면 더 느리다 — 고친 뒤 판의
+     변이 사본을 셋씩 함께 돌릴 때 1.9초까지.
+   - 시험에 없는 꼴(따옴표 글 사본 여섯을 만드는 머리 + `git $변수 add b;` 되풀이 · 20만 자) — 고치기 전 판으로 파워셸 도구
+     1.04~1.07초(3.14) · 1.15초(3.11)(판정자), 고친 뒤 판(지금 코드)으로 1.16~1.23초(3.14 · 판정자) · 다른 일이 없을 때
+     1.18~1.20초(3.14) · 1.29~1.30초(3.11)(마지막 점검). 100만 자면 5.9초(3.14) · 6.2초(3.11)(마지막 점검).
+   기기 상태에 따라 두 배쯤 흔들린다. 그래서 [속도] 의 한도는 줄 하나 3초로 넉넉히 둔다(1초일 때 헛경보가 났다) — 잡으려는
+   것은 되짚기 · 되풀이 훑기가 터진 훅이다. 위 「느려지지 않게 묶어 둔 것」의 상한을 하나씩 없앤 사본은 「20만 자」 줄에서
+   30초를 넘기거나 끝나지 않았다(겹친 치환의 상한만은 [속도] 가 아니라 [한계] 줄이 잡는다).
 
 등록: .claude/settings.json 의 hooks.PreToolUse 에 matcher "Bash|PowerShell" 로
       python "$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.py" || exit 0
@@ -155,6 +201,7 @@ DEPLOY = re.compile(
 SEGMENT = re.compile(r"(?:[^;&|\n]+|(?<=[<>])&)+")
 # 괄호 · 중괄호 · 백틱에서도 끊은 조각 — 그 안에 이어 적힌 둘째 git 을 앞 명령의 인자로 읽지 않게, 이것으로도 한 번 더 훑는다
 SEGMENT_FINE = re.compile(r"(?:[^;&|\n{}()`]+|(?<=[<>])&)+")
+SEGMENT_REDIR = re.compile(r"(?:[^;&|\n]+|(?<=[<>])&|&(?=>)|(?<=>)\|)+")
 FINE_AT = re.compile(r"[{}()`]")
 WORD = re.compile(r"\S+")
 HAS_GIT = re.compile(r"(?<!\w)git(?:\.exe)?\s", re.I)
@@ -172,7 +219,7 @@ SHORT_OPTS = re.compile(r"-[A-Za-z]+")                    # 낱말 전체가 짧
 ARG_SPLIT = re.compile(r"[\s<>]+")                        # 인자 가르기 — 돌려 쓰기(> <)에 붙은 것도 뗀다
 # 돌려 쓰기 하나 — 앞의 번호(2> · 낱말에 붙은 숫자는 그 낱말이다: v2>out) · 표시(> >> <) · 돌려 쓰는 곳(파일 · &1 · $null).
 # 이것을 걷은 인자로도 한 번 더 본다(_args_take_all) — 돌려 쓰는 곳을 경로로 세면 「빼기 경로뿐」(git add ':!docs' 2>&1)을 놓친다
-REDIRECT = re.compile(r"(?:(?<!\S)\d+)?(?:>>?|<)[ \t]*[^\s<>]*")
+REDIRECT = re.compile(r"(?:(?<!\S)\d+|&)?(?:>>?|<)[&|]?[ \t]*[^\s<>]*")
 # 옵션 뒤에 온 낱말이 이 가운데 하나면 그것이 하위 명령이다(뒤의 add · commit 은 인자 글자). 아니면 앞 옵션의 값일 수 있다.
 GIT_COMMANDS = frozenset("""
     am annotate apply archive bisect blame branch bugreport bundle cat-file check-attr check-ignore check-mailmap
@@ -263,6 +310,89 @@ SUB_TOKEN = {False: re.compile(_ESC[False] + _SQ + r'''|"(?:[^"\\\n]|\\.)*"|\$\(
 SUB_MAX = 4000        # 치환 하나에서 읽는 글자 수(닫는 괄호를 못 찾으면 여기까지)
 SUB_COUNT = 32        # 한 번 읽을 때 살펴보는 치환 수(앞에서부터)
 SUB_TOTAL = 16000     # 한 번 읽을 때 따로 읽는 글자 수의 합(같은 치환은 한 번만 읽는다)
+
+
+LINE_JOIN_STRICT = {False: re.compile(r"(?<!\\)((?:\\\\)*)\\\r?\n|()`\r?\n"), True: re.compile(r"()`\r?\n")}
+BS_NL = {True: re.compile(r"\\\r?\n"), False: re.compile(r"(?<!\\)(?:\\\\)+\r?\n")}
+
+
+PS_ALL_STREAMS = re.compile(r"(?<![^\s;|&(){}])\*(?=>)")
+
+
+def _no_all_streams(cmd: str) -> str:
+    if "*>" not in cmd:
+        return cmd
+    out, last = [], 0
+    for a, b in _quoted(cmd, True):
+        out.append(PS_ALL_STREAMS.sub("", cmd[last:a]))
+        out.append(cmd[a:b])
+        last = b
+    out.append(PS_ALL_STREAMS.sub("", cmd[last:]))
+    return "".join(out)
+
+
+OWN_EDGE = re.compile(r'[\\`].|["(){}]', re.S)
+BLOCK_NEXT = re.compile(r"\s*(?:else|elseif|catch|finally|while|until)(?![\w-])", re.I)
+MAX_CHAIN = 8
+
+
+def _paren_open(before: str) -> bool:
+    depth, quoted = 0, False
+    for m in OWN_EDGE.finditer(before):
+        ch = m.group()
+        if ch == '"':
+            quoted = not quoted
+        elif quoted or len(ch) > 1:
+            continue
+        elif ch == "(":
+            depth += 1
+        elif ch == ")" and depth:
+            depth -= 1
+    return depth > 0
+
+
+def _own_end(before: str, args: str):
+    inner, quoted = 0, False
+    for m in OWN_EDGE.finditer(args):
+        ch = m.group()
+        if ch == '"':
+            quoted = not quoted
+        elif quoted or len(ch) > 1:
+            continue
+        elif ch in "({":
+            inner += 1
+        elif inner:
+            inner -= 1
+        elif ch == "}":
+            return m.start() if BLOCK_NEXT.match(args, m.end()) else None
+        else:
+            return m.start() if _paren_open(before) else None
+    return None
+
+
+def _fold_parens(text: str) -> str:
+    out, depth, start, last, quoted = [], 0, 0, 0, False
+    for m in OWN_EDGE.finditer(text):
+        ch = m.group()
+        if ch == '"':
+            quoted = not quoted
+        elif quoted or len(ch) > 1 or ch in "{}":
+            continue
+        elif ch == "(":
+            if depth == 0:
+                start = m.start()
+            depth += 1
+        elif depth:
+            depth -= 1
+            if depth == 0:
+                out.append(text[last:start])
+                out.append(TEXT)
+                last = m.end()
+    out.append(text[last:])
+    return "".join(out)
+
+
+REDIR_WORD = re.compile(r"(?:\d+|&)?(?:>>?|<)[&|]?(.*)")
 
 
 def _clean(tok: str) -> str:
@@ -359,7 +489,11 @@ def _git_step(words, i: int, first: bool):
         return (True, (i, False)) if end is None else (False, end + 1)
     if w[0] in "$`" or (not first and _clean(w).lower() not in GIT_COMMANDS):
         return True, (i, False)           # 변수이거나, 앞 옵션의 값일 수 있다
-    return True, None                     # 다른 하위 명령이다(log · status · 별칭 …) — 뒤의 add 는 인자 글자
+    if w[0] in "<>&0123456789":
+        r = REDIR_WORD.match(w)
+        if r:
+            return False, i + (1 if r.group(1) else 2)
+    return True, None
 
 
 def _git_sub(words, g: int, memo: dict):
@@ -385,13 +519,27 @@ def _git_sub(words, g: int, memo: dict):
 def _args_take_all(seg: str, spans, words, k: int):
     """하위 명령 낱말(words[k]) 뒤 — 조각 끝까지 — 가 통째로 담는 표기면 막을 까닭, 아니면 None."""
     m = SUB.match(words[k])
-    args = seg[spans[k][0] + m.end():]
+    start = spans[k][0] + m.end()
+    args = seg[start:]
+    cut = _own_end(seg[:spans[k][0]], args)
+    if cut is not None:
+        args = args[:cut]
     takes, why = (_commit_takes_all, WHY_COMMIT) if m.group(1).lower() == "commit" else (_add_takes_all, WHY_ADD)
     # 돌려 쓰기가 있으면 그것을 걷은 인자로도 본다 — 걷지 않은 것도 그대로 본다(돌려 쓰기에 붙은 -A>/dev/null · 글자인 < >)
-    for text in ((args, REDIRECT.sub(" ", args)) if "<" in args or ">" in args else (args,)):
+    cuts = [args]
+    if "#" in args:
+        cuts += [COMMENT_AT.split(args, maxsplit=1)[0], args.split("<#", 1)[0]]
+    texts = []
+    for c in cuts:
+        texts.append(c)
+        if "<" in c or ">" in c:
+            texts.append(REDIRECT.sub(" ", c))
+    if "(" in args:
+        texts += [_fold_parens(t) for t in texts]
+    for text in texts:
         if takes([_clean(t) for t in ARG_SPLIT.split(text) if t]):
-            return why
-    return None
+            return why, None
+    return None, (None if cut is None else start + cut)
 
 
 def _scan_git(seg: str):
@@ -399,15 +547,20 @@ def _scan_git(seg: str):
     spans = [m.span() for m in WORD.finditer(seg)]
     words = [seg[a:b] for a, b in spans]
     memo, subs, tried, unsure_left = {}, None, set(), MAX_UNSURE
+    skip_to, chain = 0, MAX_CHAIN
     for g, w in enumerate(words):
-        if not GIT_WORD.search(w):
+        if spans[g][0] < skip_to or not GIT_WORD.search(w):
             continue
         hit = _git_sub(words, g, memo)
         if not hit:
             continue
         k, sure = hit
         if sure:                          # 그 뒤는 조각 끝까지 이 명령의 인자다 — 이 조각은 여기서 끝
-            return _args_take_all(seg, spans, words, k)
+            why, end = _args_take_all(seg, spans, words, k)
+            if why or end is None or not chain:
+                return why
+            skip_to, chain = end, chain - 1
+            continue
         if unsure_left:                   # 확실하지 않다 — 뒤쪽의 add · stage · commit 낱말(둘까지)을 그 명령으로 보고 훑는다
             unsure_left -= 1
             if subs is None:
@@ -416,7 +569,7 @@ def _scan_git(seg: str):
             for j in subs[p:p + 2]:
                 if j not in tried:
                     tried.add(j)
-                    why = _args_take_all(seg, spans, words, j)
+                    why = _args_take_all(seg, spans, words, j)[0]
                     if why:
                         return why
     return None
@@ -442,7 +595,10 @@ def _scan(text: str, ps: bool = False):
     """따옴표를 걷어 낸 명령 줄에서 막을 것을 찾는다. ps — 파워셸 방식으로 읽는가(낱말이 어디서 끝나는지가 다르다)."""
     if DEPLOY.search(text):
         return WHY_DEPLOY
-    for segment in ((SEGMENT, SEGMENT_FINE) if FINE_AT.search(text) else (SEGMENT,)):
+    passes = [SEGMENT, SEGMENT_FINE] if FINE_AT.search(text) else [SEGMENT]
+    if "&>" in text or ">|" in text:
+        passes.append(SEGMENT_REDIR)
+    for segment in passes:
         for m in segment.finditer(text):
             seg = m.group()
             if HAS_GIT.search(seg):
@@ -677,10 +833,15 @@ def verdict(cmd: str, ps: bool = False):
     """막을 까닭(글) 또는 None. ps — 파워셸 도구의 명령인가.
     늘 bash 방식으로 읽고, 파워셸 도구면 파워셸 방식으로 한 번 더 읽는다 — 어느 쪽으로든 막을 것이 보이면 막는다
     (파워셸 도구에도 bash 습관대로 \\" 를 쓴 명령이 들어온다. 어느 방식으로 썼는지는 모른다)."""
-    return _judge(cmd, False, 0) or (_judge(cmd, True, 0) if ps else None)
+    if ps:
+        cmd = _no_all_streams(cmd)
+    why = _judge(cmd, False, 0) or (_judge(cmd, True, 0) if ps else None)
+    if why is None and BS_NL[ps].search(cmd):
+        why = _judge(cmd, ps, 0, True)
+    return why
 
 
-def _judge(cmd: str, ps: bool, depth: int):
+def _judge(cmd: str, ps: bool, depth: int, strict: bool = False):
     """한 가지 방식으로 읽은 판정. ps — 큰따옴표 글의 넘김 글자를 백틱으로 읽는가(아니면 역빗금)."""
     # ① 커밋 글(heredoc · here-string)을 가린다 — 줄 잇기보다 먼저(글의 끝 줄이 백틱 · 역빗금으로 끝나도 끝 표지를 찾게)
     masked = _mask_here(_mask_heredocs(cmd), HERESTRING_OPEN, "'@")
@@ -688,7 +849,11 @@ def _judge(cmd: str, ps: bool, depth: int):
     if depth == 0:
         cmd, masked = _no_comments(cmd), _no_comments(masked)
     # ③ 줄을 잇는다
-    plain, masked = LINE_JOIN.sub(" ", cmd), LINE_JOIN.sub(" ", masked)
+    if strict:
+        join = lambda m: (m.group(1) or "") + " "
+        plain, masked = LINE_JOIN_STRICT[ps].sub(join, cmd), LINE_JOIN_STRICT[ps].sub(join, masked)
+    else:
+        plain, masked = LINE_JOIN.sub(" ", cmd), LINE_JOIN.sub(" ", masked)
     runs_text = bool(RUNS_TEXT.search(_requote(masked, _runner_or_text, ps)))
     # ④ 훑는다 — 글을 명령으로 돌리는 것이 없으면 커밋 글을 가린 것만, 있으면 안 가린 것도(가린 것을 빼지는 않는다 —
     #    안 가린 글의 따옴표가 줄마다 짝이 어긋나면 글 뒤에 붙은 -a · . 을 삼킨다). 그대로 한 번씩, 여러 줄 따옴표 글을

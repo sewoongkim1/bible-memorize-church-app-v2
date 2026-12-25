@@ -39,6 +39,28 @@
    한 번 더 읽고, 돌려 쓰기의 & (>&)에서는 명령 조각을 끊지 않는다 ·
    V3-4 조각 정규식을 고쳤으니 잔 조각도 ; | & 에서 끊는 것을 못 박았다 · 여러 줄 따옴표 낱말도 같은 앞머리를 남긴다).
   예전 [한계] 줄 하나(빼기 경로에 붙여 쓴 >파일)는 이제 막으므로 [실제 세션 뒤] 로 옮겼다.
+2026-12-25(끝 검증 뒤 ⑥): 끝 검증(진짜 git · 파워셸 · bash 로 재현)이 찾은 것을 [끝 검증 뒤] 표로 못 박았다 —
+  줄 이름 앞의 id(A1 · B4 · N6 …)는 그 판정의 사례 번호다(HB-1 줄 끝 역빗금 · HB-2 한 줄 덩이 · 괄호에서 인자 끊기 +
+   X1 끊은 뒤의 git 이어 보기 · HB-3 파워셸 *> · HB-4 걷지 못하는 주석 · HB-5 &> · >| · HB-6 git 뒤 돌려 쓰기 ·
+   HB-8 망가뜨린 사본 넷이 살아남던 자리 · HB-9 괄호 식 · 치환 커밋 글). 고치며 생긴 「글자여도 막힌다」(J52)와
+  「못 보는 것」(K1 K2 K3 K5), 그대로 남은 것(A5 B6 E6 · 드문 표기 H1~H11 — H4 는 이제 막는다)은
+  [한계] 에 더했다.
+2026-12-25(끝 검증 뒤 ⑦): 이번 묶음이 더한 자리마다 한 자리씩 틀리게 바꾼 훅 사본(변이 59개)을 돌려, 살아남은 변이를
+  가르는 꼴을 진짜 git 으로 확인해 [끝 검증 뒤] 끝(MU-…)에 더했다. 이어 보기 횟수(MAX_CHAIN)를 넘는 덩이 · 낱말에 붙은
+  백틱 + 줄바꿈 · 괄호 식 안의 | · 견주기에서 본 「끝이 역빗금인 폴더 + CRLF 다음 줄의 ..」은 [한계] 에 더했다.
+2026-12-25(끝 검증 뒤 ⑧): [속도] 의 한도(SPEED_LIMIT)를 1.0초에서 3.0초로, 기다리는 시간(SPEED_WAIT)을 30초에서 60초로 올렸다.
+  가장 느린 줄(파워셸 · 20만 자 heredoc 여는 꼴 7000개)은 기기 상태에 따라 두 배쯤 흔들리고 이번 묶음 뒤로 더 느려져, 다른 일과
+  함께 돌면 1초를 넘었다(헛경보 — ⑦ 에서 변이 사본 59개를 돌린 출력 가운데 53개가 이 줄에서 1.01~1.90초).
+  [속도] 가 잡으려는 것은 되짚기 · 되풀이 훑기가 터진 훅이다. 묶어 둔 상한을 하나씩 없앤 훅 사본 다섯(이어 보기 · supabase 사이의
+  옵션 · 확실하지 않은 git · 그 뒤쪽 낱말 둘 · 겹친 치환의 수와 글자 합)으로 보니, 수천 번 꼴의 줄로는 4~9초라 한도와 가깝고
+  이어 보기는 그런 줄이 없었다. 그래서 상한마다 「20만 자」 줄을 더했다(셋) — 상한을 없앤 사본은 그 줄에서 30초를 넘기거나
+  끝나지 않는다. 겹친 치환 사본은 [속도] 로는 느려지지 않고 [한계] 두 줄이 잡는다.
+2026-12-25(끝 검증 뒤 ⑨): 마지막 점검 · 되짚기가 진짜 git 으로 확인한 것을 [한계] 에 더했다(코드는 그대로) —
+  K20 K21 K24 따옴표 없는 커밋 글에 붙여 쓴 }else · }catch · }while 뒤의 -a(Bash 도구 · 그 이름의 파일 없이도 전부 담긴다) ·
+  C10 C11 빼기 경로와 파일 사이의 닫힌 덩이 주석(파워셸 · 진짜는 그 파일만인데 막는다) · S9 S9b 줄 끝이 역빗금인 여러 줄
+  커밋 글의 다음 줄 git 글자(진짜는 그 파일만인데 막는다). C10 C11 을 풀려고 닫힌 덩이 주석을 정규식(<#.*?#>)으로 걷는 안은
+  닫히지 않은 <# 가 많은 줄에서 제곱으로 느려(20만 자에 41초 · 파워셸 도구 82초) 넣지 않았고, 그 꼴을 [속도] 의 「20만 자」 줄로
+  못 박았다. E6 줄 이름의 까닭을 바로잡았다(& 에서 끊은 앞 조각).
 """
 import contextlib
 import importlib.util
@@ -938,6 +960,129 @@ VERIFY3 = [
     ("V3-2 여러 줄 커밋 글이 -a 로 시작하는 줄을 품는다", 'git commit -m "제목\n\n-a 를 쓰지 않는다" -- a.js', PASS),
 ]
 
+# ── 끝 검증(2026-12-25)에서 찾은 것 — 줄 이름 앞은 판정의 사례 번호 ─────────────────────────────────────
+# J · X 로 시작하는 줄(판정만 본 대조 · 반례)을 빼고는 진짜 git(임시 저장소)으로 무엇이 담기는지 확인한 꼴이다.
+# (대조) 는 고치기 전에도 같던 줄.
+# 덩이 여덟(if + elseif 일곱) — 이어 보기(MAX_CHAIN 8)의 끝을 재는 줄에 쓴다
+CHAIN8 = "if ($a) { git add a.js }" + "".join(" elseif ($b%d) { git add a.js }" % i for i in range(7))
+VERIFY4 = [
+    # HB-1 줄 끝 역빗금 — 파워셸에서는 폴더 경로의 끝(줄 잇기는 백틱)이고 bash 도 역빗금 둘은 글자다.
+    # 이어 읽어 막을 것이 안 보이면 잇지 않고 한 번 더 읽는다(이어 읽기는 그대로 — 넘겨받은 bash 에게는 줄 잇기다: A8)
+    ("A1 HB-1 파워셸: add 폴더\\ 다음 줄의 commit -am", 'git add sub\\\ngit commit -am "sub"', (PASS, BLOCK)),
+    ("A2 HB-1 파워셸: add .\\폴더\\ 다음 줄의 commit -am", 'git add .\\docs\\\ngit commit -am "docs"', (PASS, BLOCK)),
+    ("A3 HB-1 파워셸: commit -- .\\폴더\\ 다음 줄의 add -A", 'git commit -m "x" -- .\\docs\\\ngit add -A', (PASS, BLOCK)),
+    ("K11 HB-1 파워셸: commit -- 폴더\\ 다음 줄의 commit -a", 'git commit -m "x" -- docs\\\ngit commit -a -m "y"', (PASS, BLOCK)),
+    ("A7 HB-1 파워셸: add 폴더\\ + CRLF 다음 줄의 commit -a", 'git add sub\\\r\ngit commit -a -m "x"', (PASS, BLOCK)),
+    ("A4 HB-1 bash: 역빗금 둘(글자)로 끝난 add 다음 줄의 commit -am", "git add sub\\\\\ngit commit -am x", BLOCK),
+    ("A8 HB-1 넘겨받은 bash 에게는 줄 잇기 — 역빗금 둘 + 줄바꿈 뒤의 -A", 'bash -c "git add \\\\\n-A"', BLOCK),
+    ("A9 HB-1 (대조) Set-Location 폴더\\ 다음 줄의 commit -a", "Set-Location .\\sub\\\ngit commit -a -m x", BLOCK),
+    ("K12 HB-1 (대조) bash 진짜 줄 잇기 — 짚은 것 sub/ · a.js", "git add sub/ \\\n  a.js", PASS),
+    ("X-n HB-1 (대조) 역빗금 둘 다음 줄의 파일", "git add sub\\\\\n  a.js", PASS),
+    ("X-n2 HB-1 (대조) 파워셸 폴더\\ 다음 줄의 git log", "git status .\\docs\\\ngit log -1", PASS),
+    # HB-2 (나) 한 줄 덩이 · 괄호 — 묶음을 닫는 자리(} 뒤가 else · elseif · catch · finally · while · until /
+    # git 앞에 열린 ( 를 닫는 ))에서만 인자를 끊는다. 그 밖의 } ) 는 글자일 수 있다(B4 B7 B8 B10)
+    ("B1 HB-2 한 줄 if/else — else 덩이의 -ForegroundColor 는 git 의 인자가 아니다", 'if (Test-Path a.js) { git add a.js } else { Write-Host "none" -ForegroundColor Red }', PASS),
+    ("B2 HB-2 한 줄 try/catch — catch 덩이의 -ErrorAction", "try { git add a.js } catch { Write-Error $_ -ErrorAction Stop }", PASS),
+    ("B3 HB-2 한 줄 if/else — 경로 없는 commit 뒤 else 덩이의 -ea", 'git add a.js; if ($true) { git commit -m "msg" } else { Remove-Item tmp.txt -ea 0 }', PASS),
+    ("B5 HB-2 bash 치환 — 닫는 ) 뒤의 점은 echo 의 인자", "echo $(git add a.js) .", PASS),
+    ("B9 HB-2 if 조건 괄호 안의 add — 닫는 ) 뒤의 -ForegroundColor", "if ((git add a.js) -or $true) { Write-Host ok -ForegroundColor Green }", PASS),
+    ("K4 HB-2 앞줄에서 열린 try 덩이 — catch 덩이의 -ErrorAction", "try {\n    git add a.js } catch { Write-Error $_ -ErrorAction Stop }", PASS),
+    ("X-j HB-2 한 줄 if/else — 두 덩이 모두 파일", "if ($x) { git add a.js } else { git add b.js }", PASS),
+    ("B4 HB-2 덩이에 넘긴 인자 — & { git add $args } -A", "& { git add $args } -A", BLOCK),
+    ("B7 HB-2 백틱으로 넘긴 ) 는 글자 — 커밋 글 뒤의 -a", "git commit -m fix`) -a", BLOCK),
+    ("B8 HB-2 따옴표 없는 커밋 글의 } — 뒤가 else 가 아니면 끊지 않는다", "git commit -m fix} -a", BLOCK),
+    ("B10 HB-2 cmd 에 넘긴 글의 ) — git 앞에 열린 ( 가 없으면 끊지 않는다", 'cmd /c "git commit -m fix) -a"', BLOCK),
+    ("X-k HB-2 한 줄 if/else — 둘째 덩이의 add -A", "if ($x) { git add a.js } else { git add -A }", BLOCK),
+    # X1 끊은 자리 뒤의 git 을 이어서 본다(MAX_CHAIN) — 둘째 덩이 git 의 괄호 식 인자 뒤도 보인다
+    ("N6 X1 else 덩이의 commit (식) -a", "if ($false) { git add a.js } else { git commit -m (Get-Content extra.txt) -a }", BLOCK),
+    ("N7 X1 else 덩이의 commit (식) 점 — 이어 보기가 없으면 새로 놓친다", "if ($false) { git add a.js } else { git commit -m (Get-Content extra.txt) . }", BLOCK),
+    ("N9 X1 else 덩이의 add (식) --all", 'if ($false) { git commit -m "x" -- a.js } else { git add (Get-Item b.js) --all }', BLOCK),
+    ("N10 X1 finally 덩이의 commit (식) -a", "try { git add a.js } finally { git commit -m (Get-Content extra.txt) -a }", BLOCK),
+    ("N8 X1 (대조) 괄호 없는 else 덩이의 commit -a", 'if ($false) { git add a.js } else { git commit -m "msg" -a }', BLOCK),
+    ("N11 X1 (대조) else 덩이의 commit (식) -- 파일", "if ($false) { git add a.js } else { git commit -m (Get-Content extra.txt) -- b.js }", PASS),
+    # HB-3 파워셸의 모든 줄기 돌려 쓰기 *> — 따옴표 밖의 별표는 경로가 아니다(다른 셸에 넘긴 따옴표 글 안은 그대로 읽는다)
+    ("C1 HB-3 파일 + *>&1", "git add a.js *>&1", (BLOCK, PASS)),
+    ("C2 HB-3 파일 + *> $null", "git add a.js *> $null", (BLOCK, PASS)),
+    ("C3 HB-3 commit -- 파일 + *>&1", 'git commit -m "msg" -- a.js *>&1', (BLOCK, PASS)),
+    ("X-m HB-3 파일 + *>>", "git add a.js *>> log.txt", (BLOCK, PASS)),
+    ("C4 HB-3 cmd 에 넘긴 글의 *> — 그 셸에서는 글롭", 'cmd /c "git add *>out.txt"', BLOCK),
+    ("J42 HB-3 bash 에 넘긴 글의 *>", "bash -c 'git add *>out.txt'", BLOCK),
+    ("X-m2 HB-3 -A + *>", "git add -A *> $null", BLOCK),
+    ("X-m3 HB-3 (대조) 따옴표 밖 별표 경로 + >", "git add * > out.txt", BLOCK),
+    ("N3 HB-3 · HB-9 괄호 식 커밋 글 + 빼기 경로뿐 + *> — 별표를 걷어도 막는다", "git commit -m ('x' + 'y') -- ':!docs' *> $null", BLOCK),
+    # HB-4 걷지 못하는 주석(따옴표 · 백틱이 든 것) 뒤의 빼기 경로뿐 — 주석 자리에서 끊은 인자로도 본다
+    ("D1 HB-4 빼기 경로뿐 + 작은따옴표가 든 주석", "git add ':!docs'  # don't add docs", BLOCK),
+    ("D2 HB-4 commit 빼기 경로뿐 + 작은따옴표가 든 주석", "git commit -m x -- ':!docs' # don't", BLOCK),
+    ("D3 HB-4 빼기 경로뿐 + 파워셸 덩이 주석", "git add ':!docs' <# rest #>", BLOCK),
+    ("D4 HB-4 빼기 경로뿐 + 큰따옴표가 든 주석", "git add ':!docs' # \"docs\" 는 빼고", BLOCK),
+    ("D6 HB-4 빼기 경로뿐 + 백틱이 든 주석", "git add ':!docs' # `docs` 는 빼고", BLOCK),
+    ("X-b HB-4 빼기 경로뿐 + 돌려 쓰기 + 덩이 주석", "git add -- ':!docs' 2>$null <# c #>", BLOCK),
+    ("D5 HB-4 (대조) 빼기 경로뿐 + 따옴표 없는 주석", "git add ':!docs' # 나머지 전부", BLOCK),
+    ("X-c HB-4 (대조) 파일 + 작은따옴표가 든 주석", "git add a.js # don't add docs", PASS),
+    ("X-c2 HB-4 (대조) 파일 + 덩이 주석", "git add a.js <# rest #>", PASS),
+    ("X-d HB-4 (대조) 따옴표 커밋 글의 #", 'git commit -m "fix #12" -- a.js', PASS),
+    # HB-5 bash 의 &> · >| · >& · 2>& 1 — &> · >| 가 있는 줄은 거기서 끊지 않은 조각으로도 한 번 더 훑는다
+    # (조각 가르기는 그대로 — cmd 에 넘긴 글에서 & 는 명령 가르기다: E8)
+    ("E1 HB-5 &>/dev/null 뒤의 -A", "git add &>/dev/null -A", BLOCK),
+    ("E2 HB-5 >| 파일 뒤의 -A", "git add >| out.txt -A", BLOCK),
+    ("E3 HB-5 commit &> 뒤의 -a", "git commit -m x &> /dev/null -a", BLOCK),
+    ("E4 HB-5 빼기 경로뿐 + >& 파일", "git add ':!docs' >& log.txt", BLOCK),
+    ("E5 HB-5 빼기 경로뿐 + 2>& 1", "git add ':!docs' 2>& 1", BLOCK),
+    ("E9 HB-5 &> 파일 뒤의 점", "git add &> log.txt .", BLOCK),
+    ("E8 HB-5 cmd 에 넘긴 글의 &>nul 뒤 둘째 git", 'cmd /c "git add a.js &>nul git commit -am x"', BLOCK),
+    ("E7 HB-5 (대조) -A + &>/dev/null", "git add -A &>/dev/null", BLOCK),
+    ("X-l HB-5 (대조) 파일 + &>", "git add a.js &>/dev/null", PASS),
+    ("X-l2 HB-5 (대조) 파일 + >|", "git add a.js >| out.txt", PASS),
+    ("X-l3 HB-5 (대조) commit -- 파일 + &>>", "git commit -m x -- a.js &>> log.txt", PASS),
+    # HB-6 git 과 하위 명령 사이의 돌려 쓰기 낱말 — 하위 명령으로 읽지 않는다
+    ("F1 HB-6 git 2>&1 add -A", "git 2>&1 add -A", BLOCK),
+    ("F2 HB-6 git > 파일 add 점", "git > out.txt add .", BLOCK),
+    ("K7 HB-6 git &> 파일 add ./", "git &> out.txt add ./", BLOCK),
+    ("K8 HB-6 git <<< 글 commit -a", "git <<< x commit -m x -a", BLOCK),
+    ("K10 HB-6 git >| 파일 다음 옵션 · add -u", "git >| out.txt -C . add -u", BLOCK),
+    ("K6 HB-6 · HB-3 git *>$null add -A(파워셸은 별표를 걷은 뒤 git >$null add -A)", "git *>$null add -A", (PASS, BLOCK)),
+    ("X-a HB-6 (대조) git 2>파일 log", "git 2>err.txt log --oneline -- a.js", PASS),
+    ("X-a2 HB-6 (대조) git 2>&1 add 파일", "git 2>&1 add a.js", PASS),
+    # HB-9 ② 괄호 식 · 치환 커밋 글 뒤의 빼기 경로뿐 — 따옴표 밖의 짝 맞는 ( … ) 를 낱말 하나로 접은 사본으로도 본다
+    ("H4 HB-9 괄호 식 커밋 글 + 빼기 경로뿐", "git commit -m ('x' + 'y') -- ':!docs'", BLOCK),
+    ("N1 HB-9 bash 따옴표 없는 치환 커밋 글 + 빼기 경로뿐", "git commit -m $(cat extra.txt) -- ':!docs'", BLOCK),
+    ("X-i2 HB-9 괄호 식 커밋 글 + -a", "git commit -m (Get-Content extra.txt) -a", BLOCK),
+    ("N5 HB-9 (대조) 괄호 식 커밋 글 + 파일", "git commit -m (Get-Content extra.txt) -- a.js", PASS),
+    ("X-h HB-9 (대조) 괄호 식 뒤 .메서드() 커밋 글 + 파일", "git commit -m (Get-Date).ToString() -- a.js", PASS),
+    ("X-i HB-9 (대조) 괄호 식 경로", "git add (Get-ChildItem *.js)", PASS),
+    # HB-8 시험이 지키지 않던 네 자리(망가뜨린 사본 m01 · m04 · m06 · m14 가 1,002개를 모두 통과했다)
+    ("M01 HB-8 빼기 경로뿐 + 돌려 쓰기 둘", "git add ':!docs' > /dev/null 2>&1", BLOCK),
+    ("M01b HB-8 commit 빼기 경로뿐 + 돌려 쓰기 둘", "git commit -m x -- ':!docs' >/dev/null 2>&1", BLOCK),
+    ("M04 HB-8 치환 둘 — 둘째 git 의 <&0 뒤 -A", "echo $(git commit -m x -- a.js) $(git add <&0 -A)", BLOCK),
+    ("M06 HB-8 --me 의 값이 -a 로 시작", 'git commit --me "-a 금지" -- a.js', PASS),
+    ("M06b HB-8 --au 의 값이 -a 로 시작", 'git commit --au "-a <a@b.c>" -m x -- a.js', PASS),
+    ("M14 HB-8 빼기 경로뿐 + 두 자리 번호", "git add ':!docs' 10>&1", BLOCK),
+    # 훅 2/3 변이(2026-12-25) — 한 자리씩 틀리게 바꾼 사본이 살아남던 자리. 줄 이름 앞은 변이 이름(MU-…)이고
+    # 모두 진짜 git(임시 저장소 · bash · 파워셸 5.1)으로 무엇이 담기는지 확인한 꼴이다
+    ('MU-m04 HB-8 백틱 둘 — 둘째 git 의 <&0 뒤 -A(조각을 백틱에서 끊을 때 <& 를 끊지 않아야 보인다)', 'echo `git commit -m x -- a.js` `git add <&0 -A`', BLOCK),
+    ('MU-v1b HB-1 bash: 역빗금 넷(글자 둘)으로 끝난 add 다음 줄의 commit -am', 'git add sub\\\\\\\\\ngit commit -am x', BLOCK),
+    ('MU-v1e HB-1 bash: 역빗금 다섯(글자 둘 + 줄 잇기) 뒤 다음 줄의 -a(파워셸은 다음 줄이 따로 — 짚은 것만)', 'git add sub\\\\\ngit commit -m x\\\\\\\\\\\n -a', (BLOCK, PASS)),
+    ('MU-v1d HB-1 bash: 역빗금 둘로 끝난 add 다음 줄의 역빗금 + CRLF 잇기 뒤 -a(파워셸은 짚은 것만)', 'git add sub\\\\\ngit commit \\\r\n-a -m x', (BLOCK, PASS)),
+    ('MU-v1f HB-1 파워셸: 폴더\\ 다음 줄의 백틱 + CRLF 잇기 뒤 -a(bash 는 문법 오류)', 'git add sub\\\ngit commit -m "x" `\r\n-a', (PASS, BLOCK)),
+    ('MU-v3c HB-3 } 바로 뒤 *> — 괄호 식 커밋 글 + 빼기 경로뿐(bash 는 문법 오류)', "& { git commit -m (Get-Content extra.txt) -- ':!docs' }*> $null", (PASS, BLOCK)),
+    ('MU-v5e HB-5 &> 파일 뒤의 빼기 경로뿐', "git add &>/dev/null ':!docs'", BLOCK),
+    ('MU-v5f HB-5 >| 빈칸 파일 뒤의 빼기 경로뿐', "git add >| out.txt ':!docs'", BLOCK),
+    ('MU-v6b HB-6 git 2> 다음 파일 이름이 하위 명령(log)', 'git 2> log add -A', BLOCK),
+    ('MU-v6c HB-6 git >& 다음 파일 이름이 하위 명령(log)', 'git >& log add -A', BLOCK),
+    ('MU-v6d HB-6 git 뒤 두 자리 번호 돌려 쓰기 10>', 'git 10>/dev/null add -A', BLOCK),
+    ('MU-v7a HB-9 괄호 식 커밋 글 바로 뒤의 빼기 경로뿐(-- 없음)', "git commit -m (Get-Content extra.txt) ':!docs'", BLOCK),
+    ('MU-v7b HB-9 괄호 식 안의 { } — 커밋 글 뒤 빼기 경로뿐', "git commit -m ([string]{ x }) ':!docs'", BLOCK),
+    ('MU-v7c HB-9 괄호 식 안의 괄호 식 — 커밋 글 뒤 빼기 경로뿐', "git commit -m (Join-Path (Get-Location) x) ':!docs'", BLOCK),
+    ('MU-v7e HB-9 괄호 식 안 따옴표 글의 ) — 커밋 글 뒤 빼기 경로뿐', 'git commit -m ("a)" + "b") \':!docs\'', BLOCK),
+    ('MU-v8b X1 덩이 아홉째(add 여덟 뒤) else 의 commit (식) -a — 이어 보기 여덟 번', CHAIN8 + " else { git commit -m (Get-Content extra.txt) -a }", BLOCK),
+    ('MU-v8e X1 첫 덩이 인자 안의 { } 뒤 else 덩이의 commit (식) -a', 'if ($t) { git add ([string]{a.js}) } else { git commit -m (Get-Content extra.txt) -a }', BLOCK),
+    ('MU-v8g X1 bash case 의 짝 없는 ) 뒤 치환 — 닫는 ) 뒤의 점은 echo 의 인자', 'case a in a) echo $(git commit -m x -- a.js) . ;; esac', PASS),
+    ('MU-v8k X1 괄호 안 — 백틱으로 넘긴 ) 뒤의 -a', '(git commit -m fix`) -a)', BLOCK),
+    ('MU-v8l X1 do-until 조건 괄호 안의 commit (식) -a', 'do { git add a.js } until (git commit -m (Get-Content extra.txt) -a)', BLOCK),
+    ('MU-v8m X1 } 뒤가 else 로 시작하는 다른 낱말이면 끊지 않는다 — 덩이에 넘긴 -A(진짜는 경로가 없어 오류 · -A 는 경로가 있어도 막는다: N9)', '& { git add $args } elsewhere -A', BLOCK),
+    ('MU-v8n X1 끊은 인자 안의 git 낱말은 다시 읽지 않는다(진짜는 add 가 -a 를 몰라 오류)', 'if ($true) { git add git commit -a } else { git status }', PASS),
+]
+
 # ── 머리말에 적은 한계 그대로(바람이 아니라 지금 동작) — 판정이 바뀌면 훅 머리말도 함께 고친다 ───────────
 UNSURE4 = "git $a add x add y " * 4
 LIMITS = [
@@ -966,6 +1111,15 @@ LIMITS = [
     ("[한계] 「전부」 경로 앞머리에 붙은 백틱 치환", "git add ./`basename $f`", BLOCK),
     ("[한계] 「전부」 경로 앞머리에 붙은 bash 확장 글롭(extglob 를 켜야 돈다)", "git add *(a|b).js", BLOCK),
     ("[한계] 파워셸 도구에 적은 bash 중괄호 펼침(파워셸에서는 돌지 않는다)", "git add ./{a,b}.js", (PASS, BLOCK)),
+    # 글자여도 막힌다(끝 검증 뒤) — 진짜로는 짚은 것만 담긴다
+    ("A5 [한계] 파워셸: add 폴더\\ 다음 줄의 git(역빗금을 줄 잇기로 읽은 쪽이 다음 줄을 add 의 인자로 센다 — 진짜는 폴더만)", "git add .\\docs\\\ngit status -u", BLOCK),
+    ("B6 [한계] 한 줄 덩이 뒤의 -End 덩이(} 뒤가 else · catch … 가 아니면 인자를 끊지 않는다 — 진짜는 그 파일만)", "Get-ChildItem a.js | ForEach-Object { git add $_.Name } -End { Write-Host -Object done -ForegroundColor Green }", BLOCK),
+    ("J52 [한계] 빼기 경로 + '#이름' 파일(주석 자리에서 끊은 인자로도 본다 — 진짜는 그 파일만)", "git add ':!docs' '#notes.md'", BLOCK),
+    ("E6 [한계] 빼기 경로 + &> + 파일(& 에서 끊은 앞 조각이 빼기 경로뿐 — 진짜는 그 파일만)", "git add ':!docs' &>/dev/null a.js", BLOCK),
+    ("C11 [한계] 파워셸: 빼기 경로와 파일 사이의 닫힌 덩이 주석(주석을 <# 에서 끊는다 — 진짜는 그 파일만)", "git add ':!docs' <# x #> a.js", BLOCK),
+    ("C10 [한계] 파워셸: 같은 꼴 · 주석 안에 작은따옴표(진짜는 그 파일만)", "git add ':!docs' <# don't #> a.js", BLOCK),
+    ("S9 [한계] 줄 끝이 역빗금인 여러 줄 커밋 글의 다음 줄 git 글자(파워셸 도구 — 잇지 않고 한 번 더 읽는다 · 진짜는 그 파일만)", 'git commit -m "docs: C:\\x\\\ngit add -A 는 쓰지 않는다" -- a.js', (PASS, BLOCK)),
+    ("S9b [한계] 같은 꼴 · bash 의 역빗금 둘(줄 잇기가 아니다 · 진짜는 그 파일만)", 'git commit -m "docs: x\\\\\ngit add -A 금지" -- a.js', BLOCK),
     # 못 보는 것
     ("[한계] 별칭", "git ci -a", PASS),
     ("[한계] python -c 안의 git", "python -c \"import subprocess as s; s.run(['git','add','-A'])\"", PASS),
@@ -1001,6 +1155,31 @@ LIMITS = [
     ("[한계] 겹친 치환 서른둘 뒤의 서른셋째(한 번에 서른둘까지 살펴본다)", "".join(NESTED) + BAD_SUB, PASS),
     ("[한계] 4000자를 넘는 치환 넷 뒤(따로 읽는 글자는 모두 16000자까지)", "".join(LONGSUB) + BAD_SUB, PASS),
     ("[한계] 통째 표기가 치환의 4000자 뒤에", 'echo "$(git add "a b" ' + "y " * 2000 + '-A)"', PASS),
+    # 못 보는 것(끝 검증 뒤) — } 뒤 else · catch 를 덩이 닫기로 읽는다(떼어 쓰면 진짜 git 은 그 이름의 파일이 없을 때 멈춘다 ·
+    # 따옴표 없는 커밋 글에 붙여 쓴 K20 K21 K24 는 그런 파일 없이도 전부 담긴다)
+    ("K1 [한계] } 뒤 else 가 git 의 인자인 꼴(bash) — 뒤의 -a", "git commit -m fix} else -a", PASS),
+    ("K2 [한계] } · else 가 add 의 경로 인자인 꼴(bash) — 뒤의 -A", "git add a.js } else -A", PASS),
+    ("K3 [한계] 덩이에 넘긴 else -A(파워셸)", "& { git add $args } else -A", PASS),
+    ("K5 [한계] } 뒤 catch 가 git 의 인자인 꼴(bash) — 뒤의 -a", "git commit -m x } catch -a", PASS),
+    ("K20 [한계] 따옴표 없는 커밋 글에 붙은 }else 뒤의 -a(bash — 진짜는 파일 없이도 전부 · 파워셸은 문법 오류)", 'git commit -m fix}else -a', PASS),
+    ("K21 [한계] 커밋 글 }catch 뒤의 -a(bash — 진짜는 전부)", 'git commit -m }catch -a', PASS),
+    ("K24 [한계] 커밋 글 x}while 뒤의 -a(bash — 진짜는 전부)", 'git commit -m x}while -a', PASS),
+    # 못 보는 것(끝 검증 뒤 · HB-9 ③) — 드문 표기(진짜로는 전부 또는 하나 뺀 전부가 담긴다)
+    ('H1 · H3 [한계] 돌려 쓰기 글자만으로 된 커밋 글 -m ">" 뒤의 -a(뒤의 -a 를 돌려 쓰는 곳으로 읽는다 — H3 은 같은 명령의 파워셸 도구 쪽)', 'git commit -m ">" -a', PASS),
+    ('H2 [한계] 돌려 쓰기 글자만으로 된 커밋 글 -m "<" 뒤의 -a', 'git commit -m "<" -a', PASS),
+    ("H5 [한계] 역빗금으로 넘긴 & 가 든 커밋 글 뒤의 -a", "git commit -m R\\&D -a", PASS),
+    ("H6 [한계] 빈 따옴표에 붙인 옵션 ''-A", "git add ''-A", PASS),
+    ("H7 [한계] 역빗금으로 빈칸을 넘긴 :^이름 뿐", "git add :^my\\ file.txt", PASS),
+    ("H8 [한계] 따옴표를 이어 붙인 ':!'이름 뿐", "git add ':!'my\\ file.txt", PASS),
+    ("H9 [한계] 역빗금으로 넘긴 :\\!이름 뿐", "git add :\\!docs", PASS),
+    ("H10 [한계] ':/**'(전부)", "git add ':/**'", PASS),
+    ("H11 [한계] Bash 도구에 적은 파워셸 here-string 커밋 글(그 안의 줄이 bash 에서는 명령이다)", "git commit -m @'\ndon't forget\ngit add -A\nthat's all\n'@ -- a.js", PASS),
+    # 훅 2/3 변이 · 견주기(2026-12-25)에서 본 것 — 진짜 git 으로 확인한 값은 줄 이름에
+    ('MU-v8o [한계] 덩이 열째(add 아홉 뒤) else 의 commit (식) -a — 이어 보기는 여덟 번까지(MAX_CHAIN · 진짜는 전부)', CHAIN8 + " elseif ($b9) { git add a.js }" + " else { git commit -m (Get-Content extra.txt) -a }", PASS),
+    ('MU-v1g [한계] 낱말에 붙은 백틱 + 줄바꿈도 줄 잇기로 읽는다(진짜는 한 낱말 — bash 는 문법 오류 · 파워셸은 짚은 것만)', 'git add sub\\\\\ngit commit -m x`\n-a', BLOCK),
+    ('F1 [한계] 파워셸: -- 폴더\\ + CRLF 다음 줄의 .. 을 이어 읽어 commit 의 경로로 본다(진짜는 그 폴더만 · git >> 파일 뒤라 이제 보인다)', 'git >> log.txt commit -m x -- .\\docs\\\r\nSet-Location ..', BLOCK),
+    ('Q8 [한계] 괄호 식 안의 | — 조각이 거기서 끊겨 커밋 글 뒤 빼기 경로뿐을 못 본다(진짜는 하나 뺀 전부)', "git commit -m (Get-Content extra.txt | ForEach-Object { $_ }) ':!docs'", PASS),
+    ('MU-v1h [한계] 줄 잇기 앞 역빗금 짝이 붙은 -- 뒤의 -a 를 옵션으로 읽는다(진짜는 모르는 옵션이라 멈춘다 — 짚은 것만)', 'git add sub\\\\\ngit commit -m x --\\\\\\\n -a', (BLOCK, PASS)),
 ]
 
 # (명령, 까닭 글 이름) — 어느 까닭으로 막는가
@@ -1013,8 +1192,12 @@ KINDS = [
 # 까닭 글은 짧게 — 2026-12-25 에 한 줄(TEXT_HINT)과 커밋 두 갈래를 더하기 전 길이(178 · 135 · 152)의 1.5배 안
 WHY_MAX = {"WHY_DEPLOY": 267, "WHY_ADD": 202, "WHY_COMMIT": 228}
 
-SPEED_LIMIT = 1.0     # 초 — 판정 한 번에 드는 시간(프로세스 띄우는 시간은 빼고)
-SPEED_WAIT = 30       # 초 — [속도] 아이 프로세스를 기다리는 시간
+# 초 — 판정 한 번에 드는 시간(프로세스 띄우는 시간은 빼고). 넉넉히 둔다 — 잡으려는 것은 되짚기 · 되풀이 훑기가 터진
+# 훅(줄 하나에 수 초~수십 초 · 끝나지 않기도 한다)이지 조금 느려진 판이 아니다. 가장 느린 줄(파워셸 · 20만 자 heredoc
+# 여는 꼴)은 기기 상태에 따라 두 배쯤 흔들리고 다른 일과 함께 돌면 더 느려, 1.0초 한도는 헛경보를 냈다(2026-12-25 ·
+# 잰 값은 훅 머리말 끝). 한도를 바꾸면 상한을 없앤 훅 사본(이 파일 머리말 ⑧)이 여전히 잡히는지 본다.
+SPEED_LIMIT = 3.0
+SPEED_WAIT = 60       # 초 — [속도] 아이 프로세스를 기다리는 시간(모든 줄을 더한 시간이다 — 다른 일과 함께 돌면 몇 배가 된다)
 
 
 def speed_cases():
@@ -1122,6 +1305,14 @@ def big_cases():
          "eval x\n" + "".join('echo "y%d ' % i + '\\"a b\\" ' * 20 + '"\n' for i in range(1150))),
         ("; 과 작은따옴표 글이 든 큰따옴표 줄 2600개", "".join('echo "x%d ; ' % i + "'p q' " * 10 + '"\n' for i in range(2600))),
         ("경로 4만 개를 적은 add", "git add " + "a.js " * 40000),
+        # 수를 묶어 둔 되풀이(훅 머리말 「느려지지 않게 묶어 둔 것」) — 상한이 없으면 제곱으로 늘어 이 길이에서 수십 초가 된다.
+        # 위 [속도] 의 수천 번 꼴은 상한을 없앤 사본에서도 수 초라 한도(SPEED_LIMIT)와 너무 가깝다(이어 보기는 그런 줄이 없었다)
+        ("「(git add a.js) 」 13333번 — 이어 보기는 여덟 번까지", "(git add a.js) " * 13333),
+        ("「supabase --a 」 15000번 — 사이의 옵션은 12개까지", "supabase --a " * 15000),
+        ("「git --x y add z 」 12500번 — 확실하지 않은 git 은 넷까지 · 뒤쪽 낱말은 둘까지", "git --x y add z " * 12500),
+        # 주석 자리에서 끊기(HB-4) — 닫힌 덩이 주석만 걷는 정규식 <#.*?#> 는 닫히지 않은 <# 가 많으면 제곱으로 늘어 이 줄에서
+        # 41초(파워셸 도구 82초)였다(2026-12-25 마지막 점검 뒤 · 넣지 않은 안). 지금은 <# 에서 한 번 끊는다
+        ("닫히지 않은 덩이 주석 「<#」 10만 개 — 주석 자리는 한 번씩만 훑는다", "git add a.js " + "<#" * 100000),
     ]
 
 
@@ -1350,6 +1541,10 @@ for name, cmd, want in VERIFY2:
 
 print("[실제 세션 뒤] 접히는 따옴표 낱말의 앞머리(빈칸이 든 빼기 경로 · 한 낱말로 싼 옵션) · 돌려 쓰기 · 조각 가르기")
 for name, cmd, want in VERIFY3:
+    check_row(name, cmd, want)
+
+print("[끝 검증 뒤] 줄 끝 역빗금 · 한 줄 덩이 · 괄호 · *> · 걷지 못하는 주석 · &> · >| · git 뒤 돌려 쓰기 · 괄호 식 커밋 글")
+for name, cmd, want in VERIFY4:
     check_row(name, cmd, want)
 
 print("[한계] 머리말에 적은 한계 그대로(판정이 바뀌면 머리말도 고친다)")
