@@ -316,7 +316,7 @@ __TIERS__
 .cv-sub{font-size:16pt;letter-spacing:.8pt;color:#222}
 .cv-verse{margin-top:auto;font-family:'BookKRB',serif;font-size:15pt;line-height:1.75;word-break:keep-all}
 .cv-verse small{display:block;font-family:'Malgun Gothic',sans-serif;font-size:11.5pt;color:__GOLDD__;font-weight:700;margin-top:1.5mm}
-.cv-name{margin-top:13mm;font-size:13pt;display:flex;align-items:flex-end;gap:3.5mm}
+.cv-name{margin-top:13mm;font-size:15.5pt;font-weight:700;display:flex;align-items:flex-end;gap:4mm}
 .cv-name span{display:inline-block;width:56mm;border-bottom:.35mm solid __NAVY__;height:7mm}
 .bk-year{margin-top:8mm;font-family:'BookKRB',serif;font-size:30pt;line-height:1.1;letter-spacing:3pt;color:__GOLDD__}
 .bk-motto{margin-top:4mm;font-family:'BookKRB',serif;font-size:31pt;line-height:1.38;color:__NAVY__}
