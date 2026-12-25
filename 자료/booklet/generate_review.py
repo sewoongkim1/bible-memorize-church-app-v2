@@ -35,6 +35,9 @@ CACHE = '_review_verses.cache'             # .json 이 아니라야 .gitignore �
 FOOT_TEXT = '오직 성경! 말씀이 답이다'            # 바닥글 — 진하고 크게 · 「2026」 없이(친구 12/25)
 MOTTO_HTML = '오직 성경!<br>말씀이 답이다'          # 뒷장에 크게 — 바닥글과 같은 말
 PAGES = 44
+# 운영에 설교 제목이 비어 있는 주만 여기 값으로 채운다(운영에 제목이 들어오면 그쪽이 이긴다 · 운영은 안 고친다).
+#   지금은 비어 있다 — 45주는 12/25 에 운영에 넣었다(친구 「DB에도 넣어주세요」).
+TITLE_FILL = {}
 FRONT = 2                                  # 속지 앞의 면 수(표지 · 표지 안쪽 빈 면) — 찍히는 쪽 번호 = pno − FRONT
 INNER = PAGES - 2 * FRONT                  # 속지 40쪽(친구 12/25 「타이틀을 뺀 40장 · 표지 안쪽은 비움」)
 P_HOW, P_TOC, VERSE_P0 = 3, 4, 5           # pno — 쓰는 법 · 차례 · 구절 첫 쪽
@@ -167,7 +170,8 @@ def load_verses():
         if not text:
             continue
         by_no[no] = {'no': no, 'ref': (v.get('refFull') or v.get('refShort') or '').strip(),
-                     'text': text, 'hintText': v.get('hintText') or '', 'date': v.get('date') or ''}
+                     'text': text, 'hintText': v.get('hintText') or '', 'date': v.get('date') or '',
+                     'title': ' '.join((v.get('sermonTitle') or '').split()) or TITLE_FILL.get(no, '')}
     KST = datetime.timezone(datetime.timedelta(hours=9))
     for no, v in sorted(by_no.items()):
         try:
@@ -271,7 +275,10 @@ __TIERS__
 .qh .wk{font-size:10pt;padding:.5mm 2mm}
 .qh .ref{font-size:13pt}
 .qh i.bx{margin-left:auto;flex:none;width:4mm;height:4mm}
-.hint{font-family:'BookKRB',serif;font-size:14.5pt;line-height:1.25;margin-top:1mm;white-space:nowrap}
+/* 힌트 옆(오른쪽)에 그 주 설교 제목 — 친구 12/25. 길면 줄이지 않고 말줄임(지금 가장 긴 것 23자는 들어간다) */
+.hint{font-family:'BookKRB',serif;font-size:14.5pt;line-height:1.25;margin-top:1mm;white-space:nowrap;display:flex;align-items:baseline;gap:3mm}
+.hint span{flex:none}
+.hint em{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-family:'Malgun Gothic','맑은 고딕',sans-serif;font-style:normal;font-size:9.5pt;color:#333}
 .ql{flex:1 1 0;min-height:__QMIN__mm;max-height:__QMAX__mm;border-bottom:.25mm solid __RULE__}
 
 /* 차례 */
@@ -415,8 +422,10 @@ def recall_pages(V, L):
             k = L.get((n, Q_TIER), 2)
             items.append(
                 '<div class="qi" style="flex-grow:%d"><div class="qh"><span class="wk">%d주</span>'
-                '<span class="ref">%s</span><i class="bx"></i></div><div class="hint">%s</div>%s</div>'
+                '<span class="ref">%s</span><i class="bx"></i></div>'
+                '<div class="hint"><span>%s</span>%s</div>%s</div>'
                 % (k, n, esc(v['ref']) if v else '', hint_html(hint_of(v)) if v else '&nbsp;',
+                   '<em>%s</em>' % esc(v['title']) if v and v['title'] else '',
                    '<div class="ql"></div>' * k))
         head = ('<div class="qt"><b>외워 쓰기</b><span>장절과 첫 낱말만 보고 써 봅니다</span>'
                 '<em>%d~%d주</em></div>') % (part[0], part[-1])
