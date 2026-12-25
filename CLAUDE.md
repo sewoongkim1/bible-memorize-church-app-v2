@@ -9,7 +9,7 @@
 이 문서는 **지도**다 — 매 세션이 통째로 읽으니 **8,000자 안**으로 둔다(`preflight` 가 막는다). 기능별 상세·함정·「이 앱이 하는 일」은 `docs/notes/` 에 있고, **어느 노트인지는 `docs/notes/README.md` 표에서 찾는다**.
 - **그 자리를 손대기 전에 해당 노트를 먼저 읽는다**(한 줄 요약만 보고 고치면 「한 번씩 사고를 낸 자리」를 그대로 다시 밟는다).
 - **새로 적을 때도 두 겹으로** — 자세한 것은 노트에, 색인에는 **한 줄 + 읽을 곳**(빠지면 `preflight` [색인] 이 막는다).
-- 이 문서에 사연을 쌓지 말 것.
+- 이 문서에 사연을 쌓지 말 것. 경고 표시는 「한 번 어기면 사고인 규칙」에만 붙인다(2026-12-25 친구 결정).
 
 색인 가운데 **함정이 적힌 자리**(노트는 `docs/notes/` 아래 · 전체 줄은 색인에):
 - 📚 **네비게이토**(「주제별 성경암송」) — 구절 번호 판정 둘(`isPsalmNo`·`isNonWeeklyNo`) · 진도 언어 `nvLang` 을 꼭 넘긴다 → `navigators.md`
@@ -54,13 +54,13 @@
 - ⚠️ **뷰(view)는 RLS 대상이 아니다**(만든 사람 권한으로 실행돼 밑 표의 RLS 를 지나간다). 뷰를 만들면 **반드시** `revoke all ... from anon, authenticated` + `security_invoker = on`.
 - ⚠️ **표를 새로 만들면 `enable row level security` 를 그 자리에서 켠다**(스킬 `new-table`).
 - ⚠️ **운영에 카카오 로그인(교회 어드민)이 켜져 `authenticated` = 카카오 계정만 있으면 누구나다**(2026-09-28~). 새 표·뷰·함수·storage 정책을 **`TO authenticated` 로 열지 말 것**.
-- revoke 는 `anon`·`authenticated` **둘 다**.
-- 바꾼 뒤엔 `c:\Projects\church-admin\supabase\sql\check-authenticated-exposure.sql` 을 운영에서 돌려 **0행**인지 본다.
+- 새 표·뷰·함수의 revoke 는 `anon`·`authenticated` **둘 다**.
+- 표·뷰·함수·storage 정책을 바꾼 뒤엔 `c:\Projects\church-admin\supabase\sql\check-authenticated-exposure.sql` 을 운영에서 돌려 **0행**인지 본다.
 - **점검:** 공개 키로 `GET {URL}/rest/v1/{이름}?select=*&limit=1` — 행이 오면 열려 있는 것이다.
 
 ## 개인정보 (2026-08-24)
 - 공개 방침은 **`privacy/`**(gocheok.onlybible.kr/privacy/) 한 곳이다 — 로그인 없이 열려야 플레이스토어 심사에 낼 수 있다.
-- 앱 안 개인정보 화면의 「📄 전체 안내 보기」가 같은 곳을 가리키니 **문구를 고칠 때 두 곳을 함께** 본다.
+- 앱 안 개인정보 화면의 「📄 전체 안내 보기」가 같은 곳(`privacy/`)을 가리킨다. **문구를 고칠 때는 세 자리를 함께** 본다(`privacy/` · 앱 안 개인정보 화면 · 도움말 — 스킬 `copy-truth` ②).
 - 삭제 요청은 이메일(sewkim00@gmail.com)·게시판·교회 사무실(02-2686-5871~3)·로비 넷.
 - **담당자 휴대폰 번호는 싣지 않는다**(수집 로봇이 HTML 주석까지 읽는다).
 - ⚠️ **모으는 것을 하나라도 빠뜨리면 그게 심사 반려 사유이고, 성도님께 사실이 아닌 말을 한 것이 된다**(2026-08-24 도움말이 셋을 틀리게 적고 있었다 — 경위는 스킬 `copy-truth`).
@@ -70,7 +70,8 @@
 
 ## 폴더 — 참고·산출물은 `자료/` (2026-10-08 · 원문 `docs/notes/dev-deploy.md` 끝)
 - **화면이 부르는 파일을 `자료/` 에 두지 말 것**(`자료/` 는 **사이트로 안 나간다** — localhost 에서는 열리고 운영에서만 404). 화면용은 `img/`·`files/` 에.
-- ⚠️ 새 참고 폴더는 루트가 아니라 `자료/` 아래에. 개인정보가 든 것은 `.gitignore` 에 **`자료/…` 경로로** 막는다(GitHub 저장소는 공개다).
+- 새 참고 폴더는 루트가 아니라 `자료/` 아래에.
+- ⚠️ 개인정보가 든 것은 `.gitignore` 에 **`자료/…` 경로로** 막는다(GitHub 저장소는 공개다).
 - **사이트에는 화면이 쓰는 파일만 나간다**(목록은 `tools/site.py` 한 곳). **새 화면 폴더를 만들면 `SITE_DIRS` 에 더할 것** — `preflight` [4] 는 코드가 조립하는 주소를 못 본다.
 
 ## 관리자 (통합 허브 `admin.html` · 원문 `docs/notes/admin-migration.md` 끝)
