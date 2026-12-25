@@ -1,21 +1,55 @@
-""".claude/hooks/guard-bash.py 시험 — 준비물 없이 돈다(훅 스크립트에 도구 입력 JSON 을 표준 입력으로 넣어 본다).
+""".claude/hooks/guard-bash.py 시험 — 준비물 없이 돈다(몇 초).
 
   python tests/guard-bash.test.py
+  python tests/guard-bash.test.py --hook <다른 사본>      갈래를 망가뜨린 사본이 잡히는지 볼 때
+
+표의 줄은 훅을 모듈로 읽어 판정 함수(verdict)를 직접 부른다(한 줄에 프로세스를 하나씩 띄우던 때는 20초가 넘었다).
+줄마다 두 도구(Bash · PowerShell)로 판정한다 — 같아야 하는 줄이 갈리면 실패다. 달라야 하는 줄은 기대를 (bash, 파워셸) 로 적는다
+(파워셸 도구의 명령은 bash 방식 · 파워셸 방식 둘 다로 읽어 어느 쪽이든 막으므로, 갈릴 수 있는 것은 「bash 통과 · 파워셸 막음」뿐이다).
+표준 입력에서 출력까지는 [main] 이 프로세스 안에서, [훅 프로세스] 의 몇 줄이 진짜 프로세스로 본다.
+프로세스는 한 번에 하나씩만 띄운다(훅 여섯 번 + [속도] 한 번) — 한꺼번에 띄우면 윈도에서 5초씩 멈추는 때가 있었다.
 
 2026-12-25: 스터디에서 16개 명령을 넣어 보니 6개를 놓치고(`git add -u` · `git add *` · `git add :/` ·
   `git commit -am` · `git stage -A` · `git -C . add -A`) 1개를 잘못 막았다(echo 로 찍는 글자).
   앞 16줄이 그 표다(번호 그대로). 그 뒤는 고치면서 더한 것 —
   ① 따옴표 안을 가려내다 진짜 명령을 놓치지 않는지 ② 커밋 글에 규칙 이름을 적어도 막히지 않는지.
+2026-12-25(검토 뒤): 독립 검토가 찾은 놓침 · 느려짐을 [검토] 표와 [속도] 로 못 박았다
+  (H2 가리기와 줄 잇기의 차례 · H3 여러 줄 커밋 글 뒤 · H4 배포 줄 사이에 낀 것 · H5 · H14 느려짐 ·
+   H7 git 과 add 사이 · H8 :(top) · H9 줄여 쓴 긴 옵션과 빼기 경로). 막는 줄마다 통과해야 할 흔한 명령을 짝으로 둔다.
+  [속도] 는 되짚기가 폭발하면 끝나지 않으므로, 따로 띄운 프로세스에서 재고 기다리는 시간을 둔다
+  (멈추면 그때까지 잰 것만 돌아온다).
+2026-12-25(검토 뒤 ②): H1 주석 걷기 · H6 파워셸 큰따옴표 · H10 까닭 글과 묶은 옵션 -qm · H12 빠르게 · H13 등록 줄.
+  H11 — 훅의 갈래를 하나씩 망가뜨린 사본이 이 표에 잡히는지 보고, 못 잡던 갈래마다 [갈래] 에 줄을 더했다.
+  [한계] 는 머리말에 적은 한계 그대로다(바람이 아니라 지금 동작) — 판정이 바뀌면 훅 머리말도 함께 고친다.
+2026-12-25(검증 뒤 ③): 재현 검증이 찾은 것을 [검증 뒤] 표와 [속도] 로 못 박았다
+  (R1 따옴표로 싼 셸 실행 파일 · $SHELL · R2 괄호 · 중괄호 · 백틱으로 이어 적힌 둘째 git · N1 「supabase@」 되풀이 ·
+   N2 여러 줄 따옴표 글이 닫힌 줄의 명령 · 따옴표 밖의 넘긴 따옴표 · N3 글 돌리는 낱말 + 커밋 글 뒤의 -a ·
+   W1 넘긴 따옴표로 싼 낱 인자). [한계] 셋(경로를 적은 add 뒤의 git · -m 바로 뒤가 아닌 여러 줄 글 뒤의 -a 둘)은
+  이제 막으므로 [검증 뒤] 로 옮겼고, 새로 생긴 「글자여도 막힌다」 · 「못 보는 것」은 [한계] 에 더했다.
+2026-12-25(검증 뒤 ④): 두 번째 재현 검증이 찾은 것을 [검증 뒤 ②] 와 [속도] 로 못 박았다
+  (V2-1 큰따옴표 글 안의 명령 치환 속 큰따옴표 — 옛 판이 막던 꼴을 놓쳤다 · V2-2 여는 { ( 앞에서 끊긴 낱말을 「전부」 경로로
+   읽어 파일을 짚은 명령을 막았다 — 낱말이 정말 이어지는 자리에서만 고쳤다(파워셸의 따옴표 밖 ( { 는 낱말의 끝이다) ·
+   V2-3 · V2-4 망가뜨린 사본 둘이 살아남던 자리 · V2-5 시간은 길이에 비례한다 — 「20만 자」 줄).
+  새 한계(백틱 치환 · 겹친 치환의 수와 길이 · 역빗금으로 넘긴 별표 · 치환 속 따옴표 글의 글자)는 [한계] 에 더했다.
 """
+import contextlib
+import importlib.util
+import io
 import json
+import os
+import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
+T0 = time.perf_counter()
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
 ROOT = Path(__file__).resolve().parent.parent
 HOOK = ROOT / ".claude" / "hooks" / "guard-bash.py"
+if "--hook" in sys.argv:
+    HOOK = Path(sys.argv[sys.argv.index("--hook") + 1]).resolve()
 
 BLOCK, PASS = "막음", "통과"
 
@@ -117,54 +151,1108 @@ MORE = [
     ("상태 보기", "git status; git diff --cached", PASS),
 ]
 
-fails = 0
+EOFQ = "git commit -m \"$(cat <<'EOF'\n%s\nEOF\n)\""     # heredoc 커밋 글(%s = 글)
+PSQ = "git commit -m @'\n%s\n'@"                         # 파워셸 here-string 커밋 글
+
+# (이름, 명령, 기대) — 독립 검토가 찾은 것(2026-12-25). 이름 앞머리가 발견 번호다.
+REVIEW = [
+    # H2 — 커밋 글 가리기가 줄 잇기보다 먼저다(글의 끝 줄이 백틱 · 역빗금으로 끝나도 끝 표지를 찾는다)
+    ("H2 heredoc 글 끝 줄이 백틱 — 뒤의 진짜 명령", EOFQ % "fix: `foo`" + " -- a.js && git add -A && " + EOFQ % "둘째", BLOCK),
+    ("H2 here-string 글 끝 줄이 백틱 — 뒤의 진짜 명령", PSQ % "fix: `foo`" + " -- a.js; git add -A; " + PSQ % "둘째", BLOCK),
+    ("H2 heredoc(끝 줄 백틱) 뒤의 -a", EOFQ % "fix: `foo`" + " -a", BLOCK),
+    ("H2 here-string(끝 줄 백틱) 뒤의 -a", PSQ % "fix: `foo`" + " -a", BLOCK),
+    ("H2 heredoc 글 끝 줄이 역빗금 — 뒤의 진짜 명령", EOFQ % "경로 C:\\x\\" + " -- a.js && git add -A && " + EOFQ % "둘째", BLOCK),
+    ("H2 끝 줄이 백틱인 글에 적은 규칙 이름", EOFQ % "끝이 백틱: git add -A 는 `막는다`" + " -- a.js", PASS),
+    ("H2 가운데 줄이 백틱으로 끝나는 글", EOFQ % "`git add -A`\n를 막는다" + " -- a.js", PASS),
+    ("H2 명령 줄을 이은 heredoc 커밋 뒤의 -a", "git commit \\\n  -m \"$(cat <<'EOF'\nmsg\nEOF\n)\" \\\n  -a", BLOCK),
+    ("H2 -m 뒤에서 줄을 이은 heredoc 뒤의 -a", "git commit -m \\\n\"$(cat <<'EOF'\nmsg\nEOF\n)\" -a", BLOCK),
+    ("H2 -m 뒤에서 줄을 이은 heredoc 글의 규칙 이름", "git commit -m \\\n\"$(cat <<'EOF'\ngit add -A 금지\nEOF\n)\" -- a.js", PASS),
+    ("H2 백틱으로 줄을 이은 here-string 커밋 뒤의 -a", "git commit `\n -m @'\nmsg\n'@ `\n -a", BLOCK),
+    ("H2 빈 here-string 이 뒤의 진짜 명령을 삼키지 않는다", "git commit -m @'\n'@ -- a.js; git add -A; " + PSQ % "둘째", BLOCK),
+    ("H2 빈 heredoc 뒤의 진짜 명령", "git commit -m \"$(cat <<'EOF'\nEOF\n)\" -- a.js && git add -A && " + EOFQ % "둘째", BLOCK),
+    # H3 — 여러 줄 따옴표 커밋 글 뒤에 붙은 -a · . 도 본다
+    ("H3 여러 줄 큰따옴표 글 뒤의 -a", 'git commit -m "여러 줄\n\n본문" -a', BLOCK),
+    ("H3 여러 줄 큰따옴표 글 뒤의 점", 'git commit -m "여러 줄\n\n본문" .', BLOCK),
+    ("H3 여러 줄 큰따옴표 글 뒤의 -- 점", 'git commit -m "여러 줄\n\n본문" -- .', BLOCK),
+    ("H3 여러 줄 작은따옴표 글 뒤의 -a", "git commit -m '여러 줄\n\n본문' -a", BLOCK),
+    ("H3 파워셸 @\"…\"@ 글 뒤의 -a", 'git commit -m @"\n제목\n"@ -a', BLOCK),
+    ("H3 표지에 따옴표 없는 heredoc 뒤의 -a", 'git commit -m "$(cat <<EOF\nmsg\nEOF\n)" -a', BLOCK),
+    ("H3 -qm heredoc 뒤의 -a", "git commit -qm \"$(cat <<'EOF'\n고침\nEOF\n)\" -a", BLOCK),
+    ("H3 --message= 여러 줄 글 뒤의 -a", 'git commit --message="제목\n본문" -a', BLOCK),
+    ("H3 셸에 넘긴 글 안의 여러 줄 커밋 글 뒤 -a", "bash -c 'git commit -m \"제목\n본문\" -a'", BLOCK),
+    ("H3 여러 줄 큰따옴표 글 + 경로", 'git commit -m "여러 줄\n\n본문" -- a.js', PASS),
+    ("H3 여러 줄 작은따옴표 글 + 경로 둘", "git commit -m '여러 줄\n본문' -- a.js b.js", PASS),
+    ("H3 글 안의 - 항목 줄", 'git commit -m "제목\n\n- 항목 하나\n- 항목 둘" -- a.js', PASS),
+    ("H3 -m 둘(뒤가 여러 줄)", 'git commit -m "a" -m "b\nc" -- x.js', PASS),
+    ("H3 글 안에 넘긴 따옴표", 'git commit -m "say \\"hi\\"\nbody" -- a.js', PASS),
+    ("H3 글 안의 점", 'git commit -m "첫 줄\n둘째 줄 . 끝" -- a.js', PASS),
+    ("H3 담고 · 여러 줄 글로 커밋하고 · 올리기", 'git add -- a.js && git commit -m "제목\n\n본문" && git push origin main', PASS),
+    ("H3 파워셸 @\"…\"@ 글 + 경로", 'git commit -m @"\n제목\n\n본문\n"@ -- a.js', PASS),
+    ("H3 tag -a 의 여러 줄 글(commit 이 아니다)", 'git tag -a v1 -m "릴리스\n본문"', PASS),
+    # H14 — 따옴표 글 읽기를 다시 짰다: 닫지 않은 큰따옴표 뒤의 작은따옴표 글은 여전히 글이다
+    ("H14 닫지 않은 큰따옴표 뒤의 작은따옴표 글", "echo \\\" ; git add 'a . b'", PASS),
+    ("H14 닫지 않은 큰따옴표 뒤의 진짜 명령", "echo \\\" ; git add -A ; echo 'ok'", BLOCK),
+    # H4 — supabase 와 functions · deploy 사이에 판 번호 · 옵션이 끼어도 본다
+    ("H4 npx supabase@latest", "npx supabase@latest functions deploy api", BLOCK),
+    ("H4 npx -y supabase@2", "npx -y supabase@2 functions deploy api", BLOCK),
+    ("H4 --project-ref 를 앞세움", "supabase --project-ref abc functions deploy api", BLOCK),
+    ("H4 --workdir . 을 앞세움", "supabase --workdir . functions deploy api", BLOCK),
+    ("H4 --debug 를 앞세움", "supabase --debug functions deploy api", BLOCK),
+    ("H4 --experimental 을 앞세움", "supabase --experimental functions deploy api", BLOCK),
+    ("H4 functions 와 deploy 사이의 옵션", "supabase functions --project-ref x deploy api", BLOCK),
+    ("H4 따옴표로 싼 실행 파일 경로", '& "C:\\Program Files\\Supabase\\supabase.exe" functions deploy api', BLOCK),
+    ("H4 supabase.ps1", "supabase.ps1 functions deploy api", BLOCK),
+    ("H4 functions list", "supabase functions list", PASS),
+    ("H4 functions serve", "supabase functions serve api --env-file .env", PASS),
+    ("H4 functions download", "supabase functions download api", PASS),
+    ("H4 functions new deploy-helper", "supabase functions new deploy-helper", PASS),
+    ("H4 --debug functions list", "supabase --debug functions list", PASS),
+    ("H4 functions logs --project-ref", "supabase functions logs api --project-ref abc", PASS),
+    ("H4 경로 글자 supabase/functions", "grep -rn x supabase/functions --include=deploy*", PASS),
+    ("H4 경로 글자 뒤의 배포 가드", "ls supabase/functions/api && python tools/deploy-fn.py api --dev", PASS),
+    ("H4 db push", "supabase db push --dry-run", PASS),
+    # H5 — 경로 '전부' 표기는 그대로 막고, 깊은 상대 경로는 통과한다(느려짐은 아래 [속도])
+    ("H5 ./", "git add ./", BLOCK),
+    ("H5 ../..", "git add ../..", BLOCK),
+    ("H5 ./.", "git add ./.", BLOCK),
+    ("H5 .\\ (파워셸)", "git add .\\", BLOCK),
+    ("H5 ./*", "git add ./*", BLOCK),
+    ("H5 **/*", "git add **/*", BLOCK),
+    ("H5 깊은 상대 경로의 파일", "git add ../../docs/notes/a.md", PASS),
+    # H7 — git 과 add 사이를 풀지 못하면 막는 쪽으로. add · commit 이 인자 글자일 뿐인 흔한 꼴은 통과
+    ("H7 -C 값이 따옴표 없는 명령 치환", "git -C $(git rev-parse --show-toplevel) add -A", BLOCK),
+    ("H7 -C 값에 역빗금으로 넘긴 빈칸", "git -C /c/My\\ Folder add -A", BLOCK),
+    ("H7 --attr-source HEAD", "git --attr-source HEAD add -A", BLOCK),
+    ("H7 --config-env 이름=변수", "git --config-env core.x=VAR add -A", BLOCK),
+    ("H7 --super-prefix x/", "git --super-prefix x/ add -A", BLOCK),
+    ("H7 파워셸 --%", "git --% add -A", BLOCK),
+    ("H7 겹친 명령 치환 값", 'git -C "$(dirname "$(git rev-parse --git-common-dir)")" add -A', BLOCK),
+    ("H7 모르는 옵션의 값 뒤", "git --some-new-option value commit -am x", BLOCK),
+    ("H7 -C 값이 백틱 명령 치환", "git -C `pwd -P` add -A", BLOCK),
+    ("H7 값 자리에 add(값인지 명령인지 모른다)", "git --git-dir add -A", BLOCK),
+    ("H7 git 바로 뒤가 변수", "git $GIT_OPTS add -A", BLOCK),
+    ("H7 낱말 하나짜리 옵션 둘 뒤", "git --no-pager -P add -A", BLOCK),
+    ("H7 git 바로 뒤가 변수 + 경로를 적은 add", "git $GIT_OPTS add -- a.js", PASS),
+    ("H7 -c commit.설정 값은 하위 명령이 아니다", "git -c commit.gpgsign=false diff --stat -- .", PASS),
+    ("H7 -c commit.설정 뒤의 진짜 commit -a", "git -c commit.gpgsign=false commit -a -m x", BLOCK),
+    ("H7 -C 명령 치환 뒤 grep commit -- .", "git -C $(git rev-parse --show-toplevel) grep -n commit -- .", PASS),
+    ("H7 --git-dir=명령 치환 뒤 add -A", "git --git-dir=$(git rev-parse --git-dir) add -A", BLOCK),
+    ("H7 -C $(pwd) status", "git -C $(pwd) status", PASS),
+    ("H7 -C 넘긴 빈칸 status", "git -C /c/My\\ Folder status", PASS),
+    ("H7 -C 명령 치환 status", "git -C $(git rev-parse --show-toplevel) status", PASS),
+    ("H7 -C 넘긴 빈칸 + 경로를 적은 add", "git -C /c/My\\ Folder add -- a.js", PASS),
+    ("H7 -C 명령 치환 + 경로를 적은 add", "git -C $(git rev-parse --show-toplevel) add -- a.js", PASS),
+    ("H7 log --grep=add -A 3", "git log --grep=add -A 3", PASS),
+    ("H7 grep -A 2 commit", "git grep -A 2 commit", PASS),
+    ("H7 --no-pager log --grep add -A 3", "git --no-pager log --grep add -A 3", PASS),
+    ("H7 -C 폴더 grep -A 2 commit -- .", "git -C ../x grep -n -A 2 commit -- .", PASS),
+    ("H7 --no-pager show -- .", "git --no-pager show --stat HEAD -- .", PASS),
+    ("H7 -c 값 diff -- .", "git -c core.quotepath=false diff --stat -- .", PASS),
+    ("H7 -C 폴더 worktree add", "git -C ../x worktree add ../wt -b fix", PASS),
+    ("H7 -C 폴더 remote add", "git -C . remote add origin ../x.git", PASS),
+    ("H7 -C 폴더 log --all -- .", "git -C C:/Projects/v2-wt/claude-md log --all --oneline -5 -- .", PASS),
+    ("H7 옵션 없이 온 모르는 낱말은 하위 명령이다(별칭)", "git lg --grep add -A 3", PASS),
+    # H8 — :(top) 갈래가 실제로 맞는다
+    ("H8 ':(top)'", "git add ':(top)'", BLOCK),
+    ("H8 :(top) 따옴표 없이", "git add :(top)", BLOCK),
+    ("H8 \":(top)\"", 'git add ":(top)"', BLOCK),
+    ("H8 commit -- ':(top)'", "git commit -m x -- ':(top)'", BLOCK),
+    ("H8 ':(top)*'", "git add ':(top)*'", BLOCK),
+    ("H8 뿌리부터 적은 파일 하나", "git add ':(top)docs/a.md'", PASS),
+    # H9 — 줄여 쓴 긴 옵션 · 빼기 경로만 준 꼴(git 2.52 임시 저장소에서 확인: 전부 또는 그 나머지 전부를 담는다)
+    ("H9 --a", "git add --a", BLOCK),
+    ("H9 --al", "git add --al", BLOCK),
+    ("H9 --u", "git add --u", BLOCK),
+    ("H9 --upd", "git add --upd", BLOCK),
+    ("H9 --no-ignore-rem", "git add --no-ignore-rem", BLOCK),
+    ("H9 빼기 경로만 ':!docs'", "git add ':!docs'", BLOCK),
+    ("H9 빼기 경로만 ':^docs'", "git add ':^docs'", BLOCK),
+    ("H9 빼기 경로만 ':(exclude)docs'", "git add ':(exclude)docs'", BLOCK),
+    ("H9 빼기 경로만 — commit", "git commit -m x -- ':!docs'", BLOCK),
+    ("H9 --dry-run", "git add --dry-run a.js", PASS),
+    ("H9 --no-all", "git add --no-all a.js", PASS),
+    ("H9 --ignore-removal", "git add --ignore-removal a.js", PASS),
+    ("H9 --no-ignore-errors", "git add --no-ignore-errors a.js", PASS),
+    ("H9 --intent-to-add", "git add --intent-to-add a.js", PASS),
+    ("H9 --chmod=+x", "git add --chmod=+x a.sh", PASS),
+    ("H9 --patch", "git add --patch a.js", PASS),
+    ("H9 --renormalize", "git add --renormalize a.js", PASS),
+    ("H9 경로 + 빼기 경로", "git add -- a.js ':!docs'", PASS),
+    ("H9 폴더 + 그 안의 빼기 경로", "git add docs ':!docs/x.md'", PASS),
+    ("H9 commit --amend 는 --all 이 아니다", "git commit --amend -m x -- a.js", PASS),
+    ("H9 commit --allow-empty", "git commit --allow-empty -m x", PASS),
+]
+
+# ── H1 — 주석을 걷는다(맨 바깥 명령 줄 · 줄 맨 앞이나 빈칸 뒤의 # 부터 줄 끝까지 · 확실할 때만) ──────────────
+# 스킬 release ③ 의 커밋 덩이(.claude/skills/release/SKILL.md) — 문서 그대로. 실제 파일은 아래 [문서] 가 따로 읽는다.
+SKILL_BLOCK = (
+    "git add -- <내가 고친 파일들>          # git add -A · git add . 금지\n"
+    "git diff --cached --stat               # 남의 파일이 없는지\n"
+    'git commit -m "..."                    # 메시지 끝에 Co-Authored-By 줄\n'
+    "git show --stat HEAD                   # 들어간 것 다시 확인"
+)
+SKILL_FILLED = SKILL_BLOCK.replace("<내가 고친 파일들>", "index.html app.js sw.js").replace('"..."', '"release: v3.850"')
+
+COMMENTS = [
+    # 걷는다 — 주석의 글자는 막지 않는다
+    ("H1 스킬 release ③ 커밋 덩이(문서 그대로 · 주석째)", SKILL_BLOCK, PASS),
+    ("H1 스킬 release ③ 커밋 덩이(경로 · 글을 채움)", SKILL_FILLED, PASS),
+    ("H1 그 첫 줄만", SKILL_FILLED.split("\n")[0], PASS),
+    ("H1 주석 줄을 따로 둠", "# git add -A 대신 경로만 적는다\ngit add -- app.js", PASS),
+    ("H1 줄 끝 주석의 -A", "git add app.js  # -A 는 쓰지 않는다", PASS),
+    ("H1 줄 끝 주석의 점", "git add -- app.js  # . 은 쓰지 않는다", PASS),
+    ("H1 줄 끝 주석의 별표", "git add -- a.js # * 표는 뺌", PASS),
+    ("H1 다른 명령 뒤 주석의 규칙 이름", "git status --short # git add -A 하지 말 것", PASS),
+    ("H1 주석 줄의 commit -a", "# git commit -a 는 막힌다\ngit commit -m 'x' -- a.js", PASS),
+    ("H1 주석 줄의 배포 명령 이름", "# supabase functions deploy 는 직접 부르지 않는다\npython tools/deploy-fn.py api --dev", PASS),
+    ("H1 탭 뒤의 주석", "git add -- a.js\t# git add -A 금지", PASS),
+    ("H1 들여 쓴 주석 줄", "if true; then\n    # git add -A 금지\n    git add -- a.js\nfi", PASS),
+    ("H1 줄을 이은 명령 끝의 주석", 'git commit -m "x" \\\n  -- a.js   # git add -A 금지', PASS),
+    ("H1 줄바꿈이 CRLF", "git add -- a.js  # git add -A 금지\r\ngit status", PASS),
+    ("H1 따옴표 글(안에 #) 뒤의 주석", 'git commit -m "fix #12" -- a.js   # git add -A 금지', PASS),
+    ("H1 여러 줄 커밋 글 뒤의 주석", 'git commit -m "제목\n\n본문" -- a.js   # git commit -a 금지', PASS),
+    ("H1 heredoc 커밋 뒤의 주석", EOFQ % "제목" + " -- a.js   # git add -A 금지", PASS),
+    ("H1 명령 치환 뒤의 주석", "echo $(date) # git add -A 금지", PASS),
+    ("H1 주석 안의 따옴표 글(글자일 뿐이다)", 'git status  # "git add -A" 금지', PASS),
+    ("H1 주석 안의 #", "git status # git add -A # 금지", PASS),
+    ("H1 탭 뒤의 #", "git status\t# git add -A 금지", PASS),
+    ("H1 셸 스크립트를 돌리는 줄의 주석", "bash tools/x.sh  # git add -A 금지", PASS),
+    ("H1 주석에만 있는 셸 이름(글을 명령으로 돌리는 것이 아니다)",
+     'git commit -m "docs: git add -A 금지" -- a.md   # sh 로 돌리지 않는다', PASS),
+    # 걷지 않는다 — 진짜 명령은 그대로 막는다
+    ("H1 주석 앞의 진짜 명령", "git add -A # 모두 담기", BLOCK),
+    ("H1 주석 앞의 진짜 점", "git add . # 전부", BLOCK),
+    ("H1 주석 앞의 진짜 배포", "supabase functions deploy api # 직접", BLOCK),
+    ("H1 주석 앞의 진짜 -a", "git commit -m 'x' -a # 주석", BLOCK),
+    ("H1 빈 주석", "git add -A #", BLOCK),
+    ("H1 주석 줄 끝의 역빗금은 줄을 잇지 않는다", "# note \\\ngit add -A", BLOCK),
+    ("H1 주석 줄 다음 줄", "x=1 #c\ngit add -A", BLOCK),
+    ("H1 따옴표 안의 #", 'echo "#"; git add -A', BLOCK),
+    ("H1 따옴표 안의 빈칸 뒤 #", 'echo "a # b"; git add -A', BLOCK),
+    ("H1 작은따옴표 안의 #", "echo '# x'; git add -A", BLOCK),
+    ("H1 여러 줄 큰따옴표 글의 끝 줄", 'echo "a\n # b" ; git add -A', BLOCK),
+    ("H1 여러 줄 작은따옴표 글의 끝 줄", "echo 'a\n # b' && git add -A", BLOCK),
+    ("H1 여러 줄 글 안의 백틱 명령 치환", 'echo "a\n # `git add -A`\n"', BLOCK),
+    ("H1 여러 줄 글 안의 $( 명령 치환", 'echo "a\n # $(git add -A)\n"', BLOCK),
+    ("H1 파워셸 덩이 주석 뒤", "<# block #> git add -A", BLOCK),
+    ("H1 여러 줄 파워셸 덩이 주석 뒤", "<#\n여러 줄\n#> git add -A", BLOCK),
+    ("H1 파워셸 here-string 뒤", '@"\n # x\n"@ | Out-Null; git add -A', BLOCK),
+    ("H1 낱말에 붙은 #", "echo a#b; git add -A", BLOCK),
+    ("H1 ${#a}", "echo ${#a} ; git add -A", BLOCK),
+    ("H1 역빗금으로 넘긴 #", "echo \\# ; git add -A", BLOCK),
+    ("H1 백틱으로 넘긴 #", "Write-Host `# ; git add -A", BLOCK),
+    ("H1 역빗금으로 넘긴 빈칸 뒤의 #", "echo a\\ #b; git add -A", BLOCK),
+    ("H1 백틱으로 넘긴 빈칸 뒤의 #", "echo a` #b; git add -A", BLOCK),
+    ("H1 이어진 줄 맨 앞의 #(역빗금)", "echo foo\\\n#bar; git add -A", BLOCK),
+    ("H1 이어진 줄 맨 앞의 #(백틱)", "echo foo`\n#bar; git add -A", BLOCK),
+    ("H1 이어진 줄 맨 앞의 #(역빗금 · CRLF)", "echo foo\\\r\n#bar; git add -A", BLOCK),
+    ("H1 파워셸 --% 뒤의 #", "git --% add a.js # -A", BLOCK),
+    ("H1 다른 셸에 넘긴 글 안의 #(cmd 는 주석이 아니다)", 'cmd /c "echo #x & git add -A"', BLOCK),
+    ("H1 셸에 넘긴 여러 줄 글", "bash -c 'cd x # go\n git add -A'", BLOCK),
+    ("H1 주석을 걷으면 빼기 경로만 남는다", "git add ':!docs' # 주석", BLOCK),
+]
+
+# ── H6 — 파워셸 도구의 큰따옴표 글은 넘김 글자가 백틱이다 ───────────────────────────────────────────────
+PS_ROW = 'git add a.js "x \\" -A \\" y"'      # bash: 따옴표 글 하나(파일 이름) · 파워셸: "x \" 에서 닫히고 -A 가 진짜 옵션
+POWERSHELL = [
+    # 기대가 (bash, 파워셸) — 두 방식이 달라야 하는 줄
+    ("H6 역빗금으로 끝나는 큰따옴표 글 뒤의 명령(파워셸 문법이라 bash 방식으로는 못 본다)",
+     'if (Test-Path "C:\\x\\") { git add . } else { Write-Host "없음" }', (PASS, BLOCK)),
+    ("H6 역빗금으로 끝나는 큰따옴표 글 뒤의 -A", PS_ROW, (PASS, BLOCK)),
+    ("H6 역빗금으로 넘긴 따옴표가 든 글(bash 에서는 글자일 뿐)", 'echo "a \\" git add -A \\" b"', (PASS, BLOCK)),
+    ("H6 따옴표 안으로 되들어갈 때도 같은 방식(Bash 도구의 pwsh -c 는 못 본다)",
+     "pwsh -c 'if (Test-Path \"C:\\x\\\") { git add . } else { Write-Host \"none\" }'", (PASS, BLOCK)),
+    ("H6 앞줄에 짝 없는 큰따옴표 + 백틱으로 넘긴 따옴표가 든 여러 줄 커밋 글 뒤의 -a(-m 에 붙여 접은 사본만 본다)",
+     'echo 5" x\ngit commit -m "제목 `"인용`"\n본문" -a', (PASS, BLOCK)),
+    ("H6 백틱으로 넘긴 따옴표가 든 글 뒤의 -A", 'git add "x `" y" -A "z"', (PASS, BLOCK)),
+    ("H6 넘긴 글 안의 백틱 따옴표(따옴표 안도 파워셸 방식으로 다시 읽는다)", 'powershell -Command "git add `"my file`" -A"', (PASS, BLOCK)),
+    ("H6 역빗금으로 끝나는 큰따옴표 글 뒤의 bash — 글을 명령으로 돌리니 here-string 커밋 글도 훑는다",
+     'if (Test-Path "C:\\x\\") { bash run.sh; Write-Host "done" }; git commit -m @\'\ngit add -A 금지\n\'@ -- a.js', (PASS, BLOCK)),
+    ("H6 역빗금으로 끝나는 큰따옴표 글 뒤, 작은따옴표 여러 줄 커밋 글 뒤의 -a",
+     'if (Test-Path "C:\\x\\") { git commit -m \'제목\n본문\' -a }', (PASS, BLOCK)),
+    # 두 방식이 같은 줄
+    ("H6 백틱으로 넘긴 따옴표가 든 여러 줄 커밋 글 뒤의 -a(bash 방식은 여러 줄 글을 모두 접은 사본에서 본다)",
+     'git commit -m "제목 `"인용`"\n본문" -a', BLOCK),
+    ("H3 앞줄에 짝 없는 큰따옴표 + 여러 줄 커밋 글 뒤의 -a(-m 에 붙여 접은 사본만 본다)",
+     'echo 5" x\ngit commit -m "제목\n본문" -a', BLOCK),
+    ("H3 앞에 짝 없는 아포스트로피 + 여러 줄 커밋 글 뒤의 -a", "echo don't; git commit -m \"it's\nbody\" -a", BLOCK),
+    ("H6 역빗금으로 끝나는 글 뒤 ; 로 이은 명령", 'Set-Location "C:\\Projects\\x\\"; git add -A; git commit -m "msg"', BLOCK),
+    ("H6 역빗금으로 끝나는 글 뒤 줄바꿈으로 이은 명령", 'Set-Location "C:\\Projects\\x\\"\ngit add -A\ngit commit -m "msg"', BLOCK),
+    ("H6 역빗금으로 끝나지 않는 글 뒤", 'if (Test-Path "C:\\x") { git add . } else { Write-Host "없음" }', BLOCK),
+    ("H6 역빗금으로 끝나는 글 뒤의 경로를 적은 명령",
+     'Set-Location "C:\\Projects\\x\\"; git add -- a.js; git commit -m "msg" -- a.js', PASS),
+    ("H6 백틱으로 넘긴 따옴표가 든 글 뒤의 진짜 명령", 'Write-Host "a `" b"; git add -A', BLOCK),
+    ("H6 파워셸 도구에 bash 습관대로 쓴 \\\" — 여러 줄 커밋 글 뒤의 -a(두 방식으로 다 읽는다)",
+     'git commit -m "say \\"hi\\"\nbody" -a', BLOCK),
+    ("H6 백틱으로 넘긴 따옴표가 든 여러 줄 커밋 글 + 경로", 'git commit -m "제목 `"인용`"\n본문" -- a.js', PASS),
+]
+
+# ── H10 — 묶은 옵션(-qm) · 표지에 - 가 든 heredoc 커밋 글도 글이다 ──────────────────────────────────────
+MESSAGES = [
+    ("H10 -qm heredoc 커밋 글의 규칙 이름", "git commit -qm \"$(cat <<'EOF'\ngit add -A 금지\nEOF\n)\" -- a.js", PASS),
+    ("H10 -sm heredoc 커밋 글의 규칙 이름", "git commit -sm \"$(cat <<'EOF'\ngit add -A 금지\nEOF\n)\" -- a.js", PASS),
+    ("H10 -qm here-string 커밋 글의 규칙 이름", "git commit -qm @'\ngit add -A 금지\n'@ -- a.js", PASS),
+    ("H10 표지에 - 가 든 heredoc", "git commit -m \"$(cat <<'EOF-MSG'\ngit add -A 금지\nEOF-MSG\n)\" -- a.js", PASS),
+    ("H10 --message= heredoc", "git commit --message=\"$(cat <<'EOF'\ngit add -A 금지\nEOF\n)\" -- a.js", PASS),
+    ("H10 --message here-string", "git commit --message @'\ngit add -A 금지\n'@ -- a.js", PASS),
+    ("H10 -am heredoc 은 -a 라 막는다", "git commit -am \"$(cat <<'EOF'\n고침\nEOF\n)\"", BLOCK),
+    ("H10 -am here-string 은 -a 라 막는다", "git commit -am @'\n고침\n'@", BLOCK),
+    ("H10 -qm heredoc 뒤의 진짜 명령", "git commit -qm \"$(cat <<'EOF'\n고침\nEOF\n)\" -- a.js && git add -A", BLOCK),
+    ("H10 표지 EOF-MSG 뒤의 -a", "git commit -m \"$(cat <<'EOF-MSG'\n고침\nEOF-MSG\n)\" -a", BLOCK),
+]
+
+# ── H11 — 갈래마다 한 줄(갈래를 망가뜨린 사본이 그냥 통과하던 자리) ────────────────────────────────────
+RULE_MSG = 'git commit -m "docs: git add -A 금지" -- '      # 규칙 이름이 든 한 줄 커밋 글 + 경로 자리
+RUNNERS = ("bash git-bash sh zsh dash ksh csh tcsh fish eval cmd powershell pwsh iex invoke-expression invoke-command icm "
+           "ssh wsl su sudo xargs watch foreach").split()
+COMMIT_VALUE_OPTS = ("--message --file --author --date --reuse-message --reedit-message --fixup --squash --template "
+                     "--cleanup --trailer --pathspec-from-file").split()
+GIT_VALUE_OPTS = "--git-dir --work-tree --namespace --config-env --attr-source --super-prefix".split()
+
+BRANCH = [
+    # add — 옵션 · 경로
+    ("add --no-ignore-removal", "git add --no-ignore-removal", BLOCK),
+    ("add -Av(묶은 옵션)", "git add -Av", BLOCK),
+    ("add -- 뒤의 -Aux 는 파일 이름", "git add -- -Aux", PASS),
+    ("add '*.*'", "git add '*.*'", BLOCK),
+    ("add **", "git add **", BLOCK),
+    ("add ':/*'", "git add ':/*'", BLOCK),
+    ("add :/.", "git add :/.", BLOCK),
+    ("add ..\\..", "git add ..\\..", BLOCK),
+    ("add 다음 줄의 점은 인자가 아니다", "git add -- a.js\nls .", PASS),
+    ("add -A<파일(돌려 읽기에 붙음)", "git add -A<in.txt", BLOCK),
+    ("중괄호에 붙은 -A", "if ($x) { git add -A}", BLOCK),
+    ("백틱 명령 치환", "echo `git add -A`", BLOCK),
+    ("줄 잇기(백틱)", "git add `\n  -A", BLOCK),
+    ("줄 잇기(역빗금 · CRLF)", "git add \\\r\n  -A", BLOCK),
+    ("; 뒤는 다른 명령", "git add a.js; ls .", PASS),
+    ("&& 뒤는 다른 명령", "git add a.js && ls .", PASS),
+    ("| 뒤는 다른 명령", "git add a.js | tee .", PASS),
+    ("빼기 경로 :/!docs", "git add ':/!docs'", BLOCK),
+    ("빼기 경로 :(top,exclude)docs", "git add ':(top,exclude)docs'", BLOCK),
+    ("빼기 경로 둘", "git add ':!docs' ':^tools'", BLOCK),
+    # commit — 값을 받는 옵션 뒤
+    ("commit -F 파일 뒤의 -a", "git commit -F msg.txt -a", BLOCK),
+    ("commit -C HEAD 뒤의 -a", "git commit -C HEAD -a", BLOCK),
+    ("commit --author 값 뒤의 -a", 'git commit --author "A B <a@b.c>" -m x -a', BLOCK),
+    ("commit -F 에 붙여 쓴 값", "git commit -Fa.txt -- x.js", PASS),
+    ("commit -m 에 붙여 쓴 값 뒤의 점", "git commit -mx .", BLOCK),
+    ("commit -uall 은 -a 가 아니다", "git commit -uall -m x -- a.js", PASS),
+    ("commit -Sabc 는 -a 가 아니다", "git commit -Sabc -m x -- a.js", PASS),
+    ("commit -- 뒤의 -a.txt 는 파일 이름", "git commit -m x -- -a.txt", PASS),
+    ("commit 경로 자리의 별표", "git commit -m x -- *", BLOCK),
+    ("대문자 COMMIT", "GIT COMMIT -a", BLOCK),
+    ("대문자 ADD", "GIT ADD -A", BLOCK),
+] + [
+    ("commit -%s 의 값이 점" % ch, "git commit -%s . -- a.js" % ch, PASS) for ch in "mFCct"
+] + [
+    ("commit %s 의 값이 점" % o, "git commit %s . -m x -- a.js" % o, PASS) for o in COMMIT_VALUE_OPTS
+] + [
+    # git 과 add 사이
+    ("git -p 뒤", "git -p add -A", BLOCK),
+    ("git -C 에 붙여 쓴 값 뒤", "git -C../x add -A", BLOCK),
+    ("git -c 에 붙여 쓴 값 뒤", "git -ccore.x=1 add -A", BLOCK),
+    ("git --git-dir 값 --work-tree 값 뒤", "git --git-dir /x/.git --work-tree /x add -A", BLOCK),
+    ("git -C 뿐(값이 없다)", "git -C", PASS),
+    ("git 바로 뒤가 백틱", "git `echo add` -A", BLOCK),
+    ("git -C 값의 큰따옴표 짝이 안 맞음", 'git -C "a log add -A', BLOCK),
+    ("git -C 값의 작은따옴표 짝이 안 맞음", "git -C 'a log add -A", BLOCK),
+    ("git -C 값이 역빗금으로 끝나고 다음 낱말이 git 명령 이름", "git -C /c/My\\ log add -A", BLOCK),
+    ("git -C 백틱 값 안의 git 명령 이름", "git -C `dirname log` add -A", BLOCK),
+    ("git -C 명령 치환 값 안의 git 명령 이름", "git -C $(dirname log) add -A", BLOCK),
+    ("git -C 값이 git 명령 이름", "git -C log add -A", BLOCK),
+    ("/usr/bin/git", "/usr/bin/git add -A", BLOCK),
+    ("git 으로 끝나는 다른 낱말", "legit add -A", PASS),
+    ("같은 조각의, git 으로 끝나는 다른 낱말", "git show digit add -A", PASS),
+    ("값 자리에 stage", "git --git-dir stage -A", BLOCK),
+    ("배포: 한 줄표 옵션이 사이에 낀 꼴", "supabase -d functions deploy api", BLOCK),
+    ("배포: 따옴표로 싼 대문자 SUPABASE.EXE 경로(빈칸이 든 경로)", '& "C:/Program Files/SUPABASE.EXE" functions deploy api', BLOCK),
+    ("git 으로 시작하는 다른 낱말(같은 조각)", "git log gitk add -A", PASS),
+    ("git -P(--no-pager) 뒤의 add", "git -P add -A", BLOCK),
+    ("여러 줄 큰따옴표 글의 끝 줄 — $(…) 안의 명령", 'echo "첫 줄\n$(git add .)"', BLOCK),
+    ("괄호 안, 닫히지 않은 따옴표가 붙은 경로", '(git add .")', BLOCK),
+    ("--옵션=값 의 따옴표가 닫히지 않으면 뒤쪽을 본다", 'git --git-dir="a log -- add .', BLOCK),
+    ("명령 치환 안의 git — 닫는 괄호가 붙은 명령 이름 뒤의 글자 add", "echo $(git -c x=y status) add .", PASS),
+    ("heredoc 커밋 글 — 표지 뒤에 빈칸", "git commit -m \"$(cat <<'EOF'  \ngit add -A 금지\nEOF\n)\" -- a.js", PASS),
+    ("heredoc 커밋 글 — $( 뒤에 빈칸", "git commit -m \"$( cat <<'EOF'\ngit add -A 금지\nEOF\n)\" -- a.js", PASS),
+    ("묶은 옵션 -qm 의 여러 줄 커밋 글 뒤 -a", 'git commit -qm "제목\n본문" -a', BLOCK),
+    ("커밋 글에만 있는 셸 이름(글을 명령으로 돌리는 것이 아니다)", 'git commit -m "bash 스크립트 고침 — git add -A 금지" -- a.js', PASS),
+    ("[너그러움] 대문자 :(EXCLUDE) — git 은 받지 않는 표기", "git add ':(EXCLUDE)docs'", BLOCK),
+    ("[너그러움] 값 자리의 대문자 ADD", "git -C ADD -A", BLOCK),
+    ("[너그러움] 옵션 뒤 대문자 명령 이름 LOG", "git --no-pager LOG -- add .", PASS),
+    ("풀지 못한 git 뒤 둘째 하위 명령 낱말", "git $a add x commit -a", BLOCK),
+    ("따옴표로 싼 대문자 GIT.EXE 경로", '& "C:\\Program Files\\Git\\bin\\GIT.EXE" add -A', BLOCK),
+    ("파워셸 @\"…\"@ 글(CRLF) 뒤의 -a", 'git commit -m @"\r\n제목\r\n"@ -a', BLOCK),
+    ("따옴표로 싼, git 으로 끝나는 다른 낱말", '"legit" add -A', PASS),
+    ("commit-graph 는 commit 이 아니다", "git commit-graph write --reachable", PASS),
+] + [
+    ("git %s 의 값이 git 명령 이름" % o, "git %s log add -A" % o, BLOCK) for o in GIT_VALUE_OPTS
+] + [
+    # 풀지 못한 git 뒤 — add · commit 으로 시작하는 파일 이름은 하위 명령이 아니다
+    ("풀지 못한 git 뒤의 파일 이름 commit.txt", "git $OPTS diff -- commit.txt .", PASS),
+    ("풀지 못한 git 뒤의 값 commit=x", "git $OPTS log --grep commit=x -- .", PASS),
+    ("풀지 못한 git 뒤의 commit:경로", "git $OPTS show commit:a.js -- .", PASS),
+    ("풀지 못한 git 뒤의 폴더 add/", "git $OPTS diff -- add/x.js .", PASS),
+    ("풀지 못한 git 뒤의 폴더 add\\", "git $OPTS diff -- add\\x.js .", PASS),
+    ("풀지 못한 git 뒤의 파일 이름 address.js", "git $OPTS diff -- address.js .", PASS),
+    ("풀지 못한 git 뒤의 파일 이름 add-on.js", "git $OPTS diff -- add-on.js .", PASS),
+    # 글을 명령으로 돌리는 것
+    ("두 겹으로 넘긴 글", "bash -c \"bash -c 'git add -A'\"", BLOCK),
+    ("bash.exe", "bash.exe -c 'git add -A'", BLOCK),
+    ("대문자 BASH", "BASH -c 'git add -A'", BLOCK),
+    ("--exec 에 넘긴 글", "git rebase --exec 'git add -A' HEAD~1", BLOCK),
+    ("-exec 에 넘긴 글", "find . -name x -exec 'git add -A' ';'", BLOCK),
+    ("글을 명령으로 돌리는 것이 있으면 heredoc 커밋 글도 훑는다", EOFQ % "git add -A 금지" + " -- a.js; bash x.sh", BLOCK),
+    ("낱말 가운데의 sh(push)", RULE_MSG + "a.md && git push", PASS),
+    ("낱말 앞머리의 sh(shasum)", RULE_MSG + "a.md && shasum a.md", PASS),
+    ("파일 이름 run.sh", RULE_MSG + "tools/run.sh", PASS),
+    ("파일 이름 sh.md", RULE_MSG + "docs/sh.md", PASS),
+    ("파일 이름 a-sh", RULE_MSG + "docs/a-sh", PASS),
+    ("파일 이름 sh-a.md", RULE_MSG + "docs/sh-a.md", PASS),
+    ("--exec 로 시작하는 다른 옵션", RULE_MSG + "a.md --executable", PASS),
+] + [
+    ("글을 명령으로 돌리는 것: %s" % w, "%s 'git add -A'" % w, BLOCK) for w in RUNNERS
+] + [
+    # 따옴표 안
+    ("따옴표 안의 &&", 'echo "a && git add -A"', BLOCK),
+    ("따옴표 안의 |", 'echo "a | git add -A"', BLOCK),
+    ("따옴표 안의 백틱", 'echo "a `git add -A`"', BLOCK),
+    ("위험 글자가 든 한 낱말 따옴표 글은 글이다", 'echo "x;git" add -A', PASS),
+    # heredoc 커밋 글의 꼴
+    ("heredoc <<- 꼴", "git commit -m \"$(cat <<-'EOF'\ngit add -A 금지\nEOF\n)\" -- a.js", PASS),
+    ("heredoc << 뒤 빈칸", "git commit -m \"$(cat << 'EOF'\ngit add -A 금지\nEOF\n)\" -- a.js", PASS),
+    ("heredoc 표지를 큰따옴표로", "git commit -m \"$(cat <<\"EOF\"\ngit add -A 금지\nEOF\n)\" -- a.js", PASS),
+    ("heredoc 끝 표지를 들여 씀", "git commit -m \"$(cat <<'EOF'\ngit add -A 금지\n  EOF\n  )\" -- a.js", PASS),
+    ("heredoc 이 CRLF", "git commit -m \"$(cat <<'EOF'\r\ngit add -A 금지\r\nEOF\r\n)\" -- a.js", PASS),
+    ("here-string 이 CRLF", "git commit -m @'\r\ngit add -A 금지\r\n'@ -- a.js", PASS),
+    # 배포 줄
+    ("supabase.exe", "supabase.exe functions deploy api", BLOCK),
+    ("supabase.cmd", "supabase.cmd functions deploy api", BLOCK),
+    ("대문자 배포 줄", "Supabase Functions Deploy api", BLOCK),
+    ("--workdir=. 을 앞세움", "supabase --workdir=. functions deploy api", BLOCK),
+    ("배포 줄 사이의 옵션 12개", "supabase" + " --a" * 12 + " functions deploy api", BLOCK),
+    ("functions-x 는 functions 가 아니다", "supabase functions-x deploy api", PASS),
+    ("deployments 는 deploy 가 아니다", "supabase functions deployments list", PASS),
+    ("supabase 로 끝나는 다른 낱말", "mysupabase functions deploy api", PASS),
+    ("따옴표로 싼, supabase 로 끝나는 다른 낱말", '& "mysupabase" functions deploy api', PASS),
+]
+
+# ── 검증 뒤(2026-12-25 ③) — 재현 검증이 찾은 것. 막는 줄마다 통과해야 할 흔한 명령을 짝으로 둔다 ───────────
+BASH_EXE = '"C:\\Program Files\\Git\\bin\\bash.exe"'      # 따옴표로 싼 실행 파일 경로(빈칸이 든 경로는 이렇게 쓴다)
+VERIFY = [
+    # R1 — 따옴표로 싼 셸 실행 파일 · $SHELL 도 「글을 명령으로 돌리는 것」이다
+    ("R1 따옴표로 싼 bash.exe 경로", BASH_EXE + ' -c "git add -A"', BLOCK),
+    ("R1 따옴표로 싼 bash.exe 경로 -lc", BASH_EXE + ' -lc "git add ."', BLOCK),
+    ("R1 파워셸 & 로 부른 bash.exe", "& " + BASH_EXE + ' -c "git add -A"', BLOCK),
+    ("R1 작은따옴표로 싼 pwsh.exe", "& 'C:\\Program Files\\PowerShell\\7\\pwsh.exe' -Command \"git add -A\"", BLOCK),
+    ("R1 따옴표로 싼 /bin/bash", '"/bin/bash" -c "git add -A"', BLOCK),
+    ("R1 작은따옴표로 싼 bash", "'bash' -c 'git add -A'", BLOCK),
+    ("R1 따옴표로 싼 sh.exe 로 배포", '"C:/Program Files/Git/usr/bin/sh.exe" -c "supabase functions deploy api"', BLOCK),
+    ("R1 따옴표로 싼 sudo", '"/usr/bin/sudo" git commit -m "x y" -a', BLOCK),
+    ('R1 "$SHELL"', '"$SHELL" -c "git add -A"', BLOCK),
+    ("R1 $SHELL", '$SHELL -c "git add -A"', BLOCK),
+    ('R1 "${SHELL}"', '"${SHELL}" -c "git commit -a"', BLOCK),
+    ("R1 $env:ComSpec", '& $env:ComSpec /c "git add -A"', BLOCK),
+    ("R1 %COMSPEC%", '%COMSPEC% /c "git add -A"', BLOCK),
+    ("R1 csh", 'csh -c "git add -A"', BLOCK),
+    ("R1 tcsh", 'tcsh -c "git commit -a"', BLOCK),
+    ("R1 git-bash", 'git-bash -c "git add -A"', BLOCK),
+    ("R1 따옴표로 싼 bash.exe 로 스크립트를 돌림", BASH_EXE + " tools/x.sh", PASS),
+    ('R1 "$SHELL" -c "ls"', '"$SHELL" -c "ls"', PASS),
+    ("R1 파워셸 & 로 부른 bash.exe 의 ls", "& " + BASH_EXE + ' -c "ls -la"', PASS),
+    ("R1 커밋 글 안의 낱말 bash(글 전체가 실행 파일 이름인 것만 본다)",
+     'git commit -m "fix(훅): bash -c 안의 git add -A 도 막는다" -- a.py', PASS),
+    ("R1 커밋 글 안의 경로 docs/sh", 'git commit -m "docs: docs/sh 폴더의 git add -A 금지" -- a.md', PASS),
+    ("R1 다른 변수 $SHELLY", "echo $SHELLY && " + RULE_MSG + "a.md", PASS),
+    # R2 — 한 조각 안에서 괄호 · 중괄호 · 백틱으로 이어 적힌 둘째 git
+    ("R2 파워셸 if/else 의 둘째 갈래", 'if ($x) { git commit -m "a" -- a.js } else { git add -A }', BLOCK),
+    ("R2 파워셸 try/catch", 'try { git commit -m "x" -- a.js } catch { git add -A }', BLOCK),
+    ("R2 ; 뒤 if/else 의 둘째 갈래", 'git add a.js; if ($?) { git commit -m "x" -- a.js } else { git add -A }', BLOCK),
+    ("R2 else 갈래의 commit -a", 'if ($x) { git add a.js } else { git commit -a -m "x" }', BLOCK),
+    ("R2 경로를 적은 commit 뒤 명령 치환 안의 add -A", "git commit -m x -- a.js $(git add -A)", BLOCK),
+    ("R2 경로를 적은 add 뒤 명령 치환 안의 commit -a", "git add a.js $(git commit -a)", BLOCK),
+    ("R2 경로를 적은 add 뒤 백틱 치환 안의 commit -a", "git add a.js `git commit -a -m x`", BLOCK),
+    ("R2 두 갈래 모두 경로를 적음", 'if ($x) { git add a.js } else { git commit -m "x" -- a.js }', PASS),
+    ("R2 중괄호 펼침", "git add src/{a,b}.js", PASS),
+    ("R2 HEAD@{1}", "git show HEAD@{1} -- .", PASS),
+    ("R2 stash@{0}", "git stash show -p stash@{0}", PASS),
+    ("R2 --format=%(refname)", "git for-each-ref --format=%(refname) refs/heads", PASS),
+    ("R2 -C $(…) 뒤의 log -- .", "git -C $(git rev-parse --show-toplevel) log --oneline -- .", PASS),
+    ("R2 -C $(…) 뒤 경로를 적은 add", "git -C $(git rev-parse --show-toplevel) add -- a.js", PASS),
+    ("R2 명령 치환이 인자인 diff -- .", "git diff $(git merge-base main HEAD) -- .", PASS),
+    ("R2 괄호로 묶은 명령", "(cd sub && git add -- a.js) && git status", PASS),
+    ("R2 함수", 'foo() { git add -- "$1"; }; foo a.js', PASS),
+    ("R2 커밋 글의 괄호", 'git commit -m "fix(훅)" -- a.js', PASS),
+    # N2 — 여러 줄 따옴표 글이 닫히는 줄에 이어 적힌 명령(글을 모두 낱말 하나로 접은 사본에서 본다)
+    ("N2 여러 줄 글이 닫힌 줄의 commit -a", 'echo "multi\nline" && git commit -m "msg" -a', BLOCK),
+    ("N2 python -c 여러 줄 뒤의 commit -a", 'python -c "\nimport os\nprint(1)\n" && git commit -m "msg" -a', BLOCK),
+    ("N2 node -e 여러 줄 뒤의 add \".\"", 'node -e "\nconsole.log(1)\n" && git add "."', BLOCK),
+    ("N2 gh --body 여러 줄 뒤의 --all", 'gh pr create --title "x" --body "line1\nline2" && git commit -m "msg" --all', BLOCK),
+    ("N2 ; 로 이은 commit -- .", 'echo "multi\nline"; git commit -m "msg" -- .', BLOCK),
+    ("N2 작은따옴표 여러 줄 뒤", "python -c '\nprint(1)\n' && git commit -m 'msg' -a", BLOCK),
+    ("N2 여러 줄 뒤 경로를 적은 add 뒤의 commit -a", 'python -c "\nprint(1)\n" && git add -- a.js && git commit -m "msg" -a', BLOCK),
+    ("N2 파워셸 Write-Host 여러 줄 뒤", 'Write-Host "multi\nline"; git commit -m "msg" -a', BLOCK),
+    ("N2 -m 바로 뒤가 아닌 여러 줄 따옴표 글 뒤의 -a", "git commit -m \"a\"'\nb' -a", BLOCK),
+    ("N2 --author 의 여러 줄 따옴표 글 뒤의 -a", 'git commit --author "A\nB" -a', BLOCK),
+    ("N2 낱말 끝의 -m(옵션이 아니다) 뒤 여러 줄 따옴표 글 뒤의 -a", 'git commit x-m "제목\n본문" -a', BLOCK),
+    ("N2 파워셸 방식으로만 닫히는 여러 줄 글 뒤(백틱으로 넘긴 따옴표)", 'Write-Host "a `" \n b"; git commit -m "msg" -a', (PASS, BLOCK)),
+    ("N2 여러 줄 글 뒤 경로를 적은 커밋", 'echo "multi\nline" && git commit -m "msg" -- a.js', PASS),
+    ("N2 여러 줄 글 뒤 아포스트로피가 든 한 줄 커밋 글", 'echo "a\nb" && git commit -m "fix: don\'t use -a" -- a.js', PASS),
+    ("N2 여러 줄 커밋 글 + 경로 뒤의 push", 'git commit -m "제목\n\n본문" -- a.js && git push', PASS),
+    ("N2 heredoc 본문의 아포스트로피 뒤", "cat <<'EOF' > a.txt\nit's\nEOF\ngit add -- a.txt && git commit -m 'x' -- a.txt", PASS),
+    ("N2 python -c 여러 줄 뒤의 status", 'python -c "\nimport json\nprint(json.dumps({1: 2}))\n" && git status --short', PASS),
+    ("N2 node -e 작은따옴표 여러 줄 뒤의 diff -- .", "node -e '\nconsole.log(1)\n' ; git diff --stat -- .", PASS),
+    ("N2 주석의 아포스트로피 + 뒷줄의 작은따옴표 커밋 글(낱말에 붙은 ' 는 여러 줄 글을 열지 않는다)",
+     "# don't\ngit commit -m 'docs: git commit -a 금지' -- a.md", PASS),
+    ("N2 주석의 아포스트로피 + 뒷줄의 ^ 로 시작하는 작은따옴표 글", "# don't\ngrep -rn '^git add -A' docs/", PASS),
+    ("N2 낱말에 붙여 쓴 작은따옴표 글 + 뒷줄의 작은따옴표 커밋 글",
+     "sed -e's/a/b./' f\ngit commit -m 'docs: git add -A 금지' -- a.md", PASS),
+    ("N2 주석 끝의 낱 작은따옴표 + 뒷줄의 작은따옴표 커밋 글(닫는 ' 뒤가 글자면 닫는 것이 아니다)",
+     "# quote char is '\ngit commit -m 'docs: git add -A 금지' -- a.md", PASS),
+    ("N2 heredoc 본문의 아포스트로피 + 뒷줄의 작은따옴표 커밋 글",
+     "cat > n.txt <<'EOF'\ndon't do this\nEOF\ngit commit -m 'docs: git add -A 금지' -- n.txt", PASS),
+    ("N2 낱말에 붙은 아포스트로피 뒤의 여러 줄 작은따옴표 글 뒤", "echo it's fine\npython -c '\nprint(1)\n' && git commit -m \"msg\" -a", BLOCK),
+    # N2 — 따옴표 밖의 넘긴 따옴표(\" · \')는 따옴표 글을 열지 않는다
+    ("N2 파워셸 방식 — 따옴표 밖의 백틱으로 넘긴 큰따옴표 뒤", 'echo `"x && git commit -m "msg" -a', (PASS, BLOCK)),
+    ("N2 파워셸 방식 — 백틱으로 넘긴 큰따옴표 뒤의 여러 줄 글 뒤", 'echo `"x && python -c "\nprint(1)\n"; git commit -m "msg" -a', (PASS, BLOCK)),
+    ("N2 따옴표 밖의 넘긴 큰따옴표 뒤의 commit -a", 'echo \\"hi\\" && git commit -m "msg" -a', BLOCK),
+    ("N2 따옴표 밖의 넘긴 큰따옴표 뒤의 add \".\"", 'echo \\"x\\" && git add "."', BLOCK),
+    ("N2 따옴표 밖의 넘긴 작은따옴표 뒤의 commit -a", "echo don\\'t; git commit -m 'msg' -a", BLOCK),
+    ("N2 따옴표 밖의 넘긴 큰따옴표 뒤 규칙 이름이 든 커밋 글", 'echo \\"hi\\" && ' + RULE_MSG + "a.md", PASS),
+    ("N2 작은따옴표 글에 작은따옴표를 넣는 꼴('\\'' — bash 문법이라 파워셸 방식으로는 글이 밖으로 나온다)",
+     "git commit -m 'don'\\''t use git commit -a' -- a.js", (PASS, BLOCK)),
+    ("N2 닫히지 않은 큰따옴표 뒤의 넘긴 작은따옴표(따옴표 글을 열지 않는다)", "echo \"abc \\'git add -A' x", BLOCK),
+    ("N2 넘긴 따옴표 뒤의 여러 줄 글 뒤의 commit -a", 'echo \\"x && python -c "\nprint(1)\n" && git commit -m "msg" -a', BLOCK),
+    ("N2 넘긴 역빗금 뒤의 따옴표 글은 글이다", 'echo \\\\"git add -A 금지"', PASS),
+    # N3 — 글을 명령으로 돌리는 낱말이 있어도 커밋 글(heredoc · here-string) 뒤에 붙은 통째 표기를 본다
+    ("N3 sudo + 큰따옴표가 든 heredoc 커밋 글 뒤의 -a", "sudo " + EOFQ % 'fix: "quoted" word' + " -a", BLOCK),
+    ("N3 경로 낱말 sh + 큰따옴표가 든 heredoc 커밋 글 뒤의 -a", "cd docs/sh && " + EOFQ % 'fix: "quoted" word' + " -a", BLOCK),
+    ("N3 xargs + heredoc 커밋 글 뒤의 --all", "xargs echo < f; " + EOFQ % 'say "hi"' + " --all", BLOCK),
+    ("N3 sudo + 짝 없는 큰따옴표가 든 heredoc 커밋 글 뒤의 -a(가린 사본만 본다)", "sudo " + EOFQ % '5" 화면' + " -a", BLOCK),
+    ("N3 watch + heredoc 커밋 글 뒤의 .", "npm run watch; " + EOFQ % 'fix: "x"' + " .", BLOCK),
+    ("N3 foreach + here-string 커밋 글 뒤의 -a", "foreach ($f in 1..2) { " + PSQ % "msg" + " -a }", BLOCK),
+    ("N3 foreach + 작은따옴표가 든 here-string 커밋 글 뒤의 -a", "foreach ($f in 1..2) { " + PSQ % "don't" + " -a }", BLOCK),
+    ("N3 cmd + here-string 커밋 글 뒤의 --all", "cmd /c ver; " + PSQ % "msg" + " --all", BLOCK),
+    ("N3 foreach + here-string 커밋 글 뒤의 .", "Get-ChildItem | foreach { $_ }; " + PSQ % "msg" + " .", BLOCK),
+    ("N3 sudo + 큰따옴표가 든 heredoc 커밋 글 + 경로", "sudo " + EOFQ % 'fix: "quoted" word' + " -- a.js", PASS),
+    ("N3 foreach + here-string 커밋 글 + 경로", "foreach ($f in 1..2) { " + PSQ % "msg" + " -- a.js }", PASS),
+    # W1 — 다른 셸에 넘긴 글 안에서 넘긴 따옴표로 싼 낱 인자
+    ("W1 셸에 넘긴 글 안의 \\\".\\\"", 'bash -c "git add \\".\\""', BLOCK),
+    ("W1 셸에 넘긴 글 안의 \\\"-A\\\"", 'bash -c "git add \\"-A\\""', BLOCK),
+    ("W1 ssh 에 넘긴 글 안의 \\\".\\\"", 'ssh host "cd /x && git add \\".\\""', BLOCK),
+    ("W1 세 겹으로 넘긴 글", "bash -c \"sh -c 'eval \\\"git add -A\\\"'\"", BLOCK),
+    ("W1 파워셸 백틱으로 넘긴 따옴표로 싼 .", 'powershell -Command "git add `".`""', (PASS, BLOCK)),
+    ("W1 넘긴 따옴표 안의 글자(풀면 따옴표 글이다 — 낱말 끝의 \\\" 를 벗겨 읽지 않는다)", 'ssh host "grep -rn \\"git add -A\\" docs"', PASS),
+    ("W1 큰따옴표 커밋 글 안의 넘긴 백틱(글자다 — 풀지 않는다)", 'git commit -m "fix: \\`git add -A\\` 를 막는다" -- a.js', PASS),
+    ("W1 글 돌리는 낱말이 있는 줄의 grep \\.(역빗금은 벗기지 않는다)", 'sudo grep -n "git add \\." CLAUDE.md', PASS),
+    ("W1 여러 줄 글 뒤의 grep \\.", 'echo "multi\nline" && grep -n "git add \\." CLAUDE.md', PASS),
+    ("W1 작은따옴표로 넘긴 글 안의 \\\" 는 풀지 않는다(넘겨받은 셸의 큰따옴표 글 안이다)",
+     "bash -c 'echo \"say \\\"git add -A \\\" 금지\"'", (PASS, BLOCK)),
+    ("W1 넘긴 따옴표로 싼 파일 이름", 'ssh host "cd /x && git add -- \\"my file.js\\" && git status"', PASS),
+    ("W1 넘긴 따옴표로 싼 커밋 글 + 경로", 'bash -c "git commit -m \\"msg\\" -- a.js"', PASS),
+    ("W1 넘긴 빈칸이 든 파일 이름", "git add my\\ file.js", PASS),
+    # N1 — 판 번호 자리는 @ 에서 끊어 읽는다(「supabase@」 되풀이에 느려지지 않게 — 느려짐은 아래 [속도])
+    ("N1 긴 판 번호", "npx supabase@" + "1" * 100 + " functions deploy api", BLOCK),
+    ("N1 판 번호 뒤 .cmd", "supabase@2.1.0.cmd functions deploy api", BLOCK),
+    ("N1 「supabase@」 되풀이 뒤의 진짜 배포 줄", "echo supabase@supabase@ && npx supabase@latest functions deploy api", BLOCK),
+    ("N1 판 번호를 적은 다른 명령", "npx supabase@latest functions list && npx supabase@latest db diff", PASS),
+]
+
+# ── 두 번째 검증(2026-12-25)이 찾은 것 ──────────────────────────────────────────────────────────────────
+# V2-1 — 큰따옴표 글 안의 명령 치환 속에 큰따옴표가 또 있는 꼴. 따옴표를 평평하게 짝지으면 "$(git add " 와 " -A)" 두 글이 되어
+#        뒤의 통째 표기가 글 안에 든다 → 그런 치환은 여는 $( 부터 짝 맞는 ) 까지를 따로 한 번 더 읽는다.
+# V2-2 — 괄호 · 중괄호에서 끊어 읽을 때, 여는 { ( 바로 앞에서 끊긴 낱말(./{a,b}.js 의 ./)을 「전부」 경로로 읽지 않는다.
+#        다만 낱말이 정말 이어지는 자리에서만이다 — 따옴표 안의 { ( (글자다) · bash 의 따옴표 밖 { (펼침) · 역빗금으로 넘긴 것.
+#        파워셸은 따옴표 밖의 ( { 에서 낱말을 끊는다: `git add .($null)` 은 `git add .` 을 돌린다(파워셸 5.1 로 확인) → 막는다.
+# V2-3 · V2-4 — 훅의 갈래를 망가뜨린 사본 둘이 살아남던 자리(따옴표 없는 heredoc 표지 · 파워셸 @"…"@ 접기).
+NESTED = ['x%d="$(basename "$a%d")"; ' % (i, i) for i in range(32)]     # 흔한 꼴의 겹친 치환(서로 다른 것 32개)
+LONGSUB = ['x="$(echo "a%d b" ' % i + "y " * 2000 + ')"; ' for i in range(4)]   # 치환 하나가 4000자를 넘는 것(서로 다른 것 4개)
+BAD_SUB = 'y="$(git add "a b" -A)"'
+VERIFY2 = [
+    ("V2-1 큰따옴표 글 안의 치환 속 큰따옴표 뒤의 -A", 'echo "$(git add "a b.txt" -A)"', BLOCK),
+    ("V2-1 변수에 받는 꼴 뒤의 .", 'OUT="$(git add "docs/a b.md" . 2>&1)"; echo "$OUT"', BLOCK),
+    ("V2-1 글 가운데의 치환 --all", 'echo "총 $(git add "a b" --all | wc -l) 개"', BLOCK),
+    ("V2-1 돌려 쓰기가 붙은 꼴", 'echo "$(git add "a b.txt" -A)" > log.txt', BLOCK),
+    ("V2-1 || 가 붙은 꼴", 'LOG="$(git add "my file.txt" . 2>&1)" || echo "실패"', BLOCK),
+    ("V2-1 파워셸 변수에 받는 꼴", '$o = "$(git add "a b" -A)"', BLOCK),
+    ("V2-1 따옴표로 싼 .", 'echo "$(git add ".")"', BLOCK),
+    ("V2-1 따옴표로 싼 -A", 'echo "$(git add "-A")"', BLOCK),
+    ("V2-1 commit -a", 'echo "$(git commit -m "msg" -a)"', BLOCK),
+    ("V2-1 commit -a 2>&1", 'x="$(git commit -m "wip" -a 2>&1)"', BLOCK),
+    ("V2-1 -C \"$dir\" 뒤의 add -A", 'echo "$(git -C "$dir" add -A)"', BLOCK),
+    ("V2-1 stage .", 'echo "$(git stage "a b" .)"', BLOCK),
+    ("V2-1 Write-Host", 'Write-Host "$(git commit -m "x" -a)"', BLOCK),
+    ("V2-1 치환 속 여러 줄 작은따옴표 커밋 글 뒤의 -a(접힌 자리가 같은 꼴을 만든다)", 'echo "$(git commit -m \'feat\n\n본문\' -a)"', BLOCK),
+    ("V2-1 치환 속 여러 줄 큰따옴표 커밋 글 뒤의 -a", 'echo "$(git commit -m "feat\n\n본문" -a)"', BLOCK),
+    ("V2-1 다른 셸에 넘긴 글 안", "bash -c 'echo \"$(git add \"a b\" -A)\"'", BLOCK),
+    ("V2-1 치환 안에서 && 로 이은 둘째 명령", 'echo "$(git add "a b" && git commit -m "x y" -a)"', BLOCK),
+    ("V2-1 치환 안의 줄 잇기 뒤", 'echo "$(git add "a b" \\\n  -A)"', BLOCK),
+    ("V2-1 따옴표 글 둘 뒤", 'echo "$(git add "a b" "c d" -A)"', BLOCK),
+    ("V2-1 뒤에 경로를 적은 커밋이 이어져도", 'echo "$(git add "a b" -A)" && git commit -m "docs: 정리" -- a.md', BLOCK),
+    ("V2-1 겹친 치환의 안쪽", 'echo "값 $(echo "x y" $(git commit -m "m n" -a))"', BLOCK),
+    ("V2-1 흔한 겹친 치환 둘 뒤의 셋째", "".join(NESTED[:2]) + BAD_SUB, BLOCK),
+    ("V2-1 겹친 치환 서른하나 뒤의 서른둘째(살펴보는 수의 끝)", "".join(NESTED[:31]) + BAD_SUB, BLOCK),
+    ("V2-1 4000자를 넘는 치환 셋 뒤(따로 읽는 글자 수 안)", "".join(LONGSUB[:3]) + BAD_SUB, BLOCK),
+    ("V2-1 같은 치환이 서른 번 되풀이된 뒤", NESTED[0] * 30 + BAD_SUB, BLOCK),
+    ("V2-1 통째 표기가 치환의 3900자째에", 'echo "$(git add "a b" ' + "y " * 1940 + '-A)"', BLOCK),
+    ("V2-1 치환 속 따옴표로 싼 이름의 배포", 'echo "$(npx supabase@latest functions deploy "api name")"', BLOCK),
+    ("V2-1 $(dirname \"$0\") 뒤의 add -A", 'cd "$(dirname "$0")" && git add "a b" -A', BLOCK),
+    ("V2-1 $(cat \"…\") 커밋 글 뒤의 -a", 'git commit -m "$(cat "msg file.txt")" -a', BLOCK),
+    # 통과해야 할 것 — 겹친 따옴표 치환은 흔하다
+    ("V2-1 $(dirname \"$0\") 뒤 경로를 적은 커밋", 'cd "$(dirname "$0")" && git commit -m "fix: 점 . 처리" -- a.js', PASS),
+    ("V2-1 $(dirname \"$0\")/.. 뒤 경로를 적은 add", 'cd "$(dirname "$0")/.." && git add -- "docs/a b.md"', PASS),
+    ("V2-1 $(basename \"$PWD\") 뒤 괄호가 든 커밋 글", 'echo "$(basename "$PWD")" && git commit -m "docs: (.) 정리" -- a.md', PASS),
+    ("V2-1 치환 속 git log --format=\"%s\"", 'echo "$(git log -1 --format="%s")"', PASS),
+    ("V2-1 치환 속 git log -- .", 'MSG="$(git log -1 --format="%s" -- .)"', PASS),
+    ("V2-1 치환 속 git diff -- \"a b.md\" .", 'echo "$(git diff --stat -- "a b.md" .)"', PASS),
+    ("V2-1 $(printf …) 커밋 글 + 경로", 'git commit -m "$(printf "%s\\n" "제목" "본문")" -- a.js', PASS),
+    ("V2-1 $(cat \"…\") 커밋 글 + 경로", 'git commit -m "$(cat "msg file.txt")" -- a.js', PASS),
+    ("V2-1 치환 속 git status 뒤 경로를 적은 add", 'x="$(git status --short "a b")"; git add -- "$x"', PASS),
+    ("V2-1 치환 속 경로를 적은 커밋(글에 . 과 -a)", 'echo "$(git commit -m "docs: 표 . 정리 -a" -- a.md)"', PASS),
+    ("V2-1 치환 속 경로를 적은 add", 'echo "$(git add -- "a b.txt")"', PASS),
+    ("V2-1 치환 속 경로를 적은 커밋", 'echo "$(git commit -m "x y" -- "a b.txt")"', PASS),
+    ("V2-1 치환 속 grep 의 글자", 'echo "$(grep -c "git add -A" "docs/a b.md")"', PASS),
+    ("V2-1 치환 속 git log | wc", 'N="$(git log --oneline -- "docs/a b.md" | wc -l)"; echo "$N"', PASS),
+    ("V2-1 치환 뒤 echo 의 글자", 'echo "$(git add "a b.txt")" && echo "-A 는 쓰지 않는다"', PASS),
+    ("V2-1 $(git rev-parse …) 뒤 경로를 적은 add · 커밋",
+     'cd "$(git rev-parse --show-toplevel)" && git add -- "a b.md" && git commit -m "fix: x" -- "a b.md"', PASS),
+    ("V2-1 두 겹 치환 뒤 경로를 적은 add", 'python tools/x.py --root "$(cd "$(dirname "$0")" && pwd)" && git add -- a.js', PASS),
+    ("V2-1 $(date \"+…\") 뒤 글에 . 과 -a 가 든 커밋", 'echo "$(date "+%Y-%m-%d")" && git commit -m "chore: . -a" -- a.js', PASS),
+    ("V2-1 커밋 글 안의 넘긴 따옴표와 $(x)", 'git commit -m "docs: \\"$(x)\\" 꼴 -a ." -- a.md', PASS),
+    # V2-2 — 파일을 짚은 것이다(통째가 아니다)
+    # bash 는 따옴표 밖의 중괄호를 펼친다(파일을 짚은 것) — 파워셸에는 펼침이 없고 거기서 낱말이 끊긴다(파워셸 도구에서는 막는다)
+    ("V2-2 ./{a,b}", "git add ./{index.html,app.js}", (PASS, BLOCK)),
+    ("V2-2 .{a,b}", "git add .{gitignore,gitattributes}", (PASS, BLOCK)),
+    ("V2-2 ../{a,b}/x.js", "git add ../{a,b}/x.js", (PASS, BLOCK)),
+    ("V2-2 *{.js,.css}", "git add *{.js,.css}", (PASS, BLOCK)),
+    ("V2-2 -- .{a,b}.json", "git add -- .{eslintrc,prettierrc}.json", (PASS, BLOCK)),
+    ("V2-2 stage ./{a,b}.js", "git stage ./{a,b}.js", (PASS, BLOCK)),
+    ("V2-2 commit -- .{a,b}", 'git commit -m "x" -- .{gitignore,gitattributes}', (PASS, BLOCK)),
+    ("V2-2 commit -- ./{a,b}.js", "git commit -m x -- ./{a,b}.js", (PASS, BLOCK)),
+    ("V2-2 :/{a,b}", "git add :/{a,b}", (PASS, BLOCK)),
+    ("V2-2 역빗금으로 넘긴 괄호", "git add ./\\(group\\)/page.tsx", (PASS, BLOCK)),
+    ("V2-2 역빗금으로 넘긴 중괄호", "git add .\\{a}.txt", (PASS, BLOCK)),
+    ("V2-2 역빗금으로 넘긴 괄호 — .\\(x)", "git add .\\(x)", (PASS, BLOCK)),
+    # 따옴표 안의 괄호 · 중괄호는 어느 셸에서나 글자다
+    ("V2-2 큰따옴표로 싼 ./(group)/…", 'git add "./(group)/page.tsx"', PASS),
+    ("V2-2 작은따옴표로 싼 ./(group)/…", "git add './(group)/page.tsx'", PASS),
+    ("V2-2 큰따옴표로 싼 ../(old)/…", 'git add "../(old)/x.js"', PASS),
+    ("V2-2 commit -- \"./(x)/a.js\"", 'git commit -m "fix: 고침" -- "./(x)/a.js"', PASS),
+    ("V2-2 파워셸 경로 \".\\(old)\\x.js\"", 'git add ".\\(old)\\x.js"', PASS),
+    ("V2-2 큰따옴표로 싼 ./{a,b}.js", 'git add "./{a,b}.js"', PASS),
+    ("V2-2 작은따옴표로 싼 ./{a}.txt", "git add './{a}.txt'", PASS),
+    ("V2-2 큰따옴표로 싼 .(x)", 'git add ".(x)"', PASS),
+    ("V2-2 괄호가 든 한 낱말 커밋 글 + 경로", 'git commit -m "fix(app)" -- a.js', PASS),
+    ("V2-2 괄호 안에 점이 든 한 낱말 커밋 글 + 경로", 'git commit -m "fix(.)" -- a.js', PASS),
+    ("V2-2 작은따옴표 한 낱말 커밋 글 + 경로", "git commit -m 'fix(app):x' -- a.js", PASS),
+    ("V2-2 괄호가 든 -C 값 + 경로를 적은 add", 'git -C "C:/My(x)/repo" add -- a.js', PASS),
+    ("V2-2 괄호 · 중괄호가 든 파일 이름 둘", 'git add "a(b).txt" "c{d}.txt"', PASS),
+    ("V2-2 ./$(…)", "git add ./$(basename $f)", PASS),
+    ("V2-2 가운데의 중괄호 펼침", "git add src/{a,b}.js -- b{1,2}.js", PASS),
+    # 파워셸은 따옴표 밖의 ( 에서 낱말을 끊는다 — 앞의 . · -A 가 그대로 인자다(bash 에서는 문법 오류라 돌지 않는다)
+    ("V2-2 .($null)", "git add .($null)", BLOCK),
+    ("V2-2 .(\"\")", 'git add .("")', BLOCK),
+    ("V2-2 -A(1)", "git add -A(1)", BLOCK),
+    ("V2-2 --all($null)", "git add --all($null)", BLOCK),
+    ("V2-2 ./(\"g\")/page.tsx", 'git add ./("g")/page.tsx', BLOCK),
+    ("V2-2 stage .(\"\")", 'git stage .("")', BLOCK),
+    ("V2-2 :/($null)", "git add :/($null)", BLOCK),
+    ("V2-2 commit .($null)", 'git commit -m "x" .($null)', BLOCK),
+    ("V2-2 commit -a($null)", "git commit -a($null)", BLOCK),
+    # 따옴표 안의 괄호가 있어도 통째는 통째다
+    ("V2-2 괄호가 든 파일 이름 뒤의 -A", 'git add "a(b)" -A', BLOCK),
+    ("V2-2 중괄호가 든 파일 이름 뒤의 .", 'git add "a{b}" .', BLOCK),
+    ("V2-2 따옴표로 싼 . 뒤의 괄호 이름", 'git add "." "a(b)"', BLOCK),
+    ("V2-2 괄호가 든 한 낱말 커밋 글 뒤의 -a", 'git commit -m "fix(app)" -a', BLOCK),
+    ("V2-2 괄호가 든 -C 값 뒤의 add -A", 'git -C "C:/My(x)/repo" add -A', BLOCK),
+    ("V2-2 따옴표로 싼 :(top)", 'git add ":(top)"', BLOCK),
+    ("V2-2 따옴표로 싼 :(exclude)x 뿐", 'git add ":(exclude)x"', BLOCK),
+    ("V2-2 묶음 안 — 괄호가 든 이름 뒤의 .", '(git add "a(b)" .)', BLOCK),
+    ("V2-2 파워셸 if — 괄호가 든 경로 뒤", 'if (Test-Path "x(1)") { git add . }', BLOCK),
+    ("V2-2 치환 속 — 괄호가 든 이름 뒤의 -A", 'echo "$(git add "./(x)" -A)"', BLOCK),
+    # 닫는 쪽 · 빈칸으로 떨어진 것은 그대로 막는다
+    ("V2-2 (git add .)", "(git add .)", BLOCK),
+    ("V2-2 { git add .; }", "{ git add .; }", BLOCK),
+    ("V2-2 $(git add .)", "echo $(git add .)", BLOCK),
+    ("V2-2 if ($?) { git add . }", "if ($?) { git add . }", BLOCK),
+    ("V2-2 함수 안의 add -A", "f() { git add -A; }", BLOCK),
+    ("V2-2 빈칸으로 떨어진 ./ 뒤의 중괄호", "git add ./ {a,b}.js", BLOCK),
+    ("V2-2 빈칸으로 떨어진 . 뒤의 괄호", "git add . (x)", BLOCK),
+    ("V2-2 괄호로 묶은 명령 안의 add .", "(cd x && git add .) && echo ok", BLOCK),
+    ("V2-2 if/else 의 첫 갈래", "if (Test-Path x) { git add -A } else { git add -- a.js }", BLOCK),
+    ("V2-2 닫는 괄호 뒤에 붙은 여는 괄호", "$(git commit -a)(x)", BLOCK),
+    # V2-3 · V2-4
+    ("V2-3 따옴표 없는 표지(<<EOF)의 heredoc 은 가리지 않는다 — 본문의 $( ) 가 실행된다",
+     'git commit -m "$(cat <<EOF\n$(git add -A)\nEOF\n)" -- a.js', BLOCK),
+    ("V2-4 본문에 큰따옴표가 든 파워셸 @\"…\"@ 커밋 글 뒤의 -a", 'git commit -m @"\n제목 "따옴표\n"@ -a', BLOCK),
+    ("V2-4 본문에 큰따옴표가 든 파워셸 @\"…\"@ 커밋 글 + 경로", 'git commit -m @"\n제목 "따옴표\n"@ -- a.js', PASS),
+    # 실제 세션에서 본 것 — 글자로 적힌 배포 명령
+    ("grep 무늬에 적힌 배포 명령", 'grep -n "supabase functions deploy" docs/notes/backend-api.md', PASS),
+    ("echo 에 적힌 배포 명령", 'echo "supabase functions deploy 는 직접 부르지 않는다"', PASS),
+    ("작은따옴표 grep 무늬에 적힌 배포 명령", "grep -rn 'supabase functions deploy' .claude/skills", PASS),
+]
+
+# ── 머리말에 적은 한계 그대로(바람이 아니라 지금 동작) — 판정이 바뀌면 훅 머리말도 함께 고친다 ───────────
+UNSURE4 = "git $a add x add y " * 4
+LIMITS = [
+    # 글자여도 막힌다
+    ("[한계] 따옴표 안의 ;", 'echo "a; git add -A"', BLOCK),
+    ("[한계] 여러 줄 따옴표 글", 'echo "여러 줄\ngit add -A"', BLOCK),
+    ("[한계] 폴더 이름이 commit", "git -C commit log -- .", BLOCK),
+    ("[한계] 커밋 글이 아닌 heredoc(파일에 적기)",
+     "cat > msg.txt <<'EOF'\n훅: git add -A 를 막는다\nEOF\ngit commit -F msg.txt -- a.js", BLOCK),
+    ("[한계] 커밋 글이 아닌 heredoc(gh pr create --body)",
+     "gh pr create --title \"훅\" --body \"$(cat <<'EOF'\n- git add -A 를 막는다\nEOF\n)\"", BLOCK),
+    ("[한계] 경로 가운데 낱말이 sh", "cd docs/sh && " + RULE_MSG + "a.md", BLOCK),
+    ("[한계] 경로 첫 낱말이 cmd", RULE_MSG + "cmd/a.md", BLOCK),
+    ("[한계] 따옴표 없는 커밋 글 자리의 -Raw", "git commit -m (Get-Content msg.txt -Raw) -- a.js", BLOCK),
+    ("[한계] 커밋 글의 <.>", 'git commit -m "fix<.>" -- a.js', BLOCK),
+    ("[한계] 주석 글에 작은따옴표", "git add a.js  # don't use -A", BLOCK),
+    ("[한계] 빈칸 없이 붙은 ;#", "git status ;# git add -A 금지", BLOCK),
+    ("[한계] 셸에 넘긴 글 안의 주석", "bash -c 'echo hi # git add -A 금지'", BLOCK),
+    ("[한계] 이어진 줄 맨 앞의 주석", "echo a \\\n# git add -A 금지", BLOCK),
+    ("[한계] 따옴표로 싼 실행 파일이 있는 줄의 커밋 글", BASH_EXE + " tools/x.sh && " + RULE_MSG + "a.md", BLOCK),
+    ("[한계] $SHELL 이 있는 줄의 커밋 글", "echo $SHELL && " + RULE_MSG + "a.md", BLOCK),
+    ("[한계] 셸에 넘긴 글 안의 넘긴 따옴표로 싼 글자(푼 사본에서는 글이지만 그대로도 읽는다)", 'bash -c "echo \\"git add -A 금지\\""', BLOCK),
+    ("[한계] 앞줄의 짝 없는 큰따옴표가 뒷줄 따옴표와 짝지어진다", 'echo 5" x\n' + RULE_MSG + "a.md", BLOCK),
+    ("[한계] 커밋 글의 치환 속 따옴표 글에 든 글자(따옴표가 평평하게 짝지어져 글이 밖으로 나온다)",
+     'git commit -m "$(echo "fix: -a . 처리")" -- a.js', BLOCK),
+    ("[한계] 「전부」 경로 앞머리에 붙은 백틱 치환", "git add ./`basename $f`", BLOCK),
+    ("[한계] 「전부」 경로 앞머리에 붙은 bash 확장 글롭(extglob 를 켜야 돈다)", "git add *(a|b).js", BLOCK),
+    ("[한계] 파워셸 도구에 적은 bash 중괄호 펼침(파워셸에서는 돌지 않는다)", "git add ./{a,b}.js", (PASS, BLOCK)),
+    # 못 보는 것
+    ("[한계] 별칭", "git ci -a", PASS),
+    ("[한계] python -c 안의 git", "python -c \"import subprocess as s; s.run(['git','add','-A'])\"", PASS),
+    ("[한계] 셸이 펼치는 */", "git add */", PASS),
+    ("[한계] 셸이 펼치는 .*", "git add .*", PASS),
+    ("[한계] 변수 $PWD", 'git add "$PWD"', PASS),
+    ("[한계] 명령 치환 $(pwd)", "git add $(pwd)", PASS),
+    ("[한계] 저장소 뿌리의 절대 경로", "git add /c/Projects/bible-memorize-church-app-v2", PASS),
+    ("[한계] 명령 치환으로 만든 목록", "git add $(git diff --name-only)", PASS),
+    ("[한계] xargs 로 넘긴 목록", "git ls-files -m | xargs git add", PASS),
+    ("[한계] 낱 :", "git add :", PASS),
+    ("[한계] 역빗금으로 넘긴 점", "git add \\.", PASS),
+    ("[한계] 역빗금으로 넘긴 별표", "git add \\*", PASS),
+    ("[한계] :(glob)**", "git add ':(glob)**'", PASS),
+    ("[한계] 빼기 경로에 붙은 돌려 쓰기", "git add ':!docs'>out.txt", PASS),
+    ("[한계] 괄호 · 중괄호 · 백틱 없이 이어 적힌 둘째 git(셸에서도 명령이 아니다)", "git add a.js git commit -a", PASS),
+    ("[한계] 모르는 옵션의 값이 git 명령 이름", "git --새옵션 log add -A", PASS),
+    ("[한계] 배포 줄 사이의 옵션 13개", "supabase" + " --a" * 13 + " functions deploy api", PASS),
+    ("[한계] 「확실하지 않은」 git 넷째까지는 본다", "git $a add x add y " * 3 + "git $a commit -a", BLOCK),
+    ("[한계] 「확실하지 않은」 git 다섯째", UNSURE4 + "git $a commit -a", PASS),
+    ("[한계] 풀지 못한 git 뒤의 하위 명령 낱말은 둘까지", "git $a add x add y commit -a", PASS),
+    ("[한계] 앞에 짝 없는 큰따옴표가 있는 줄의 여러 줄 커밋 글 뒤의 -a", 'echo 5" ; git commit -m "제목\n본문" -a', PASS),
+    ("[한계] 낱말에 붙여 쓴 여러 줄 작은따옴표 글 뒤", "python -c'\nprint(1)\n' && git commit -m 'msg' -a", PASS),
+    ("[한계] 파워셸 배열 인자", "& git @('add','-A')", PASS),
+    ("[한계] Start-Process 의 인자 목록", 'Start-Process git -ArgumentList "add","-A"', PASS),
+    ("[한계] 드문 실행기 script -c", 'script -c "git add -A"', PASS),
+    ("[한계] 드문 실행기 npx -c", 'npx -c "git add -A"', PASS),
+    ("[한계] 드문 실행기 tmux send-keys", 'tmux send-keys "git add -A" Enter', PASS),
+    ("[한계] git rebase -x(--exec 는 본다)", 'git rebase -x "git add -A" HEAD~2', PASS),
+    ("[한계] source <(…)", 'source <(echo "git add -A")', PASS),
+    ("[한계] 옵션의 값이 꼭 functions 라는 낱말인 배포 줄", "supabase --workdir functions functions deploy api", PASS),
+    ("[한계] 큰따옴표 글 안의 백틱 치환 속 큰따옴표($( ) 꼴은 본다)", 'echo "`git add "a b" -A`"', PASS),
+    ("[한계] 겹친 치환 서른둘 뒤의 서른셋째(한 번에 서른둘까지 살펴본다)", "".join(NESTED) + BAD_SUB, PASS),
+    ("[한계] 4000자를 넘는 치환 넷 뒤(따로 읽는 글자는 모두 16000자까지)", "".join(LONGSUB) + BAD_SUB, PASS),
+    ("[한계] 통째 표기가 치환의 4000자 뒤에", 'echo "$(git add "a b" ' + "y " * 2000 + '-A)"', PASS),
+]
+
+# (명령, 까닭 글 이름) — 어느 까닭으로 막는가
+KINDS = [
+    ("git add -A", "WHY_ADD"), ("git stage -A", "WHY_ADD"), ("git add .", "WHY_ADD"), ("git $X add -A", "WHY_ADD"),
+    ("git commit -a", "WHY_COMMIT"), ("git commit -m x -- .", "WHY_COMMIT"), ("GIT COMMIT -a", "WHY_COMMIT"),
+    ("git $X commit -a", "WHY_COMMIT"), ("supabase functions deploy api", "WHY_DEPLOY"),
+    ("git add -A && supabase functions deploy api", "WHY_DEPLOY"), ("bash -c 'git commit -a'", "WHY_COMMIT"),
+]
+# 까닭 글은 짧게 — 2026-12-25 에 한 줄(TEXT_HINT)과 커밋 두 갈래를 더하기 전 길이(178 · 135 · 152)의 1.5배 안
+WHY_MAX = {"WHY_DEPLOY": 267, "WHY_ADD": 202, "WHY_COMMIT": 228}
+
+SPEED_LIMIT = 1.0     # 초 — 판정 한 번에 드는 시간(프로세스 띄우는 시간은 빼고)
+SPEED_WAIT = 30       # 초 — [속도] 아이 프로세스를 기다리는 시간
 
 
-def run_hook(stdin_text):
-    p = subprocess.run([sys.executable, str(HOOK)], input=stdin_text.encode("utf-8"),
-                       capture_output=True, timeout=30)
-    return p.returncode, p.stdout.decode("utf-8", "replace")
+def speed_cases():
+    """(이름, 명령, 파워셸 방식인가) — 되짚기가 늘어지던 꼴과 그 이웃. 모두 판정 SPEED_LIMIT 초 안이어야 한다."""
+    line = "가나다 abc def ghi jkl mno pqr stu vwx yz 0123456789 가나다라마바사 아자차카타파하\n"
+    body = line * (100000 // len(line) + 1)
+    bash = [
+        ("점 5000개", "git add " + "." * 5000 + "x"),
+        ("../ 2000개", "git add " + "../" * 2000 + "a.js"),
+        ("큰따옴표 5000개", '"' * 5000),
+        ("작은따옴표 5001개", "'" * 5001),
+        ("닫지 않은 큰따옴표 + 넘긴 큰따옴표 20000개", 'echo "' + '\\"' * 20000),
+        ("역빗금 5000개", "git add " + "\\" * 5000),
+        ("빈칸 5000개", "git add" + " " * 5000 + "a.js"),
+        ("-m 뒤 빈칸 5000개", "git commit -m" + " " * 5000 + "x -- a.js"),
+        ("줄 첫 낱말 뒤 빈칸 5000개", "echo x\nEOF" + " " * 5000 + "x"),
+        ("대시 5000개", "git add " + "-" * 5000),
+        ("git 뒤 옵션 꼴 500개", "git" + " -C x" * 500 + " status"),
+        ("git 뒤 옵션 꼴 5000개", "git" + " -C x" * 5000 + " add -A"),
+        ("「git -C 」 5000번", "git -C " * 5000),
+        ("「git --x y add z 」 3000번", "git --x y add z " * 3000),
+        ("「supabase --a 」 5000번", "supabase --a " * 5000),
+        ("10만 자 heredoc 커밋 글", EOFQ % body + " -- a.js"),
+        ("끝 표지 없는 10만 자 heredoc", "git commit -m \"$(cat <<'EOF'\n" + body),
+        ("10만 자 여러 줄 큰따옴표 커밋 글", 'git commit -m "' + body + '" -- a.js'),
+        ("heredoc 여는 꼴 3000개(끝 없음)", "git commit -m \"$(cat <<'EOF'\n" * 3000),
+        ("here-string 여는 꼴 3000개(끝 없음)", "git commit -m @'\n" * 3000),
+        ("파워셸 @\" 여는 꼴 3000개(끝 없음)", 'git commit -m @"\n' * 3000),
+        ("「 #」 5000개", "git add a.js" + " #" * 5000),
+        ("「 #」 5000개 뒤에 따옴표", "echo" + " #" * 5000 + ' "'),
+        ("주석 줄 20000개", "# x\n" * 20000 + "git status"),
+        ("주석이 붙은 10만 자 heredoc 커밋 글", EOFQ % body.replace("abc", "# abc") + " -- a.js | sh"),
+        ("「-qm」 5000개", "git commit" + " -qm" * 5000),
+        ("-글자 5000자 뒤 m", "git commit -" + "a" * 5000 + "m" + " " * 5000 + "x"),
+        ("표지에 - 5000개", "git commit -m \"$(cat <<'" + "E-" * 2500 + "'\nx\n" + "E-" * 2500 + "\n"),
+        ("「supabase@」 5000번", "supabase@" * 5000),
+        ("「latest,supabase@」 5000번", "npx supabase@" + "latest,supabase@" * 5000),
+        ("「supabase@ + 64자 」 3000번", ("supabase@" + "x" * 64 + " ") * 3000),
+        ("「{}()」 50000번", "{}()" * 50000),
+        ("「(git --x y add z) 」 3000번", "(git --x y add z) " * 3000),
+        ("「git commit -m x -- a.js { 」 3000번", "git commit -m x -- a.js { " * 3000),
+        ("「`git add 」 5000번", "`git add " * 5000),
+        ("따옴표로 싼 bash 10000개", '"bash" ' * 10000),
+        ("「\"$SHELL\" -c \"x y\" 」 5000번", '"$SHELL" -c "x y" ' * 5000),
+        ("「'a + 줄바꿈」 20000번", "'a\n" * 20000),
+        ("「\"a + 줄바꿈」 20001번", '"a\n' * 20001),
+        ("여러 줄 큰따옴표 글 5000개", 'echo "a\nb" && ' * 5000 + "git status"),
+        ("넘긴 큰따옴표 20000개(여는 따옴표 없음)", '\\"' * 20000 + " x"),
+        ("글 돌리는 낱말 + 큰따옴표 줄이 든 10만 자 heredoc 커밋 글", "sudo " + EOFQ % body.replace("abc", '"abc def"') + " -- a.js"),
+        # 큰따옴표 글 안의 치환을 다시 읽는 자리(V2-1) · 여는 { ( 앞에서 끊긴 낱말(V2-2)
+        ("「\"$(git log \"」 5000번", '"$(git log "' * 5000),
+        ("「\"$(\"\")\" 」 5000번", '"$("")" ' * 5000),
+        ("서로 다른 겹친 치환 5000개", "".join('x="$(basename "$a%d")"; ' % i for i in range(5000))),
+        ("「\"$(((」 5000번", '"$(((' * 5000),
+        ("닫는 괄호 없는 겹친 치환 + 10만 자", 'echo "$(git log "a b" ' + "x y " * 25000),
+        ("「bash -c 'echo \"$(git log \"a b\")\"' 」 3000번", "bash -c 'echo \"$(git log \"a b\")\"' " * 3000),
+        ("「git add ./{a,b} 」 5000번", "git add ./{a,b} " * 5000),
+        ("「./{」 20000번", "git add " + "./{" * 20000),
+        ("「git log .(」 5000번", "git log .(" * 5000),
+        ("괄호가 든 따옴표 낱말 20000개", "git add -- " + '"a(b).js" ' * 20000),
+        ("「git add \"./(」 5000번", 'git add "./(' * 5000),
+        ("빈칸 없는 10만 자 낱말 뒤의 여는 괄호 2000번", ("git log " + "x" * 50 + "(") * 2000),
+    ] + [("20만 자 — " + n, c) for n, c in big_cases()]
+    ps = [
+        ("닫지 않은 큰따옴표 + 백틱으로 넘긴 큰따옴표 20000개", 'echo "' + '`"' * 20000),
+        ("백틱 5000개", "git add " + "`" * 5000),
+        ("큰따옴표 5000개", '"' * 5000),
+        ("10만 자 여러 줄 큰따옴표 커밋 글", 'git commit -m "' + body + '" -- a.js'),
+        ("닫지 않은 10만 자 큰따옴표 커밋 글", 'git commit -m "' + body),
+        ("「supabase@」 5000번", "supabase@" * 5000),
+        ("「`\" + 줄바꿈」 20000번", '`" \n' * 20000),
+        ("여러 줄 큰따옴표 글 5000개", 'Write-Host "a\nb"; ' * 5000 + "git status"),
+        ("「{}()」 50000번", "{}()" * 50000),
+        ("「\"$(git log \"」 5000번", '"$(git log "' * 5000),
+        ("서로 다른 겹친 치환 5000개", "".join('$x = "$(Split-Path "$a%d")"; ' % i for i in range(5000))),
+        ("괄호가 든 따옴표 낱말 20000개", "git add -- " + '"a(b).js" ' * 20000),
+        ("「git add .(」 5000번", "git add .(" * 5000),
+    ] + [("20만 자 — " + n, c) for n, c in big_cases()]
+    return [(n, c, False) for n, c in bash] + [("파워셸: " + n, c, True) for n, c in ps]
 
 
-def verdict(command, tool="Bash"):
-    code, out = run_hook(json.dumps({"tool_name": tool, "tool_input": {"command": command}}))
-    if code != 0:
-        return "오류(종료 %d)" % code
-    if not out.strip():
-        return PASS
+def big_cases():
+    """(이름, 명령) — 20만 자짜리. 판정 시간은 길이에 비례한다(두 번째 검증이 잰 것: 100만 자쯤이면 1초를 넘는다 · 제곱으로
+    늘지는 않는다). 도구 부름 하나에 담길 만한 길이의 끝에서 SPEED_LIMIT 초 안인지를 못 박는다."""
+    return [
+        ("긴 이름의 옵션이 붙은 supabase 200번", ("supabase --a" + "-b" * 500 + " ") * 200),
+        ("heredoc 여는 꼴 7000개(끝 없음)", "git commit -m \"$(cat <<'EOF'\n" * 7000),
+        ("글 돌리는 낱말 + 넘긴 따옴표가 든 큰따옴표 줄 1150개",
+         "eval x\n" + "".join('echo "y%d ' % i + '\\"a b\\" ' * 20 + '"\n' for i in range(1150))),
+        ("; 과 작은따옴표 글이 든 큰따옴표 줄 2600개", "".join('echo "x%d ; ' % i + "'p q' " * 10 + '"\n' for i in range(2600))),
+        ("경로 4만 개를 적은 add", "git add " + "a.js " * 40000),
+    ]
+
+
+def load_hook():
+    """훅을 모듈로 읽는다(파일 이름에 - 가 있어 import 문으로는 못 읽는다)."""
+    sys.dont_write_bytecode = True        # .claude/hooks/ 에 __pycache__ 를 남기지 않는다
+    spec = importlib.util.spec_from_file_location("guard_bash", str(HOOK))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+if "--speed-child" in sys.argv:           # [속도] 의 아이 프로세스 — 판정 함수를 직접 불러 잰다
+    child = load_hook()
+    for name, cmd, ps in speed_cases():
+        t0 = time.perf_counter()
+        child.verdict(cmd, ps)
+        print("%.3f\t%s" % (time.perf_counter() - t0, name), flush=True)
+    sys.exit(0)
+
+
+def speed_run():
+    """[속도] 를 따로 띄운 프로세스에서 잰다 → {이름: 초}. 멈추면 그때까지 잰 것만 돌아온다."""
+    args = [sys.executable, "-B", str(Path(__file__).resolve()), "--speed-child", "--hook", str(HOOK)]
     try:
-        deny = json.loads(out)["hookSpecificOutput"]["permissionDecision"] == "deny"
-    except Exception:
-        return "오류(출력을 못 읽음)"
-    return BLOCK if deny else PASS
+        out = subprocess.run(args, capture_output=True, timeout=SPEED_WAIT).stdout
+    except subprocess.TimeoutExpired as e:
+        out = e.stdout or b""
+    took = {}
+    for row in out.decode("utf-8", "replace").splitlines():
+        sec, tab, name = row.partition("\t")
+        if tab:
+            took[name] = float(sec)
+    return took
+
+
+def run_hook(stdin_bytes, env=None):
+    """훅을 진짜 프로세스로 돌린다 → (종료 코드, 출력 바이트)."""
+    full = dict(os.environ)
+    full.update(env or {})
+    p = subprocess.run([sys.executable, "-B", str(HOOK)], input=stdin_bytes, capture_output=True, timeout=60, env=full)
+    return p.returncode, p.stdout
+
+
+def payload(cmd, tool="Bash", raw=False):
+    """도구 입력 JSON 바이트. raw — 한글을 그대로 둔 UTF-8 인가(아니면 한글이 역빗금-u 꼴로 바뀐다)."""
+    return json.dumps({"tool_name": tool, "tool_input": {"command": cmd}}, ensure_ascii=not raw).encode("utf-8")
+
+
+KO_BLOCK = 'cd "C:/자료/한글 폴더" && git add -A'
+KO_PASS = 'git commit -m "문서: 한글 커밋 글" -- "자료/한글 파일.md"'
+READ_TOOL = json.dumps({"tool_name": "Read", "tool_input": {"file_path": "a.txt"}}).encode("utf-8")
+
+# (이름, 표준 입력 바이트, 더할 환경 변수, 기대) — 진짜 프로세스로 끝에서 끝까지.
+# 프로세스 하나에 0.1초쯤 든다(윈도) — 갈래마다 하나씩만 두고(ㄷ 은 둘), 같은 갈래의 다른 경우
+# (통과 쪽 · bash 방식 · 빈 입력 …)는 아래 MAIN 이 프로세스 안에서 본다.
+PROCESS = [
+    ("(ㄱ) Bash: 막는 출력의 꼴(JSON · deny · 종료 0)", payload("git add -A"), None, "막음:WHY_ADD"),
+    ("(ㄴ) PowerShell: 큰따옴표 글을 파워셸 방식으로 읽는다", payload(PS_ROW, "PowerShell"), None, "막음:WHY_ADD"),
+    ("(ㄷ) 한글을 그대로 둔 UTF-8 입력 — 막음", payload(KO_BLOCK, raw=True), None, "막음:WHY_ADD"),
+    ("(ㄷ) 플랫폼 기본 인코딩이 한글을 못 읽어도(PYTHONIOENCODING=ascii:strict)",
+     payload(KO_BLOCK, raw=True), {"PYTHONIOENCODING": "ascii:strict"}, "막음:WHY_ADD"),
+    ("(ㄹ) 깨진 입력 → 출력 없이 종료 0", "JSON 이 아닌 글".encode("utf-8"), None, PASS),
+    ("(ㅁ) Bash · PowerShell 이 아닌 도구(command 없음) → 통과", READ_TOOL, None, PASS),
+]
+
+# (이름, 표준 입력 — 바이트면 .buffer 가 있는 흉내 · 글이면 글자 층만, 기대) — main() 을 프로세스 안에서
+MAIN = [
+    ("add → WHY_ADD", payload("git add -A"), "막음:WHY_ADD"),
+    ("commit -a → WHY_COMMIT", payload("git commit -a"), "막음:WHY_COMMIT"),
+    ("배포 → WHY_DEPLOY", payload("supabase functions deploy api"), "막음:WHY_DEPLOY"),
+    ("경로를 적은 add → 통과", payload("git add -- app.js"), PASS),
+    ("도구 이름 PowerShell → 파워셸 방식", payload(PS_ROW, "PowerShell"), "막음:WHY_ADD"),
+    ("도구 이름 Bash → bash 방식", payload(PS_ROW, "Bash"), PASS),
+    ("도구 이름이 없으면 bash 방식", json.dumps({"tool_input": {"command": PS_ROW}}).encode("utf-8"), PASS),
+    ("도구 이름이 없어도 command 는 본다", json.dumps({"tool_input": {"command": "git add -A"}}).encode("utf-8"), "막음:WHY_ADD"),
+    ("한글을 그대로 둔 UTF-8 — 막음", payload(KO_BLOCK, raw=True), "막음:WHY_ADD"),
+    ("한글을 그대로 둔 UTF-8 — 통과", payload(KO_PASS, raw=True), PASS),
+    ("UTF-8 BOM 이 붙은 입력", b"\xef\xbb\xbf" + payload("git add -A"), "막음:WHY_ADD"),
+    ("UTF-8 로 못 읽는 바이트가 섞여도 판정한다", payload("git add -A # @@").replace(b"@@", b"\xff"), "막음:WHY_ADD"),
+    ("글자 층만 있는 표준 입력(.buffer 없음)", payload("git add -A").decode("ascii"), "막음:WHY_ADD"),
+    ("깨진 JSON", "JSON 이 아닌 글".encode("utf-8"), PASS),
+    ("빈 입력", b"", PASS),
+    ("JSON 이 객체가 아니다", b'["git add -A"]', PASS),
+    ("tool_input 이 없다", b'{"tool_name": "Bash"}', PASS),
+    ("tool_input 이 null", b'{"tool_name": "Bash", "tool_input": null}', PASS),
+    ("tool_input 이 글", b'{"tool_name": "Bash", "tool_input": "git add -A"}', PASS),
+    ("command 가 목록", b'{"tool_name": "Bash", "tool_input": {"command": ["git", "add", "-A"]}}', PASS),
+    ("command 가 null", b'{"tool_name": "Bash", "tool_input": {"command": null}}', PASS),
+    ("command 없는 도구", READ_TOOL, PASS),
+]
+
+fails = []            # 실패한 줄 이름
+count = 0
 
 
 def check(name, got, want):
-    global fails
+    global count
+    count += 1
     ok = got == want
     print(("  통과 " if ok else "  실패 ") + name + ("" if ok else "  — 기대 %s · 지금 %s" % (want, got)))
     if not ok:
-        fails += 1
+        fails.append(name)
 
+
+def judge(cmd, ps):
+    try:
+        return BLOCK if guard.verdict(cmd, ps) else PASS
+    except Exception as e:  # noqa — 판정하다 넘어지면 그 줄이 실패다
+        return "오류(%s)" % type(e).__name__
+
+
+def _pair(pair):
+    return pair[0] if pair[0] == pair[1] else "bash %s · 파워셸 %s" % pair
+
+
+def check_row(name, cmd, want):
+    """한 줄을 두 방식으로 판정한다. want 가 (bash, 파워셸) 이면 두 방식이 달라야 하는 줄이다."""
+    both = want if isinstance(want, tuple) else (want, want)
+    got = (judge(cmd, False), judge(cmd, True))
+    if isinstance(want, tuple):
+        name += "  [bash %s · 파워셸 %s]" % want
+    check(name, _pair(got), _pair(both))
+
+
+def read_out(code, out):
+    """훅의 (종료 코드, 출력 바이트) → 통과 · 막음:까닭 이름 · 오류(…). 막는 출력은 꼴까지 본다."""
+    if code != 0:
+        return "오류(종료 %s)" % code
+    if not out.strip():
+        return PASS
+    if any(b > 127 for b in out):
+        return "오류(출력에 ASCII 밖 글자)"
+    try:
+        hook_out = json.loads(out.decode("ascii"))["hookSpecificOutput"]
+        if hook_out["hookEventName"] != "PreToolUse" or hook_out["permissionDecision"] != "deny":
+            return "오류(막는 출력의 꼴이 다르다)"
+        why = hook_out["permissionDecisionReason"]
+    except Exception:  # noqa
+        return "오류(출력을 못 읽음)"
+    for kind in WHY_MAX:
+        if why == getattr(guard, kind):
+            return "막음:" + kind
+    return "오류(모르는 까닭 글)"
+
+
+def call_main(stdin):
+    """main() 을 프로세스 안에서 부른다 → (종료 코드, 출력 바이트)."""
+    # 글자 층은 일부러 ascii 다 — 훅은 글자 층이 아니라 바이트를 UTF-8 로 읽어야 한다
+    fake = io.TextIOWrapper(io.BytesIO(stdin), encoding="ascii") if isinstance(stdin, bytes) else io.StringIO(stdin)
+    keep, out = sys.stdin, io.StringIO()
+    sys.stdin = fake
+    try:
+        with contextlib.redirect_stdout(out):
+            code = guard.main()
+    except BaseException as e:  # noqa — main 은 어떤 입력에도 넘어지지 않아야 한다
+        code = "예외 %s" % type(e).__name__
+    finally:
+        sys.stdin = keep
+    return code, out.getvalue().encode("utf-8")
+
+
+def doc_blocks():
+    """스킬 · 노트에 적힌 명령 덩이(```bash · ```sh · ```powershell …) → (자리, 덩이) 들."""
+    files = sorted((ROOT / ".claude" / "skills").glob("*/SKILL.md")) + [ROOT / "docs" / "notes" / "dev-deploy.md"]
+    found = []
+    for f in files:
+        if not f.is_file():
+            continue
+        text = f.read_text(encoding="utf-8")
+        for m in re.finditer(r"^```(?:bash|sh|shell|powershell|pwsh|ps1)[ \t]*\r?\n(.*?)^```", text, re.M | re.S):
+            found.append(("%s:%d" % (f.relative_to(ROOT).as_posix(), text.count("\n", 0, m.start()) + 2), m.group(1).rstrip()))
+    return found
+
+
+def registered():
+    """.claude/settings.json 에 적힌 이 훅의 (matcher, 명령 줄) 들."""
+    cfg = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    return [(entry.get("matcher", ""), h.get("command", ""))
+            for entry in cfg.get("hooks", {}).get("PreToolUse", [])
+            for h in entry.get("hooks", []) if "guard-bash.py" in h.get("command", "")]
+
+
+try:
+    guard = load_hook()
+except Exception as e:  # noqa
+    print("  실패 훅을 읽지 못함 — %s: %s" % (type(e).__name__, e))
+    print("\n실패 1개")
+    sys.exit(1)
 
 print("[표] 스터디의 16줄")
 for no, cmd, want in TABLE:
-    check("%2d  %s" % (no, cmd), verdict(cmd), want)
+    check_row("%2d  %s" % (no, cmd), cmd, want)
 
 print("[더한 것] 진짜 명령은 놓치지 않고, 글자는 막지 않는다")
 for name, cmd, want in MORE:
-    check(name, verdict(cmd), want)
+    check_row(name, cmd, want)
 
-print("[파워셸 도구] 같은 판정")
-check("PowerShell: git add -A; git commit -m 'x'", verdict("git add -A; git commit -m 'x'", "PowerShell"), BLOCK)
-check("PowerShell: git add -- app.js", verdict("git add -- app.js", "PowerShell"), PASS)
+print("[검토] 독립 검토가 찾은 놓침 — 막을 것은 막고, 늘 쓰는 명령은 통과한다")
+for name, cmd, want in REVIEW:
+    check_row(name, cmd, want)
 
-print("[원칙] 입력을 읽지 못하면 막지 않는다")
-code, out = run_hook("JSON 이 아닌 글")
-check("깨진 입력 → 종료 0 · 출력 없음", (code, out.strip()), (0, ""))
-code, out = run_hook(json.dumps({"tool_name": "Read", "tool_input": {"file_path": "a.txt"}}))
-check("command 없는 도구 → 종료 0 · 출력 없음", (code, out.strip()), (0, ""))
+print("[주석] 주석의 글자는 막지 않고, 주석 곁의 진짜 명령은 막는다")
+for name, cmd, want in COMMENTS:
+    check_row(name, cmd, want)
+
+print("[파워셸] 큰따옴표 글의 넘김 글자 — bash 는 역빗금, 파워셸은 백틱")
+for name, cmd, want in POWERSHELL:
+    check_row(name, cmd, want)
+
+print("[커밋 글] 묶은 옵션 · 표지에 - 가 든 heredoc")
+for name, cmd, want in MESSAGES:
+    check_row(name, cmd, want)
+
+print("[갈래] 갈래마다 한 줄")
+for name, cmd, want in BRANCH:
+    check_row(name, cmd, want)
+
+print("[검증 뒤] 따옴표로 싼 실행 파일 · 괄호로 이어 적힌 git · 여러 줄 글이 닫힌 줄 · 글 돌리는 낱말 + 커밋 글 · 넘긴 따옴표")
+for name, cmd, want in VERIFY:
+    check_row(name, cmd, want)
+
+print("[검증 뒤 ②] 큰따옴표 글 안의 치환 속 큰따옴표 · 여는 { ( 앞에서 끊긴 낱말 · 살아남던 갈래 둘 · 글자로 적힌 배포 명령")
+for name, cmd, want in VERIFY2:
+    check_row(name, cmd, want)
+
+print("[한계] 머리말에 적은 한계 그대로(판정이 바뀌면 머리말도 고친다)")
+for name, cmd, want in LIMITS:
+    check_row(name, cmd, want)
+
+print("[문서] 스킬 · 노트에 적힌 명령 덩이는 막히지 않는다(보기로만 적는 금지 명령은 ```text 덩이에)")
+blocks = doc_blocks()
+if not blocks:
+    print("  (건너뜀 — .claude/skills · docs/notes/dev-deploy.md 에서 명령 덩이를 찾지 못했다)")
+for where, block in blocks:
+    check_row("%s 덩이 통째" % where, block, PASS)
+    for row in block.split("\n"):
+        if re.search(r"\bgit\b|supabase|deploy-fn", row):
+            check_row("%s 의 줄: %s" % (where, row.strip()[:60]), row.strip(), PASS)
+
+print("[까닭 글] 어느 까닭으로 막는가 · 글자 때문일 때 할 일 · 커밋 두 갈래 · 길이")
+for cmd, kind in KINDS:
+    check("%s → %s" % (cmd, kind), guard.verdict(cmd), getattr(guard, kind))
+for kind, limit in WHY_MAX.items():
+    why = getattr(guard, kind)
+    check("%s 끝에 글자 때문일 때 할 일 한 줄" % kind, why.endswith(guard.TEXT_HINT) and why.count(guard.TEXT_HINT) == 1, True)
+    check("%s 길이 %d자 — %d자 안" % (kind, len(why), limit), len(why) <= limit, True)
+check("한 줄에 주석 · 커밋 글 · echo 와 git commit -F 가 있다",
+      [w for w in ("주석", "커밋 글", "echo", "명령 줄", "git commit -F <파일>") if w not in guard.TEXT_HINT], [])
+check("WHY_COMMIT 에 두 갈래(경로를 적어 · 헝크만 담고 색인을 본 뒤 경로 없이)",
+      [w for w in ("-- <파일>", "git apply --cached", "git diff --cached", "경로 없이", "파일 전체") if w not in guard.WHY_COMMIT], [])
+check("WHY_ADD 에 경로를 적는 꼴", "git add -- <파일>" in guard.WHY_ADD, True)
+check("WHY_DEPLOY 에 배포 가드", "python tools/deploy-fn.py" in guard.WHY_DEPLOY, True)
+
+print("[main] 표준 입력을 읽어 판정하고, 못 읽으면 막지 않는다")
+for name, stdin, want in MAIN:
+    check(name, read_out(*call_main(stdin)), want)
+
+print("[등록] 훅 머리말의 등록 줄 = .claude/settings.json 의 줄")
+try:
+    reg = registered()
+except Exception as e:  # noqa
+    reg = None
+    check(".claude/settings.json 을 읽는다", "%s: %s" % (type(e).__name__, e), "읽음")
+if reg is not None:
+    check("settings.json 에 이 훅이 적혀 있다", len(reg) >= 1, True)
+    for matcher, command in reg:
+        check("머리말에 명령 줄: %s" % command, command in (guard.__doc__ or ""), True)
+        check("머리말에 matcher: %s" % matcher, '"%s"' % matcher in (guard.__doc__ or ""), True)
+
+# 프로세스는 한 번에 하나씩만 띄운다(스레드로 미리 한꺼번에 띄워 두지 않는다) — 한꺼번에 띄우면 윈도에서 띄우기 하나가
+# 꼭 5초씩 멈추는 때가 있었다(2026-12-25 · 파이썬 3.14: 6개씩 4번에 4~5번 멈춤 · 하나씩 120번에는 0번).
+print("[훅 프로세스] 진짜 프로세스로 끝에서 끝까지")
+for name, data, env, want in PROCESS:
+    try:
+        got = read_out(*run_hook(data, env))
+    except Exception as e:  # noqa
+        got = "오류(%s)" % type(e).__name__
+    check(name, got, want)
+
+print("[속도] 어떤 입력도 판정 %g초 안(판정 함수를 직접 불러 잰다)" % SPEED_LIMIT)
+took = speed_run()
+for name, _, _ in speed_cases():
+    if name in took:
+        check("%s — %.2f초" % (name, took[name]), took[name] < SPEED_LIMIT, True)
+    else:
+        check("%s — 끝나지 않음(앞의 것에서 멈췄을 수 있다)" % name, False, True)
 
 print()
-print("모두 통과" if not fails else "실패 %d개" % fails)
+print("시험 %d개 · %.1f초" % (count, time.perf_counter() - T0))
+if fails:
+    print("실패한 줄:")
+    for name in fails:
+        print("  - " + name)
+print("모두 통과" if not fails else "실패 %d개" % len(fails))
 sys.exit(1 if fails else 0)
