@@ -31,6 +31,14 @@
    읽어 파일을 짚은 명령을 막았다 — 낱말이 정말 이어지는 자리에서만 고쳤다(파워셸의 따옴표 밖 ( { 는 낱말의 끝이다) ·
    V2-3 · V2-4 망가뜨린 사본 둘이 살아남던 자리 · V2-5 시간은 길이에 비례한다 — 「20만 자」 줄).
   새 한계(백틱 치환 · 겹친 치환의 수와 길이 · 역빗금으로 넘긴 별표 · 치환 속 따옴표 글의 글자)는 [한계] 에 더했다.
+2026-12-25(실제 세션 뒤 ⑤): 최종 훅을 실제 세션(임시 저장소 · --dry-run)에 걸어 보다 찾은 것을 [실제 세션 뒤] 와 [속도] 로 못 박았다
+  (V3-1 빈칸 · ; 이 든 빼기 경로 — 따옴표 글을 낱말 하나로 접을 때 빼기 경로 표시가 사라져 「빼기 경로뿐」을 놓쳤다 ·
+   V3-2 한 낱말로 싼 옵션 — "-am 글" · "--git-dir=my repo/.git" 의 옵션 이름이 사라져 경로 · 하위 명령으로 읽혔다.
+   고치며 생긴 이웃: 줄여 쓴 긴 옵션(--mess)도 값을 받는 것으로 읽는다 — 값이 -a 로 시작하는 글이어도 옵션이 아니다 ·
+   V3-3 빼기 경로뿐인 명령에 붙은 돌려 쓰기(2>&1 · > 파일) — 돌려 쓰는 곳을 경로로 세어 놓쳤다. 돌려 쓰기를 걷은 인자로도
+   한 번 더 읽고, 돌려 쓰기의 & (>&)에서는 명령 조각을 끊지 않는다 ·
+   V3-4 조각 정규식을 고쳤으니 잔 조각도 ; | & 에서 끊는 것을 못 박았다 · 여러 줄 따옴표 낱말도 같은 앞머리를 남긴다).
+  예전 [한계] 줄 하나(빼기 경로에 붙여 쓴 >파일)는 이제 막으므로 [실제 세션 뒤] 로 옮겼다.
 """
 import contextlib
 import importlib.util
@@ -819,6 +827,117 @@ VERIFY2 = [
     ("작은따옴표 grep 무늬에 적힌 배포 명령", "grep -rn 'supabase functions deploy' .claude/skills", PASS),
 ]
 
+# ── 실제 세션(최종 훅 · 2026-12-25)에서 찾은 것 — 접히는 따옴표 낱말의 앞머리 ──────────────────────────
+# 빈칸 · ; & | 백틱 · $( 가 든 따옴표 글은 낱말 하나로 접어 읽는다. 그때 앞머리(빼기 경로 표시 · 옵션 이름)까지 사라져
+# 빼기 경로가 보통 경로로, 옵션이 경로나 하위 명령으로 읽혔다 — 진짜 git 에 --dry-run 으로 대 보면 모두 통째로 담긴다.
+VERIFY3 = [
+    # V3-1 빈칸 · ; · 치환이 든 빼기 경로 — 접어도 빼기 경로다
+    ("V3-1 빈칸이 든 빼기 경로뿐", "git add ':!a b.txt'", BLOCK),
+    ("V3-1 큰따옴표 — 빈칸이 든 빼기 경로뿐", 'git add ":!a b.txt"', BLOCK),
+    ("V3-1 빈칸이 든 :(exclude) 뿐", "git add ':(exclude)a b.txt'", BLOCK),
+    ("V3-1 빈칸이 든 :^ 뿐", "git add ':^a b.txt'", BLOCK),
+    ("V3-1 빈칸이 든 :(top,exclude) 뿐", "git add ':(top,exclude)a b'", BLOCK),
+    ("V3-1 빈칸이 든 빼기 경로 둘", "git add ':!a b.txt' ':!c d.txt'", BLOCK),
+    ("V3-1 ; 이 든 빼기 경로뿐", "git add ':!a;b'", BLOCK),
+    ("V3-1 치환이 든 빼기 경로뿐", 'git add ":!$(cat skip.txt)"', BLOCK),
+    ("V3-1 -- 뒤의 빈칸이 든 빼기 경로뿐", "git add -- ':!a b.txt'", BLOCK),
+    ("V3-1 stage — 빈칸이 든 빼기 경로뿐", "git stage ':!a b.txt'", BLOCK),
+    ("V3-1 commit -- 빈칸이 든 빼기 경로뿐", "git commit -m 'x' -- ':!a b.txt'", BLOCK),
+    ("V3-1 commit — 빈칸이 든 글 뒤의 빈칸이 든 빼기 경로", 'git commit -m "x y" ":!a b.txt"', BLOCK),
+    ("V3-1 빈칸이 든 빼기 경로 뒤의 ($null)(실제 세션의 파워셸 도구에서 지나간 줄)", "git add --dry-run ':!a b.txt' ($null)", BLOCK),
+    ("V3-1 빈칸이 든 빼기 경로 + 파일", "git add ':!a b.txt' x.js", PASS),
+    ("V3-1 빈칸이 든 빼기 경로 + 빈칸이 든 파일", "git add ':!a b.txt' 'c d.txt'", PASS),
+    ("V3-1 빈칸이 든 빼기 경로 뒤의 중괄호 펼침", "git add ':!a b.txt' {a,b}.js", (PASS, BLOCK)),
+    ("V3-1 빈칸이 든 파일 하나", "git add 'a b.txt'", PASS),
+    ("V3-1 빈칸으로 시작하는 글은 빼기 경로가 아니다", "git add ' :!a b'", PASS),
+    ("V3-1 커밋 글이 :! 로 시작한다", "git commit -m ':! 로 시작하는 경로 설명' -- a.js", PASS),
+    ("V3-1 커밋 글이 :! 로 시작하고 경로가 없다(색인에 담아 둔 것만)", 'git commit -m ":! 설명 글"', PASS),
+    ("V3-1 echo 의 글", "echo ':!a b' && git add -- a.js", PASS),
+    # V3-2 한 낱말로 싼 옵션 — 앞머리의 옵션 이름은 남긴다("-am 글" 은 git commit 에게 -a 와 -m " 글" 이다)
+    ("V3-2 한 낱말로 싼 -am 글", 'git commit "-am msg"', BLOCK),
+    ("V3-2 작은따옴표 — 한 낱말로 싼 -am 글", "git commit '-am fix it'", BLOCK),
+    ("V3-2 한 낱말로 싼 -qam 글", 'git commit "-qam fix it"', BLOCK),
+    ("V3-2 한 낱말로 싼 -am;글", 'git commit "-am;x"', BLOCK),
+    ("V3-2 한 낱말로 싼 -aF 파일", 'git commit "-aF msg.txt"', BLOCK),
+    ("V3-2 글을 붙여 쓴 -amfix 글", 'git commit "-amfix it"', BLOCK),
+    ("V3-2 한 낱말로 싼 --git-dir=값 뒤의 add -A", 'git "--git-dir=my repo/.git" add -A', BLOCK),
+    ("V3-2 한 낱말로 싼 --work-tree=값 뒤의 add .", 'git "--work-tree=my tree" add .', BLOCK),
+    ("V3-2 한 낱말로 싼 --message=글 뒤의 빼기 경로뿐", "git commit \"--message=fix it\" ':!x'", BLOCK),
+    ("V3-2 한 낱말로 싼 -m 글 뒤의 -a", 'git commit "-m fix it" -a', BLOCK),
+    ("V3-2 한 낱말로 싼 -m 글 + 경로", 'git commit "-m fix it" -- a.js', PASS),
+    ("V3-2 한 낱말로 싼 -m 글 안의 -a(글자다)", 'git commit "-m fix -a thing" -- a.js', PASS),
+    ("V3-2 -m 의 값이 -am 으로 시작하는 글", 'git commit -m "-am 을 쓰지 않는다" -- a.js', PASS),
+    ("V3-2 -m 에 붙여 쓴 값이 -a 로 시작하는 글", 'git commit -m"-a 금지" -- a.js', PASS),
+    ("V3-2 둘째 -m 의 값이 -a 로 시작하는 글", 'git commit -m "fix" -m "-a 금지" -- a.js', PASS),
+    ("V3-2 --author 의 값이 -a 로 시작하는 글", 'git commit --author "-a B <a@b.c>" -m x -- a.js', PASS),
+    # 줄여 쓴 긴 옵션(--mess = --message)도 값을 받는다 — 그 값이 -a 로 시작하는 글이어도 옵션으로 읽지 않는다
+    ("V3-2 줄여 쓴 --mess 의 값이 -am 으로 시작하는 글", 'git commit --mess "-am 을 쓰지 않는다" -- a.js', PASS),
+    ("V3-2 줄여 쓴 --auth 의 값이 -a 로 시작하는 글", 'git commit --auth "-a B <a@b.c>" -m x -- a.js', PASS),
+    ("V3-2 줄여 쓴 --mess 의 값 뒤의 -a", 'git commit --mess "fix it" -a', BLOCK),
+    ("V3-2 줄여 쓴 --mess 의 값 뒤의 . ", "git commit --mess fix .", BLOCK),
+    ("V3-2 값을 받지 않는 --amend 뒤의 -a", "git commit --amend -a", BLOCK),
+    ("V3-2 값을 받지 않는 --no-edit 뒤의 .", "git commit --amend --no-edit .", BLOCK),
+    ("V3-2 --edit 뒤의 -a(--reedit-message 의 가운데 글자와 같아도 값을 받는 옵션이 아니다)", "git commit --edit -a", BLOCK),
+    ("V3-2 글 가운데의 -a 는 옵션이 아니다(빈칸이 든 파일 이름)", 'git commit -m x "my -a file.txt"', PASS),
+    ("V3-2 한 낱말로 싼 --git-dir=값 뒤의 경로를 적은 add", 'git "--git-dir=my repo/.git" add -- a.js', PASS),
+    ("V3-2 한 낱말로 싼 --message=글 + 경로", 'git commit "--message=fix it" -- a.js', PASS),
+    ("V3-2 한 낱말로 싼 --message=글뿐(색인에 담아 둔 것만)", 'git commit "--message=fix it"', PASS),
+    ("V3-2 commit -- 뒤의 - 로 시작하는 빈칸 든 파일 이름", 'git commit -m x -- "-a file.txt"', PASS),
+    ("V3-2 add -- 뒤의 - 로 시작하는 빈칸 든 파일 이름", 'git add -- "-A file.txt"', PASS),
+    ("V3-2 한 낱말로 싼 --pathspec-from-file=값", 'git add "--pathspec-from-file=my list.txt"', PASS),
+    ("V3-2 echo 의 글", 'echo "-am msg"; git commit -m x -- a.js', PASS),
+    ("V3-2 다른 명령의 -m 값", 'git stash push -m "-a b" -- a.js', PASS),
+    # V3-3 빼기 경로뿐인 명령에 돌려 쓰기가 붙은 꼴 — 돌려 쓰는 곳(2 · 파일 이름)은 경로 인자가 아니다
+    ("V3-3 빼기 경로뿐 + 2>&1", "git add ':!docs' 2>&1", BLOCK),
+    ("V3-3 빼기 경로뿐 + 2>&1 | tail", "git add ':!docs' 2>&1 | tail -3", BLOCK),
+    ("V3-3 빼기 경로뿐 + > 파일", "git add ':!docs' > out.txt", BLOCK),
+    ("V3-3 빼기 경로뿐 + >파일(붙여 씀 — 예전 [한계] 줄)", "git add ':!docs'>out.txt", BLOCK),
+    ("V3-3 빼기 경로뿐 + 2>/dev/null", "git add ':!docs' 2>/dev/null", BLOCK),
+    ("V3-3 빼기 경로뿐 + >> 파일", "git add ':!docs' >> log.txt", BLOCK),
+    ("V3-3 빼기 경로뿐 + < 파일", "git add ':!docs' < /dev/null", BLOCK),
+    ("V3-3 빼기 경로뿐 + 따옴표로 싼 빈칸 든 파일로 돌려 쓰기", "git add ':!docs' > \"my log.txt\"", BLOCK),
+    ("V3-3 빈칸이 든 빼기 경로뿐 + 2>&1", 'git add ":!a b.txt" 2>&1', BLOCK),
+    ("V3-3 commit -- 빼기 경로뿐 + 2>&1", "git commit -m x -- ':!docs' 2>&1", BLOCK),
+    ("V3-3 파워셸 — 빼기 경로뿐 + 2>$null", "git add ':!docs' 2>$null", BLOCK),
+    ("V3-3 파워셸 — 빼기 경로뿐 + 2>&1 | Out-Null", "git add ':!docs' 2>&1 | Out-Null", BLOCK),
+    ("V3-3 2>&1 뒤에 온 -A(>& 는 명령을 끊지 않는다)", "git add a.js 2>&1 -A", BLOCK),
+    ("V3-3 2>&1 뒤에 온 commit 의 -a", 'git commit -m "x" 2>&1 -a', BLOCK),
+    ("V3-3 <&3 뒤에 온 -A", "git add a.js <&3 -A", BLOCK),
+    ("V3-3 2>&- 뒤에 온 -A(번호가 아닌 것이 와도 >& 는 돌려 쓰기다)", "git add a.js 2>&- -A", BLOCK),
+    ("V3-3 덩이 안 — 2>&1 뒤에 온 -A(괄호 · 중괄호에서 끊은 조각도 >& 에서 끊지 않는다)",
+     "if ($ok) { git commit -m x -- a.js } else { git add b.js 2>&1 -A }", BLOCK),
+    ("V3-3 >&2 뒤의 && 는 명령을 끊는다", "echo x >&2 && git add -A", BLOCK),
+    ("V3-3 2>&1 뒤의 & 는 명령을 끊는다", "sleep 1 2>&1 & git add -A", BLOCK),
+    ("V3-3 빼기 경로 + 파일 + 2>&1", "git add ':!docs' a.js 2>&1", PASS),
+    ("V3-3 빼기 경로 + 2>&1 뒤의 파일", "git add ':!docs' 2>&1 a.js", PASS),
+    ("V3-3 빼기 경로 + > 파일 뒤의 파일", "git add ':!docs' > out.txt a.js", PASS),
+    ("V3-3 빼기 경로 + 숫자로 끝나는 파일 이름에 붙은 돌려 쓰기", "git add ':!docs' v2>out.txt", PASS),
+    ("V3-3 빼기 경로 + 이름이 숫자인 파일(빈칸 뒤의 > 는 그 숫자와 따로다)", "git add ':!docs' 2 > out.txt", PASS),
+    ("V3-3 파일 + 2>&1 | tail", "git add -- a.js 2>&1 | tail -3", PASS),
+    ("V3-3 commit -- 파일 + 2>&1", "git commit -m x -- a.js 2>&1", PASS),
+    ("V3-3 커밋 글 뒤의 2>&1(경로 없음)", 'git commit -m "x y" 2>&1 | tail -2', PASS),
+    ("V3-3 커밋 글 안의 > 는 글자다", 'git commit -m "a > b" -- a.js', PASS),
+    ("V3-3 2>&1 뒤에 이어 적은 다른 명령", "git status 2>&1; git add -- a.js", PASS),
+    ("V3-3 >&2 로 끝나는 echo 뒤의 경로를 적은 add", "echo 시작 >&2; git add -- a.js", PASS),
+    # V3-4 — 괄호 · 중괄호 · 백틱에서 끊은 잔 조각도 ; | & 에서 끊는다(조각 정규식을 고쳤으니 못 박아 둔다):
+    #   다음 명령의 인자(점 · -A)를 앞 git 의 인자로 읽지 않는다
+    ("V3-4 덩이 안 — ; 뒤 다른 명령의 점", "if ($ok) { git add a.js; Write-Host . }", PASS),
+    ("V3-4 명령 치환 안 — ; 뒤 다른 명령의 점", "$(git add a.js; echo .)", PASS),
+    ("V3-4 괄호 안 — | 뒤 다른 명령의 점", "(git add a.js | grep .)", PASS),
+    ("V3-4 백틱 안 — | 뒤 다른 명령의 점", "`git add a.js | wc -l .`", PASS),
+    ("V3-4 괄호 안 — && 뒤 다른 명령의 점", "(git add a.js && ls .)", PASS),
+    ("V3-4 괄호 안 — & 뒤 다른 명령의 -A", "(git add a.js & echo -A)", PASS),
+    ("V3-4 괄호 안 — 경로를 적은 commit 뒤 && 다른 명령의 점", "(git commit -m x -- a.js && echo .)", PASS),
+    ("V3-4 덩이 안 — ; 뒤의 진짜 add -A", "{ git add a.js; git add -A; }", BLOCK),
+    ("V3-4 괄호 안 — && 뒤의 진짜 commit -am", "(git add a.js && git commit -am x)", BLOCK),
+    ("V3-4 괄호 안 — | 뒤의 진짜 add 점", "(git add a.js | git add .)", BLOCK),
+    # 여러 줄 따옴표 낱말도 같은 앞머리를 남긴다(이름에 줄바꿈이 든 파일을 뺀 나머지 전부)
+    ("V3-1 줄바꿈이 든 빼기 경로뿐", "git add ':!a b\nc'", BLOCK),
+    ("V3-1 줄바꿈이 든 빼기 경로 + 파일", "git add ':!a b\nc' x.js", PASS),
+    ("V3-2 여러 줄 글을 한 낱말로 싼 -am", 'git commit "-am 제목\n본문"', BLOCK),
+    ("V3-2 여러 줄 커밋 글이 -a 로 시작하는 줄을 품는다", 'git commit -m "제목\n\n-a 를 쓰지 않는다" -- a.js', PASS),
+]
+
 # ── 머리말에 적은 한계 그대로(바람이 아니라 지금 동작) — 판정이 바뀌면 훅 머리말도 함께 고친다 ───────────
 UNSURE4 = "git $a add x add y " * 4
 LIMITS = [
@@ -861,7 +980,7 @@ LIMITS = [
     ("[한계] 역빗금으로 넘긴 점", "git add \\.", PASS),
     ("[한계] 역빗금으로 넘긴 별표", "git add \\*", PASS),
     ("[한계] :(glob)**", "git add ':(glob)**'", PASS),
-    ("[한계] 빼기 경로에 붙은 돌려 쓰기", "git add ':!docs'>out.txt", PASS),
+    ("[한계] 옵션 자리의 -a 로 시작하는 빈칸 든 따옴표 낱말(git 도 옵션으로 읽어 오류를 낸다)", 'git commit -m x "-a file.txt"', BLOCK),
     ("[한계] 괄호 · 중괄호 · 백틱 없이 이어 적힌 둘째 git(셸에서도 명령이 아니다)", "git add a.js git commit -a", PASS),
     ("[한계] 모르는 옵션의 값이 git 명령 이름", "git --새옵션 log add -A", PASS),
     ("[한계] 배포 줄 사이의 옵션 13개", "supabase" + " --a" * 13 + " functions deploy api", PASS),
@@ -958,6 +1077,22 @@ def speed_cases():
         ("괄호가 든 따옴표 낱말 20000개", "git add -- " + '"a(b).js" ' * 20000),
         ("「git add \"./(」 5000번", 'git add "./(' * 5000),
         ("빈칸 없는 10만 자 낱말 뒤의 여는 괄호 2000번", ("git log " + "x" * 50 + "(") * 2000),
+        # 접히는 따옴표 낱말의 앞머리를 읽는 자리(V3) — 빼기 경로 표시 · 옵션 이름
+        ("「:(a,a,…」 5만 번으로 시작하는 따옴표 글", "git add ':(" + "a," * 50000 + " x'"),
+        ("「:(aaaa…」 10만 자로 시작하는 따옴표 글", "git add ':(" + "a" * 100000 + " x'"),
+        ("- 뒤 글자 10만 자로 시작하는 따옴표 글", 'git commit "-' + "b" * 100000 + ' x" -- a.js'),
+        ("「\"-m x y\" 」 20000번", "git commit " + '"-m x y" ' * 20000 + "-- a.js"),
+        ("「':!a b' 」 20000번", "git add " + "':!a b' " * 20000 + "x.js"),
+        ("「--mess \"x y\" 」 10000번", "git commit " + '--mess "x y" ' * 10000 + "-- a.js"),
+        # 돌려 쓰기를 걷는 자리 · >& 에서 끊지 않는 조각(V3-3)
+        ("「2>&1 」 2만 번 뒤의 인자", "git add a.js " + "2>&1 " * 20000 + "b.js"),
+        ("숫자 10만 자 낱말 + 돌려 쓰기 하나", "git add a.js " + "1" * 100000 + " > x"),
+        ("숫자 10만 자에 붙은 돌려 쓰기", "git add a.js " + "1" * 100000 + ">x"),
+        ("「1 」 5만 번 + 돌려 쓰기 하나", "git add a.js " + "1 " * 50000 + "> x"),
+        ("「>」 10만 번", "git add a.js " + ">" * 100000),
+        ("「>&」 5만 번", "git add a.js " + ">&" * 50000),
+        ("「<&」 5만 번(git 없음)", "echo " + "<&" * 50000),
+        ("「> x 」 3만 번", "git commit -m x -- a.js " + "> x " * 30000),
     ] + [("20만 자 — " + n, c) for n, c in big_cases()]
     ps = [
         ("닫지 않은 큰따옴표 + 백틱으로 넘긴 큰따옴표 20000개", 'echo "' + '`"' * 20000),
@@ -1211,6 +1346,10 @@ for name, cmd, want in VERIFY:
 
 print("[검증 뒤 ②] 큰따옴표 글 안의 치환 속 큰따옴표 · 여는 { ( 앞에서 끊긴 낱말 · 살아남던 갈래 둘 · 글자로 적힌 배포 명령")
 for name, cmd, want in VERIFY2:
+    check_row(name, cmd, want)
+
+print("[실제 세션 뒤] 접히는 따옴표 낱말의 앞머리(빈칸이 든 빼기 경로 · 한 낱말로 싼 옵션) · 돌려 쓰기 · 조각 가르기")
+for name, cmd, want in VERIFY3:
     check_row(name, cmd, want)
 
 print("[한계] 머리말에 적은 한계 그대로(판정이 바뀌면 머리말도 고친다)")

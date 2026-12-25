@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 두 가지(2026-10-12 · 놓친 표기 더함 2026-12-25 · 검토 · 검증 · 두 번째 검증 뒤 고침 2026-12-25).
+r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 두 가지(2026-10-12 · 놓친 표기 더함 2026-12-25 · 검토 · 검증 · 두 번째 검증 · 실제 세션 뒤 고침 2026-12-25).
 
 1. `supabase functions deploy` 를 직접 부르지 않는다 → `python tools/deploy-fn.py <함수> --dev|--prod`(배포 가드).
    직접 부르면 작업 트리를 통째로 올려, 남의 커밋 안 된 코드가 실리거나 낡은 체크아웃이면 남의 액션이 조용히 빠진다.
@@ -11,11 +11,18 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 두 가지(2026
      경로 자리의 `.` · `..` · `*` · `:/` · `:(top)`
    - `git commit` 의 `-a`(`-am`) · `--all` · 경로 자리의 `.`
    - 빼기 경로만 준 꼴(`git add ':!docs'` · `git commit -m x -- ':!docs'`) — 그 나머지 전부를 담는다.
+     빈칸 · `;` 이 든 것도 본다(`git add ':!my file.txt'`). 그런 따옴표 글은 낱말 하나로 접어 읽는데, 앞머리의 빼기 경로 표시와
+     옵션 이름은 남긴다 — 한 낱말로 싼 옵션도 그래서 보인다: `git commit "-am 글"` 은 git 에게 `-a` 와 `-m " 글"` 이고,
+     `git "--git-dir=my repo/.git" add -A` 의 첫 낱말은 옵션이다(실제 세션에서 지나간 것을 진짜 git 의 --dry-run 으로 확인했다).
+     돌려 쓰기가 붙어도 본다(`git add ':!docs' 2>&1` · `> 파일` · `2>/dev/null`) — 돌려 쓰는 곳은 경로가 아니므로,
+     돌려 쓰기를 걷은 인자로도 한 번 더 읽는다.
    - `git -C <폴더> add …` 처럼 git 과 add 사이에 옵션이 끼어도 본다(값이 따옴표 없는 `$(git rev-parse …)` 여도
      괄호 짝을 맞춰 읽는다). 그 사이를 풀지 못하면(역빗금으로 끝나는 값 · 모르는 옵션의 값 · `git $변수` ·
      값 자리에 add · stage · commit 이 그대로 온 `git --git-dir add -A`) 같은 명령 조각 뒤쪽의 add · stage · commit 을
      보고 막는다 — 그래서 폴더 이름이 꼭 add · stage · commit 인 `git -C commit log -- .` 도 막힌다(드물다).
-   - 한 명령 조각(`;` `&` `|` 줄바꿈 사이) 안에서 괄호 · 중괄호 · 백틱으로 이어 적힌 둘째 git 도 본다 — 조각을 그 자리에서도
+   - 명령 조각은 `;` `&` `|` 줄바꿈에서 끊는다. 돌려 쓰기의 `&`(`2>&1` · `>&2`)에서는 끊지 않는다 — 그 뒤에 인자가 더 올 수
+     있다(`git add a.js 2>&1 -A`).
+   - 한 명령 조각 안에서 괄호 · 중괄호 · 백틱으로 이어 적힌 둘째 git 도 본다 — 조각을 그 자리에서도
      끊어 한 번 더 훑는다(`if (…) { git commit -m "x" -- a.js } else { git add -A }` · `git add a.js $(git commit -a)`).
      그런 것 없이 이어 적힌 `git add a.js git commit -a` 는 셸에서도 명령이 아니다 — 앞 명령의 인자로 읽는다.
      괄호 · 중괄호 바로 앞에서 끊긴 조각의 인자가 그 뒤로 이어지면 거기서 끝난 것으로 읽지 않는다 — `git add ./{a,b}.js` ·
@@ -62,6 +69,8 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 두 가지(2026
      파워셸에는 그런 문법이 없어 어차피 돌지 않는 꼴이다(Bash 도구에서는 통과한다)
    - 「전부」 경로 앞머리에 따옴표 없는 여는 괄호가 붙은 bash 확장 글롭(`git add *(a|b).js`) — `shopt -s extglob` 을
      켜야 도는 꼴이고(기본은 꺼져 있어 문법 오류다), 파워셸에서는 앞머리 `*` 가 그대로 인자다
+   - 옵션 자리에 온, `-a…` 로 시작하는 빈칸 든 따옴표 낱말(`git commit -m x "-a file.txt"`) — git 도 옵션으로 읽어
+     오류를 내는 꼴이다. 그런 이름의 파일은 `--` 뒤에 적는다(그러면 통과한다)
    → 그런 글은 명령 줄 밖에 둔다. 커밋 글은 Write 도구로 파일에 적어 `git commit -F <파일>` 로 — Bash 의
      `cat > 파일 <<'EOF'` 로 적으면 그 글자에 다시 막힌다. (막는 까닭 글 끝에도 한 줄 붙인다 — TEXT_HINT)
    여러 줄 따옴표 글(커밋 글 `-m "…"` · `-m '…'` · 파워셸 `-m @"…"@` 과 그 밖의 것 — `python -c "…"` · `--body "…"`)은
@@ -77,7 +86,7 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 두 가지(2026
    - 파일에 적어 두고 돌리는 스크립트 · 별칭(alias — `git ci -a`) · `python -c`/`node -e` 안에서 부르는 git.
    - 셸이 펼친 뒤에야 전부가 되는 것 — `git add */` · `git add .*` · `git add "$PWD"` · `git add $(pwd)` ·
      저장소 뿌리의 절대 경로 · `git add $(git diff --name-only)` · `git ls-files -m | xargs git add`.
-   - 드문 경로 표기 — 낱 `:` · `:(glob)**`(git 2.52 에서 전부를 담는다) · 빼기 경로에 돌려 쓰기(`>파일`)가 붙은 꼴 ·
+   - 드문 경로 표기 — 낱 `:` · `:(glob)**`(git 2.52 에서 전부를 담는다) ·
      역빗금으로 넘긴 점 · 별표(`git add \.` · `git add \*` — bash 가 역빗금을 벗겨 git 에게는 `.` · `*` 다).
    - 큰따옴표 글 안의 **백틱** 치환 속에 큰따옴표가 또 있는 꼴(``echo "`git add "a b" -A`"`` — `$( )` 꼴은 본다).
    - 드문 실행기에 넘긴 따옴표 글 안의 명령 — `script -c "…"` · `npx -c "…"` · `tmux send-keys "…"` ·
@@ -141,9 +150,11 @@ DEPLOY = re.compile(
     + r"\s+deploy\b", re.I)
 
 # ── git ────────────────────────────────────────────────────────────────────────────────
-SEGMENT = re.compile(r"[^;&|\n]+")                        # 명령 조각 — 다음 명령 앞까지
+# 명령 조각 — 다음 명령 앞까지. 돌려 쓰기의 & (2>&1 · >&2 · <&3)는 명령을 끊지 않는다 — 그 뒤에 인자가 더 올 수 있다
+# (git add a.js 2>&1 -A). 되풀이 안의 낱글자 묶음은 한 가지로만 읽힌다(뒤에 이어지는 것이 없어 되짚지 않는다).
+SEGMENT = re.compile(r"(?:[^;&|\n]+|(?<=[<>])&)+")
 # 괄호 · 중괄호 · 백틱에서도 끊은 조각 — 그 안에 이어 적힌 둘째 git 을 앞 명령의 인자로 읽지 않게, 이것으로도 한 번 더 훑는다
-SEGMENT_FINE = re.compile(r"[^;&|\n{}()`]+")
+SEGMENT_FINE = re.compile(r"(?:[^;&|\n{}()`]+|(?<=[<>])&)+")
 FINE_AT = re.compile(r"[{}()`]")
 WORD = re.compile(r"\S+")
 HAS_GIT = re.compile(r"(?<!\w)git(?:\.exe)?\s", re.I)
@@ -159,6 +170,9 @@ MAX_UNSURE = 4        # 한 조각에서 「확실하지 않음」으로 뒤쪽�
 SHORT_OPT = re.compile(r"-[A-Za-z]")                      # 짧은 옵션(묶음)으로 시작하는 낱말
 SHORT_OPTS = re.compile(r"-[A-Za-z]+")                    # 낱말 전체가 짧은 옵션 묶음
 ARG_SPLIT = re.compile(r"[\s<>]+")                        # 인자 가르기 — 돌려 쓰기(> <)에 붙은 것도 뗀다
+# 돌려 쓰기 하나 — 앞의 번호(2> · 낱말에 붙은 숫자는 그 낱말이다: v2>out) · 표시(> >> <) · 돌려 쓰는 곳(파일 · &1 · $null).
+# 이것을 걷은 인자로도 한 번 더 본다(_args_take_all) — 돌려 쓰는 곳을 경로로 세면 「빼기 경로뿐」(git add ':!docs' 2>&1)을 놓친다
+REDIRECT = re.compile(r"(?:(?<!\S)\d+)?(?:>>?|<)[ \t]*[^\s<>]*")
 # 옵션 뒤에 온 낱말이 이 가운데 하나면 그것이 하위 명령이다(뒤의 add · commit 은 인자 글자). 아니면 앞 옵션의 값일 수 있다.
 GIT_COMMANDS = frozenset("""
     am annotate apply archive bisect blame branch bugreport bundle cat-file check-attr check-ignore check-mailmap
@@ -233,6 +247,9 @@ RISKY_IN_QUOTES = re.compile(r"[;&|`]|\$\(")
 QUOTED_GIT = re.compile(r"(?:^|[\\/])git(?:\.exe)?$", re.I)   # "C:\Program Files\Git\bin\git.exe"
 QUOTED_SUPABASE = re.compile(r"(?:^|[\\/])supabase(?:\.exe|\.cmd|\.ps1)?$", re.I)
 TEXT = '"_"'                              # 글이 있던 자리 — 낱말 하나로 남긴다(-m 의 값 자리가 밀리지 않게)
+# 접는 글의 앞머리가 뜻을 가질 때 남기는 것(_skeleton) — 통째로 "_" 로 접으면 빼기 경로가 보통 경로로, 옵션이 경로나 하위 명령으로 읽힌다
+EXCLUDED = ":!_"                          # 빼기 경로였다(':!a b.txt' · ':(exclude)a b' — 이것뿐이면 그 나머지 전부를 담는다)
+OPT_HEAD = re.compile(r"--?[A-Za-z][\w-]*")       # 옵션 이름("-am 글" 의 -am · "--git-dir=my repo/.git" 의 --git-dir)
 # 주석 — 줄 맨 앞이나 빈칸 뒤의 # 에서 시작한다(a#b · ${#a} · "#" 는 아니다)
 COMMENT_AT = re.compile(r"(?<![^ \t])#")
 # 주석 글에 이것이 있으면 거기까지는 걷지 않는다 — 여러 줄 따옴표 글의 끝 줄(닫는 따옴표 뒤에 진짜 명령이 온다) ·
@@ -284,7 +301,8 @@ def _commit_takes_all(tokens) -> bool:
         elif opts and t.startswith("--"):
             if t == "--all":              # 줄여 쓴 --al 은 --allow-empty 와 겹쳐 git 이 받지 않는다
                 return True
-            skip = t in COMMIT_VALUE_LONG
+            # 값을 띄어 받는 긴 옵션 — 줄여 쓴 것도(--mess "글"). 값이 -a 로 시작하는 글이어도 옵션으로 읽지 않게
+            skip = any(f.startswith(t) for f in COMMIT_VALUE_LONG)
         elif opts and SHORT_OPT.match(t):
             for i, ch in enumerate(t[1:], 1):
                 if ch == "a":
@@ -367,10 +385,13 @@ def _git_sub(words, g: int, memo: dict):
 def _args_take_all(seg: str, spans, words, k: int):
     """하위 명령 낱말(words[k]) 뒤 — 조각 끝까지 — 가 통째로 담는 표기면 막을 까닭, 아니면 None."""
     m = SUB.match(words[k])
-    tokens = [_clean(t) for t in ARG_SPLIT.split(seg[spans[k][0] + m.end():]) if t]
-    if m.group(1).lower() == "commit":
-        return WHY_COMMIT if _commit_takes_all(tokens) else None
-    return WHY_ADD if _add_takes_all(tokens) else None
+    args = seg[spans[k][0] + m.end():]
+    takes, why = (_commit_takes_all, WHY_COMMIT) if m.group(1).lower() == "commit" else (_add_takes_all, WHY_ADD)
+    # 돌려 쓰기가 있으면 그것을 걷은 인자로도 본다 — 걷지 않은 것도 그대로 본다(돌려 쓰기에 붙은 -A>/dev/null · 글자인 < >)
+    for text in ((args, REDIRECT.sub(" ", args)) if "<" in args or ">" in args else (args,)):
+        if takes([_clean(t) for t in ARG_SPLIT.split(text) if t]):
+            return why
+    return None
 
 
 def _scan_git(seg: str):
@@ -473,7 +494,16 @@ def _skeleton(inner: str) -> str:
         if FINE_AT.search(inner):         # 글자인 { } ( ) 가 들었다 — 큰따옴표로 싸 둔다(_scan 이 거기서 끊어도 글자임을 알게)
             return '"' + inner + '"'
         return inner                      # 낱말 하나 — 따옴표만 벗긴다(git add "." · '-A')
-    return TEXT
+    return _fold(inner)                   # 빈칸 · ; & | 백틱 · $( 가 든 글 — 낱말 하나로 접는다
+
+
+def _fold(inner: str) -> str:
+    """접는 따옴표 글 자리에 남길 낱말 하나. 앞머리가 빼기 경로 표시나 옵션 이름이면 그것은 남긴다(그 뒤는 글이다) —
+    git 에게 ':!a b.txt' 는 빼기 경로이고, "-am 글" 은 -a 와 -m " 글" 이며, "--git-dir=my repo/.git" 은 옵션이다."""
+    if EXCLUDE_PATH.match(inner):
+        return EXCLUDED
+    head = OPT_HEAD.match(inner)
+    return head.group() + "_" if head else TEXT
 
 
 def _mask_heredocs(cmd: str) -> str:
@@ -545,7 +575,7 @@ def _fold_all(s: str, ps: bool) -> str:
         g = m.group()
         if m.group("esc") or "\n" not in g or (g[0] == '"' and not m.group("close")):
             return g
-        return TEXT
+        return _fold(g[1:-1])
     return ANY_QUOTED[ps].sub(fold, s)
 
 
