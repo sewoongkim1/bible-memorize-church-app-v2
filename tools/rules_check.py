@@ -13,12 +13,14 @@ r"""경로 조건 규칙(.claude/rules/ 아래 md) 검사 — tools/preflight.py
   ③ 상한이 없으면 CLAUDE.md 에서 줄인 글이 여기서 다시 자란다 — 파일 하나 1000자(친구 2026-12-25).
      하위 폴더의 CLAUDE.md · CLAUDE.local.md 도 그 폴더의 파일을 읽을 때마다 붙으니 같은 상한이다 — 이름의 대소문자가 달라도 센다
      (윈도 · 맥은 claude.md 를 그 이름으로 연다). 뿌리 CLAUDE.md 는 preflight [길이] 가 보고, .claude/CLAUDE.md 는 뿌리 것과 같은
-     자리라 여기서 세지 않고 알리기만 한다(둘 다 UTF-8 로 읽히는지와 ④ 는 여기서 본다).
+     자리라 여기서 세지 않고 알리기만 하며, 뿌리 CLAUDE.local.md 도 같은 자리라 세지 않는다(셋 다 UTF-8 로 읽히는지와 ④ 는 여기서 본다).
   ④ 본문의 @경로 는 그 파일을 **통째로 가져온다** — 가져온 글은 ③ 의 상한에도 preflight [길이] 의 상한에도 세이지 않는다.
      조건 규칙이 가져온 글은 그 규칙이 붙지 않아도 세션을 열 때부터 읽힌다(2026-12-25 실제 세션 · 아래 「근거」).
-     규칙 파일 · 하위 CLAUDE.md · 뿌리 자리의 CLAUDE.md(.claude/CLAUDE.md 도) 본문에서 저장소 파일을 가리키는 @경로 를 막는다.
-     @ 앞이 글의 처음이나 빈칸일 때만 가져오기다(백틱 · 괄호 · 글자에 붙은 @ 는 아니다) — 노트는 `docs/notes/x.md` 처럼 경로만 적는다.
-     가리키는 파일이 아직 커밋 전이면 알림이다(아래 「판정」).
+     규칙 파일 · 하위 CLAUDE.md · 뿌리 자리의 CLAUDE.md(.claude/CLAUDE.md · 뿌리 CLAUDE.local.md 도) 본문에서 저장소 파일을 가리키는 @경로 를 막는다.
+     @ 앞의 글자는 가리지 않고(백틱 · 괄호 · 굵은 글 · 글자에 붙은 @ 도), 경로 뒤에 붙은 마크다운 표시에서 끊은 앞토막도 대 본다 —
+     Claude Code 가 어느 꼴을 가져오는지는 아래 「근거」(이 검사가 더 넓게 막는다 — 안전한 쪽). 노트는 `docs/notes/x.md` 처럼 @ 없이 경로만 적는다.
+     막는 것은 @ 뒤가 진짜 파일일 때만이다(메일 주소 · 없는 이름은 통과). 가리키는 파일이 아직 커밋 전이면 알림이다(아래 「판정」).
+     .gitignore 된 파일(디스크에만 있다 — .git 안 · 폴더 훑기가 빼는 node_modules 안도 같다)을 가리켜도 실패다 — 2.1.206 코드로는 .gitignore 를 보지 않고 가져온다(그 파일이 없는 PC · Actions 는 통과).
 
 ⚠️ 머리말은 **일부러 좁게** 받는다 — 이 꼴 하나뿐이다.
 
@@ -46,7 +48,9 @@ r"""경로 조건 규칙(.claude/rules/ 아래 md) 검사 — tools/preflight.py
   ** 는 빗금(이나 처음 · 끝)에 붙어 있을 때만 폴더를 넘는다 — "a**b" 는 "a*b" 와 같다.
   [ ](문자 묶음) · 겹친 { } · 역빗금 · ! 로 시작하는 패턴(빼기)은 이 검사가 옮기지 못해 쓰지 못하게 막는다.
   여는 { 없이 온 } 도 막는다 — Claude Code 는 거기서 깊이를 0 아래로 내려 그 뒤의 쉼표를 여기와 다르게 나눈다(닫히지 않은 { 는 글자 그대로라 받는다).
-  한 이름(빗금 사이) 안의 별표 묶음이 STARS_MAX(4)개를 넘는 패턴도 막는다 — 맞춰 보는 정규식이 되짚다 선다("*a*a*a*a*a*a*a*b" 는 몇 초).
+  한 이름(빗금 사이) 안의 별표 묶음이 STARS_MAX(4)개를 넘는 패턴도 막는다 — 맞춰 보는 정규식이 되짚다 선다(안 맞는 'a' 50자 이름
+     하나에 "*a*a*a*a*a*a*a*b" 는 5초 · 80자면 1분을 넘는다 · 상한은 이름 단위라 별표 묶음이 여럿인 이름이 여러 개면 경우 수가 곱으로
+     늘어 `*?*?*?*?` 꼴 이름 셋은 분 단위다 — 2026-12-25 잼 · preflight 가 서면 그 패턴을 줄로 나눈다).
   ./ · ../ 로 시작하는 패턴(어느 파일에도 안 맞는다)과 # 로 시작하는 패턴(주석으로 버려진다)은 죽은 까닭을 말하며 막는다.
   ⚠️ Claude Code 판마다 다르게 읽을 수 있는 꼴도 막는다 — 끝이 **/ 인 패턴("js/**/") · 별표 셋 이상(***) · 잇단 **/**/ · 빈 중괄호 { } ·
      펼친 패턴의 끝 빈칸("docs /**" · "a {,b}" — ignore 꾸러미가 끝 빈칸을 떼는데 어느 글자까지 떼는지가 판마다 다르다).
@@ -56,6 +60,9 @@ r"""경로 조건 규칙(.claude/rules/ 아래 md) 검사 — tools/preflight.py
      같은 꼴 안에서도 두 판이 같게 읽는 패턴이 있다: "a/***" · "**/" 는 같고 "***/a" · "js/**/" 는 갈린다. 꼴째로 막는다).
   알려진 차이(막지 않는다): 대소문자 접기와 ? 는 드문 글자에서 ignore 꾸러미와 다르다 — K(U+212A) · ſ · İ 같은 글자는 여기서만
      k · s · i 와 같고, BMP 밖 글자(그림 글자) 하나는 ignore 에서 ? 둘이다. 커밋된 경로에 그런 글자가 없어 그대로 둔다(2026-12-25).
+  알려진 차이(@경로 — 더 막는다): 한글처럼 [a-zA-Z0-9._-] 밖의 글자로 시작하는 경로(~/ · / 머리는 빼고) · 글이 아닌 확장자(.png 등) ·
+     HTML 주석 안 · 자기 자신은 2.1.206 코드로는 가져오지 않는데 이 검사는 막는다(안전한 쪽 — `@./자료/x.md` 꼴은 가져온다 · 실제 세션으로는
+     재지 않았다).
   「맞는 파일이 하나라도 있는가」만 본다 — 중괄호의 갈래 하나가 죽어 있어도 다른 갈래가 맞으면 통과한다.
   맞추기(pattern_re)는 진짜 ignore 꾸러미 두 판(7.0.5 · 7.0.18)과 무작위 패턴으로 맞대어 확인했다(2026-12-25 · 씨앗 여덟 · 받는 패턴
   1만 2천 개 × 경로 260개쯤 = 323만 쌍 — 파이썬 = 옛 판 = 지금 판, 어긋남 0). _glob · _piece_src · pattern_problem 을 고치면
@@ -74,7 +81,10 @@ r"""경로 조건 규칙(.claude/rules/ 아래 md) 검사 — tools/preflight.py
 검사 밖(알리기만 한다): 하위 폴더의 .claude/rules/ · .claude/rules/ 안의 링크 폴더(들어가지 않는다 · 링크 파일은 본다) ·
   확장자가 .md 가 아닌 .MD 꼴. 규칙은 뿌리 .claude/rules/ 에 소문자 .md 로만 둔다.
   폴더 이름의 대소문자가 다른 규칙 폴더(.claude/Rules/ 꼴)는 알림이 아니라 실패다 — 윈도 · 맥의 Claude Code 는 규칙으로 읽는데
-  이 검사(소문자 폴더만 훑는다)와 리눅스의 Actions 는 그 안을 못 본다.
+  이 검사(소문자 폴더만 훑는다)와 리눅스의 Actions 는 그 안을 못 본다. 글은 임시 이름을 거치는 두 걸음 git mv 를 말한다(윈도에서는
+  폴더째 git mv 가 한 번에 안 된다) · 색인에서 이미 바꿨으면 「… 의 커밋된 판(HEAD)」 실패다(COMMITTED_FAILS).
+  커밋된 규칙 파일의 이름을 디스크에서 대소문자만 바꿨으면(Style.md → style.md — 윈도 · 맥의 git 은 같은 파일로 본다) 커밋된 이름으로 본다
+  (git mv 로 색인에서 바꾸는 중이면 그대로 — 위 「알림」의 이름을 바꾸는 중인 파일).
 
 Claude Code 쪽 근거(2026-12-25 · 깔린 2.1.206 실행 파일에 글로 남은 코드 — 판이 바뀌면 달라질 수 있다):
   · 머리말은 /^---\s*\n([\s\S]*?)---\s*\n?/ 로 찾는다 — 첫 글자부터 --- 여야 하고(BOM · 앞 빈 줄이면 머리말 없음),
@@ -88,7 +98,7 @@ Claude Code 쪽 근거(2026-12-25 · 깔린 2.1.206 실행 파일에 글로 남�
     "{js/nope.js,page.html}" 는 sub/page.html 에 붙는다. "q**r" 는 q/r 에, "./style.css" 는 style.css 에, "docs/sub/**" 는
     x/docs/sub/a.md 에 붙지 않는다. 여는 줄에 제어 글자가 있거나 BOM 이 붙었거나 따옴표 없는 * 를 쓴 규칙은 시작할 때부터 읽힌다.
   · 묶인 ignore 꾸러미는 npm 의 7.0.5 와 동작이 같다(실행 파일에서 꺼낸 코드와 패턴 1만 7천 개를 견줘 어긋남 0).
-  · 가져오기(@경로)는 「글의 처음이나 빈칸 + @ + 빈칸 아닌 글(역빗금으로 넘긴 빈칸은 이름의 일부)」로 찾고(_IMPORT 가 같은 꼴이다),
+  · 가져오기(@경로)는 「글의 처음이나 빈칸 + @ + 빈칸 아닌 글(역빗금으로 넘긴 빈칸은 이름의 일부)」로 찾고,
     코드 블록과 백틱 구간은 건너뛰며, 경로는 그 파일의 폴더 기준으로 푼다. 저장소 안의 파일은 묻지 않고 가져온다.
     실제 세션 셋으로 쟀다(2.1.206 · 임시 저장소 · 규칙 여덟 — 모두 paths 가 "style.css"):
       도구 없이 연 세션 — 뿌리 CLAUDE.md 가 가져온 글 · 규칙 본문의 줄 머리 @경로 · 글 가운데 @경로 · 대소문자가 다른 @경로 가
@@ -96,7 +106,14 @@ Claude Code 쪽 근거(2026-12-25 · 깔린 2.1.206 실행 파일에 글로 남�
         그 폴더 기준으로 없는 경로는 가져오지 않았다.
       sub/x.txt 를 읽은 세션 — sub/CLAUDE.md 와 그것이 가져온 글이 함께 붙었다.
       style.css 를 읽은 세션 — 규칙 여덟이 붙었고, 가져오기는 위와 같았다.
-    이 검사는 코드 블록 · 백틱 구간을 가리지 않는다(그 안의 것도 막는다 — 안전한 쪽). 2.1.358 로는 재지 못했다.
+    2.1.206 실행 파일의 코드로 본 것 — 실제 세션으로는 재지 않았다: 위의 「글의 처음」은 본문을 마크다운으로 나눈 글 토큰마다의 처음이다.
+      글 토큰은 마크다운 표시가 굵게 · 기울임 · 링크 · 백틱 구간 · HTML · 넘긴 글자를 이루는 자리에서 끊긴다(이름 안의 _ · 짝 없는
+      * 처럼 표시를 이루지 않으면 이어진다 — @a_b.md 는 a_b.md). 그래서 굵게 · 링크 · 넘긴 글자 · 백틱 구간 바로 뒤의 @
+      (**@x.md** · [@x.md](y) · \(@x.md · `a`@x.md)도 가져오고, 경로는 그런 표시에서 끊긴다(@x.md**필독** 은 x.md).
+      경로는 앞뒤 빈칸을 떼고 푼다(넘긴 빈칸으로 끝나는 @x.md\ 도 x.md). .gitignore 는 보지 않는다.
+    이 검사는 그보다 넓게 막는다(안전한 쪽) — @ 앞을 가리지 않고(_IMPORT), 토큰 그대로와 마크다운 표시 · 닫는 괄호(_CUT)에서 끊은
+      앞토막을 긴 것부터 대 본다(앞에서 _CUT_MAX 번째 끊는 자리까지 — 이름 안에 끊는 글자가 그보다 많고 뒤에 표시가 붙으면 놓친다).
+      코드 블록 · 백틱 구간 안의 것도 막는다. 2.1.358 로는 재지 못했다.
   · ⚠️ 새 판(VSCode 확장의 2.1.358)은 코드가 글로 남아 있지 않아 읽지 못했다. 보인 것은 펼치는 정규식 상수 하나다 — 묶음 안이
     [^{}]* 로 바뀌어 빈 { } 도 받는다(2.1.206 은 [^}]+ 라 빈 { } 를 글자 그대로 둔다). 실제 세션으로는 지금 규칙 다섯과
     bible-note/CLAUDE.md 가 제 파일에 붙는 것만 쟀다(guide/index.html · style.css · supabase/schema.sql · js/relay.js ·
@@ -104,6 +121,7 @@ Claude Code 쪽 근거(2026-12-25 · 깔린 2.1.206 실행 파일에 글로 남�
     (이 판은 세션 스크래치 폴더의 CLAUDE.md · 규칙을 읽지 않는다 — 시험 폴더를 거기 두면 「안 붙는다」로 잘못 읽는다).
     그래서 판마다 갈릴 수 있는 꼴은 받지 않는 쪽으로 좁혔다(위 「패턴 읽는 법」의 ⚠️).
 """
+import itertools
 import os
 import posixpath
 import re
@@ -111,7 +129,8 @@ import subprocess
 
 RULE_MAX = 1000                 # 규칙 파일 하나 · 하위 폴더 CLAUDE.md 하나의 글자 상한
 PIECES_MAX = 64                 # 패턴 하나의 { } 를 펼친 수의 상한 — 묶음이 많으면 곱으로 불어나 검사가 선다(넘으면 줄을 나누게 한다)
-STARS_MAX = 4                   # 펼친 패턴의 한 이름(빗금 사이) 안 별표 묶음 수의 상한 — 많으면 맞춰 보는 정규식이 되짚다 선다(여섯이면 초 · 여덟이면 분 단위)
+STARS_MAX = 4                   # 펼친 패턴의 한 이름(빗금 사이) 안 별표 묶음 수의 상한(이름 단위 — 이름이 여럿이면 곱으로 는다) — 많으면 맞춰 보는
+                                # 정규식이 되짚다 선다(안 맞는 'a' 80자 이름 하나에 여섯이면 2초 · 일곱이면 20초 · 여덟이면 1분 넘게)
 WIDE_NUM, WIDE_DEN = 9, 10      # 패턴 하나가 저장소 파일의 90% 이상에 맞으면 조건 없는 규칙으로 본다
 #   절반 같은 낮은 문턱은 쓰지 않는다 — 자료/ 가 22% · img 가 20% 인 저장소라 폴더 하나가 자라면 멀쩡한 규칙이 걸린다.
 HOWTO = "규칙 파일 쓰는 법: tools/rules_check.py 머리 주석(받는 꼴 · 패턴 읽는 법 · 상한 · 커밋 기준)"
@@ -143,7 +162,9 @@ _DEEP_END = re.compile(r"(?:\A|/)\*\*/\Z")                            # 끝이 *
 _DEEP_TWICE = re.compile(r"(?:\A|/)\*\*/\*\*(?:/|\Z)")                 # 폴더를 넘는 ** 가 잇달아 — a/**/**/b
 _VERSIONS = "Claude Code 판마다 다르게 읽힐 수 있다(묶인 ignore 꾸러미가 판마다 다르다)"
 _STAR_RUN = re.compile(r"\*+")                                     # 별표 묶음 하나(* · **)
-_IMPORT = re.compile(r"(?:^|\s)@((?:[^\s\\]|\\ )+)")                 # 가져오기(@경로) — Claude Code 가 찾는 꼴 그대로: @ 앞은 글의 처음이나 빈칸
+_IMPORT = re.compile(r"@((?:[^\s\ufeff\\]|\\ )+)")                  # 가져오기(@경로) 후보 — @ 앞은 가리지 않는다(Claude Code 보다 넓게 · 머리 주석 「근거」)
+_CUT = re.compile(r"[*_\[\]<>()!~|\"'" + chr(96) + "\u300d\u300f\u3009\u300b]")   # 경로 뒤에 붙는 마크다운 표시 · 닫는 괄호 — 여기서 끊은 앞토막도 대 본다
+_CUT_MAX = 32                   # 끊는 자리는 앞에서 이만큼까지만 본다 — 모두 대 보면 끊는 글자가 긴 토큰에서 제곱으로 늘어 검사가 선다
 
 
 def _show(s, limit=60):
@@ -429,47 +450,81 @@ def _body(text):
     return text
 
 
-def _imports(text, name, low_work, low_head):
+def _disk_finder(root):
+    """git 목록에 없는 파일(.gitignore 된 것)을 디스크에서 찾는 함수 → find(소문자 경로) = 진짜 경로 또는 None.
+
+    경로 조각마다 그 폴더의 목록을 읽어(폴더마다 한 번) 소문자로 견줘 따라 내려간다 — 윈도 · 맥처럼 대소문자는 가리지 않는다.
+    os.path.isfile 로만 보지 않는다 — 윈도는 끝의 점 · 빈칸을 떼고 열어 "big.md." 도 있다고 한다.
+    """
+    listed = {}
+
+    def names(d):
+        if d not in listed:
+            try: listed[d] = dict((n.lower(), n) for n in os.listdir(d))
+            except OSError: listed[d] = {}
+        return listed[d]
+
+    def find(key):
+        cur, real = root, []
+        for part in key.split("/"):
+            n = names(cur).get(part)
+            if n is None: return None
+            cur = os.path.join(cur, n)
+            real.append(n)
+        return "/".join(real) if os.path.isfile(cur) else None
+    return find
+
+
+def _imports(text, name, low_work, low_head, disk=None):
     """글 안의 @경로 가운데 저장소 파일을 가리키는 것 → (커밋된 파일을 가리키는 것들, 작업 폴더에만 있는 파일을 가리키는 것들).
 
     항목 = (적힌 글, 가리키는 파일). 경로는 그 글이 든 파일(name)의 폴더 기준으로 푼다 — Claude Code 가 그렇게 푼다.
     low_* = {소문자 경로: 진짜 경로} — 윈도 · 맥은 대소문자가 달라도 그 파일을 연다. low_head 가 None 이면(커밋 목록 없음) 모두 앞쪽이다.
-    # 뒤는 잘라 읽고, 역빗금으로 넘긴 빈칸은 빈칸으로 읽는다. 같은 파일은 한 번만 센다.
+    disk = _disk_finder 가 만든 함수 또는 None — 두 목록에 없는 파일(.gitignore 된 것 · .git 안 · 폴더 훑기가 빼는 node_modules 안)이
+    디스크에 있으면 앞쪽(실패)이다.
+    @ 앞은 가리지 않고, 토큰 그대로 → 마크다운 표시(_CUT)에서 끊은 앞토막을 긴 것부터(앞에서 _CUT_MAX 번째 끊는 자리까지) 대 본다.
+    # 뒤는 잘라 읽고, 역빗금으로 넘긴 빈칸은 빈칸으로 읽고, 앞뒤 빈칸 · BOM 은 뗀다. 같은 파일은 한 번만 센다.
     절대 경로 · ~/ · 저장소 밖으로 나가는 경로는 이 검사가 알 수 없어 넘긴다. 없는 파일 · 폴더를 가리키면 가져오기가 아니다.
     """
     base = posixpath.dirname(name)
     hard, soft, seen = [], [], set()
     for m in _IMPORT.finditer(text):
-        token = m.group(1)
-        path = token.split("#", 1)[0].replace(_BS + " ", " ")
-        if not path or path[0] in "/~":
-            continue
-        key = posixpath.normpath(posixpath.join(base, path)).lower()
-        if key in seen:
-            continue
-        if low_head is not None and key in low_head:
-            hard.append((token, low_head[key]))
-        elif key in low_work:
-            (hard if low_head is None else soft).append((token, low_work[key]))
-        else:
-            continue
-        seen.add(key)
+        whole = m.group(1)
+        cuts = [c.start() for c in itertools.islice(_CUT.finditer(whole), _CUT_MAX)]
+        for token in itertools.chain((whole,), (whole[:i] for i in reversed(cuts))):
+            path = token.split("#", 1)[0].replace(_BS + " ", " ").strip().strip(_BOM)
+            if not path or path[0] in "/~":
+                continue
+            key = posixpath.normpath(posixpath.join(base, path)).lower()
+            if key in seen:
+                break
+            if low_head is not None and key in low_head:
+                hard.append((token, low_head[key]))
+            elif key in low_work:
+                (hard if low_head is None else soft).append((token, low_work[key]))
+            elif disk is not None and key != ".." and not key.startswith("../") and (real := disk(key)):
+                hard.append((token, real + " (목록에 없는 파일 — .gitignore 됐거나 .git · node_modules 안 · 이 PC 에서만 딸려 온다)"))
+            else:
+                continue
+            seen.add(key)
+            break
     return hard, soft
 
 
-def _import_msgs(name, kind, text, low_work, low_head):
+def _import_msgs(name, kind, text, low_work, low_head, disk=None):
     """본문의 @경로 → (실패 글 또는 None, 알림 글 또는 None). kind = "rule"(조건 규칙) · "sub"(하위 CLAUDE.md) · "root"(뿌리 자리의 CLAUDE.md).
 
     2026-12-25 실제 세션(2.1.206)으로 쟀다 — 조건 규칙 본문의 @경로 는 그 규칙이 붙지 않아도 세션을 열 때부터 가져온 글이 읽히고,
-    뿌리 CLAUDE.md 의 것도 세션마다, 하위 CLAUDE.md 의 것은 그 폴더의 파일을 읽을 때 함께 붙는다. @ 바로 앞이 백틱 · 괄호 · 글자면 가져오지 않는다.
-    코드 블록 · 백틱 구간 안의 것은 Claude Code 가 건너뛰지만 이 검사는 가리지 않는다(막는 쪽이 안전하다 — 글이 고치는 법을 말한다).
+    뿌리 CLAUDE.md 의 것도 세션마다, 하위 CLAUDE.md 의 것은 그 폴더의 파일을 읽을 때 함께 붙는다. 그 세션에서 백틱 · 괄호에 붙은 @ 는
+    가져오지 않았지만, 굵게 · 링크 · 넘긴 글자 · 백틱 구간 바로 뒤의 @ 는 가져온다고 2.1.206 코드로 본다(실제 세션으로는 재지 않았다 —
+    머리 주석 「근거」). 그래서 이 검사는 @ 앞을 가리지 않고, 코드 블록 · 백틱 구간 안의 것도 막는다(막는 쪽이 안전하다 — 글이 고치는 법을 말한다).
     """
     why = {"rule": "조건 규칙이어도 가져온 글은 세션을 열 때부터 읽히고, 이 검사의 %d자 상한에도 들지 않는다" % RULE_MAX,
            "sub": "그 폴더의 파일을 읽을 때마다 함께 붙고, 이 검사의 %d자 상한에도 들지 않는다" % RULE_MAX,
            "root": "세션마다 함께 읽히고, preflight [길이] 의 상한에도 세이지 않는다"}[kind]
-    fix = "@ 를 빼고 경로만 적거나, @ 바로 앞에 백틱이 오게 싼다(앞이 빈칸이면 백틱 안이어도 이 검사는 가져오기로 본다)"
+    fix = "@ 를 빼고 경로만 적는다(백틱 · 괄호 · 굵은 글 안이어도 이 검사는 가져오기로 본다)"
     out = []
-    for hits, draft in zip(_imports(text, name, low_work, low_head),
+    for hits, draft in zip(_imports(text, name, low_work, low_head, disk),
                            ("", "(그 파일이 아직 커밋 전이라 막지 않는다 — 함께 커밋하면 실패한다)")):
         if not hits:
             out.append(None)
@@ -606,7 +661,7 @@ def _judge(label, text, bom, work, head, in_head, skip, bad, note, low):
     """규칙 글 하나를 본다(BOM · 머리말 · 패턴마다 맞는 파일 · 길이 · 본문의 @경로) → 머리말에서 읽은 패턴 목록(못 읽었으면 None).
 
     text 는 _clean 을 거친 글. in_head(패턴) = 커밋된 판에도 있는 패턴인가. skip = 보지 않고 넘길 패턴들.
-    low = (작업 폴더의 {소문자 경로: 경로}, 커밋의 것 또는 None) — @경로 가 가리키는 파일을 찾을 때 쓴다.
+    low = (작업 폴더의 {소문자 경로: 경로}, 커밋의 것 또는 None, 디스크에서 찾는 함수 또는 None) — @경로 가 가리키는 파일을 찾을 때 쓴다.
     """
     if bom and BOM_FAILS:
         bad.append("%s — 맨 앞에 BOM 이 있다 — BOM 없는 UTF-8 로 다시 저장할 것"
@@ -629,7 +684,7 @@ def _judge(label, text, bom, work, head, in_head, skip, bad, note, low):
     return pats
 
 
-def _sub_problem(name, raw, kind, low_work, low_head):
+def _sub_problem(name, raw, kind, low_work, low_head, disk=None):
     """CLAUDE.md 한 판(bytes) → (틀렸으면 그 글, 알림 글). 멀쩡하거나 없으면 (None, None).
 
     kind "sub" = 하위 폴더의 것(글자 판 · 길이 · 본문의 @경로) · "root" = 뿌리 자리의 것(글자 판 · @경로 — 길이는 preflight [길이] 가 본다).
@@ -642,7 +697,12 @@ def _sub_problem(name, raw, kind, low_work, low_head):
     if kind == "sub" and len(text) > RULE_MAX:
         return ("%s 가 %d자 — %d자를 넘었다. 그 폴더의 파일을 읽을 때마다 붙는다. 주의 한두 줄과 노트 경로만 둔다"
                 "(경로 앞에 @ 는 붙이지 않는다)" % (name, len(text), RULE_MAX)), None
-    return _import_msgs(name, kind, text, low_work, low_head)
+    return _import_msgs(name, kind, text, low_work, low_head, disk)
+
+
+def _core(msg):
+    """@경로 글에서 끝의 「(이런 @경로 가 N개 더 있다)」를 뗀 몸통 — 커밋된 판과 작업 폴더의 판이 같은 것을 말하는지 견줄 때 쓴다."""
+    return (msg or "").split(" (이런 @경로 가", 1)[0]
 
 
 def _late(name, msg, on_disk):
@@ -662,10 +722,22 @@ def check(root):
     # @경로 가 가리키는 파일을 찾는 표 — 윈도 · 맥은 대소문자가 달라도 그 파일을 연다(커밋된 파일은 low_head 가 먼저 받는다)
     low_work = dict((f.lower(), f) for f in sorted(work_set, reverse=True))
     low_head = dict((f.lower(), f) for f in sorted(head_set, reverse=True)) if head is not None else None
+    # git 목록에는 .gitignore 된 파일이 없다 — Claude Code 는 .gitignore 를 보지 않고 가져오니 디스크에서 한 번 더 찾는다.
+    # 작업 폴더의 판에만 쓴다 — 커밋된 판을 볼 때 쓰면 추적 전(무시되지 않은) 파일까지 「.gitignore 된 파일」로 적는다.
+    # git 목록이 없을 때(폴더 훑기)도 만든다 — 훑기(_walk)는 .git · node_modules 안을 빼니 그 안을 가리키는 @경로 를 놓친다.
+    disk = _disk_finder(root)
 
     rules, links, odd = _rule_files(root)
-    on_disk = set(rules)
     in_head = set(f for f in head_set if f.startswith(".claude/rules/") and f.endswith(".md"))
+    low_rule = dict((f.lower(), f) for f in in_head)
+
+    def as_head(n):
+        """디스크 이름이 커밋된 이름과 대소문자만 다르고 그 이름으로도 열리면(윈도 · 맥 — git 도 같은 파일로 본다 · status 는 M) 커밋된 이름으로 본다.
+        두 이름이 함께 있거나 커밋된 이름으로 안 열리면(리눅스) · 디스크 이름이 색인에 있으면(git mv 로 바꾸는 중 — 알림) 디스크 이름 그대로다."""
+        h = low_rule.get(n.lower())
+        return (h if h and n not in head_set and n not in work_set and h not in rules and os.path.isfile(os.path.join(root, *h.split("/")))
+                else n)
+    on_disk = set(as_head(n) for n in rules)
     npat, longest, skipped, drafts = 0, (0, ""), 0, 0
     for name in sorted(on_disk | in_head):
         committed = name in head_set
@@ -690,7 +762,7 @@ def check(root):
                     text, bom = _clean(text)
                     known = _head_pats(hraw) if committed else frozenset()
                     wpats = _judge(name, text, bom, work, head, (lambda p, k=known: k is None or p in k), (), fbad, fnote,
-                                   (low_work, low_head))
+                                   (low_work, low_head, disk))
                     npat += len(wpats or ())
                     longest = max(longest, (len(text), name))
                 except Exception as e:                # 검사 버그 — 이 파일만 건너뛰고 나머지는 본다
@@ -712,19 +784,21 @@ def check(root):
             else:
                 try:
                     htext, hbom = _clean(htext)       # 작업 폴더의 판에도 있는 패턴은 위에서 커밋 목록으로 이미 봤다
-                    _judge(name, htext, hbom, head, head, (lambda p: True), frozenset(wpats or ()), hbad, [], (low_head, low_head))
+                    _judge(name, htext, hbom, head, head, (lambda p: True), frozenset(wpats or ()), hbad, [], (low_head, low_head, None))
                 except Exception as e:
                     note.append("%s — 커밋된 판을 검사하다 넘어졌다(%s) · 건너뛰었다" % (name, type(e).__name__))
-            late.extend(_late(name, m, name in on_disk) for m in hbad if m not in fbad)
+            fcore = set(_core(x) for x in fbad)       # 같은 @경로 를 「N개 더」만 다른 글로 두 번 찍지 않는다
+            late.extend(_late(name, m, name in on_disk) for m in hbad if _core(m) not in fcore)
 
     # 하위 폴더의 CLAUDE.md · CLAUDE.local.md — 그 폴더의 파일을 읽을 때 붙는다. 윈도 · 맥은 대소문자가 달라도 그 이름으로 연다(claude.md).
-    # 뿌리 자리의 것(CLAUDE.md · .claude/CLAUDE.md)은 길이를 preflight [길이] 가 따로 보고(8000자), 여기서는 본문의 @경로 만 본다.
+    # 뿌리 자리의 것(CLAUDE.md · CLAUDE.local.md · .claude/CLAUDE.md — 세션마다 읽힌다)은 여기서 길이를 세지 않고(뿌리 CLAUDE.md 는
+    # preflight [길이] 가 8000자로 본다) 글자 판과 본문의 @경로 만 본다.
     def memos(files):
-        return set(f for f in files if f.rsplit("/", 1)[-1].lower() in ("claude.md", "claude.local.md") and f.lower() != "claude.local.md")
+        return set(f for f in files if f.rsplit("/", 1)[-1].lower() in ("claude.md", "claude.local.md"))
 
     nsub = 0
     for name in sorted(memos(work) | memos(head_set)):
-        kind = "root" if name.lower() in ("claude.md", ".claude/claude.md") else "sub"
+        kind = "root" if name.lower() in ("claude.md", "claude.local.md", ".claude/claude.md") else "sub"
         committed = name in head_set
         wraw = None
         if name in work_set:
@@ -733,7 +807,7 @@ def check(root):
                 if kind == "sub": nsub += 1
             except OSError:
                 pass                                  # 색인에만 남고 작업 폴더에서는 지워진 파일
-        msg, soft = _sub_problem(name, wraw, kind, low_work, low_head)
+        msg, soft = _sub_problem(name, wraw, kind, low_work, low_head, disk)
         if soft:
             note.append(soft)
         if msg and not by_git and kind == "sub":      # 폴더를 훑은 목록이라 .gitignore 된 폴더의 것일 수 있다
@@ -745,21 +819,25 @@ def check(root):
         if committed and name not in head_links:
             hraw = _git(root, "cat-file", "blob", "HEAD:./" + name)
             hmsg = None if hraw is None or _same(wraw, hraw) else _sub_problem(name, hraw, kind, low_head, low_head)[0]
-            if hmsg and hmsg != msg:
+            if hmsg and _core(hmsg) != _core(msg):
                 late.append(_late(name, hmsg, wraw is not None))
 
     # 이름의 대소문자가 다른 규칙 폴더(.claude/Rules/ …) — 윈도 · 맥의 Claude Code 는 규칙으로 읽는데, 이 검사(소문자 폴더만 훑는다)와
     # 리눅스(Actions)는 그 파일을 못 본다. 그대로 두면 틀린 규칙이 「아직 커밋 전」 알림으로만 지나간다.
+    # 윈도에서는 폴더째 git mv 가 한 번에 안 된다(대소문자만 다른 이름 — fatal: … Invalid argument) → 임시 이름을 거치는 두 걸음을 말한다.
     for f in sorted(f for f in work_set | head_set if f.lower().startswith(".claude/rules/") and not f.startswith(".claude/rules/")):
-        msg = ("%s — 폴더 이름의 대소문자가 다르다 — .claude/rules/ 는 소문자로 적는다(git mv 로 바꾼다). 윈도 · 맥에서는 규칙으로 읽히는데 "
-               "이 검사와 Actions(리눅스)는 이 파일을 보지 못한다" % f)
-        if head is None or f in head_set: bad.append(msg)
+        staged = head is not None and f in head_set and f not in work_set      # 색인에서는 이미 바꿨거나 지웠다 — 커밋만 남았다
+        msg = ("%s%s — 폴더 이름의 대소문자가 다르다 — .claude/rules/ 는 소문자로 적는다(윈도에서는 폴더째 git mv 가 한 번에 안 된다 — "
+               "임시 이름을 거쳐 두 번: git mv %s .claude/rules-tmp 다음 git mv .claude/rules-tmp .claude/rules). 윈도 · 맥에서는 규칙으로 읽히는데 "
+               "이 검사와 Actions(리눅스)는 이 파일을 보지 못한다" % (f, " 의 커밋된 판(HEAD)" if staged else "", "/".join(f.split("/")[:2])))
+        if staged: late.append(msg + " · 색인에서는 이미 바꿨거나 지웠다 — 그 변경을 커밋할 것" + _ACT)
+        elif head is None or f in head_set: bad.append(msg)
         else: note.append(msg + _DRAFT)
 
     # 검사 밖 — 알리기만 한다
-    if ".claude/CLAUDE.md" in work_set:
-        note.append(".claude/CLAUDE.md — 뿌리 CLAUDE.md 와 같은 자리다(세션마다 읽힌다). 이 검사의 %d자 상한에도 "
-                    "preflight [길이] 의 상한에도 들지 않는다 — 짧게 둘 것" % RULE_MAX)
+    for f in sorted(f for f in work_set if f.lower() == ".claude/claude.md"):       # 윈도 · 맥은 .claude/claude.md 도 그 자리로 연다
+        note.append("%s — 뿌리 CLAUDE.md 와 같은 자리다(세션마다 읽힌다). 이 검사의 %d자 상한에도 "
+                    "preflight [길이] 의 상한에도 들지 않는다 — 짧게 둘 것" % (f, RULE_MAX))
     nested = sorted(f for f in work if "/.claude/rules/" in f and f.endswith(".md"))
     if nested:
         note.append("하위 폴더의 .claude/rules/ 는 이 검사가 보지 않는다 — 규칙은 뿌리 .claude/rules/ 에만 둔다(%d개 · %s)"

@@ -288,8 +288,11 @@ else:
 # 매 세션이 통째로 읽는 지도라 짧게 둔다(2026-12-16 상한 18000 · 2026-12-22 표를 docs/notes/README.md 로 옮기며 8000).
 # 넘으면 자세한 것을 docs/notes/ 로 옮긴다 — 색인은 docs/notes/README.md, 할 일은 docs/backlog.md 6장.
 print("\n[길이] CLAUDE.md 상한")
-_cm = len(read("CLAUDE.md"))
-if _cm > 8000:
+try: _cm = len(read("CLAUDE.md"))
+except UnicodeDecodeError: _cm = None   # PowerShell 5.1 의 Set-Content 처럼 ANSI 로 다시 저장한 날 — 넘어지지 않고 여기서 실패로 적는다([규칙] 이 건너뜀이어도 멈춘다)
+if _cm is None:
+    bad("CLAUDE.md 가 UTF-8 로 읽히지 않아 길이를 세지 못했다 — UTF-8 로 저장할 것")
+elif _cm > 8000:
     bad("CLAUDE.md 가 %d자 — 8000자를 넘었다. 설명은 docs/notes/(색인은 docs/notes/README.md), 할 일은 docs/backlog.md 6장으로 옮길 것" % _cm)
 else:
     ok("CLAUDE.md %d자 (상한 8000)" % _cm)
@@ -321,12 +324,12 @@ except Exception as _rc_e:
     _rc_why = "%s — %s" % (type(_rc_e).__name__, " ".join(str(_rc_e).split())[:120])
     if not os.path.isfile(os.path.join(ROOT, "tools", "rules_check.py")):   # 검사 버그가 아니라 파일이 빠졌다
         print("  \033[33m건너뜀\033[0m  tools/rules_check.py 가 없다 — tools/preflight.py 와 같은 커밋에 넣었는지 볼 것"
-              "([규칙] 검사가 꺼진 채다 · 배포는 막지 않는다)")
+              "([규칙] 검사가 꺼진 채다 · 이 검사로는 배포를 막지 않는다 — 다른 검사의 실패는 그대로 막는다)")
     elif _rc_n:                                       # 실패를 이미 적었다 — 끝 코드는 그 실패 때문에 1 이다
         print("  \033[33m건너뜀\033[0m  규칙 검사가 실패를 적다가 넘어졌다(검사 버그): %s — 위에 적힌 실패 %d건은 그대로다"
               "(실패가 더 있을 수 있다)" % (_rc_why, _rc_n))
     else:
-        print("  \033[33m건너뜀\033[0m  규칙 검사가 넘어졌다(검사 버그 — 배포는 막지 않는다): %s" % _rc_why)
+        print("  \033[33m건너뜀\033[0m  규칙 검사가 넘어졌다(검사 버그 — 이 검사로는 배포를 막지 않는다): %s" % _rc_why)
 
 # ── 노트 색인 ──────────────────────────────────────────────────────
 # 「어디에 무엇이 적혀 있나」 표를 CLAUDE.md 에서 docs/notes/README.md 로 옮겼다(2026-12-22).

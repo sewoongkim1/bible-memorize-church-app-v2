@@ -26,6 +26,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 sys.dont_write_bytecode = True          # tools/__pycache__ 를 남기지 않는다
 for _s in (sys.stdout, sys.stderr):
@@ -463,12 +464,26 @@ def main():
         ("목록 항목 안", "- @../../docs/notes/big.md\n", "docs/notes/big.md 를"),
         ("코드 블록 안(Claude Code 는 건너뛰지만 이 검사는 가리지 않는다 — 안전한 쪽)", chr(96) * 3 + "\nsee @../../docs/notes/big.md\n" + chr(96) * 3 + "\n",
          "docs/notes/big.md 를"),
+        # 끝 검증 (나) F1 · X1 — 이 검사는 @ 앞을 가리지 않고, 경로 뒤에 붙은 마크다운 표시에서 끊은 앞토막도 대 본다(안전한 쪽)
+        ("백틱 안(Claude Code 는 백틱 구간을 건너뛰지만 이 검사는 가리지 않는다)", chr(96) + "@../../docs/notes/big.md" + chr(96) + "\n",
+         "@../../docs/notes/big.md"),
+        ("괄호 안((@…) — @ 앞을 가리지 않는다)", "(@../../docs/notes/big.md)\n", "@../../docs/notes/big.md"),
+        ("글자 뒤(a@… — @ 앞을 가리지 않는다)", "a@../../docs/notes/big.md\n", "@../../docs/notes/big.md"),
+        ("굵게 안(**@…**)", "자세한 것은 **@../../docs/notes/big.md** 를 본다\n", "@../../docs/notes/big.md"),
+        ("링크 글 안([@…](x.md))", "[@../../docs/notes/big.md](x.md)\n", "@../../docs/notes/big.md"),
+        ("백틱 구간 바로 뒤", chr(96) + "참고" + chr(96) + "@../../docs/notes/big.md\n", "@../../docs/notes/big.md"),
+        ("경로 바로 뒤에 굵은 글(@…**필독**)", "자세한 것은 @../../docs/notes/big.md**필독**\n", "@../../docs/notes/big.md"),
+        ("역빗금으로 넘긴 ( 뒤", BS + "(@../../docs/notes/big.md\n", "@../../docs/notes/big.md"),
+        ("넘긴 빈칸으로 끝난다(경로의 앞뒤 빈칸은 뗀다)", "@../../docs/notes/big.md" + BS + " \n다음 줄\n", "docs/notes/big.md 를"),
+        ("전각 빈칸 뒤(F10 ①)", "보기" + chr(0x3000) + "@../../docs/notes/big.md\n", "@../../docs/notes/big.md"),
+        ("BOM 뒤에 글이 이어진다(BOM 은 이름 글자가 아니다 — 거기서 끊는다)", "@../../docs/notes/big.md" + chr(0xFEFF) + "뒤 글\n",
+         "@../../docs/notes/big.md"),
     ]:
         res = imp(txt)
         t("규칙 본문의 @경로 — %s → 실패 1건" % title, one_bad(res, R + "a.md", AT, hit, "@ 를 빼")[0] and len(res["bad"]) == 1, "실제: %r" % res["bad"])
     for title, txt in [
         ("그 폴더 기준으로 없는 파일(@docs/notes/big.md — 규칙 폴더 아래에는 없다)", "@docs/notes/big.md\n"),
-        ("@ 앞이 빈칸이 아니다(백틱 · 괄호 · 글자)", chr(96) + "@../../docs/notes/big.md" + chr(96) + " (@../../docs/notes/big.md) a@../../docs/notes/big.md\n"),
+        ("메일 주소 · 굵게 싼 없는 이름(막는 것은 @ 뒤가 저장소 파일일 때만)", "메일 a@b.c · **@../../docs/notes/nope.md** · [@x](y.md)\n"),
         ("끝에 마침표가 붙어 다른 이름이 된다", "@../../docs/notes/big.md.\n"),
         ("폴더를 가리킨다", "@../../docs/notes/\n"),
         ("저장소 밖을 가리킨다", "@../../../outside.md @~/notes.md @/etc/hosts\n"),
@@ -485,6 +500,22 @@ def main():
     res = imp("@../../docs/notes/big.md 와 @../../style.css 와 @../../docs/notes/big.md\n")
     t("가져오기가 여럿이면 한 건에 첫째를 들고 수를 밝힌다(같은 파일은 한 번만 센다)",
       *one_bad(res, R + "a.md", AT, "@../../docs/notes/big.md", "1개 더"))
+    res = imp("@../../node_modules/p/x.md\n", **{"node_modules/p/x.md": "x"})
+    t("git 목록이 없어도(폴더 훑기) 훑기가 빼는 node_modules 안을 가리키는 @경로 는 디스크에서 찾아 실패",
+      *one_bad(res, R + "a.md", AT, "node_modules/p/x.md"))
+    n31, n32 = "a" + "_a" * 31 + ".md", "a" + "_a" * 32 + ".md"       # 이름 안의 _ 31개 · 32개 + 끝의 * — _CUT_MAX(32) 의 경계
+    r31 = imp("@../../docs/notes/" + n31 + "*\n", **{"docs/notes/" + n31: "x"})
+    r32 = imp("@../../docs/notes/" + n32 + "*\n", **{"docs/notes/" + n32: "x"})
+    t("끊는 자리는 앞에서 32번째(_CUT_MAX)까지 — 32번째에서 끊은 앞토막은 대 보고(실패) 33번째는 대 보지 않는다(통과)",
+      one_bad(r31, R + "a.md", AT)[0] and r32["bad"] == [], "실제: %r / %r" % (r31["bad"], r32["bad"]))
+    cutc = "*_[]<>()!~|\"'" + chr(96) + "\u300d\u300f\u3009\u300b"      # _CUT 의 글자 하나하나
+    miss = [c for c in cutc if not one_bad(imp("@../../docs/notes/big.md" + c + "뒤\n"), R + "a.md", AT, "docs/notes/big.md 를")[0]]
+    t("끊는 글자(마크다운 표시 · 닫는 괄호 %d개) 하나하나가 경로 바로 뒤에 붙어도 그 앞토막을 대 본다 → 실패" % len(cutc), miss == [],
+      "못 막은 글자: %r" % miss)
+    # 끝 검증 (나) 변이 다시 — 앞토막은 긴 것부터 대 보고, 맞으면 그 @ 는 거기서 끝이고, 이미 센 파일이면 더 짧은 앞토막을 대 보지 않는다
+    res = imp("@../../docs/notes/a_b.md** 와 @../../docs/notes/a_b.md\n", **{"docs/notes/a": "x", "docs/notes/a_b.md": "x"})
+    t("앞토막은 긴 것부터 — a_b.md** 는 a_b.md 한 건(끊는 자리 _ 앞의 a 가 아니다) · 같은 파일을 다시 가리켜도 더 짧은 앞토막을 세지 않는다",
+      one_bad(res, R + "a.md", AT, "docs/notes/a_b.md 를")[0] and not has(res["bad"], "개 더"), "실제: %r" % res["bad"])
     res = imp("@../../docs/notes/big.md\n")
     t("규칙의 가져오기 글 — 조건 없이 읽힌다는 것과 상한 밖이라는 것을 말한다",
       *one_bad(res, R + "a.md", "세션을 열 때부터", "1000자 상한", "백틱"))
@@ -496,8 +527,17 @@ def main():
       *one_bad(res, "CLAUDE.md", AT, "@docs/notes/big.md", "[길이]"))
     res = RC.check(make(dict(BIG, **{".claude/CLAUDE.md": "@../docs/notes/big.md\n", R + "a.md": GOOD})))
     t(".claude/CLAUDE.md 의 @경로 → 실패", has(mine(res, "bad", ".claude/CLAUDE.md"), AT, "docs/notes/big.md 를") and len(res["bad"]) == 1, "실제: %r" % res["bad"])
-    res = RC.check(make(dict(BIG, **{"CLAUDE.md": "메일 a@b.c · " + chr(96) + "@docs/notes/big.md" + chr(96) + " 는 가져오기가 아니다\n", R + "a.md": GOOD})))
-    t("뿌리 CLAUDE.md — 메일 주소 · 백틱에 붙은 @ 는 통과", res["bad"] == [] and mine(res, "note", "CLAUDE.md") == [], "실제: %r" % (res,))
+    res = RC.check(make(dict(BIG, **{"CLAUDE.md": "메일 a@b.c 는 가져오기가 아니다\n", R + "a.md": GOOD})))
+    t("뿌리 CLAUDE.md — 메일 주소는 통과", res["bad"] == [] and mine(res, "note", "CLAUDE.md") == [], "실제: %r" % (res,))
+    res = RC.check(make(dict(BIG, **{"CLAUDE.md": "메일 a@b.c · " + chr(96) + "@docs/notes/big.md" + chr(96) + " 는 백틱 안\n", R + "a.md": GOOD})))
+    t("뿌리 CLAUDE.md — 백틱에 붙은 @ 는 실패(이 검사는 @ 앞을 가리지 않는다) · 메일 주소는 세지 않는다",
+      one_bad(res, "CLAUDE.md", AT, "@docs/notes/big.md", "docs/notes/big.md 를")[0] and len(res["bad"]) == 1
+      and not has(res["bad"], "1개 더"), "실제: %r" % (res,))
+    t0 = time.perf_counter()
+    res = imp("@" + "_" * 200000 + "\n")
+    took = time.perf_counter() - t0
+    t("끊는 글자로 된 20만 자 토큰 하나 → 1초 안(끊는 자리는 앞에서 _CUT_MAX 개까지만 — 모두 대 보면 제곱으로 는다) · 가져오기 아님",
+      took < 1.0 and not has(res["bad"], AT), "실제: %.2f초 · %r" % (took, [m[:80] for m in res["bad"]]))
     res = RC.check(make(dict(BIG, **{"bible-note/CLAUDE.md": "주의\n@../docs/notes/big.md\n", R + "a.md": GOOD})))
     t("하위 CLAUDE.md 의 @경로 — git 목록이 없으면 알림(「막지 않는다」)", res["bad"] == []
       and has(mine(res, "note", "bible-note/CLAUDE.md"), AT, "docs/notes/big.md 를", "막지 않는다"), "실제: %r" % (res,))
@@ -639,6 +679,9 @@ def main():
     res = RC.check(make({".claude/Rules/a.md": GOOD, "style.css": "x"}))
     t("끝 검증(P-F3): 폴더 이름의 대소문자가 다른 규칙 폴더 — git 목록이 없어도 실패(커밋 목록이 없으면 작업 폴더로 판정한다)",
       has(res["bad"], ".claude/Rules/a.md", "대소문자", "소문자"), "실제: %r" % (res,))
+    res = RC.check(make({".claude/RULES/a.md": GOOD, "style.css": "x"}))
+    t("끝 검증 (나) F5: 폴더 이름 대소문자 글의 git mv 는 그 파일의 실제 폴더 이름으로 시킨다(.claude/RULES)",
+      has(res["bad"], ".claude/RULES/a.md", "git mv .claude/RULES .claude/rules-tmp"), "실제: %r" % (res,))
     end()
 
     # ── 하위 폴더 CLAUDE.md ──────────────────────────────────────────
@@ -999,6 +1042,49 @@ def main():
         git("commit", "-q", "-m", "note")
         res = RC.check(g)
         t("그 파일까지 커밋하면 실패 2건", len(res["bad"]) == 2 and one_bad(res, A_MD, AT)[0] and one_bad(res, "CLAUDE.md", AT)[0], "실제: %r" % res["bad"])
+        # 끝 검증 (나) F2 — .gitignore 된(디스크에만 있는) 파일을 가리키는 @경로 도 이 PC 의 세션마다 딸려 온다 → 실패
+        fresh({A_MD: GOOD + "@../../private/big.md\n", "style.css": "x", ".gitignore": "private/\n.env\n",
+               "private/big.md": "가" * 3000, ".env": "KEY=x\n", "CLAUDE.md": "키는 @.env 에 있다\n"})
+        res = RC.check(g)
+        t("F2: .gitignore 된 private/big.md 를 가리키는 규칙의 @경로 → 실패 1건(글에 「.gitignore」)",
+          *one_bad(res, A_MD, AT, "private/big.md", ".gitignore"))
+        t("F2: 뿌리 CLAUDE.md 의 @.env(.gitignore 된 파일) → 실패 · 실패는 둘뿐", one_bad(res, "CLAUDE.md", AT, ".env", ".gitignore")[0]
+          and len(res["bad"]) == 2, "실제: %r" % (res,))
+        fresh({A_MD: GOOD + "@../../notes.md\n", "style.css": "x", "CLAUDE.md": "@notes.md\n"})     # 커밋된 판은 (그때 없던) notes.md 를 가리킨다
+        put(g, {A_MD: GOOD, "CLAUDE.md": "지도\n", "notes.md": "x"})                              # 작업 폴더에서는 @ 를 뺐고 notes.md 는 추적 전(무시 안 됨)
+        res = RC.check(g)
+        t("F2: 디스크에서 찾기는 작업 폴더의 판에만 — 커밋된 판이 추적 전 파일을 가리켜도 「.gitignore」 실패가 아니다",
+          res["bad"] == [] and not has(res["note"], ".gitignore"), "실제: %r" % (res,))
+        # 끝 검증 (나) 변이 다시 — 디스크에서 찾기는 대소문자를 가리지 않고 글에는 진짜 이름을 적는다 · 폴더는 파일이 아니다 ·
+        # 파일 뒤에 더 붙은 경로(그 파일을 폴더로 읽는다)에 넘어지지 않는다
+        fresh({A_MD: GOOD + "@../../private/big.md\n", "style.css": "x", ".gitignore": "private/\n", "private/Big.md": "가" * 3000,
+               R + "b.md": GOOD + "@../../private/ 와 @../../private/Big.md/x\n"})
+        res = RC.check(g)
+        t("F2: 디스크에서 찾기 — 대소문자가 달라도 찾고 글에는 진짜 이름(private/Big.md) · .gitignore 된 폴더 · 파일 뒤에 더 붙은 경로는 통과",
+          one_bad(res, A_MD, AT, "private/Big.md (목록에 없는 파일 — .gitignore")[0] and len(res["bad"]) == 1
+          and not has(res["note"], "넘어졌다") and "건너뜀" not in "".join(res["ok"]), "실제: %r" % (res,))
+        # 마지막 점검 N2 — .git 안의 파일도 디스크에서 찾아 막는다(Claude Code 는 가져온다) · 글은 「.gitignore 된 파일」이 아니다
+        fresh({A_MD: GOOD + "@../../.git/config\n", "style.css": "x"})
+        res = RC.check(g)
+        t("N2: .git 안의 파일(.git/config)을 가리키는 @경로 → 실패 1건 · 글은 「목록에 없는 파일 — … .git …」",
+          one_bad(res, A_MD, AT, ".git/config (목록에 없는 파일", ".git ·")[0] and len(res["bad"]) == 1, "실제: %r" % (res,))
+        # 끝 검증 (나) F9 — 커밋된 판에 @ 하나 · 작업 폴더에서 하나 더 → 같은 @경로 를 「커밋된 판(HEAD)」 줄로 한 번 더 찍지 않는다
+        fresh({A_MD: GOOD + "@../../docs/notes/big.md\n", "style.css": "x", NOTE: "가" * 3000, "sub/CLAUDE.md": "메모 @../docs/notes/big.md\n"})
+        put(g, {A_MD: GOOD + "@../../docs/notes/big.md\n그리고 @../../style.css 도\n", "sub/CLAUDE.md": "메모 @../docs/notes/big.md\n그리고 @../style.css 도\n"})
+        res = RC.check(g)
+        t("F9: 커밋된 판에 @ 하나 + 작업 폴더에서 하나 더 → 실패 줄은 넷이 아니라 둘(「1개 더」 쪽만)", len(res["bad"]) == 2
+          and one_bad(res, A_MD, AT, "1개 더")[0] and one_bad(res, "sub/CLAUDE.md", AT, "1개 더")[0] and not has(res["bad"], HEADV),
+          "실제: %r" % res["bad"])
+        put(g, {A_MD: GOOD + "@../../style.css 와 @../../docs/notes/big.md\n"})
+        res = RC.check(g)
+        t("F9: 작업 폴더의 첫 @ 가 다른 파일이면 커밋된 판의 줄도 그대로 나온다", len(mine(res, "bad", A_MD)) == 2
+          and has(mine(res, "bad", A_MD), HEADV, "docs/notes/big.md 를") and has(mine(res, "bad", A_MD), "style.css 를", "1개 더"),
+          "실제: %r" % res["bad"])
+        # 끝 검증 (나) F10 ② — 커밋 목록 표는 소문자로 찾는다(대문자가 든 커밋된 파일을 가리키는 @ 가 알림으로 내려가지 않게)
+        fresh({A_MD: GOOD + "@../../docs/big.md\n", "style.css": "x", "Docs/Big.md": "가" * 3000})
+        res = RC.check(g)
+        t("F10 ②: 커밋된 Docs/Big.md 를 가리키는 @../../docs/big.md → 실패 1건(글에 「Docs/Big.md 를」) · 알림에 가져오기 글 없음",
+          one_bad(res, A_MD, AT, "Docs/Big.md 를")[0] and len(res["bad"]) == 1 and not has(res["note"], AT), "실제: %r" % (res,))
         # 끝 검증(P-F4) — 커밋된 하위 claude.md · CLAUDE.local.md 도 상한을 본다
         fresh({A_MD: GOOD, "style.css": "x", "docs/claude.md": "가" * 1001, "x/CLAUDE.local.md": "가" * 1001})
         res = RC.check(g)
@@ -1024,6 +1110,69 @@ def main():
         put(g, {".Claude/rules2/x.md": NOFM, "docs/.claude/Rules/y.md": NOFM})
         res = RC.check(g)
         t("P-F3: 이름이 다른 폴더(.Claude/rules2/ · 하위 폴더의 것)는 그 까닭으로 막지 않는다", not has(res["bad"] + res["note"], "대소문자"), "실제: %r" % (res,))
+        # 끝 검증 (나) F5 — 윈도에서는 폴더째 git mv 가 한 번에 안 된다 → 글이 임시 이름을 거치는 두 걸음을 시킨다 ·
+        # 색인에서 이미 바꾼 뒤(커밋 전)에는 「… 의 커밋된 판(HEAD)」 — 무엇을 커밋할지 말한다
+        fresh({".claude/Rules/a.md": GOOD, "style.css": "x"})
+        res = RC.check(g)
+        t("F5: 폴더 이름 대소문자 실패 글이 임시 이름을 거치는 두 걸음 git mv 를 시킨다", len(res["bad"]) == 1
+          and has(res["bad"], ".claude/Rules/a.md", "git mv .claude/Rules .claude/rules-tmp", "git mv .claude/rules-tmp .claude/rules")
+          and not has(res["bad"], HEADV), "실제: %r" % (res,))
+        git("mv", ".claude/Rules", ".claude/rules-tmp")
+        git("mv", ".claude/rules-tmp", ".claude/rules")
+        res = RC.check(g)
+        t("F5: 글대로 두 걸음 바꾼 뒤(커밋 전) → 「… 의 커밋된 판(HEAD) … 색인에서는 이미 바꿨거나 지웠다 — 그 변경을 커밋할 것」 1건",
+          one_bad(res, ".claude/Rules/a.md", HEADV, "대소문자", "색인에서는 이미 바꿨거나 지웠다 — 그 변경을 커밋할 것")[0] and len(res["bad"]) == 1,
+          "실제: %r" % (res,))
+        git("commit", "-q", "-m", "mv")
+        res = RC.check(g)
+        t("F5: 커밋하면 통과", res["bad"] == [] and not has(res["note"], "대소문자") and len(res["ok"]) == 1, "실제: %r" % (res,))
+        # 끝 검증 (나) F6 — 커밋된 규칙 파일의 이름을 디스크에서 대소문자만 바꿨다(윈도 · 맥의 git 은 같은 파일로 본다)
+        fresh({R + "Style.md": GOOD, "style.css": "x"})
+        os.rename(os.path.join(g, ".claude", "rules", "Style.md"), os.path.join(g, ".claude", "rules", "style.md"))
+        if not os.path.isfile(os.path.join(g, ".claude", "rules", "Style.md")):
+            print("  건너뜀 — 대소문자를 가리는 파일 시스템이라 F6 장면(이름의 대소문자만 바꾼 파일)이 서지 않는다")
+        else:
+            put(g, {R + "style.md": NOFM, R + "new.md": NOFM})
+            res = RC.check(g)
+            t("F6: 커밋된 Style.md 를 디스크에서 style.md 로 바꾸고 틀리게 고쳤다 → 커밋 전에도 실패 한 줄(커밋된 이름) · 추적 전인 new.md 는 알림 그대로",
+              one_bad(res, R + "Style.md", "머리말이 없다")[0] and len(res["bad"]) == 1 and not has(res["bad"], HEADV)
+              and has(mine(res, "note", R + "new.md"), "머리말이 없다", "아직 커밋 전"), "실제: %r" % (res,))
+            git("add", "--", R + "Style.md")                 # git status 가 보이는 이름(색인의 이름)으로 — 디스크 이름으로는 아무것도 안 올라간다
+            git("commit", "-q", "-m", "edit")
+            res = RC.check(g)
+            t("F6: 그것을 커밋한 뒤에도 같은 한 줄(「지워졌다」가 아니다)", one_bad(res, R + "Style.md", "머리말이 없다")[0] and len(res["bad"]) == 1
+              and not has(res["bad"], HEADV) and has(mine(res, "note", R + "new.md"), "아직 커밋 전"), "실제: %r" % (res,))
+            fresh({R + "Style.md": GOOD, "style.css": "x"})
+            git("mv", R + "Style.md", R + "style.md")
+            put(g, {R + "style.md": NOFM})
+            res = RC.check(g)
+            t("F6: git mv 로 색인에서 이름을 바꾸는 중이면 커밋된 이름으로 보지 않는다 — 알림 그대로(이름을 바꾸는 중인 파일)",
+              res["bad"] == [] and has(mine(res, "note", R + "style.md"), "머리말이 없다", "아직 커밋 전"), "실제: %r" % (res,))
+            fresh({R + "style.md": GOOD, "style.css": "x"})          # 거꾸로 — 커밋된 이름은 소문자 · 디스크 이름에 대문자(찾기는 소문자로)
+            os.rename(os.path.join(g, ".claude", "rules", "style.md"), os.path.join(g, ".claude", "rules", "Style.md"))
+            put(g, {R + "Style.md": NOFM})
+            res = RC.check(g)
+            t("F6: 거꾸로(커밋된 style.md 를 디스크에서 Style.md 로) 바꿔도 커밋된 이름으로 본다 → 실패 한 줄(style.md)",
+              one_bad(res, R + "style.md", "머리말이 없다")[0] and len(res["bad"]) == 1 and not has(res["bad"], HEADV), "실제: %r" % (res,))
+        # 끝 검증 (나) F3 — 뿌리 CLAUDE.local.md 도 뿌리 자리다(세션마다 읽힌다) — 글자 판 · @경로 는 보고 길이는 세지 않는다
+        fresh({A_MD: GOOD, "style.css": "x", NOTE: "가" * 3000, "CLAUDE.local.md": "@docs/notes/big.md\n" + "가" * 3000})
+        res = RC.check(g)
+        t("F3: 커밋된 뿌리 CLAUDE.local.md 의 @경로 → 실패 1건 · 길이(3000자)는 세지 않는다", one_bad(res, "CLAUDE.local.md", AT)[0]
+          and len(res["bad"]) == 1 and not has(res["bad"] + res["note"], "자를 넘었다"), "실제: %r" % (res,))
+        fresh({A_MD: GOOD, "style.css": "x", "CLAUDE.local.md": "한글 본문".encode("cp949")})
+        res = RC.check(g)
+        t("F3: 커밋된 뿌리 CLAUDE.local.md 를 cp949 로 저장했다 → 실패(UTF-8)", *one_bad(res, "CLAUDE.local.md", "UTF-8 로 읽히지 않는다"))
+        fresh({A_MD: GOOD, "style.css": "x", NOTE: "가" * 3000})
+        put(g, {"CLAUDE.local.md": "@docs/notes/big.md\n" + "가" * 3000})
+        res = RC.check(g)
+        t("F3: 추적 전인 뿌리 CLAUDE.local.md 의 @경로 → 알림만(「아직 커밋 전」) · 하위 CLAUDE.md 로 세지 않는다", res["bad"] == []
+          and has(mine(res, "note", "CLAUDE.local.md"), AT, "아직 커밋 전") and res["ok"] == [ok_line(1, 1, "a.md", len(GOOD), "하위 CLAUDE.md 없음")],
+          "실제: %r" % (res,))
+        # 끝 검증 (나) X2 — 소문자 이름의 .claude/claude.md 도 뿌리 CLAUDE.md 와 같은 자리다(윈도 · 맥은 그 이름으로 연다)
+        fresh({A_MD: GOOD, "style.css": "x", ".claude/claude.md": "가" * 3000})
+        res = RC.check(g)
+        t("X2: 커밋된 .claude/claude.md 3000자 → 실패 아님 · 알림에 「같은 자리」(글머리는 실제 이름)", res["bad"] == []
+          and has(mine(res, "note", ".claude/claude.md"), "뿌리 CLAUDE.md 와 같은 자리"), "실제: %r" % (res,))
     end()
 
     # ── preflight 배선 ───────────────────────────────────────────────
@@ -1104,12 +1253,14 @@ def main():
       and "주의" in out and "규칙 파일 쓰는 법" in out and "건너뜀" not in out, "실제: %r / %r" % (got, out))
     got, out = run_block(make({R + "a.md": NOFM}))
     t("모듈이 없으면 「건너뜀」 한 줄 — 검사 버그가 아니라 파일이 빠졌다고 말한다 · bad() 는 부르지 않는다(V10)", got == {"ok": [], "bad": []}
-      and out.count("건너뜀") == 1 and "tools/rules_check.py 가 없다" in out and "같은 커밋" in out and "검사 버그" not in out,
+      and out.count("건너뜀") == 1 and "tools/rules_check.py 가 없다" in out and "같은 커밋" in out and "검사 버그" not in out
+      and "이 검사로는 배포를 막지 않는다" in out,
       "실제: %r / %r" % (got, out))
     got, out = run_block(make({R + "a.md": NOFM, "tools/rules_check.py": 'def check(root):\n    raise ValueError("\\xff\\xfe-\\x00" * 3000)\n'}))
     t("check 가 넘어지면 「건너뜀」 한 줄 — 예외 종류와 짧은 글만", got == {"ok": [], "bad": []} and out.count("건너뜀") == 1
       and "ValueError" in out and len(out) < 400, "실제: %r / 찍힌 글 %d자" % (got, len(out)))
-    t("그때는 「배포는 막지 않는다」고 말한다(실패가 하나도 적히지 않았다)", "배포는 막지 않는다" in out, "실제: %r" % out)
+    t("그때는 「이 검사로는 배포를 막지 않는다」고 말한다(실패가 하나도 적히지 않았다 · 다른 검사의 실패는 그대로 막는다)",
+      "이 검사로는 배포를 막지 않는다" in out, "실제: %r" % out)
     t("끝 검증(P-F2): 검사가 넘어졌으면 「건너뜀」 표시가 켜진다", skipped_flag[0] is True, "실제: %r" % (skipped_flag[0],))
     got, out = run_block(make({R + "a.md": NOFM}))
     t("끝 검증(P-F2): 모듈이 없어도 「건너뜀」 표시가 켜진다", skipped_flag[0] is True and out.count("건너뜀") == 1, "실제: %r / %r" % (skipped_flag[0], out))
@@ -1163,7 +1314,36 @@ def main():
     fake = 'def check(root):\n    return {"ok": [], "bad": ["첫째", "둘째", "셋째"], "note": []}\n'
     got, out = run_block(make({R + "a.md": NOFM, "tools/rules_check.py": fake}), bad=second_raises)
     t("V2-6: 실패를 적다가 넘어지면 「건너뜀」 줄이 「위에 적힌 실패는 그대로다」라고 말한다", got["bad"] == ["첫째", "둘째"] and out.count("건너뜀") == 1
-      and "UnicodeEncodeError" in out and "위에 적힌 실패" in out and "배포는 막지 않는다" not in out, "실제: %r / %r" % (got, out))
+      and "UnicodeEncodeError" in out and "위에 적힌 실패" in out and "막지 않는다" not in out, "실제: %r / %r" % (got, out))
+    # 끝 검증 (나) F7 — 뿌리 CLAUDE.md 가 UTF-8 이 아니면 [길이] 가 넘어지지 않고 스스로 실패를 적는다([규칙] 이 건너뜀이어도 끝 코드 1)
+    a3, b3 = src.find("def read(p):"), src.find("# ── 1)")
+    a4, b4 = src.find("# ── CLAUDE.md 길이"), src.find("# ── 경로 조건 규칙")
+    lblock = src[a3:b3] + src[a4:b4] if 0 <= a3 < b3 and 0 <= a4 < b4 else ""
+
+    def run_len(root):
+        """preflight 의 read() 와 [길이] 블록만 떼어 돌린다 → (ok() · bad() 가 받은 글, 넘어졌으면 그 예외)."""
+        got, err = {"ok": [], "bad": []}, None
+        buf, old = io.StringIO(), sys.stdout
+        sys.stdout = buf
+        try:
+            exec(compile(lblock, "preflight.py [길이]", "exec"), {"os": os, "ROOT": root, "ok": got["ok"].append, "bad": got["bad"].append})
+        except Exception as e:
+            err = e
+        finally:
+            sys.stdout = old
+        return got, err
+
+    got, err = run_len(make({"CLAUDE.md": "가" * 8001}))
+    t("F7: [길이] 블록(read 와 함께)만 떼어 돌려도 된다 — 8000자를 넘으면 bad() 1건", bool(lblock) and err is None and len(got["bad"]) == 1
+      and "8000자를 넘었다" in got["bad"][0], "실제: %r / %r" % (err, got))
+    got, err = run_len(make({"CLAUDE.md": "가" * 8000}))
+    t("F7: 8000자는 통과(상한까지는 된다) — bad() 없이 ok() 1건", err is None and got["bad"] == [] and len(got["ok"]) == 1
+      and "8000자 (상한 8000)" in got["ok"][0], "실제: %r / %r" % (err, got))
+    got, err = run_len(make({"CLAUDE.md": "한글 본문".encode("cp949")}))
+    code, out = run_tail(True, fail=got["bad"])
+    t("F7: 뿌리 CLAUDE.md 가 cp949 → [길이] 가 넘어지지 않고 「UTF-8 로 읽히지 않아 길이를 세지 못했다」 · [규칙] 이 건너뜀이어도 끝 코드 1",
+      err is None and len(got["bad"]) == 1 and "UTF-8 로 읽히지 않아 길이를 세지 못했다" in got["bad"][0] and code == 1 and "배포를 멈춘다" in out,
+      "실제: %r / %r / 끝 코드 %r" % (err, got, code))
     end()
 
 
