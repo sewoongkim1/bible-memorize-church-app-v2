@@ -8,9 +8,9 @@
 
 설계: docs/superpowers/specs/2026-12-25-verse-review-booklet-design.md
 
-쪽 배치(44쪽 = A4 11장 · 표지와 뒷장 빼고 속 42쪽)
-    1 표지 · 2 쓰는 법 · 3 차례 · 4~29 52주 말씀(한 쪽 2구절) ·
-    30~41 분기별 외워 쓰기(분기마다 3쪽) · 42~43 마음에 남은 말씀 · 44 뒷장
+쪽 배치 — 표지 한 장(A4 1장 · 바깥 면만 컬러 · 안쪽 두 면은 비움) + 속지 40쪽(A4 10장 · 흑백)
+    속지 쪽 번호: 1 쓰는 법 · 2 차례 · 3~28 52주 말씀(한 쪽 2구절) · 29~40 외워 쓰기(장절과 첫 낱말만)
+    PDF 안의 차례: 표지 · 빈 면 · 속지 1~40 · 빈 면 · 뒷장 = 44면(코드의 pno 는 이 차례, 찍히는 쪽 번호는 pno − FRONT)
 
 ⚠️ 받은 본문(_review_verses.cache)·만든 HTML·PDF 는 커밋하지 않는다(.gitignore 가 가린다 — 저장소 공개).
 ⚠️ 줄 수는 글자 수로 어림하지 않는다 — 한 번 그려서 PDF 에서 잰다(고전 소책자 교훈).
@@ -27,15 +27,20 @@ WEEK1 = datetime.date(2026, 1, 4)          # 1주 주일
 WEEKS = 52
 TITLE_MAIN = '성경말씀 암송 52주'
 TITLE_SUB = '따라 쓰고 외워 쓰는 복습 수첩'      # 임시 제목(친구가 바꾸면 이 두 줄만)
-TEAM = '고척교회 제자양육부'                  # 친구 12/25 — 「신앙운동팀」은 뺀다
+TEAM = '제자양육부'                          # 뒷장 마크 옆에 작게(「신앙운동팀」은 뺀다 · 표지에는 안 넣는다 — 친구 12/25)
 BOOK_VER = 'V1.0'
 INSTALL_URL = 'https://gocheok.onlybible.kr/install/'
 OUT = '말씀암송_복습수첩_%d_A5' % YEAR
 CACHE = '_review_verses.cache'             # .json 이 아니라야 .gitignore 에 걸린다
-FOOT_TEXT = '2026 오직 성경! 말씀이 답이다.'      # 바닥글(친구 12/25)
-MOTTO_HTML = '오직 성경!<br>말씀이 답이다.'          # 뒷장에 크게 — 바닥글과 같은 말
+FOOT_TEXT = '오직 성경! 말씀이 답이다'            # 바닥글 — 진하고 크게 · 「2026」 없이(친구 12/25)
+MOTTO_HTML = '오직 성경!<br>말씀이 답이다'          # 뒷장에 크게 — 바닥글과 같은 말
 PAGES = 44
-Q_PAGES = 3                                # 분기 시험지 쪽수(분기마다)
+FRONT = 2                                  # 속지 앞의 면 수(표지 · 표지 안쪽 빈 면) — 찍히는 쪽 번호 = pno − FRONT
+INNER = PAGES - 2 * FRONT                  # 속지 40쪽(친구 12/25 「타이틀을 뺀 40장 · 표지 안쪽은 비움」)
+P_HOW, P_TOC, VERSE_P0 = 3, 4, 5           # pno — 쓰는 법 · 차례 · 구절 첫 쪽
+RECALL_PAGES = 12                          # 뒤쪽 「외워 쓰기」 쪽수 — 52주를 이어서(「분기」라는 말은 쓰지 않는다 · 친구 12/25)
+RECALL_P0 = VERSE_P0 + WEEKS // 2          # pno — 외워 쓰기 첫 쪽
+RECALL_START = RECALL_P0 - FRONT           # 찍히는 쪽 번호
 
 
 def arg_val(flag, default=None):
@@ -58,14 +63,19 @@ RULE = '#8f8f8f'
 PW, PH = 148, 210
 M_TOP, M_BOTTOM, M_IN, M_OUT = 13, 15, 15, 11       # 본문 폭 122
 Y_LIMIT = PH - M_BOTTOM                             # 본문이 내려갈 수 있는 끝
-FOOT_PT = 7.5
+FOOT_PT = 9.5
 
-# 구절 쪽의 단계 — 넘치는 쪽만 한 단계씩 줄인다. (말씀 pt, 말씀 줄 mm, 따라 쓰기 pt, 쓰는 줄 mm)
-#   쓰는 줄 mm 는 **바닥값**이다 — 쪽에 남는 자리는 쓰는 줄 높이로 돌린다(LINE_CAP 까지 · 친구 12/25 「여유를 많이」).
-TIERS = [(13.5, 6.8, 19.0, 10.5), (12.5, 6.3, 17.0, 9.5), (11.5, 5.8, 15.0, 8.5)]
-Q_TIER = 0                                           # 분기 시험지의 빈 줄 수는 이 단계의 줄 수(큰 글씨 기준 — 넉넉하게)
-LINE_CAP = 13.0                                      # 쓰는 줄이 이보다 높아지지는 않는다(mm)
-Q_LINE_MIN, Q_LINE_MAX = 8.5, 12.5                   # 분기 시험지의 줄 높이(mm)
+# 구절 쪽 — **모든 쪽이 같은 글씨 크기 · 같은 줄 간격**(친구 12/25). 쪽마다 줄이지 않는다.
+#   따라 쓰기 글씨 크기 후보(pt)를 큰 것부터 재서, 가장 빽빽한 쪽에서도 줄 간격이 LINE_OK 이상 나오는
+#   첫 크기를 고른다. 하나도 없으면 줄 간격이 가장 넓게 나오는 크기.
+TRACE_PTS = [19.0, 18.0, 17.0, 16.0, 15.0]
+VT_PT, VT_LINE = 13.5, 6.5                           # 말씀(검정) 글씨 pt · 줄 mm — 머리의 장절(12pt)과 달라야 한다
+V_PAD_B = 1.8                                        # 구절 칸 아래 여백(mm) — 남는 자리 셈에도 쓴다
+LINE_FLOOR = 8.0                                     # 잴 때 쓰는 가장 좁은 줄(mm) — 이것도 안 들어가는 크기는 버린다
+LINE_OK = 11.0                                       # 이만하면 넉넉하다고 보는 줄 간격(mm)
+Q_TIER = 2                                           # 뒤쪽 외워 쓰기의 빈 줄 수는 이 단계의 줄 수(큰 글씨 기준 — 넉넉하게)
+LINE_CAP = 13.0                                      # 쓰는 줄이 이보다 넓어지지는 않는다(mm)
+Q_LINE_MIN, Q_LINE_MAX = 8.5, 13.0                   # 뒤쪽 외워 쓰기의 줄 높이(mm)
 
 CHROME_CANDS = [
     r'C:\Program Files\Google\Chrome\Application\chrome.exe',
@@ -114,16 +124,12 @@ def selftest():
     assert auto_hint('내가 그를 부르며, 그를 인도하였나니') == '내가 OO OOO'
     assert hint_of({'hintText': '이 ㅇㅇ ○○', 'text': 'x'}) == '이 OO OO'
     assert hint_of({'hintText': '', 'text': '지혜는 그 행한 일로'}) == '지혜는 O OO'
-    assert verse_page(1) == 4 and verse_page(2) == 4 and verse_page(52) == 29
-    assert [quarter_page(q) for q in range(4)] == [30, 33, 36, 39]
+    assert verse_page(1) == 3 and verse_page(2) == 3 and verse_page(52) == 28 and RECALL_START == 29
+    assert 2 + WEEKS // 2 + RECALL_PAGES == INNER == 40 and RECALL_P0 + RECALL_PAGES + FRONT - 1 == PAGES
 
 
 def verse_page(no):
-    return 4 + (no - 1) // 2
-
-
-def quarter_page(q):
-    return 30 + Q_PAGES * q
+    return VERSE_P0 - FRONT + (no - 1) // 2      # 찍히는 쪽 번호
 
 
 # ── 자료 받기(읽기만) ───────────────────────────────────────────────────
@@ -220,9 +226,8 @@ def qr_svg(url):
 
 # ── 모양 ────────────────────────────────────────────────────────────────
 def css():
-    tiers = ''.join(
-        '.t%d .vt{font-size:%spt;line-height:%smm}.t%d .trace{font-size:%spt}\n' % (i, a, b, i, c)
-        for i, (a, b, c, d) in enumerate(TIERS))
+    tiers = '.vt{font-size:%spt;line-height:%smm}\n' % (VT_PT, VT_LINE) + ''.join(
+        '.t%d .trace{font-size:%spt}\n' % (i, pt) for i, pt in enumerate(TRACE_PTS))
     return r'''
 @font-face{font-family:'BookKR';src:url('fonts/NotoSerifKR-400.woff') format('woff');font-weight:400;font-display:block}
 @font-face{font-family:'BookKRB';src:url('fonts/NotoSerifKR-700.woff') format('woff');font-weight:400;font-display:block}
@@ -233,21 +238,21 @@ body{font-family:'Malgun Gothic','맑은 고딕',sans-serif;color:__INK__;-webki
 .body{position:absolute;top:__MT__mm;bottom:__MB__mm;display:flex;flex-direction:column}
 .odd .body{left:__MI__mm;right:__MO__mm}
 .even .body{left:__MO__mm;right:__MI__mm}
-.foot{position:absolute;bottom:7.5mm;font-size:__FOOT__pt;line-height:1;color:#444;display:flex;justify-content:space-between}
+.foot{position:absolute;bottom:7.5mm;font-size:__FOOT__pt;line-height:1;color:#111;font-weight:700;display:flex;justify-content:space-between}
 .odd .foot{left:__MI__mm;right:__MO__mm}
 .even .foot{left:__MO__mm;right:__MI__mm}
 i.bx{display:inline-block;width:3.4mm;height:3.4mm;border:.3mm solid #222;vertical-align:-.4mm}
 i.o{display:inline-block;width:.78em;height:.78em;border:.28mm solid #222;border-radius:50%;margin:0 .06em;vertical-align:-.06em}
 
 /* 구절 쪽 */
-.verse{flex:1 1 auto;display:flex;flex-direction:column;padding:3.2mm 0 2.2mm}
+.verse{flex:1 1 auto;display:flex;flex-direction:column;padding:2.6mm 0 __VPB__mm}
 .verse+.verse{border-top:.35mm solid #222}
-.vh{display:flex;align-items:baseline;gap:2.4mm;margin-bottom:2.6mm}
+.vh{display:flex;align-items:baseline;gap:2.4mm;margin-bottom:2mm}
 .wk{font-size:9pt;font-weight:700;border:.3mm solid #222;border-radius:1.2mm;padding:.5mm 2mm;line-height:1.2;white-space:nowrap}
 .ref{font-family:'BookKRB',serif;font-size:12pt;line-height:1.2}   /* 말씀 단계 크기(13.5·12.5·11.5)와 겹치지 않게 — 검수가 크기로 가른다 */
 .dt{margin-left:auto;font-size:8.5pt;color:#444;white-space:nowrap}
 .vt{font-family:'BookKRB',serif;word-break:keep-all}
-.lab{font-size:7.6pt;font-weight:700;letter-spacing:.3pt;color:#333;margin:2.6mm 0 0;line-height:1.2}
+.lab{font-size:7.6pt;font-weight:700;letter-spacing:.3pt;color:#333;margin:1.8mm 0 0;line-height:1.2}
 .lab small{font-weight:400;font-size:7.2pt;color:#555;margin-left:1.2mm}
 .tw{position:relative}
 /* --lh 쓰는 줄 높이 · --sh 줄이 높아진 만큼 글씨를 내려 밑줄과의 거리를 지킨다 */
@@ -256,25 +261,24 @@ i.o{display:inline-block;width:.78em;height:.78em;border:.28mm solid #222;border
 .rules div,.mem div{height:var(--lh,10.5mm);border-bottom:.25mm solid __RULE__}
 .wait{font-size:9.5pt;color:#555;margin:2mm 0}
 __TIERS__
-/* 분기 외워 쓰기 */
+/* 뒤쪽 외워 쓰기 — 장절과 힌트를 크게(친구 12/25) */
 .qt{display:flex;align-items:baseline;gap:3mm;border-bottom:.5mm solid #222;padding-bottom:1.8mm}
-.qt b{font-family:'BookKRB',serif;font-weight:400;font-size:15pt}
-.qt span{font-size:8.2pt;color:#444}
-.qt em{margin-left:auto;font-style:normal;font-size:8.2pt;color:#444}
-.qi{display:flex;flex-direction:column;padding-top:3.4mm;flex:1 1 auto}
-.qh{display:flex;align-items:baseline;gap:2mm;line-height:1.25}
-.qh .wk{font-size:8pt;padding:.3mm 1.6mm}
-.qh .ref{font-size:10.5pt}
-.qh .hint{font-family:'BookKR',serif;font-size:10.5pt;margin-left:2.5mm;white-space:nowrap}
-.qh i.bx{margin-left:auto;flex:none}
+.qt b{font-family:'BookKRB',serif;font-weight:400;font-size:17pt}
+.qt span{font-size:8.6pt;color:#444}
+.qt em{margin-left:auto;font-style:normal;font-size:9pt;color:#444}
+.qi{display:flex;flex-direction:column;padding-top:3mm;flex:1 1 auto}
+.qh{display:flex;align-items:center;gap:2.4mm;line-height:1.25}
+.qh .wk{font-size:10pt;padding:.5mm 2mm}
+.qh .ref{font-size:13pt}
+.qh i.bx{margin-left:auto;flex:none;width:4mm;height:4mm}
+.hint{font-family:'BookKRB',serif;font-size:14.5pt;line-height:1.25;margin-top:1mm;white-space:nowrap}
 .ql{flex:1 1 0;min-height:__QMIN__mm;max-height:__QMAX__mm;border-bottom:.25mm solid __RULE__}
 
 /* 차례 */
-.toc h2,.how h2,.note h2{font-family:'BookKRB',serif;font-weight:400;font-size:17pt;border-bottom:.5mm solid #222;padding-bottom:2mm}
+.toc h2,.how h2{font-family:'BookKRB',serif;font-weight:400;font-size:17pt;border-bottom:.5mm solid #222;padding-bottom:2mm;display:flex;align-items:baseline;justify-content:space-between}
+.toc h2 small{font-family:'Malgun Gothic',sans-serif;font-size:8.6pt;color:#444}
 .cols{flex:1;display:flex;gap:6mm;margin-top:1.5mm}
 .col{flex:1;display:flex;flex-direction:column}
-.qb{flex:1.25 1 0;display:flex;align-items:flex-end;justify-content:space-between;border-bottom:.35mm solid #222;font-size:8.2pt;padding-bottom:.7mm}
-.qb b{font-size:9pt}
 .tr{flex:1 1 0;display:flex;align-items:center;gap:1.6mm;font-size:8.6pt;border-bottom:.15mm solid #bbb;white-space:nowrap}
 .tr b{width:7.4mm;text-align:right;font-weight:700;font-size:8pt}
 .tr .r{font-family:'BookKR',serif;font-size:9.2pt}
@@ -289,20 +293,15 @@ __TIERS__
 .how li p{font-size:9.6pt;line-height:1.65;word-break:keep-all}
 .how .tip{margin-top:6mm;border:.3mm solid #222;padding:3.4mm 4mm;font-size:9.2pt;line-height:1.7;word-break:keep-all}
 
-/* 줄 노트 */
-.note .sub{font-size:9pt;color:#444;margin-top:2mm;line-height:1.5}
-.nl{flex:1;display:flex;flex-direction:column;margin-top:1mm}
-.nl div{flex:1 1 0;border-bottom:.25mm solid __RULE__}
-
 /* 표지 · 뒷장 — 컬러 · 테두리 박스 없음 · 글자 크게 · 교회 마크(친구 12/25) */
 .cover .in,.back .in{position:absolute;left:12mm;right:12mm;top:12mm;bottom:12mm;display:flex;flex-direction:column;align-items:center;text-align:center}
 .orn{display:flex;align-items:center;gap:3mm}
 .orn span{width:16mm;border-top:.5mm solid __GOLD__}
 .orn i{width:2.6mm;height:2.6mm;background:__GOLD__;transform:rotate(45deg)}
-.cv-logo{margin-top:9mm;height:17mm}
+.cv-logo{margin:13mm 0 3mm;height:18mm}
 .cv-logo img{height:100%;display:block}
 .cv-logo b{font-family:'BookKRB',serif;font-weight:400;font-size:22pt;color:__NAVY__}
-.cv-year{margin-top:15mm;font-family:'BookKRB',serif;font-size:72pt;line-height:1;letter-spacing:2pt;color:__NAVY__}
+.cv-year{margin-top:27mm;font-family:'BookKRB',serif;font-size:72pt;line-height:1;letter-spacing:2pt;color:__NAVY__}
 .cv-main{margin-top:8mm;font-family:'BookKRB',serif;font-size:32pt;line-height:1.3;color:__NAVY__}
 .cover .orn{margin:8mm 0}
 .cv-sub{font-size:16pt;letter-spacing:.8pt;color:#222}
@@ -310,25 +309,23 @@ __TIERS__
 .cv-verse small{display:block;font-family:'Malgun Gothic',sans-serif;font-size:11.5pt;color:__GOLDD__;font-weight:700;margin-top:1.5mm}
 .cv-name{margin-top:13mm;font-size:13pt;display:flex;align-items:flex-end;gap:3.5mm}
 .cv-name span{display:inline-block;width:56mm;border-bottom:.35mm solid __NAVY__;height:7mm}
-.cv-team{margin:10mm 0 6mm;font-size:12.5pt;letter-spacing:.6pt;color:__NAVY__;font-weight:700}
-.bk-year{margin-top:11mm;font-size:14pt;letter-spacing:4pt;color:__GOLDD__;font-weight:700}
+.bk-year{margin-top:8mm;font-family:'BookKRB',serif;font-size:30pt;line-height:1.1;letter-spacing:3pt;color:__GOLDD__}
 .bk-motto{margin-top:4mm;font-family:'BookKRB',serif;font-size:31pt;line-height:1.38;color:__NAVY__}
 .back .orn{margin:6mm 0 7mm}
 .bk-card{width:114mm;background:__TINT__;border-radius:5mm;padding:7mm 8mm 6.5mm;display:flex;flex-direction:column;align-items:center}
 .bk-t{font-family:'BookKRB',serif;font-size:18pt;line-height:1.3;color:__NAVY__}
-.bk-qr{margin-top:5mm;width:42mm;height:42mm;background:#fff;padding:2.5mm;border-radius:2.5mm}
+.bk-qr{margin-top:5mm;width:46mm;height:46mm;background:#fff;padding:2.5mm;border-radius:2.5mm}
 .bk-qr svg{width:100%;height:100%;display:block}
 .bk-p{margin-top:5mm;font-size:11pt;line-height:1.7;word-break:keep-all}
-.bk-url{margin-top:2mm;font-size:12.5pt;letter-spacing:.3pt;color:__NAVY__;font-weight:700}
-.bk-foot{margin-top:auto;margin-bottom:2mm;display:flex;flex-direction:column;align-items:center;gap:2.5mm}
-.bk-foot img{height:11mm;display:block}
-.bk-team{font-size:12pt;letter-spacing:1.2pt;color:__NAVY__;font-weight:700}
-.bk-ver{position:absolute;right:0;bottom:0;font-size:8pt;color:#777}
+.bk-foot{margin-top:auto;margin-bottom:2mm;width:100%;position:relative;display:flex;justify-content:center;align-items:flex-end}
+.bk-foot img{height:14mm;display:block}
+.bk-foot b{font-family:'BookKRB',serif;font-weight:400;font-size:18pt;color:__NAVY__}
+.bk-ver{position:absolute;right:0;bottom:0;font-size:8.5pt;line-height:1;color:#444}
 '''.replace('__TIERS__', tiers).replace('__PW__', str(PW)).replace('__PH__', str(PH)) \
    .replace('__MT__', str(M_TOP)).replace('__MB__', str(M_BOTTOM)).replace('__MI__', str(M_IN)) \
    .replace('__MO__', str(M_OUT)).replace('__FOOT__', str(FOOT_PT)).replace('__INK__', INK) \
    .replace('__TRACE__', TRACE_GRAY).replace('__RULE__', RULE) \
-   .replace('__TINT__', TINT).replace('__NAVY__', NAVY).replace('__GOLDD__', GOLD_D).replace('__GOLD__', GOLD) \
+   .replace('__VPB__', str(V_PAD_B)).replace('__TINT__', TINT).replace('__NAVY__', NAVY).replace('__GOLDD__', GOLD_D).replace('__GOLD__', GOLD) \
    .replace('__QMIN__', str(Q_LINE_MIN)).replace('__QMAX__', str(Q_LINE_MAX))
 
 
@@ -336,7 +333,8 @@ def page(pno, cls, body, foot=True, style=''):
     side = 'odd' if pno % 2 else 'even'
     f = ''
     if foot:
-        a, b = (esc(FOOT_TEXT), str(pno)) if side == 'odd' else (str(pno), esc(FOOT_TEXT))
+        n = str(pno - FRONT)
+        a, b = (esc(FOOT_TEXT), n) if side == 'odd' else (n, esc(FOOT_TEXT))
         f = '<div class="foot"><span>%s</span><span>%s</span></div>' % (a, b)
     st = ' style="%s"' % style if style else ''
     return '<div class="page %s %s" data-p="%d"%s><div class="body">%s</div>%s</div>' % (side, cls, pno, st, body, f)
@@ -346,7 +344,7 @@ def rules(n):
     return '<div></div>' * n
 
 
-def verse_block(v, no, n_lines):
+def verse_block(v, no, n_lines, n_more=0):
     d = sunday(no)
     head = ('<div class="vh"><span class="wk">%d주</span><span class="ref">%s</span>'
             '<span class="dt">%d/%d</span></div>') % (no, esc(v['ref']) if v else '', d.month, d.day)
@@ -358,67 +356,71 @@ def verse_block(v, no, n_lines):
             '<div class="tw"><div class="rules">%s</div><div class="trace">%s</div></div>'
             '<div class="lab">외워 쓰기<small>위 말씀을 가리고 씁니다</small></div>'
             '<div class="mem">%s</div>'
-            '</div>') % (head, esc(v['text']), rules(n_lines), esc(v['text']), rules(n_lines))
+            '</div>') % (head, esc(v['text']), rules(n_lines), esc(v['text']), rules(n_lines + n_more))
 
 
-def verse_pages(V, L, tiers, LH):
+def glyph_line(t):
+    """그 글씨 크기가 편히 앉는 줄 높이(mm) — 이보다 넓힌 만큼의 절반을 글씨를 내려 밑줄과의 거리를 지킨다."""
+    return TRACE_PTS[t] * 25.4 / 72 * 1.57
+
+
+def verse_pages(V, L, t, lh, X):
+    """X[쪽] = (위 구절에 더 줄 빈 줄 수, 아래 구절에 더 줄 빈 줄 수)"""
     out = []
+    style = '--lh:%.2fmm;--sh:%.2fmm' % (lh, max(lh - glyph_line(t), 0) / 2)
     for i in range(WEEKS // 2):
-        pno, t = 4 + i, tiers[4 + i]
-        a, b = 2 * i + 1, 2 * i + 2
-        base = TIERS[t][3]
-        lh = LH.get(pno, base)
-        body = ''.join(verse_block(V.get(n), n, L.get((n, t), 2)) for n in (a, b))
-        out.append(page(pno, 'vp t%d' % t, body, style='--lh:%.2fmm;--sh:%.2fmm' % (lh, (lh - base) / 2)))
+        pno, nos = VERSE_P0 + i, (2 * i + 1, 2 * i + 2)
+        more = X.get(pno, (0, 0))
+        body = ''.join(verse_block(V.get(n), n, L.get((n, t), 2), m) for n, m in zip(nos, more))
+        out.append(page(pno, 'vp t%d' % t, body, style=style))
     return out
 
 
-def page_lines(V, L, tiers, pno):
+def page_lines(V, L, t, pno):
     """그 구절 쪽의 쓰는 줄 수(따라 쓰기 + 외워 쓰기) — 남는 자리를 나눌 때 쓴다."""
-    i, t = pno - 4, tiers[pno]
+    i = pno - VERSE_P0
     return sum(2 * L[(n, t)] if n in V else 4 for n in (2 * i + 1, 2 * i + 2))
 
 
-def quarter_split(nos, L):
-    """13구절을 Q_PAGES 쪽에 차례대로 — 가장 무거운 쪽이 가장 가볍도록 끊는다."""
-    w = lambda ns: sum(L.get((n, Q_TIER), 2) + 0.9 for n in ns)
-    best, best_key = None, None
+def recall_split(L):
+    """52주를 RECALL_PAGES 쪽에 차례대로 — 쪽마다 무게(줄 수 + 머리)가 고르게(제곱합이 가장 작게)."""
+    w = [L.get((n, Q_TIER), 2) + 1.8 for n in range(1, WEEKS + 1)]      # 머리(장절·힌트)는 줄 1.8개쯤
+    pre = [0.0]
+    for x in w:
+        pre.append(pre[-1] + x)
+    INF = float('inf')
+    best = [[INF] * (WEEKS + 1) for _ in range(RECALL_PAGES + 1)]
+    back = [[0] * (WEEKS + 1) for _ in range(RECALL_PAGES + 1)]
+    best[0][0] = 0.0
+    for k in range(1, RECALL_PAGES + 1):
+        for i in range(k, WEEKS + 1):
+            for j in range(k - 1, i):
+                c = best[k - 1][j] + (pre[i] - pre[j]) ** 2
+                if c < best[k][i]:
+                    best[k][i], back[k][i] = c, j
+    parts, i = [], WEEKS
+    for k in range(RECALL_PAGES, 0, -1):
+        j = back[k][i]
+        parts.append(list(range(j + 1, i + 1)))
+        i = j
+    return parts[::-1]
 
-    def go(start, left, acc):
-        nonlocal best, best_key
-        if left == 1:
-            parts = acc + [nos[start:]]
-            if all(parts):
-                ws = [w(x) for x in parts]
-                key = (max(ws), max(ws) - min(ws))
-                if best_key is None or key < best_key:
-                    best, best_key = parts, key
-            return
-        for cut in range(start + 1, len(nos)):
-            go(cut, left - 1, acc + [nos[start:cut]])
 
-    go(0, Q_PAGES, [])
-    return best
-
-
-def quarter_pages(V, L):
+def recall_pages(V, L):
     out = []
-    for q in range(4):
-        nos = list(range(13 * q + 1, 13 * q + 14))
-        for j, part in enumerate(quarter_split(nos, L)):
-            pno = quarter_page(q) + j
-            items = []
-            for n in part:
-                v = V.get(n)
-                k = L.get((n, Q_TIER), 2)
-                items.append(
-                    '<div class="qi" style="flex-grow:%d"><div class="qh"><span class="wk">%d주</span>'
-                    '<span class="ref">%s</span><span class="hint">%s</span><i class="bx"></i></div>%s</div>'
-                    % (k, n, esc(v['ref']) if v else '', hint_html(hint_of(v)) if v else '',
-                       '<div class="ql"></div>' * k))
-            head = ('<div class="qt"><b>%d분기 외워 쓰기</b><span>장절과 첫 낱말만 보고 써 봅니다</span>'
-                    '<em>%d~%d주</em></div>') % (q + 1, part[0], part[-1])
-            out.append(page(pno, 'qp', head + ''.join(items)))
+    for j, part in enumerate(recall_split(L)):
+        items = []
+        for n in part:
+            v = V.get(n)
+            k = L.get((n, Q_TIER), 2)
+            items.append(
+                '<div class="qi" style="flex-grow:%d"><div class="qh"><span class="wk">%d주</span>'
+                '<span class="ref">%s</span><i class="bx"></i></div><div class="hint">%s</div>%s</div>'
+                % (k, n, esc(v['ref']) if v else '', hint_html(hint_of(v)) if v else '&nbsp;',
+                   '<div class="ql"></div>' * k))
+        head = ('<div class="qt"><b>외워 쓰기</b><span>장절과 첫 낱말만 보고 써 봅니다</span>'
+                '<em>%d~%d주</em></div>') % (part[0], part[-1])
+        out.append(page(RECALL_P0 + j, 'qp', head + ''.join(items)))
     return out
 
 
@@ -426,16 +428,13 @@ def toc_page(V):
     cols = []
     for c in range(2):
         rows = []
-        for q in (2 * c, 2 * c + 1):
-            a = 13 * q + 1
-            rows.append('<div class="qb"><b>%d분기 · %d~%d주</b><span>외워 쓰기 %d쪽</span></div>'
-                        % (q + 1, a, a + 12, quarter_page(q)))
-            for n in range(a, a + 13):
-                v = V.get(n)
-                rows.append('<div class="tr"><i class="bx"></i><b>%d주</b><span class="r">%s</span>'
-                            '<span class="pg">%d</span></div>' % (n, esc(v['ref']) if v else '', verse_page(n)))
+        for n in range(26 * c + 1, 26 * c + 27):
+            v = V.get(n)
+            rows.append('<div class="tr"><i class="bx"></i><b>%d주</b><span class="r">%s</span>'
+                        '<span class="pg">%d</span></div>' % (n, esc(v['ref']) if v else '', verse_page(n)))
         cols.append('<div class="col">%s</div>' % ''.join(rows))
-    return page(3, 'toc', '<h2>차례</h2><div class="cols">%s</div>' % ''.join(cols))
+    return page(P_TOC, 'toc', '<h2>차례<small>외워 쓰기 %d쪽부터</small></h2><div class="cols">%s</div>'
+                % (RECALL_START, ''.join(cols)))
 
 
 def how_page():
@@ -443,20 +442,15 @@ def how_page():
         ('읽기', '그 주의 말씀을 소리 내어 천천히 읽습니다.'),
         ('따라 쓰기', '흐린 글씨 위에 한 자 한 자 덧씁니다.'),
         ('외워 쓰기', '위 말씀을 손이나 종이로 가리고, 빈 줄에 외워서 씁니다. 막히면 가린 것을 잠깐 열어 봅니다.'),
-        ('확인', '안 보고 끝까지 썼으면 차례(3쪽)에서 그 주의 네모에 표시합니다.'),
-        ('분기마다', '13주를 마치면 책 뒤쪽 「외워 쓰기」(30쪽부터)로 갑니다. 장절과 첫 낱말만 보고 한 분기 말씀을 써 봅니다.'),
+        ('확인', '안 보고 끝까지 썼으면 차례(%d쪽)에서 그 주의 네모에 표시합니다.' % (P_TOC - FRONT)),
+        ('한 번 더', '책 뒤쪽 「외워 쓰기」(%d쪽부터)로 갑니다. 장절과 첫 낱말만 보고 말씀을 써 봅니다.'
+                  % RECALL_START),
     ]
     li = ''.join('<li><span class="n">%d</span><div><b>%s</b><p>%s</p></div></li>' % (i + 1, esc(a), esc(b))
                  for i, (a, b) in enumerate(steps))
-    tip = ('<div class="tip">한 쪽에 두 주, 펼치면 네 주의 말씀이 있습니다. '
+    tip = ('<div class="tip">한 쪽에 두 주의 말씀이 있습니다. '
            '○ 하나는 가려진 글자 하나입니다(예: 「주의 ○○○ ○」).</div>')
-    return page(2, 'how', '<h2>쓰는 법</h2><ol>%s</ol>%s' % (li, tip))
-
-
-def note_page(pno):
-    head = ('<h2>마음에 남은 말씀</h2><div class="sub">올해 가장 마음에 남은 말씀을 안 보고 써 봅니다.</div>'
-            if pno == PAGES - 2 else '')
-    return page(pno, 'note', head + '<div class="nl">%s</div>' % rules(15 if pno == PAGES - 2 else 17))
+    return page(P_HOW, 'how', '<h2>쓰는 법</h2><ol>%s</ol>%s' % (li, tip))
 
 
 ORN = '<div class="orn"><span></span><i></i><span></span></div>'
@@ -468,27 +462,24 @@ def cover_page(V):
         else '<div class="cv-verse"></div>'
     logo = '<img src="%s" alt="">' % LOGO if LOGO else '<b>고척교회</b>'
     return ('<div class="page odd cover" data-p="1"><div class="in">'
-            '<div class="cv-logo">%s</div><div class="cv-year">%d</div><div class="cv-main">%s</div>'
+            '<div class="cv-year">%d</div><div class="cv-main">%s</div>'
             '%s<div class="cv-sub">%s</div>%s'
-            '<div class="cv-name">이름<span></span></div><div class="cv-team">%s</div>'
-            '</div></div>') % (logo, YEAR, esc(TITLE_MAIN), ORN, esc(TITLE_SUB), verse, esc(TEAM))
+            '<div class="cv-name">이름<span></span></div><div class="cv-logo">%s</div>'
+            '</div></div>') % (YEAR, esc(TITLE_MAIN), ORN, esc(TITLE_SUB), verse, logo)
 
 
 def back_page():
-    """뒷장 — 위에 올해 표어, 가운데 앱 안내 카드(QR), 아래 교회 마크. QR 은 읽히게 검정 그대로."""
-    logo = '<img src="%s" alt="">' % LOGO if LOGO else ''
-    team = esc(TEAM.replace('고척교회 ', '') if LOGO else TEAM)       # 마크에 「고척교회」가 있다
+    """뒷장 — 위에 올해 표어, 가운데 앱 안내 카드(QR), 아래 교회 마크(같은 줄 오른쪽 아래에 작게 팀·판).
+    QR 은 읽히게 검정 그대로. 주소 글자는 싣지 않는다(친구 12/25)."""
+    logo = '<img src="%s" alt="">' % LOGO if LOGO else '<b>고척교회</b>'
     return ('<div class="page even back" data-p="%d"><div class="in">'
             '<div class="bk-year">%d</div><div class="bk-motto">%s</div>%s'
             '<div class="bk-card"><div class="bk-t">고척교회 성경말씀 암송</div>'
             '<div class="bk-qr">%s</div>'
             '<div class="bk-p">이번 주 말씀을 휴대폰에서 날마다 외울 수 있습니다.<br>'
-            '카메라로 QR 을 비추면 설치 안내가 열립니다.</div>'
-            '<div class="bk-url">%s</div></div>'
-            '<div class="bk-foot">%s<div class="bk-team">%s</div></div>'
-            '<div class="bk-ver">%s</div>'
-            '</div></div>') % (PAGES, YEAR, MOTTO_HTML, ORN, qr_svg(INSTALL_URL),
-                               esc(INSTALL_URL.replace('https://', '').rstrip('/')), logo, team, esc(BOOK_VER))
+            '카메라로 QR 을 비추면 설치 안내가 열립니다.</div></div>'
+            '<div class="bk-foot">%s<span class="bk-ver">%s %s</span></div>'
+            '</div></div>') % (PAGES, YEAR, MOTTO_HTML, ORN, qr_svg(INSTALL_URL), logo, esc(TEAM), esc(BOOK_VER))
 
 
 def wrap(pages):
@@ -496,11 +487,12 @@ def wrap(pages):
             '</head><body>%s</body></html>') % (esc(OUT), css(), ''.join(pages))
 
 
-def build(V, L, tiers, LH):
-    pages = [cover_page(V), how_page(), toc_page(V)]
-    pages += verse_pages(V, L, tiers, LH)
-    pages += quarter_pages(V, L)
-    pages += [note_page(PAGES - 2), note_page(PAGES - 1), back_page()]
+def build(V, L, t, lh, X):
+    blank = '<div class="page blank" data-p="%d"></div>'          # 표지 안쪽 — 비운다
+    pages = [cover_page(V), blank % 2, how_page(), toc_page(V)]
+    pages += verse_pages(V, L, t, lh, X)
+    pages += recall_pages(V, L)
+    pages += [blank % (PAGES - 1), back_page()]
     assert len(pages) == PAGES
     return wrap(pages)
 
@@ -540,7 +532,7 @@ def measure_lines(V):
     import fitz
     keys, pages = [], []
     for no in sorted(V):
-        for t in range(len(TIERS)):
+        for t in range(len(TRACE_PTS)):
             keys.append((no, t))
             pages.append(page(4, 'vp t%d' % t,
                               '<div class="verse"><div class="tw"><div class="trace">%s</div></div></div>'
@@ -605,7 +597,8 @@ def split_cover(imposed, cover_pdf, inner_pdf):
     """중철판을 표지 한 장(앞뒤 2면 · 컬러로 찍는다)과 속지(흑백)로 가른다. 포개는 차례는 그대로."""
     from pypdf import PdfReader, PdfWriter
     rd = PdfReader(imposed)
-    for path, faces in ((cover_pdf, range(0, 2)), (inner_pdf, range(2, len(rd.pages)))):
+    # 중철판의 둘째 면(표지 안쪽)은 빈 면이라 싣지 않는다 — 표지는 한 면만 찍는다.
+    for path, faces in ((cover_pdf, range(0, 1)), (inner_pdf, range(2, len(rd.pages)))):
         wr = PdfWriter()
         for i in faces:
             wr.add_page(rd.pages[i])
@@ -614,7 +607,7 @@ def split_cover(imposed, cover_pdf, inner_pdf):
 
 
 # ── 검수 ────────────────────────────────────────────────────────────────
-def verify(V, L, tiers, pdf, imposed):
+def verify(V, L, t, pdf, imposed):
     import fitz
     bad = []
     doc = fitz.open(pdf)
@@ -623,25 +616,24 @@ def verify(V, L, tiers, pdf, imposed):
     for i in range(1, min(len(doc), PAGES - 1)):             # 표지와 뒷장 사이
         o = overflow_mm(doc[i])
         if o > 0:
-            bad.append('%d쪽이 %.1fmm 넘칩니다' % (i + 1, o))
+            bad.append('%d쪽이 %.1fmm 넘칩니다' % (i + 1 - FRONT, o))
     for i in range(WEEKS // 2):
-        pno = 4 + i
+        pno = VERSE_P0 + i
         if pno > len(doc):
             break
-        t = tiers[pno]
         pg, nos = doc[pno - 1], [n for n in (2 * i + 1, 2 * i + 2) if n in V]
         want = ''.join(squash(V[n]['text']) for n in nos)
         sp = sorted(spans_of(pg), key=lambda s: (round(s['bbox'][1], 0), s['bbox'][0]))
         got_text = ''.join(squash(s['text']) for s in sp
-                           if s['color'] == rgb_int(INK) and abs(s['size'] - TIERS[t][0]) < 0.3)
+                           if s['color'] == rgb_int(INK) and abs(s['size'] - VT_PT) < 0.3)
         got_trace = ''.join(squash(s['text']) for s in sp if s['color'] == rgb_int(TRACE_GRAY))
         if got_text != want:
-            bad.append('%d쪽 말씀이 원문과 다릅니다' % pno)
+            bad.append('%d쪽 말씀이 원문과 다릅니다' % (pno - FRONT))
         if got_trace != want:
-            bad.append('%d쪽 따라 쓰기 글씨가 원문과 다릅니다' % pno)
+            bad.append('%d쪽 따라 쓰기 글씨가 원문과 다릅니다' % (pno - FRONT))
         if trace_lines(pg) != sum(L[(n, t)] for n in nos):
-            bad.append('%d쪽 따라 쓰기 줄 수(%d)가 그린 빈 줄 수(%d)와 다릅니다'
-                       % (pno, trace_lines(pg), sum(L[(n, t)] for n in nos)))
+            bad.append('%d쪽 따라 쓰기 글씨 줄 수(%d)가 그 밑에 그린 줄 수(%d)와 다릅니다'
+                       % (pno - FRONT, trace_lines(pg), sum(L[(n, t)] for n in nos)))
     # 중철 순서 — 첫 면 (끝쪽 | 1), 둘째 면 (2 | 끝에서 둘째), 마지막 면은 가운데 펼침
     imp = fitz.open(imposed)
     if len(doc) != PAGES:
@@ -675,54 +667,71 @@ def main():
 
     L = measure_lines(V)
     import fitz
-    tiers = {p: 0 for p in range(4, 30)}
     html_path, pdf_path = OUT + '.html', OUT + '.pdf'
-    LH = {}
-    for _ in range(len(TIERS)):
-        io.open(html_path, 'w', encoding='utf-8').write(build(V, L, tiers, LH))
-        to_pdf(html_path, pdf_path)
-        doc = fitz.open(pdf_path)
-        over = [p for p in range(4, 30) if overflow_mm(doc[p - 1]) > 0]
-        doc.close()
-        bump = [p for p in over if tiers[p] < len(TIERS) - 1]
-        if not bump:
-            break
-        for p in bump:
-            tiers[p] += 1
+    vp = range(VERSE_P0, VERSE_P0 + WEEKS // 2)
 
-    # 남는 자리를 쓰는 줄 높이로 돌린다. 두 칸이 남는 자리를 반씩 나눠 가지므로(flex 1:1)
-    #   아래 칸 끝에서 본문 끝까지 = 남는 자리의 절반 + 칸 아래 여백(2.2mm).
-    doc = fitz.open(pdf_path)
-    extra = {}
-    for p in range(4, 30):
-        free = 2 * (Y_LIMIT - content_bottom(doc[p - 1]) - 2.2)
-        extra[p] = max(free, 0.0) * 0.94 / page_lines(V, L, tiers, p)
-    doc.close()
-    for _ in range(5):
-        LH = {p: min(TIERS[tiers[p]][3] + extra[p], LINE_CAP) for p in extra}
-        io.open(html_path, 'w', encoding='utf-8').write(build(V, L, tiers, LH))
+    def render(t, lh, X):
+        """그려서 잰다 → (넘친 쪽들, 쪽마다 남는 자리 mm).
+        두 칸이 남는 자리를 반씩 나눠 가지므로(flex 1:1) 잰 빈자리의 두 배가 남는 자리다 —
+        아래 칸 끝에서 본문 끝까지 = 남는 자리의 절반 + 칸 아래 여백."""
+        io.open(html_path, 'w', encoding='utf-8').write(build(V, L, t, lh, X))
         to_pdf(html_path, pdf_path)
         doc = fitz.open(pdf_path)
-        over = [p for p in extra if overflow_mm(doc[p - 1]) > 0]
+        over = [p for p in vp if overflow_mm(doc[p - 1]) > 0]
+        free = {p: max(2 * (Y_LIMIT - content_bottom(doc[p - 1]) - V_PAD_B), 0.0) for p in vp}
         doc.close()
+        return over, free
+
+    # 글씨 크기마다 「모든 쪽에 같은 줄 간격」이 얼마나 나오는지 잰다 — 가장 빽빽한 쪽이 정한다.
+    cand = {}
+    for t in range(len(TRACE_PTS)):
+        over, free = render(t, LINE_FLOOR, {})
+        room = {p: LINE_FLOOR + free[p] * 0.94 / page_lines(V, L, t, p) for p in vp}
+        if over:
+            print('  따라 쓰기 %gpt — 줄 %.1fmm 로도 안 들어가는 쪽: %s' % (TRACE_PTS[t], LINE_FLOOR, [x - FRONT for x in over]))
+            continue
+        tight = min(room, key=room.get)
+        cand[t] = min(room[tight], LINE_CAP)
+        print('  따라 쓰기 %gpt — 같은 줄 간격 %.1fmm 까지(가장 빽빽한 쪽 %d쪽)' % (TRACE_PTS[t], cand[t], tight - FRONT))
+        if cand[t] >= LINE_OK:
+            break
+    if not cand:
+        raise SystemExit('!! 어느 글씨 크기로도 한 쪽에 두 구절이 안 들어갑니다 — TRACE_PTS 에 더 작은 크기를 넣으세요.')
+    t = next((k for k in sorted(cand) if cand[k] >= LINE_OK), max(cand, key=cand.get))
+    lh = cand[t]
+    for _ in range(8):
+        over, free = render(t, lh, {})
         if not over:
             break
-        for p in over:                                       # 넘치면 그 쪽만 덜 늘린다
-            extra[p] *= 0.7
-    lows = sorted(LH.values())
-    print('  쓰는 줄 높이: 가장 낮은 쪽 %.1fmm · 가운데 %.1fmm · 가장 높은 쪽 %.1fmm'
-          % (lows[0], lows[len(lows) // 2], lows[-1]))
-    small = {p: t for p, t in tiers.items() if t}
-    if small:
-        print('  글씨를 줄인 쪽(쪽: 단계): %s' % small)
+        lh -= 0.2                                            # 어림이 살짝 넘쳤으면 조금씩 줄인다
+    print('  고른 것: 따라 쓰기 %gpt · 쓰는 줄 %.1fmm — 모든 구절 쪽이 같다' % (TRACE_PTS[t], lh))
+
+    # 쪽에 남는 자리는 같은 간격의 외워 쓰기 빈 줄로 채운다 — 홀수면 더 긴 구절에 한 줄 더.
+    def share(pno, n):
+        a, b = 2 * (pno - VERSE_P0) + 1, 2 * (pno - VERSE_P0) + 2
+        if a not in V or b not in V:
+            return (n, 0) if a in V else (0, n) if b in V else (0, 0)
+        big = n - n // 2
+        return (big, n // 2) if L[(a, t)] >= L[(b, t)] else (n // 2, big)
+
+    more = {p: int(free[p] * 0.97 // lh) for p in vp}
+    for _ in range(4):
+        X = {p: share(p, n) for p, n in more.items()}
+        over, _free = render(t, lh, X)
+        if not over:
+            break
+        for p in over:
+            more[p] = max(more[p] - 1, 0)
+    added = sum(more.values())
+    print('  남는 자리에 더 넣은 외워 쓰기 빈 줄: 모두 %d줄(쪽마다 %d~%d줄)' % (added, min(more.values()), max(more.values())))
 
     imposed = OUT + '_중철A4.pdf'
     impose(pdf_path, imposed)
     cover_pdf, inner_pdf = OUT + '_중철A4_표지(컬러).pdf', OUT + '_중철A4_속지(흑백).pdf'
     split_cover(imposed, cover_pdf, inner_pdf)
-    bad = verify(V, L, tiers, pdf_path, imposed)
+    bad = verify(V, L, t, pdf_path, imposed)
     print('  만든 것: %s(쪽 순서) · %s(한꺼번에)' % (pdf_path, imposed))
-    print('          %s(1장) · %s(%d장)' % (cover_pdf, inner_pdf, PAGES // 4 - 1))
+    print('          %s(1장 · 한 면) · %s(%d장 · 양면)' % (cover_pdf, inner_pdf, PAGES // 4 - 1))
     if missing:
         print('  !! %d주가 아직 없습니다 — 말씀이 올라오면 다시 돌리세요.' % missing[0])
     if bad:
@@ -730,10 +739,9 @@ def main():
         for b in bad:
             print('     - ' + b)
         sys.exit(1)
-    print('  검수 통과 — %d쪽 · 넘침 0 · 본문 원문과 같음 · 줄 수 같음 · 중철 순서 맞음' % PAGES)
-    print('  인쇄: 표지(컬러) 1장 + 속지(흑백) %d장을 A4 · 실제 크기 · 양면 「짧은 쪽으로 넘김」으로 찍어,'
+    print('  검수 통과 — 표지 + 속지 %d쪽 · 넘침 0 · 본문 원문과 같음 · 따라 쓰기 밑줄 맞음 · 중철 순서 맞음' % INNER)
+    print('  인쇄: 표지(컬러)는 A4 한 면만, 속지(흑백) %d장은 양면 「짧은 쪽으로 넘김」 — 모두 실제 크기(100%%).'
           ' 표지를 맨 바깥에 두고 포개 반 접습니다.' % (PAGES // 4 - 1))
-
 
 if __name__ == '__main__':
     main()
