@@ -16,7 +16,8 @@
             api 는 `case "…"` 액션을 파일 전체에서 모아 「운영에만」·「main 에만」을 찍는다.
   3. 문   — 공개 키로 api 의 getConfig(PUBLIC_CONFIG_KEYS — origin/main 에서 읽는다)
             + origin/main 의 app.js·js/*.js 의 상수 스위치(`const 이름_LIVE|_OPEN|_HIDE… = true|false|{…}`).
-  4. 최근 Actions — gh run list --limit 3.
+  4. 최근 Actions — gh run list --limit 4(배포 · 도구 시험 · 모니터 · 보안 점검이 섞인다 — main 푸시 하나에 둘).
+            「← origin/main」 은 그 커밋의 배포 실행에만 붙는다. 실패는 어느 것이든 다름.
 
 ⚠️ 읽기만 한다 — 쓰는 요청·관리자 암호·service_role 키를 쓰지 않는다. 개인정보·user_id 를 찍지 않는다
    (getConfig 는 공개 키 목록뿐이고, 긴 값은 모양만 찍는다).
@@ -322,7 +323,7 @@ def check_switches(env):
 
 def check_actions():
     try:
-        rc, out, err = run(["gh", "run", "list", "--limit", "3", "--json",
+        rc, out, err = run(["gh", "run", "list", "--limit", "4", "--json",
                             "workflowName,status,conclusion,headSha,createdAt,displayTitle"])
         if rc != 0:
             return [("Actions", UNKNOWN, "gh run list 실패: %s" % err.strip()[:120])]
@@ -345,7 +346,9 @@ def check_actions():
         if state in ("failure", "startup_failure", "timed_out"):
             verdict = DIFF
         sha = (r.get("headSha") or "")[:7]
-        mark = " ← origin/main" if head and r.get("headSha") == head else ""
+        # 같은 해시를 도구 시험 · 예약 실행(모니터 · 보안 점검)도 단다 — 「배포한 줄」은 배포 실행(deploy.yml 「Deploy to GitHub Pages」)뿐.
+        is_deploy = (r.get("workflowName") or "").startswith("Deploy")
+        mark = " ← origin/main" if head and is_deploy and r.get("headSha") == head else ""
         rows.append(("Actions", verdict, "%s KST · %s · %s · %s%s · %s" % (
             when, short(r.get("workflowName", "?"), 22), state, sha, mark, short(r.get("displayTitle", ""), 40))))
     return rows or [("Actions", UNKNOWN, "기록이 없다")]

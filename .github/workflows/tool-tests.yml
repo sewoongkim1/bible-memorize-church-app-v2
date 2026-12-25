@@ -1,0 +1,38 @@
+name: 도구 시험 (가드 훅 · 규칙 검사)
+
+# Claude Code 가 셸 명령마다 부르는 가드 훅(.claude/hooks/guard-bash.py)과 preflight [규칙] 의 검사(tools/rules_check.py)를
+# 고친 판이 시험이 깨진 채 main 에 남지 않게 본다(2026-12-26 친구 결정 — 「Actions 에서만」).
+# ⚠️ 배포는 막지 않는다 — deploy.yml 과 따로 돈다. 실패하면 이 실행만 빨갛고 사이트는 그대로 나간다.
+#    까닭: 시험에 속도를 재는 줄([속도] · 줄 하나 3초)이 있어 러너가 느린 날 헛실패가 날 수 있고,
+#    pre-push 의 preflight 는 이 시험을 부르지 않아(윈도에서 1분이 넘는다) 올리기 전에 잡히지 않는다 —
+#    배포를 막게 두면 훅을 건드리지 않은 화면 배포까지 멈춘다.
+# ⚠️ main 에 올릴 때마다 실행이 둘(이것 · deploy.yml)이 생기고, 모니터 · 보안 점검의 예약 실행도 main 에 섞인다(그때의
+#    main 머리 해시를 단다) — 배포를 지켜볼 때는 `gh run list --branch main --limit 1` 이 아니라
+#    `--workflow deploy.yml --commit <푸시한 해시>` 로 찾는다(스킬 release ④). 두 실행은 서로 기다리지도 취소하지도 않는다.
+# ⚠️ 리눅스라 윈도에서만 서는 장면(규칙 시험의 정션 · 대소문자 — 542개 가운데 537개만 돈다)은 건너뛴다 —
+#    규칙 검사를 고쳤으면 윈도에서도 손으로 돌린다.
+# 손으로: python tests/guard-bash.test.py · python tests/rules-check.test.py
+# 읽을 것: docs/notes/dev-deploy.md 「깨진 판은 배포되지 않는다」 끝 문단 · 「가드 훅」 · 「경로 조건 규칙」
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04   # deploy.yml 과 같은 러너 — 올릴 때를 우리가 고른다
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 가드 훅 시험
+        run: python3 -B tests/guard-bash.test.py
+
+      # 앞 단계가 실패해도 돈다(둘 다 결과를 본다).
+      - name: 규칙 검사 시험
+        if: ${{ !cancelled() }}
+        run: python3 -B tests/rules-check.test.py

@@ -48,9 +48,14 @@ git fetch -q origin && git log --oneline HEAD..origin/main   # 그사이 남이 
 git log --oneline origin/main..HEAD      # 나가는 커밋 — 내 것뿐인가. 남의 커밋이 섞였으면 멈추고 친구에게
 git diff --stat origin/main...HEAD       # 나가는 파일 — 화면 파일(index.html · app.js · style.css · js/ …)이 있으면 ①(bump)을 했는지 본다
 git push origin main
-ID=$(gh run list --branch main --limit 1 --json databaseId -q '.[0].databaseId')
-gh run watch "$ID" --exit-status --interval 15
+SHA=$(git rev-parse HEAD)    # 방금 올린 커밋 — main 에는 도구 시험 · 모니터 · 보안 점검 실행도 있고, 예약 실행도 그때의 main 머리 해시를 단다
+for i in 1 2 3 4 5 6 7 8 9 10; do ID=$(gh run list --workflow deploy.yml --commit "$SHA" --limit 1 --json databaseId -q '.[0].databaseId'); [ -n "$ID" ] && break; python -c "import time;time.sleep(3)"; done
+if [ -n "$ID" ]; then echo "run=$ID"; gh run watch "$ID" --exit-status --interval 15; DEPLOY=$?; else echo "배포 실행을 못 찾음 — 멈추고 Actions 화면을 본다"; DEPLOY=1; fi
+T=$(gh run list --workflow tool-tests.yml --commit "$SHA" --limit 1 --json databaseId -q '.[0].databaseId' 2>/dev/null)
+if [ -n "$T" ]; then gh run watch "$T" --exit-status --interval 15 || echo "도구 시험 빨강 — 배포와 따로 · ⑥에서 친구에게"; else echo "도구 시험 실행 없음 — Actions 화면을 본다"; fi
+[ "$DEPLOY" = 0 ]             # 덩이의 끝 코드 = 배포 결과(도구 시험이 가리지 않게)
 ```
+푸시가 실패했으면(pre-push 의 preflight 가 막았거나 남이 먼저 올렸거나) `SHA=` 부터는 돌리지 않는다 — 한 번에 돌렸어도 배포 실행을 못 찾아 1 로 끝난다. 배포 실행이 아직 안 보이면 고리가 3초씩 열 번(44초쯤) 다시 찾는다. `T=` 두 줄은 도구 시험(가드 훅 · 규칙 검사 — 배포를 막지 않는다)이다 — 「도구 시험 빨강」이 찍혀도 배포가 초록이면 배포는 된 것이니 배포를 다시 돌리지 말고 ⑥에서 친구에게 알린다. 덩이의 끝 코드는 배포 결과다. 두 대기를 합하면 2분을 넘을 수 있으니 Bash 도구의 제한 시간을 넉넉히(10분) 준다.
 worktree 가지에서 올릴 때는 `git push origin main` 대신 `git push origin HEAD:main` — `main` 이라고 쓰면 내 HEAD 가 아니라 여러 worktree 가 함께 쓰는 로컬 main 이 올라간다.
 
 ## ⑤ 배포 확인 — 「이번 판에만 있는 표식」
