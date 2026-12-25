@@ -27,8 +27,9 @@ WEEK1 = datetime.date(2026, 1, 4)          # 1주 주일
 WEEKS = 52
 TITLE_MAIN = '성경말씀 암송 52주'
 TITLE_SUB = '따라 쓰고 외워 쓰는 복습 수첩'      # 임시 제목(친구가 바꾸면 이 두 줄만)
-# 표지 맨 위의 말(친구 12/25) — 아래에 작게 뜻. 뜻은 개역개정 마 1:23 과 글자를 맞췄다. 비우면 안 찍힌다.
-COVER_WORD, COVER_WORD_SUB = '임마누엘', '하나님이 우리와 함께 계시다'
+# 표지 맨 위의 말(친구 12/25) — 아래에 작게 뜻. 비우면 안 찍힌다.
+# 뜻 줄은 성경 인용이 아니라 친구가 정한 말이다(마 1:23 은 「계시다」 — 친구가 「계신다」로 정했다). 본문에 맞춘다고 되돌리지 말 것.
+COVER_WORD, COVER_WORD_SUB = '임마누엘', '하나님이 우리와 함께 계신다'
 TEAM = '제자양육부'                          # 뒷장 마크 옆에 작게(「신앙운동팀」은 뺀다 · 표지에는 안 넣는다 — 친구 12/25)
 BOOK_VER = 'V1.0'
 INSTALL_URL = 'https://gocheok.onlybible.kr/install/'
@@ -312,9 +313,9 @@ __TIERS__
 .cv-logo{margin:13mm 0 3mm;height:18mm}
 .cv-logo img{height:100%;display:block}
 .cv-logo b{font-family:'BookKRB',serif;font-weight:400;font-size:22pt;color:__NAVY__}
-.cv-word{margin-top:13mm;font-family:'BookKRB',serif;font-size:21pt;line-height:1.2;letter-spacing:9pt;text-indent:9pt;color:__GOLDD__}
+.cv-word{margin-top:11mm;font-family:'BookKRB',serif;font-size:27pt;line-height:1.2;letter-spacing:10pt;text-indent:10pt;color:__GOLDD__}
 .cv-wsub{margin-top:2mm;font-size:11pt;line-height:1.3;letter-spacing:1.2pt;color:#222}
-.cv-word~.cv-year{margin-top:8mm}
+.cv-word~.cv-year{margin-top:7mm}
 .cv-year{margin-top:27mm;font-family:'BookKRB',serif;font-size:72pt;line-height:1;letter-spacing:2pt;color:__NAVY__}
 .cv-main{margin-top:8mm;font-family:'BookKRB',serif;font-size:32pt;line-height:1.3;color:__NAVY__}
 .cover .orn{margin:8mm 0}
