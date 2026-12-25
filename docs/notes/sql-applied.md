@@ -46,7 +46,7 @@ python tools/sql-applied.py status --prod --all   # 「기록 없음」까지 �
 ## 처음 한 번(DB 마다)
 ```bash
 # 개발 — 2026-10-12 에 넣었다
-# 운영 — 2026-10-12 에는 아직이었다(그 뒤 넣었는지는 `record --prod` 가 「표가 없다」로 멈추는지로 안다).
+# 운영 — 2026-10-12 에는 아직이었다(그 뒤 넣었는지는 `python tools/sql-applied.py status --prod` 가 「표가 없다」로 멈추는지로 안다 — 읽기만 한다(운영 읽기라 친구가 말로 시킨 뒤) · `record` 는 표가 있으면 줄을 쓰므로 알아보는 데 쓰지 않는다).
 # 넣을 때(친구가 /sql-migrate 를 친 뒤) — SQL 파일이 있는 체크아웃에서(판은 그 체크아웃의 파일 기준이다):
 cd ~/.gocheok-backup/supa-prod && supabase db query --linked --file <그 체크아웃>/supabase/schema_applied.sql
 cd <그 체크아웃> && python tools/sql-applied.py record supabase/schema_applied.sql --prod

@@ -27,6 +27,8 @@ description: 유튜브 설교 영상 URL을 받아 말씀 아카이브(gocheok-s
 
 1. **순서**: `verses.sermon_url`이 먼저 채워져 있어야 설교 쪽 매칭(`4-link.mjs`)이
    그 구절 번호로 연결된다. 반대 순서면 매칭이 비어서 나온다.
+   ⚠️ 비어 있으면 `saveVerse` 를 API 로 불러 채우지 않는다 — 한 줄을 통째로 upsert 해 안 보낸 칸(본문 · 영어 · 힌트)이
+   지워진다. 한 칸 `update verses set sermon_url=… where no=N and sermon_url is null` 을 준비해 `/sql-migrate` 를 부탁한다.
 2. **`yt-dlp` 없으면 조용히 "완료"만 찍고 실제로는 빈 항목**이 들어간다.
    `node scripts/add-local.mjs`를 돌린 뒤 로그에서 반드시
    `✓ 자막 <id>` / `✓ <id> (1/1) <제목>` / DB 적재 편수가 **+1** 됐는지 세 줄을 확인한다.
