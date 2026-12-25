@@ -35,7 +35,7 @@ GitHub 은 **공개 저장소에 60일 동안 커밋이 없으면 예약 워크�
   - 하려면: 이 저장소만 · Actions 쓰기만 주는 fine-grained 토큰을 새로 만들어 `api` 시크릿에 넣고, `internalMonitorWatch` 가 `disabled_inactivity` 를 보면 enable 을 부르게 한다(만료일 관리가 따른다). 지금은 메일로 사람이 켠다.
 
 ### 멈췄다는 메일이 오면
-1. GitHub 저장소 → Actions → 「장애 모니터」·「보안 점검」 → **Enable workflow**(또는 `gh workflow enable monitor.yml` · `gh workflow enable security-check.yml`)
+1. (친구가) GitHub 저장소 → Actions → 「장애 모니터」·「보안 점검」 → **Enable workflow**(또는 `gh workflow enable monitor.yml` · `gh workflow enable security-check.yml`)
    — ⚠️ 커밋을 하나 올리는 것만으로는 **다시 켜지지 않는다.**
 2. 「장애 모니터」 → **Run workflow** 한 번 → 흔적이 새로 남아 다음 날부터 메일이 그친다.
 3. 상태가 `active` 인데도 멈췄으면: Actions 의 실행 기록 · 환경 시크릿 `MONITOR_KEY`(틀리면 `monitor` 가 unauthorized 로 끝나 흔적을 못 남긴다 · 비었으면 「건너뜀」).

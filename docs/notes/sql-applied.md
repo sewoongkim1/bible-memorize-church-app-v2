@@ -12,7 +12,7 @@
 ```bash
 # 1) 개발에 넣는다(지금처럼 — SQL Editor 또는 저장소 밖 link 폴더에서 supabase db query --linked --file …)
 python tools/sql-applied.py record supabase/duty.sql --dev
-# 2) localhost 확인 뒤 운영에 넣는다
+# 2) localhost 확인 뒤 운영에 넣는다(친구가 /sql-migrate 를 친 뒤)
 python tools/sql-applied.py record supabase/duty.sql --prod --note "봉사 당번 4단계"
 ```
 - **record 는 SQL 을 돌리지 않는다** — 「돌렸다」고 적기만 한다. 돌리지 않은 파일을 record 하면 거짓 기록이 된다.

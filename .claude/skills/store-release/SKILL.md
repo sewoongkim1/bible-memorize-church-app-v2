@@ -24,7 +24,7 @@ grep -c "MARKETING_VERSION = 1.1.2;" "$F"                    # 4
 
 ### ② 컴파일은 Codemagic 이 한다
 - 이 PC 에는 맥이 없다 — Swift 컴파일 오류는 Codemagic 빌드에서 처음 드러난다. 「Mac 컴파일 미확인」인 코드(2026-10-12 현재 1.1.1 의 판 표식·「돌려 보기」 위젯)는 첫 빌드 로그를 끝까지 본다.
-- 껍데기 변경을 경로 명시로 커밋 → 친구에게 `/release` 를 부탁한다(main 푸시는 `/release` 로만 — `ios-app/` 는 사이트로 안 나가니 그 차례의 ① bump 는 건너뛴다) → 푸시가 끝나면 Codemagic 콘솔에서 워크플로 `ios-testflight` 를 시작한다(`codemagic.yaml` 에 자동 시작(triggering)이 없다).
+- 껍데기 변경을 경로 명시로 커밋 → 친구에게 `/release` 를 부탁한다(main 푸시는 `/release` 로만 — `ios-app/` 는 사이트로 안 나가니 그 차례의 ① bump 는 건너뛴다) → 푸시가 끝나면 **친구가** Codemagic 콘솔에서 워크플로 `ios-testflight` 를 시작한다(`codemagic.yaml` 에 자동 시작(triggering)이 없다).
 - 번들 `kr.onlybible.gocheok.memorize` · 위젯 `…memorize.todayverse` · 앱 ID `6811724527`.
 
 ### ③ TestFlight 로 받아 확인

@@ -28,7 +28,7 @@ Docker 도 필요 없다 — CLI 의 `--dry-run` 스크립트를 이 PC 의 pg_d
 
 ## 되살리기
 1. 7-Zip 으로 연다(암호).
-2. 표 하나만 살릴 때: `data.sql` 에서 그 표의 `COPY "public"."표" … FROM stdin;` ~ `\.` 덩어리만 꺼내 임시 표에 넣고 비교한 뒤 옮긴다. **운영에 바로 붓지 말 것.**
+2. 표 하나만 살릴 때: `data.sql` 에서 그 표의 `COPY "public"."표" … FROM stdin;` ~ `\.` 덩어리만 꺼내 임시 표에 넣고 비교한 뒤 옮긴다. **운영에 바로 붓지 말 것.** 임시 표 만들기 · 옮기기는 운영 DB 쓰기다 — 친구가 `/sql-migrate` 를 친 뒤에만.
 3. 통째로(새 프로젝트에):
    ```bash
    psql --single-transaction --variable ON_ERROR_STOP=1 \

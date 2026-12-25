@@ -90,4 +90,4 @@
 
 ## 참고
 - 형제 앱: 찬양 `c:\Projects\praise-songs`(worship.onlybible.kr), 말씀 `c:\Projects\gocheok-sermons`(sermon.onlybible.kr) — 각 CLAUDE.md 참고
-- **설교 URL을 받아 반영하는 절차**: `c:\Projects\gocheok-sermons\docs\설교-url-반영-절차.md`(스킬 `reflect-sermon`도 있음) — 이 저장소 세션에서는 그쪽 CLAUDE.md가 자동으로 안 읽히므로 여기 적어 둔다
+- **설교 URL 반영**: 스킬 `reflect-sermon` 을 먼저(원본 `c:\Projects\gocheok-sermons\docs\설교-url-반영-절차.md` 의 `saveVerse` · 「bump → 커밋·푸시」 걸음은 스킬이 바꿔 읽는다) — 이 저장소 세션에서는 그쪽 CLAUDE.md가 자동으로 안 읽히므로 여기 적어 둔다

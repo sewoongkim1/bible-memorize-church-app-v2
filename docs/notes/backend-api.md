@@ -78,7 +78,7 @@ Edge Function(`api`·`mcp`)은 **`tools/deploy-fn.py` 로만** 올린다. 판단
 ```bash
 python tools/deploy-fn.py api --dev                  # 1) 개발 — main 과 같은 판
 python tools/deploy-fn.py api --dev --allow-ahead    #    개발 — main 에 아직 없는 내 가지를 시험할 때
-python tools/deploy-fn.py api --prod                 # 2) localhost 확인 뒤 운영 — origin/main 과 같아야만
+python tools/deploy-fn.py api --prod                 # 2) localhost 확인 뒤 운영 — origin/main 과 같아야만 · 친구가 /fn-deploy 를 친 뒤
 python tools/deploy-fn.py api --prod --dry-run       #    검사만, 배포 명령은 찍기만
 ```
 `git fetch origin` 뒤 올라갈 경로(`supabase/functions/<이름>/` + 그 함수가 상대 import 로 끌어오는 `_shared` 류)를 보고, 하나라도 걸리면 **배포하지 않고 종료코드 1**:
@@ -90,7 +90,7 @@ python tools/deploy-fn.py api --prod --dry-run       #    검사만, 배포 명�
 
 **왜:** `supabase functions deploy` 는 git 이 아니라 **작업 트리의 파일을 통째로** 올린다. 여러 세션이 같은 체크아웃에서 일하므로 (1) 남의 커밋 안 된 코드가 내 배포에 실려 나가고 (2) 낡은 체크아웃에서 배포하면 남이 main 에 넣은 액션(봉사 당번·교육 등)이 운영에서 **오류 없이 사라진다** — 가을 이벤트 `perDay` 가 조용히 1 로 돌아간 일도 그것이었다.
 
-⚠️ **우회하지 말 것.** 걸렸다고 `supabase functions deploy` 를 손으로 치면 위 사고를 그대로 밟는다 — 걸린 까닭(커밋·`git merge origin/main`·PR 머지)을 고치고 다시 돌린다. 급히 되돌릴 때도 되돌리는 커밋을 main 에 넣은 뒤 이것으로 올린다.
+⚠️ **우회하지 말 것.** 걸렸다고 `supabase functions deploy` 를 손으로 치면 위 사고를 그대로 밟는다 — 걸린 까닭(커밋·`git merge origin/main`·PR 머지)을 고치고 다시 돌린다. 급히 되돌릴 때도 되돌리는 커밋을 main 에 넣은 뒤 이것으로 올린다(main 에 넣는 것은 `/release` · 올리는 것은 `/fn-deploy`).
 
 ## 파일 나누기(2026-10-12 · 1·2단계)
 `supabase/functions/api/index.ts` 한 파일(9,183줄 · `switch` 171갈래)을 영역별 파일로 나누기 시작했다. 본보기는 교회 어드민 `church-admin/supabase/functions/church-admin/`(`index.ts` + `*-db.ts`·`*-rules.ts`).

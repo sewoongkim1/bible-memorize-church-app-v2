@@ -105,7 +105,7 @@ users 줄을 지우기 **전에** 그분의 카카오 메시지 동의를 거둔
 - 합쳐져 사라진 옛 user_id 로 `internalKakaoMemoPurge {user_id}` 를 부르면, api 첫머리의 계정 합치기 돌림(`user_merges` source → target · `admin*` 아닌 액션 모두)이 남은 계정(같은 분)으로 바꿔 **그 연결을 거둔다**(응답 `removed:1`). 계정 지우기 · 「카톡 묵상만 꺼 주세요」 모두 지금 있는 id 를 쓰니 드물다 — 옛 기록에서 꺼낸 id 를 쓰지 않는다.
 - state 는 연결을 시작한 기기 · 브라우저에 묶이지 않는다(15분 안 · SDK · 카카오톡 · 사파리를 오가서 브라우저 저장소로 묶을 수 없다). 남이 자기 계정으로 시작한 카카오 동의 주소를 성도님이 15분 안에 눌러 동의하면 성도님 카카오가 그 사람 계정 줄에 연결될 수 있다 — 피해는 성도님 카톡 「나와의 채팅」에 묵상 카드 · 확인 메시지가 가는 정도다(회원번호 · 토큰은 어떤 응답에도 나오지 않는다 · 성도님은 카카오 「연결된 서비스 관리」에서 메시지 동의를 거두면 끊긴다 · 성도님이 직접 연결하려 하면 `linked-elsewhere`).
 
-## 거두는 법(제재 통보 · 그만둘 때 — 실행은 친구 결정 뒤)
+## 거두는 법(제재 통보 · 그만둘 때 — 실행은 친구 결정 뒤 · 걸음마다 따로: 1은 친구 말로 · 2 · 4는 그 걸음을 짚어 시킨 뒤 · 3은 `/sql-migrate` · 6의 푸시는 `/release`)
 1. 문 닫기(`kakaoMemoOpen` = `"off"` — 서버 `kmDoor` 는 `"on"` · `"test"` 가 아니면 모두 닫힘) — 그날부터 안 보낸다. 운영 SQL 을 파일로 만들어 `-f` 로(스킬 `sql-migrate` 꼴 · 반복 실행 안전 · users 사백 확인):
    ```sql
    -- 운영 전용 — 문을 닫는다(그날부터 안 보낸다 · 이미 연결한 분도 상태 기억이 있는 기기의 설정에서 끌 수 있다)
@@ -122,7 +122,7 @@ users 줄을 지우기 **전에** 그분의 카카오 메시지 동의를 거둔
 4. 시크릿 지우기 — `supabase secrets unset KAKAO_MEMO_REST_KEY KAKAO_MEMO_CLIENT_SECRET KAKAO_MEMO_REDIRECT KAKAO_MEMO_ENC_KEY KAKAO_MEMO_KEY_VER --project-ref xnomlgydifiqiybervtf`.
    개발 api 도 같은 다섯을 지운다(`--project-ref ktpwthwqzgcqcrmsafdo`) — 개발 `kakao_memo_links` 에 줄이 남아 있으면 **먼저** 개발 api 에 2번을 부른다(같은 앱이라 개발 줄의 메시지 동의도 앱에 남는다 · 시크릿을 먼저 지우면 철회할 키가 없다).
 5. 👤 콘솔: REST 키 「카톡 묵상」 · 「카톡 묵상 개발」만 지우기(다른 키는 손대지 않음) · `talk_message` 를 [사용 안 함]으로.
-6. 방침 세 자리에서 문장 걷기 — **같은 커밋에** ⓐ `tests/store-review.test.cjs` 의 `kauth.kakao.com` · `kapi.kakao.com` 두 줄을 `OUTBOUND_IN_POLICY` 에서 `OUTBOUND_NO_MEMBER_DATA` 로 되돌림(까닭 「카톡 묵상 — 문 닫힘 · 시크릿 없음 — 부르지 않음」 · 코드가 그 주소를 그대로 갖고 있어 2항 줄을 찾는 시험이 깨진다) ⓑ `tests/kakao-memo-privacy.test.cjs` 를 `tools/preflight.py` `PURE_TESTS` 에서 빼고 파일을 걷음(세 자리 문장을 찾다 깨진다 · 두 주소가 `OUTBOUND_NO_MEMBER_DATA` 에 없어야 한다고도 본다) → `python tools/preflight.py` 통과 뒤 푸시 → 공지.
+6. 방침 세 자리에서 문장 걷기 — **같은 커밋에** ⓐ `tests/store-review.test.cjs` 의 `kauth.kakao.com` · `kapi.kakao.com` 두 줄을 `OUTBOUND_IN_POLICY` 에서 `OUTBOUND_NO_MEMBER_DATA` 로 되돌림(까닭 「카톡 묵상 — 문 닫힘 · 시크릿 없음 — 부르지 않음」 · 코드가 그 주소를 그대로 갖고 있어 2항 줄을 찾는 시험이 깨진다) ⓑ `tests/kakao-memo-privacy.test.cjs` 를 `tools/preflight.py` `PURE_TESTS` 에서 빼고 파일을 걷음(세 자리 문장을 찾다 깨진다 · 두 주소가 `OUTBOUND_NO_MEMBER_DATA` 에 없어야 한다고도 본다) → `python tools/preflight.py` 통과 → 커밋 → 친구가 `/release`(`app.js` 를 고치니 그 차례의 ① bump 를 한다) → 공지.
 7. 📤 카톡 공유가 멈췄는지 친구에게 바로 알린다(같은 앱 JavaScript 키일 수 있다 · 교회 어드민 로그인은 다른 앱이라 해당 없음).
 
 ## 담당자 안내(성도님 방침에는 넣지 않는다)
