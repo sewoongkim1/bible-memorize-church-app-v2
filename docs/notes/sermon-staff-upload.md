@@ -30,7 +30,7 @@ AI 프롬프트를 못 쓰는 담당자가 매주 설교를 올리도록, 친구
 - **운영 `api` 는 gocheok-sermons 쪽을 main 에 합친 뒤에만 올린다** — 새 `api` 는 디스패치에 `attempt` 를 싣는데 옛 워크플로에는
   그 입력이 없어 GitHub 가 422 로 거절한다(반대로 옛 `api` 는 새 워크플로와도 돈다).
 - **영상 번호 규칙은 네 곳**: `admin-stats.html`(화면) · `supabase/functions/api/index.ts` · gocheok-sermons `scripts/job-lib.mjs` ·
-  `supabase/sermon_jobs.sql` 의 CHECK. 하나만 고치면 화면은 받고 저장이 막힌다(메모리 「허용 목록은 세 곳」과 같은 꼴).
+  `supabase/sermon_jobs.sql` 의 CHECK. 하나만 고치면 화면은 받고 저장이 막힌다(`.claude/rules/supabase.md` 「허용 목록은 세 곳」과 같은 꼴 · 사고 기록은 `docs/notes/ministry-2027.md` 「직분 목록은 네 곳에 있다」).
 - **`SERMON_CATS`(설교 구분)는 두 곳**: `admin-stats.html` · `api` — 표에는 CHECK 가 없다.
 - **담당자는 그 PC 에서 앱에 먼저 로그인해 두어야 한다** — 담당자 확인은 앱 로그인이 남긴 「소속·이름」을 사람(user_id)으로 풀어 맞댄다.
 - **날짜 버그(2026-09-21 main 에서 고침 `3bf3141`)** — `admin-stats` 의 `isoDateInput` 이 UTC 로 읽어, 구절을 열고 저장할 때마다

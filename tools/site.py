@@ -10,6 +10,7 @@ booklet/·android-app/·ios-app/ 이 주소만 알면 누구에게나 열렸다.
 
 ⚠️ 화면이 부르는 파일을 목록 밖에 두면 **localhost 에서는 되고 운영에서만 404** 가 난다.
    · 새 화면 폴더를 만들면 SITE_DIRS 에 더한다.
+     HTML 이 든 폴더면 .claude/rules/html-fonts.md 의 paths 에도 더한다(글꼴 주의가 그 폴더의 HTML 을 읽을 때 붙게 — 손으로 맞춘다).
    · 루트에 두는 화면 파일은 ROOT_EXT 의 확장자여야 한다.
    tools/preflight.py 가 화면의 src·href 가 이 목록 안을 가리키는지 본다(조립하는 주소는 못 본다).
 """

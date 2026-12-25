@@ -1,6 +1,7 @@
 ---
 paths:
   - "style.css"
+  - "cert/index.html"
 ---
 자세한 것 `docs/notes/dev-deploy.md`.
 

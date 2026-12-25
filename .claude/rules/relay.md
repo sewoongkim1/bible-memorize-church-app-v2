@@ -3,6 +3,7 @@ paths:
   - "js/relay.js"
   - "supabase/functions/api/relay.ts"
   - "supabase/relay*.sql"
+  - "tools/relay-bible-sql.py"
 ---
 노트는 `docs/notes/` 아래 — `docs/notes/relay.md`.
 

@@ -22,7 +22,8 @@
 - **디자인**(A안 운영 중 · 화면별 롤백 상수 `*_LAYOUT`) — 구절 띠(`.test-ref-sticky`)에는 아무것도 넣지 말 것(아이폰 앱이 읽는다) → `design-refresh.md`
 - **사역신청(2027)** · 🔔 새 신청 알림(app_config `ministryApplyNotify` — `ministryAdmins` 아님) → `ministry-2027.md` 「🔔 새 신청 알림」
 
-**그 파일을 읽을 때만 붙는 주의**는 여기 없다 — `.claude/rules/`(글자색 · 글꼴 · Supabase 집계표·크론 · 릴레이 성경쓰기 · 헌금내역조회동의서)와 `bible-note/CLAUDE.md`(성경 필사노트).
+**그 파일을 읽을 때만 붙는 주의**는 여기 없다 — `.claude/rules/`(글자색 · 글꼴(느리다는 제보가 오면 서버보다 여기부터) · Supabase 크론·허용 목록·`latestVerse` · 릴레이 성경쓰기 · 헌금내역조회동의서)와 `bible-note/CLAUDE.md`(성경 필사노트).
+- 다른 worktree(`C:/Projects/v2-wt/…`)의 파일에는 안 붙는다(세션을 연 폴더 안의 파일에만 붙는다) — 거기서 손대기 전에 `.claude/rules/` 의 해당 파일과 `bible-note/CLAUDE.md` 를 직접 읽는다.
 
 **그 밖의 금지**(색인에 경고 표시 없이 적힌 것):
 - `duty_signups` 에 직접 쓰지 말 것
@@ -69,6 +70,7 @@
 
 ## 백엔드 (Supabase `xnomlgydifiqiybervtf` · 원문 `docs/notes/backend-api.md` 끝)
 성경암송·찬양·말씀 3앱이 공유하고, 이 앱은 Edge Function **`api`**(배포는 `tools/deploy-fn.py` 로만). **액션·표·시크릿 목록은 `docs/notes/backend-api.md`** — 원본은 `supabase/functions/api/index.ts` 의 `switch` 와 `supabase/schema.sql` 이니 **다르면 코드가 맞다.**
+- **순위·`mydays` 는 `challenge_log` 가 아니라 집계표 `daily_activity` 를 읽는다** — 집계를 안 거치는 질의를 새로 짜면 숫자가 조용히 갈린다.
 
 ## 폴더 — 참고·산출물은 `자료/` (2026-10-08 · 원문 `docs/notes/dev-deploy.md` 끝)
 - **화면이 부르는 파일을 `자료/` 에 두지 말 것**(`자료/` 는 **사이트로 안 나간다** — localhost 에서는 열리고 운영에서만 404). 화면용은 `img/`·`files/` 에.

@@ -42,7 +42,7 @@
 | 사역 이력(교회 어드민 「📜 사역 이력」) — 성경암송 `ministry_orders` 에 지난 해를 넣지 말 것 | `docs/notes/ministry-history.md` |
 | 사역 통계(교회 어드민 「📊 사역 통계」 · 2026-10-06) | `docs/notes/ministry-stats.md` |
 | 교육신청(2026-10-05 운영 · 2026-10-27 성도님께 열림 `eduOpen`) | `docs/notes/education.md` |
-| 📝 **헌금내역조회동의서**(12/11 운영 · 📋 현황 보기 · ⚠️ 성도님 앱에 취소 없음 · 기록에 `user_id` 없음 · 맞대기는 SQL `oc_key` · 관리는 교회 어드민 「선거」) | `docs/notes/offering-consent.md` |
+| 📝 **헌금내역조회동의서**(12/11 운영 · 📋 현황 보기 · ⚠️ 취소는 받는 기간 안 · 앱으로 낸 계정만(`ocCancel`) · 기록에 `user_id` 없음 · 맞대기는 SQL `oc_key` · 관리는 교회 어드민 「선거」) | `docs/notes/offering-consent.md` |
 | 봉사 당번(2026-10-06 운영 · 문 닫힘 — 🧪만) — `duty_signups` 에 직접 쓰지 말 것 | `docs/notes/duty-roster.md` |
 | 이벤트 명단(사순절·썸머·소책자·가을 동행) — 교회 어드민 「성경필사(암송)」으로 옮겼다 · `eventImport`·`eventSave`·`eventSetNote` 는 얼림 | `docs/notes/bible-events-admin.md` |
 | 교인명부(어드민 · 2026-09-29 운영) · 「자세히」 창 사역·성경필사 탭 · 잇기 표 | `docs/notes/people-directory.md` · church-admin `CLAUDE.md` 「교인명부」 절 |
@@ -68,7 +68,7 @@
 | 사용 설명서·guide/·인쇄물 | `docs/notes/manual-guide.md` |
 | 인쇄물(HTML → 크롬 → PDF)을 만들거나 고칠 때 — 조용히 틀어지는 자리 · 재는 법 · PDF 로 구울 때 | `docs/notes/print-layout-traps.md` |
 | 필사 노트 신청 | `docs/notes/pilsa-orders.md` |
-| 성경 필사노트(`bible-note/` · 만든 HTML·PDF·원문 커밋 금지 · 만들기 화면 `필사노트_화면.bat` · ⚠️ render·generate 는 고치지 않는다) | `docs/notes/bible-note.md` 끝 「만들기 화면」 |
+| 성경 필사노트(`bible-note/` · 만든 HTML·PDF·원문 커밋 금지 · 만들기 화면 `필사노트_화면.bat` · ⚠️ render·generate 는 고치지 않는다) | `docs/notes/bible-note.md` 「⚠️ 손대기 전에」 · 「만들기 화면」 |
 | 성경 필사노트 표지 말씀 후보(개정개역4 · 책마다 · 2026-12-17) | `docs/notes/cover-verse-candidates.md` |
 | 기독교 고전 소책자(2026-09-14 완료 · 다시 뽑을 때만) | `docs/notes/classics-booklet.md` |
 | **스토어 · 앱 껍데기** | |
