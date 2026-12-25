@@ -1,6 +1,6 @@
 ---
 name: fn-deploy
-description: 성경암송 Edge Function(api·mcp)을 배포 가드 `tools/deploy-fn.py` 로 개발 → localhost·스모크 → 운영 → 운영 스모크 차례로 올린다. "api 배포해줘", "함수 올려줘", "Edge Function 배포", "서버 고친 것 운영에", "supabase functions deploy" 같은 요청이나, `supabase/functions/` 를 고친 작업을 마무리할 때 사용. 화면(app.js·style.css) 배포는 이 스킬이 아니라 release.
+description: 성경암송 Edge Function(api·mcp)을 배포 가드 `tools/deploy-fn.py` 로 개발 → localhost·스모크 → 운영 → 운영 스모크 차례로 올린다. 친구가 /fn-deploy 를 쳐서 시작한다(Claude 는 스스로 부르지 못한다 — 개발 배포까지는 이 파일을 읽고 따르고, 운영은 친구가 친 뒤에만). 화면(app.js·style.css) 배포는 /release.
 disable-model-invocation: true
 ---
 
@@ -42,8 +42,10 @@ bash tests/store-review-smoke.sh
   `ministry-history-smoke.sh`·`sermon-staff-smoke.py`·`life-pin-smoke.py` 는 **개발 전용**이다 — 머리 주석의 준비물을 먼저 본다.
 - 이번에 더한 액션은 한 번 직접 불러 **이번 판에만 있는 표식**(새 액션 이름·새 칸)이 오는지 본다.
 
+> ⛔ **여기부터는 운영에 닿는다 — 친구가 `/fn-deploy` 를 친 뒤에만.** 이 파일을 읽고 개발(①②)까지 왔으면 여기서 멈춰 보고하고 `/fn-deploy` 를 부탁한다.
+
 ## ③ main 에 넣는다
-가지에서 시험했으면 PR 머지(또는 친구의 main 푸시) 뒤 `git fetch origin` · `git merge origin/main`.
+main 에 아직 없으면 여기서 멈추고 친구에게 `/release` 를 부탁한다(main 푸시는 `/release` 로만 — 서버 코드만이면 그 차례의 ① bump 는 건너뛴다) → 끝나면 `git fetch origin` · `git merge origin/main` 뒤 ④로. 협업자 PR 이면 머지된 뒤 같은 걸음.
 **왜:** 운영은 `origin/main` 과 내용이 **같을 때만** 통과한다 — 앞선 가지를 운영에 올리면 다음 사람이 main 으로 올리는 순간 내 것이 사라진다.
 
 ## ④ 운영에 올린다
@@ -61,7 +63,7 @@ EVT_ENV=prod EXPECT_PER_DAY=3 bash tests/event-smoke.sh
 ```
 ⚠️ **`EVT_ENV=prod` 를 빼면 개발을 본다** — 개발은 이미 새 값이라 운영이 옛 값으로 돌아가 있어도 통과한다.
 ⚠️ 스모크마다 운영 스위치 이름이 **다르다**: `PSALM_ENV=prod PROD_ANON=…` · `BR_ENV=prod` · `SR_ENV=prod` · `SONG_ENV=prod PROD_ANON=…` ·
-`FL_ENV=prod PROD_ANON=…` · `PE_ENV=prod PROD_ANON=…`. 각 파일 머리 주석을 보고 쓴다.
+`FL_ENV=prod PROD_ANON=…` · `PE_ENV=prod PROD_ANON=…` · `NAVI_ENV=prod PROD_ANON=…` · `OC_ENV=prod`(인자 `--prod` · `prod` 로 받는 것도 있다). 각 파일 머리 주석을 보고 쓴다.
 관리자 비번이 필요한 `tests/smoke-readonly.sh`(운영 전용 13개)는 비번을 `.env` 의 `PROD_ADMIN_SECRET` 에서 **그 명령 안에서만** 읽는다 — 값을 찍지 않는다.
 - 내 기능만 보지 말고 **남의 경로도 한 번**(`getVerses`·`ranking`) — 함께 실려 나간 남의 코드가 깨졌는지는 내 스모크로 안 보인다.
 

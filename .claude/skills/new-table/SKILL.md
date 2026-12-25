@@ -41,7 +41,7 @@ curl -s -w "\nHTTP %{http_code}\n" "https://ktpwthwqzgcqcrmsafdo.supabase.co/res
 ```
 - 기대: `HTTP 401` · `"code":"42501" … permission denied for table xxx`(revoke 까지 됨).
 - `[]` + `HTTP 200` 이면 RLS 만 켜진 것이다 — 막힌 것은 맞지만 **「빈 응답」은 「막혔다」의 증거가 아니다**(표가 비어 있어도 `[]`). revoke 를 빠뜨렸는지 본다.
-- 행이 오면 열려 있는 것이다 → 바로 닫는다(개발 → 운영). 운영은 같은 줄을 `xnomlgydifiqiybervtf` 와 운영 ANON 으로.
+- 행이 오면 열려 있는 것이다 → 개발은 바로 닫는다. 운영에서 행이 오면 **그 자리에서 친구에게 알린다**(어느 표 · 보이는 칸 · 닫는 SQL 파일) — 친구가 `/sql-migrate` 를 친 차례 안이면 그 차례에서 바로 닫고, 아니면 멈춰 `/sql-migrate` 를 부탁한다(운영 DB 쓰기는 급해도 스스로 하지 않는다). 운영 확인은 같은 줄을 `xnomlgydifiqiybervtf` 와 운영 ANON 으로.
 
 ## ⑥ 로그인한 쪽만 더 할 수 있는 것이 없나 — 0행
 ```bash

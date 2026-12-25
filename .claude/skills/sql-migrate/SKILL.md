@@ -1,12 +1,12 @@
 ---
 name: sql-migrate
-description: 성경암송 Supabase 에 SQL(마이그레이션·함수·크론)을 넣는다 — 개발(ktpwthwqzgcqcrmsafdo) 먼저 → 확인 → 운영(xnomlgydifiqiybervtf), 반복 실행 안전하게, 새 표면 RLS·revoke, 사용자 표면 member_merge, 코드와의 배포 순서까지. "SQL 돌려줘", "마이그레이션 넣어줘", "운영 DB 에 반영", "칸 추가", "함수 고쳐서 DB 에", "supabase/*.sql 적용" 같은 요청에 사용. 새 표를 처음 설계할 때는 new-table 도 함께.
+description: 성경암송 Supabase 에 SQL(마이그레이션·함수·크론)을 넣는다 — 개발(ktpwthwqzgcqcrmsafdo) 먼저 → 확인 → 운영(xnomlgydifiqiybervtf), 반복 실행 안전하게, 새 표면 RLS·revoke, 사용자 표면 member_merge, 코드와의 배포 순서까지. 친구가 /sql-migrate 를 쳐서 시작한다(Claude 는 스스로 부르지 못한다 — 개발 DB 까지는 이 파일을 읽고 따르고, 운영은 친구가 친 뒤에만). 새 표를 처음 설계할 때는 new-table 도 함께.
 disable-model-invocation: true
 ---
 
 # SQL 넣기 (sql-migrate)
 
-> 운영 DB 의 마이그레이션은 **되돌릴 수 없다.** 성도님 기록 위에서 실패하면 손쓸 방법이 없다 — 개발에서 한 번 돌려 보는 값이 그 위험보다 훨씬 싸다(CLAUDE.md 「SQL 을 만들었을 때」).
+> 운영 DB 의 마이그레이션은 **되돌릴 수 없다.** 성도님 기록 위에서 실패하면 손쓸 방법이 없다 — 개발에서 한 번 돌려 보는 값이 그 위험보다 훨씬 싸다(`docs/notes/dev-deploy.md` 「SQL(마이그레이션)을 만들었을 때」).
 
 ## 0. SQL 은 파일로 — `supabase/<이름>.sql`
 - SQL Editor 에 손으로 붙여 넣고 파일로 안 남기면 아무도 모른다 — 보안 점검 E 절도 **파일만** 읽는다(`docs/notes/security-check.md`).
@@ -57,16 +57,19 @@ supabase --workdir "$SP/supa-dev" db query --linked -f "C:/…/worktree/supabase
 ## ⑦ 코드와의 차례를 정한다 — 기능마다 다르다
 | 경우 | 먼저 | 왜 |
 |---|---|---|
-| 새 표·새 칸을 **새 코드가 읽는다**(새 액션 · 새 칸 select) | **SQL**(개발·운영 모두) → 그다음 코드 커밋 | 빈 표는 아무도 안 읽는다 · 내가 안 올려도 내 커밋은 남의 배포에 실려 나간다(2026-09-10 `getVerses` 장애) |
+| 새 표·새 칸을 **새 코드가 읽는다**(새 액션 · 새 칸 select) | **SQL**(개발·운영 모두) → 그다음 코드를 **main 에**(worktree 가지의 커밋은 먼저 해도 된다 — 공유 체크아웃의 main 에 커밋해 두면 남의 배포에 실린다) | 빈 표는 아무도 안 읽는다 · 내가 안 올려도 내 커밋은 남의 배포에 실려 나간다(2026-09-10 `getVerses` 장애) |
 | 성도님이 **이미 쓰는 표에 행·값**을 더해 **옛 코드가 주워 간다** | **코드** → 그다음 SQL | 옛 코드가 새 행을 주워 화면 숫자가 **조용히** 틀어진다(CLAUDE.md 「여러 세션」) |
 | 칸을 지우거나 이름을 바꾼다 | 그 칸을 안 읽는 코드를 먼저 운영에 → SQL | 옛 코드가 없는 칸을 읽으면 그 액션이 통째로 실패 |
 「SQL 먼저」를 규칙으로 외우지 말 것 — 두 번째 경우에 오류가 아니라 숫자가 달라지는 식으로 틀어진다.
 
+> ⛔ **⑧은 친구가 `/sql-migrate` 를 친 뒤에만.** 이 파일을 읽고 개발(⑥)까지 왔으면 SQL 파일을 커밋하고 ⑦의 차례를 적어 보고한 뒤 멈춘다.
+
 ## ⑧ 운영에 넣는다
 - 같은 파일을 `--workdir "$SP/supa-prod"` 로. 직전에 `select count(*) from users` 로 운영인지 한 번 더.
 - 기록: `python tools/sql-applied.py record supabase/<이름>.sql --prod`(도구가 있을 때).
-- 넣은 뒤 그 기능의 운영 스모크(`EVT_ENV=prod bash tests/<기능>-smoke.sh` — `EVT_ENV=prod` 를 빼면 개발을 본다 · 스위치 이름은 스모크마다 다르니 각 파일 머리 주석을 본다).
+- 넣은 뒤 그 기능의 운영 스모크(`tests/<기능>-smoke.sh` · `.py` 인 것도 있다). ⚠️ 운영 스위치는 스모크마다 다르다 — 돌리기 전에 `grep -oE '[A-Z_]+_ENV|--prod' tests/<기능>-smoke.* | sort -u` 로 그 파일의 스위치를 본다(`EVT_ENV` 가 아닌 것이 여덟 · 인자로 받는 것도 있다 — 머리 주석). 스위치를 빼거나 이름이 틀리면 **개발을 보고 통과한다.**
 - 새 표·정책·함수를 열었으면 교회 어드민 `check-authenticated-exposure.sql` 이 운영에서 **0행**인지(스킬 `new-table`).
+- 문 열기처럼 `app_config` 한 줄이면 저장소에 파일(0) · 적용 기록 · 커밋(⑨)을 남기지 않는다 — 스크래치 폴더의 파일로 ⑤ → 개발 → 운영 → 스모크, 연 날짜와 값은 그 기능 노트에 적는다.
 
 ## ⑨ 커밋 · 보고
 `git add -- supabase/<이름>.sql` (경로 명시 · `git add -A` 금지) → 커밋. 보고에는 개발·운영 각각 넣은 시각 · 확인한 수 · 차례(⑦ 어느 경우였나).

@@ -1,6 +1,6 @@
 ---
 name: gated-feature
-description: 성경암송 앱에 아직 성도님께 보이면 안 되는 기능을 「문(게이트)」을 달고 만들고, 나중에 연다 — 상수(EVENING_LIVE 꼴) / app_config 설정값(dutyOpen·eduOpen·psalmPublic 꼴 · PUBLIC_CONFIG_KEYS) / 🧪 시험 참여자 · 서버도 같은 문 · 열림·닫힘·모름 세 값 · FEAT_SINCE · 연 뒤 걷기. "새 기능 숨겨서 올려", "시험 참여자만 보이게", "게이트 달아줘", "기능 공개해줘", "문 열어줘", "dutyOpen 켜", "아직 성도님께 안 보이게" 같은 요청이나, 미완성 기능을 main 에 넣을 때 사용.
+description: 성경암송 앱에 아직 성도님께 보이면 안 되는 기능을 「문(게이트)」을 달고 만들고, 나중에 연다 — 상수(EVENING_LIVE 꼴) / app_config 설정값(dutyOpen·eduOpen·psalmPublic 꼴 · PUBLIC_CONFIG_KEYS) / 🧪 시험 참여자 · 서버도 같은 문 · 열림·닫힘·모름 세 값 · FEAT_SINCE · 연 뒤 걷기. "새 기능 숨겨서 올려", "시험 참여자만 보이게", "게이트 달아줘", "기능 공개해줘", "문 열어줘", "문 닫아줘", "기능 닫아줘", "dutyOpen 켜", "아직 성도님께 안 보이게" 같은 요청이나, 미완성 기능을 main 에 넣을 때 사용.
 ---
 
 # 문 달린 기능 (gated-feature)
@@ -41,15 +41,21 @@ description: 성경암송 앱에 아직 성도님께 보이면 안 되는 기능
 ## ⑤ 여는 날
 1. **방침 먼저:** 새로 모으거나 보여 주는 것이 있으면 개인정보 안내(`privacy/` + 앱 안 `renderPrivacyInfo`·`renderHelp`)를 같은 날 · 스토어 심사 중이면 심사 뒤 — 스킬 `copy-truth`.
 2. **NEW 배지:** `app.js` `FEAT_SINCE` 에 **여는 날짜**를 적는다(개발 날짜가 아니다 — 성도님이 보기도 전에 14일이 지나 버린다). ⚠️ 이미 쓴 키를 다시 쓰지 않는다(`event` — 한 번 눌러 본 분께 영영 안 뜬다).
-3. **차례:** 서버(`api`) → 화면 → 마지막에 문을 연다. 서버와 화면의 운영 반영은 **친구가 시작한다**(`/fn-deploy` → `/release` — Claude 는 이 둘을 Skill 도구로 못 부른다): 커밋 · 개발 배포까지 해 두고 멈춰 부탁한다. 화면이 서버보다 먼저면 시험 참여자 단추가 「지금 불러올 수 없어요」가 된다.
+3. **차례:** 서버(`api`) → 화면 → 마지막에 문을 연다. 서버와 화면의 운영 반영은 **친구가 시작한다**(Claude 는 이 둘을 Skill 도구로 못 부른다): 커밋 · 개발 배포까지 해 두고 멈춰 부탁한다 — 운영 함수는 `origin/main` 과 같은 판만 올라가므로 main 에 넣는 `/release` 가 먼저, 그다음 `/fn-deploy`. 화면이 서버보다 먼저면 시험 참여자 단추가 「지금 불러올 수 없어요」가 된다 — 서버 커밋과 화면 커밋을 나눠 두고 서버 것부터 올리면 그 틈이 없다.
 4. **문 열기:** 개발에서 먼저 —
    ```sql
    insert into app_config(key, value) values ('dutyOpen', 'true'::jsonb)
    on conflict (key) do update set value = excluded.value, updated_at = now();
    ```
-   운영은 **친구가 정한 날 · 친구 확인 뒤**(운영 `app_config` 를 바꾸는 일이다 — 여는 것은 친구가 `/sql-migrate` 로 시작한다 · link 폴더는 `.claude/skills/sql-migrate/SKILL.md` ⑤). 상수 문이면 값 바꿈 → 커밋 → 친구가 `/release`.
+   운영은 **친구가 정한 날 · 친구 확인 뒤**(운영 `app_config` 를 바꾸는 일이다 — 여는 것은 친구가 `/sql-migrate` 로 시작하거나 친구가 운영 SQL Editor 에 직접 넣는다 · 교회 어드민 화면이 있는 문(`passagesPublic` · `cardSeasons` · 🧪 명단 · 사역신청 기간)은 친구가 그 화면에서 연다 · link 폴더는 `.claude/skills/sql-migrate/SKILL.md` ⑤). 상수 문이면 값 바꿈 → 커밋 → 친구가 `/release`.
 5. 시험 자료(시험 당번·시험 강좌·시험 회차)를 열기 **전에** 치운다 — 열린 뒤에는 성도님 화면·담당자 수에 섞인다(`duty-roster.md` 「4단계 앞에」).
 6. 확인: 시험 참여자 **아닌** 계정으로 운영 화면에서 보이는지 · `EVT_ENV=prod` 스모크.
+
+## 급히 닫기 — 친구가 말로 시키면 바로(`/이름` 없이)
+- **`app_config` 문만** 말로 닫는다. 닫는 값은 문마다 다르다 — 그 기능 노트의 닫는 법 줄(「닫으려면」 · 「닫기」 · 「거두는 법」)이 원본이다(`false` · `null` · `"off"` · 빈 값 · 지난 날짜).
+- 스크래치 폴더에 SQL 파일을 만들어 운영 link 폴더로 `-f` — 본보기 `docs/notes/kakao-memo.md` 「거두는 법」 1(users 400 확인 → upsert → `select` 로 되읽기). link 폴더는 `.claude/skills/sql-migrate/SKILL.md` ⑤를 파일로 읽는다.
+- 닫은 뒤 그 기능 운영 스모크. 화면은 받아 둔 값을 보므로 앱을 닫았다 열어야 사라진다(막는 것은 서버 문).
+- 코드 상수 문(`*_OPEN` · `*_LIVE`)은 값 바꿈 → 커밋 → 친구가 `/release` — 말로는 못 닫는다. 다시 여는 것은 `/sql-migrate`.
 
 ## ⑥ 연 뒤 걷기
 되돌릴 일이 없어지면(몇 주) 문을 걷는다 — 미리보기 갈래 · 캐시 키 · 시험 참여자 갈래 · 꺼 둔 상수와 그 주석 · `screen-sweep.py` 의 리셋 줄.

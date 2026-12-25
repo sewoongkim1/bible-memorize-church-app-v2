@@ -1,6 +1,6 @@
 ---
 name: release
-description: 성경암송 앱(gocheok.onlybible.kr) 화면을 고친 뒤 운영에 내보내고 배포를 확인한다 — bump → preflight → 경로 지정 커밋 → 푸시 → Actions 대기 → 「이번 판에만 있는 표식」 확인. "배포해줘", "올려줘", "푸시해줘", "bump 하고 올려", "릴리스" 같은 요청이나, app.js·style.css·index.html·js/*.js 를 고친 작업을 마무리할 때 사용. Edge Function(api) 배포는 이 스킬이 아니라 tools/deploy-fn.py.
+description: 성경암송 앱(gocheok.onlybible.kr) 화면을 고친 뒤 운영에 내보내고 배포를 확인한다 — bump → preflight → 경로 지정 커밋 → 푸시 → Actions 대기 → 「이번 판에만 있는 표식」 확인. 친구가 /release 를 쳐서 시작한다(Claude 는 스스로 부르지 못한다 — 「배포해 줘」라는 말만으로는 하지 않는다). Edge Function(api) 배포는 /fn-deploy.
 disable-model-invocation: true
 ---
 
@@ -13,6 +13,9 @@ disable-model-invocation: true
 - `git fetch origin` → `git status -sb` — 내 main 이 origin/main 보다 **뒤처졌으면** 먼저 맞춘다(남의 커밋 위에 올린다). worktree 가지에서 일했으면 `git merge origin/main` 으로 맞춘다.
 - `git status -s` — **남의 변경**(내가 안 고친 파일)이 보이면 그 파일은 담지 않는다. 공유 체크아웃이다.
 - 같은 파일을 남도 고치는 중이면(`app.js`·`style.css`·`index.html`) `git apply --cached` 로 **내 헝크만** 담는다.
+- **어느 폴더인가부터 적는다.** worktree 가지에서 일했으면 아래 모든 명령을 그 폴더에서(`cd C:/Projects/v2-wt/<이름> && …` 를 명령마다 — 도구는 매번 세션 기본 폴더로 돌아온다). 기본 폴더에서 `bump.py` 를 돌리면 공유 체크아웃의 판이 오른다.
+- 공유 체크아웃이 맞춰지지 않으면(남의 대기 파일 때문에 합치기가 안 됨) 억지로 맞추지 않는다 — `git worktree add C:/Projects/v2-wt/<이름> -b <가지> origin/main` 뒤 내 커밋만 `git cherry-pick` 해 거기서 올린다.
+- ①을 했으면: ④에서 합치기 전에 `git log --oneline HEAD..origin/main -- index.html` 에 줄이 있으면(남이 그사이 bump 했다) 합친 뒤 — 충돌이 없어도 — `python tools/bump.py` 를 다시 돌리고 ②부터 다시 한다. 같은 날 같은 글자면 두 bump 가 조용히 합쳐져 내 화면이 이미 나간 태그로 실린다.
 
 ## ① 판 올리기 — 화면 파일을 고쳤을 때만
 ```bash
@@ -42,6 +45,8 @@ git show --stat HEAD                   # 들어간 것 다시 확인
 ## ④ 푸시와 배포 대기
 ```bash
 git fetch -q origin && git log --oneline HEAD..origin/main   # 그사이 남이 올렸으면 먼저 합친다
+git log --oneline origin/main..HEAD      # 나가는 커밋 — 내 것뿐인가. 남의 커밋이 섞였으면 멈추고 친구에게
+git diff --stat origin/main...HEAD       # 나가는 파일 — 화면 파일(index.html · app.js · style.css · js/ …)이 있으면 ①(bump)을 했는지 본다
 git push origin main
 ID=$(gh run list --branch main --limit 1 --json databaseId -q '.[0].databaseId')
 gh run watch "$ID" --exit-status --interval 15
@@ -63,5 +68,5 @@ curl -s "https://gocheok.onlybible.kr/app.js?v=$V" | grep -o 'APP_BUILD = "[0-9a
 
 ## 하지 않는 것
 - Edge Function 은 `python tools/deploy-fn.py api --dev|--prod`(배포 가드) — `supabase functions deploy` 직접 금지.
-- SQL 은 개발 먼저 · SQL Editor 손 적용 — 이 스킬 밖.
+- SQL 은 `/sql-migrate` — 이 스킬 밖.
 - 자동 권한 검사가 커밋·푸시를 막으면 우회하지 말고 친구에게 알린다.
