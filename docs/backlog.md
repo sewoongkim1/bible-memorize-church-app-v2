@@ -230,7 +230,7 @@
 | **9/27(토) 이후** | **플레이스토어 프로덕션 재신청** | 그때까지 테스터 12명 아래로 떨어지면 안 된다(떨어지면 14일 다시) | `자료/store/closed-test.md` |
 | 9/27 이후 | 안드로이드 위젯 판 업로드(계획 Task 8) → 나간 날 `WIDGET_GUIDE.android = true` | 비행기 모드·다음 날 아침 확인이 남음. 서명 키 커밋 금지 | `docs/superpowers/plans/2026-09-21-android-widgets.md` |
 | **9/27(주일)** | 설교 담당자가 관리자 화면으로 첫 설교 올리기 | 개발(Phase A) 끝·가지 푸시됨, 운영 반영 날짜를 잡아야 함 | `specs/2026-09-21-sermon-staff-upload-design.md` |
-| **9/30** | 「말씀암송이 답이다!」 이벤트 종료 | 끝난 뒤 유입이 끊기지 않게 가을 이벤트로 잇는다 | 메모리 `pilsa-event-2026` |
+| **9/30** | 「말씀암송이 답이다!」 이벤트 종료 | 끝난 뒤 유입이 끊기지 않게 가을 이벤트로 잇는다 | `자료/marketing/event-posters/` |
 | **10/7** | 쉴만한 물가 전환율 · 복습 카드 효과 재기 | `psalm_metrics.sql` · `review_metrics.sql` (열람 기록 배포 9/23 + 2주) | `docs/notes/psalm-still-waters.md`, `metrics.md` |
 | **10월 초** | 「우리 교구」 순위 판정 — 주당 응원 416건 아래면 되돌림(한 줄) | `feature_log` 의 `ranking-scope` 도 함께 | `docs/notes/ranking-cheer.md` |
 | **10/18** | 가을 말씀암송 동행 개시 | 측정 10/18~11/28 · 신청 11/3~12/5 | `specs/2026-09-23-autumn-streak-event-design.md` |

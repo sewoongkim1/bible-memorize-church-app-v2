@@ -65,6 +65,7 @@
 | style.css 쓰이지 않는 규칙 걷기(2026-10 · 걷어 낸 모양을 되살릴 때 · 같은 정리를 다시 할 때) | `docs/notes/css-cleanup-2026-10.md` |
 | 필요할 때 받는 화면 코드(지연 로딩 · 2026-10-12 — `index.html` 의 `<script>` 를 더하거나 뺄 때) | `docs/notes/lazy-load.md` |
 | 사용 설명서·guide/·인쇄물 | `docs/notes/manual-guide.md` |
+| 인쇄물(HTML → 크롬 → PDF)을 만들거나 고칠 때 — 조용히 틀어지는 자리 · 재는 법 · PDF 로 구울 때 | `docs/notes/print-layout-traps.md` |
 | 필사 노트 신청 | `docs/notes/pilsa-orders.md` |
 | 성경 필사노트(`bible-note/` · 만든 HTML·PDF·원문 커밋 금지 · 만들기 화면 `필사노트_화면.bat` · ⚠️ render·generate 는 고치지 않는다) | `docs/notes/bible-note.md` 끝 「만들기 화면」 |
 | 성경 필사노트 표지 말씀 후보(개정개역4 · 책마다 · 2026-12-17) | `docs/notes/cover-verse-candidates.md` |
