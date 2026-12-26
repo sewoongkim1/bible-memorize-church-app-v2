@@ -134,8 +134,8 @@
 2026-12-26(넷째 리뷰 뒤 — 판정은 그대로): 넷째 리뷰(진짜 셸 · 견주기 · 문서)가 짚은 것을 [한계] 와 [속도] 에 적었다(훅은 머리말만
   고쳤다) — 이름이 글자로 안 보이는 실행기(${P:-powershell} · p"owershell" · "$(command -v powershell)")와 큰따옴표 안 $( ) 안의
   큰따옴표 파워셸 글은 지나간다(넷째 리뷰가 진짜 셸로 잼: 전부를 치운다 · 적어만 둠). 실행기가 든 Bash 줄은 bash 글도 파워셸 방식으로
-  읽혀 push -- @types/a.md · -m '' -- a.md · push -- {a,b}.md 가 해 없이 막힌다. pop 이 남의 담은 고침과 부딪칠 때 내 것만 되돌리는
-  git restore --source='stash@{0}' --worktree -- a.md · git stash drop 'stash@{0}' 는 지나간다. [속도] 에 Bash 도구 pwsh -c x; 뒤
+  읽혀 push -- @types/a.md · -m '' -- a.md · push -- {a,b}.md 가 해 없이 막힌다. git restore --source='stash@{0}'
+  --worktree -- a.md · git stash drop 'stash@{0}' 는 지나간다(restore 는 되돌리기로 권하지 않는다 — 받은 고침을 덮는다 · 12-27). [속도] 에 Bash 도구 pwsh -c x; 뒤
   heredoc 여는 꼴 7000개(20만 자 — 실행기가 든 줄은 줄 통째를 한 번 더 읽어 약 2배)를 더했다.
 """
 import contextlib
@@ -1377,7 +1377,7 @@ LIMITS = [
     ('ST [한계] 파워셸 커밋 글의 `$(해 없이 막힘 — 진짜로는 커밋만 · 홑따옴표 · here-string 으로 · 적어만 둠 · 12-26)', 'git commit -q -m "x: git stash push -- ./`$F 막기" -- a.md', BLOCK),
     ('ST [한계] 저장소 뿌리를 치환으로 만든 경로(해 없이 막힘 — 진짜로는 a.md 만 · cd 뒤 상대 경로로 · 적어만 둠 · 12-26)', 'git stash push -- "$(git rev-parse --show-toplevel)/a.md"', BLOCK),
     # 넷째 리뷰 뒤(2026-12-26) — 고치지 않고 적어만 둔다(S4-1 · S4-2 이름이 글자로 안 보이는 실행기 · S4-3 겹친 큰따옴표 — 넷째 리뷰가
-    # 진짜 셸로 잼: 전부를 치운다 · S4-4 실행기가 든 줄은 bash 글도 파워셸 방식으로 읽혀 해 없이 막힌다 · pop 대신 restore · drop)
+    # 진짜 셸로 잼: 전부를 치운다 · S4-4 실행기가 든 줄은 bash 글도 파워셸 방식으로 읽혀 해 없이 막힌다 · restore · drop 이 지나가는지 — restore 는 되돌리기로 권하지 않는다 · 12-27)
     ("ST [한계] 낱말 앞이 - 인 실행기 ${P:-powershell}(적어만 둠 · 12-26 넷째 리뷰)", "${P:-powershell} -c 'git stash push -- @x'", PASS),
     ('ST [한계] 따옴표로 쪼갠 실행기 이름 p"owershell"(적어만 둠 · 12-26 넷째 리뷰)', "p\"owershell\" -c 'git stash push -- @x'", PASS),
     ('ST [한계] 치환으로 만든 실행기 "$(command -v powershell)"(적어만 둠 · 12-26 넷째 리뷰)',
@@ -1390,7 +1390,7 @@ LIMITS = [
      "git stash push -m '' -- a.md; powershell -c \"Get-Date\"", BLOCK),
     ("ST [한계] 실행기가 든 줄의 push -- {a,b}.md(해 없이 막힘 — 실행기 줄은 bash 글도 파워셸로 · 12-26)",
      'git stash push -- {a,b}.md; powershell -c "Get-Date"', BLOCK),
-    ("ST [한계] pop 이 부딪칠 때 내 경로만 되돌리기 git restore --source='stash@{0}' --worktree(지나간다 · 12-26)",
+    ("ST [한계] git restore --source='stash@{0}' --worktree 는 지나간다(되돌리기로 권하지는 않는다 — 받은 고침을 덮는다 · 12-27)",
      "git restore --source='stash@{0}' --worktree -- a.md", PASS),
     ("ST [한계] 그 뒤 git stash drop 'stash@{0}'(지나간다 · 12-26)", "git stash drop 'stash@{0}'", PASS),
 ]
