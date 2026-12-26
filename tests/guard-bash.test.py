@@ -121,9 +121,16 @@
   push -- a.md 2>$null · > $null · *> $null · $null = … · bash > "$LOG" · 2>"$ERR" · &>"$LOG" · >> $LOG 는 지나간다 — 진짜로 a.md 만 ·
   변수 검사는 돌려 쓰기를 걷은 사본에서만 · push -- 2>$null · ./$F 2>/dev/null · ./$F>/dev/null 은 그대로 막는다). V2 Bash 도구에서
   부른 powershell · pwsh 의 따옴표 글은 파워셸 방식으로도 읽는다(-Command "git stash push -- ''" · '… -- @x' — 5.1 이 '' 를 버리고
-  빈 @배열을 펼쳐 전부를 치운다 · 지난 판이 연 틈 — 그래서 H6 · AS-6 의 Bash 도구 줄(pwsh -c 의 "C:\\x\\" · powershell -Command 글
-  안의 CR — 진짜로 git add 가 돈다)도 이제 막는다 · 예전에는 bash 통과). [한계] 에 파워셸 쉼표 배열(.,'' · '.','' · '',.) · bash 낱말 가운데 줄 잇기
+  빈 @배열을 펼쳐 전부를 치운다 · 지난 판이 연 틈 — 그래서 H6 · AS-6 의 Bash 도구 줄(pwsh -c 의 "C:\\x\\" — 있는 경로면 진짜로 git add 가 돈다 ·
+  powershell -Command 글 안의 CR — Git Bash 에서 넘기면 CR 이 사라져 git add 는 돌지 않는다 · 셋째 리뷰가 잼 · 해 없이 막는 줄)도 이제 막는다 · 예전에는 bash 통과). [한계] 에 파워셸 쉼표 배열(.,'' · '.','' · '',.) · bash 낱말 가운데 줄 잇기
   (git st\\↵ash · git ad\\↵d -A)와 해 없이 막히는 것(파워셸 커밋 글의 `$ · 저장소 뿌리를 치환으로 만든 경로)을 적어만 두었다.
+2026-12-26(셋째 리뷰 뒤): 셋째 리뷰(진짜 셸 · 견주기)가 짚은 것을 못 박았다 — V2 Bash 도구 줄의 실행기(powershell · pwsh)는 줄마다
+  한 번, 따옴표 글을 가린 사본에서 찾는다(다른 따옴표 글 안에만 든 낱말은 실행기가 아니다 · 따옴표 글마다 4000자 창을 다시 훑던 것은
+  없앴다 — V2-speed). 찾으면 그 줄의 따옴표 글 모두와 줄 통째를 파워셸 방식으로도 읽는다 — A 표준 입력(… | powershell -Command - ·
+  -Command - <<'EOF') · B 따옴표 없는 낱말(-Command git stash push -- @x · bash -c 'powershell -c …')을 막는다(3735412a 가 막고
+  13f236bb 가 연 틈). V1 따옴표 안의 > < 와 넘긴 \\> · `> 는 돌려 쓰기가 아니다(push -- "a>$F" · a.md '>' $F 는 막는다). D bash 의
+  이름 붙인 fd({fd}>x)도 돌려 쓰기다. [한계] 에 -EncodedCommand(-enc · -ec)를 적어만 두었다. [속도] 에 Bash 도구 pwsh -c 'x y' 뒤
+  서로 다른 따옴표 글 20만 자를 더했다.
 """
 import contextlib
 import importlib.util
@@ -458,7 +465,8 @@ POWERSHELL = [
     ("H6 앞줄에 짝 없는 큰따옴표 + 백틱으로 넘긴 따옴표가 든 여러 줄 커밋 글 뒤의 -a(-m 에 붙여 접은 사본만 본다)",
      'echo 5" x\ngit commit -m "제목 `"인용`"\n본문" -a', (PASS, BLOCK)),
     ("H6 백틱으로 넘긴 따옴표가 든 글 뒤의 -A", 'git add "x `" y" -A "z"', (PASS, BLOCK)),
-    ("H6 넘긴 글 안의 백틱 따옴표(따옴표 안도 파워셸 방식으로 다시 읽는다)", 'powershell -Command "git add `"my file`" -A"', (PASS, BLOCK)),
+    ("H6 넘긴 글 안의 백틱 따옴표(따옴표 안도 파워셸 방식으로 다시 읽는다 · Bash 도구는 줄 통째를 파워셸 방식으로도 읽어 막는다 — bash 에서는 큰따옴표 안 백틱이 치환이라 셸이 거절 · 해 없이 막음 · 셋째 리뷰 뒤)",
+     'powershell -Command "git add `"my file`" -A"', BLOCK),
     ("H6 역빗금으로 끝나는 큰따옴표 글 뒤의 bash — 글을 명령으로 돌리니 here-string 커밋 글도 훑는다",
      'if (Test-Path "C:\\x\\") { bash run.sh; Write-Host "done" }; git commit -m @\'\ngit add -A 금지\n\'@ -- a.js', (PASS, BLOCK)),
     ("H6 역빗금으로 끝나는 큰따옴표 글 뒤, 작은따옴표 여러 줄 커밋 글 뒤의 -a",
@@ -734,7 +742,7 @@ VERIFY = [
     ("W1 셸에 넘긴 글 안의 \\\"-A\\\"", 'bash -c "git add \\"-A\\""', BLOCK),
     ("W1 ssh 에 넘긴 글 안의 \\\".\\\"", 'ssh host "cd /x && git add \\".\\""', BLOCK),
     ("W1 세 겹으로 넘긴 글", "bash -c \"sh -c 'eval \\\"git add -A\\\"'\"", BLOCK),
-    ("W1 파워셸 백틱으로 넘긴 따옴표로 싼 .", 'powershell -Command "git add `".`""', (PASS, BLOCK)),
+    ("W1 파워셸 백틱으로 넘긴 따옴표로 싼 .(Bash 도구는 줄 통째를 파워셸 방식으로도 읽어 막는다 — bash 에서는 큰따옴표 안 백틱이 치환이라 셸이 거절 · 해 없이 막음 · 셋째 리뷰 뒤)", 'powershell -Command "git add `".`""', BLOCK),
     ("W1 넘긴 따옴표 안의 글자(풀면 따옴표 글이다 — 낱말 끝의 \\\" 를 벗겨 읽지 않는다)", 'ssh host "grep -rn \\"git add -A\\" docs"', PASS),
     ("W1 큰따옴표 커밋 글 안의 넘긴 백틱(글자다 — 풀지 않는다)", 'git commit -m "fix: \\`git add -A\\` 를 막는다" -- a.js', PASS),
     ("W1 글 돌리는 낱말이 있는 줄의 grep \\.(역빗금은 벗기지 않는다)", 'sudo grep -n "git add \\." CLAUDE.md', PASS),
@@ -1352,6 +1360,12 @@ LIMITS = [
     ("ST [한계] 파워셸 쉼표 배열 .,''(5.1 은 배열로 넘기고 빈 글은 버려 . 만 남는다 — 전부를 치움 · 적어만 둠 · 12-26)", "git stash push -- .,''", PASS),
     ("ST [한계] 파워셸 쉼표 배열 '.',''(같다 · 적어만 둠 · 12-26)", "git stash push -- '.',''", PASS),
     ("ST [한계] 파워셸 쉼표 배열 '',.(같다 · 적어만 둠 · 12-26)", "git stash push -- '',.", PASS),
+    # 셋째 리뷰 뒤(2026-12-26) — powershell -EncodedCommand 로 넘긴 글(base64 · UTF-16LE)은 못 본다(셋째 리뷰가 진짜 셸로 잼: rc 0 ·
+    # 전부를 치운다 · add 도 같다 · 적어만 둠 · 12-26)
+    ("ST [한계] powershell -EncodedCommand <git stash push -- ''>(적어만 둠 · 12-26)",
+     "powershell -NoProfile -EncodedCommand ZwBpAHQAIABzAHQAYQBzAGgAIABwAHUAcwBoACAALQAtACAAJwAnAA==", PASS),
+    ("ST [한계] powershell -enc <git stash>(적어만 둠 · 12-26)", "powershell -NoProfile -enc ZwBpAHQAIABzAHQAYQBzAGgA", PASS),
+    ("ST [한계] powershell -ec <git add -A>(적어만 둠 · 12-26 — add 도 같다)", "powershell -NoProfile -ec ZwBpAHQAIABhAGQAZAAgAC0AQQA=", PASS),
     ('ST [한계] bash 낱말 가운데 줄 잇기 git st\\↵ash(bash 가 낱말을 이어 맨 git stash — 전부를 치움 · 적어만 둠 · 12-26)', 'git st\\\nash', PASS),
     ('ST [한계] 같은 꼴의 add git ad\\↵d -A(적어만 둠 · 12-26)', 'git ad\\\nd -A', PASS),
     ('ST [한계] 파워셸 커밋 글의 `$(해 없이 막힘 — 진짜로는 커밋만 · 홑따옴표 · here-string 으로 · 적어만 둠 · 12-26)', 'git commit -q -m "x: git stash push -- ./`$F 막기" -- a.md', BLOCK),
@@ -1544,7 +1558,7 @@ AUTOSTASH2 = [
      "git commit -m x -- a.js\rgit add -A", (PASS, BLOCK)),
     ("AS-6 파워셸: 경로를 적은 add 뒤 CR · commit -a(전부터 있던 틈)", "git add a.js\rgit commit -a", (PASS, BLOCK)),
     ("AS-6 파워셸: 주석은 CR 에서 끝난다(5.1 로 잼 — bash 에서는 줄 끝까지 주석)", "git status  # x\rgit add -A", (PASS, BLOCK)),
-    ("AS-6 파워셸: 넘긴 글 안의 CR(Bash 도구에서 부른 powershell 글도 파워셸 방식으로 — 5.1 은 CR 에서 끊는다 · 2026-12-26 둘째 리뷰 V2 · 예전 줄은 bash 통과)",
+    ("AS-6 파워셸: 넘긴 글 안의 CR(Bash 도구에서 부른 powershell 글도 파워셸 방식으로 — 5.1 은 CR 에서 끊는다 · 2026-12-26 둘째 리뷰 V2 · Git Bash 에서 넘기면 CR 이 사라져 git add 는 돌지 않는다 — 셋째 리뷰가 잼 · 해 없이 막는 줄)",
      'powershell -Command "git commit -m x -- a.js\rgit add -A"', BLOCK),
     ("AS-6 백틱 + CR 은 줄 잇기(5.1 로 잼 — 한 명령의 -a)", "git commit -m x `\r-a", BLOCK),
     ("AS-6 bash: CR 은 낱말의 일부(-a 는 같은 명령의 옵션 — 그래서 Bash 도구는 CR 에서 끊지 않는다)", "git commit -m x\r -a", BLOCK),
@@ -1845,6 +1859,25 @@ STASH = [
     ("ST-6 V2 powershell.exe -Command '… push -- @files'", PSC + "'git stash push -- @files'", BLOCK),
     ("ST-6 V2 pwsh -Command '… @x'", "pwsh -Command 'git stash push -- @x'", BLOCK),
     ('ST-6 V2 powershell -Command "… push -- \'\'"', 'powershell -Command "git stash push -- \'\'"', BLOCK),
+    # 셋째 리뷰 뒤(2026-12-26) — V2 Bash 도구 줄에 powershell · pwsh 실행기가 있으면 따옴표 글 모두와 줄 통째를 파워셸 방식으로도
+    # 읽는다(셋째 리뷰가 진짜 셸로 잼: rc 0 · 전부를 치운다 — 3735412a 가 막고 13f236bb 가 연 틈). A 표준 입력으로 넘긴 글
+    ('ST-6 V2-A echo "…" | powershell -Command -', "echo \"git stash push -- ''\" | powershell -NoProfile -Command -", BLOCK),
+    ("ST-6 V2-A printf '…' | powershell -Command -", "printf '%s\\n' 'git stash push -- @x' | powershell -NoProfile -Command -", BLOCK),
+    ("ST-6 V2-A powershell -Command - <<'EOF'", "powershell -NoProfile -Command - <<'EOF'\ngit stash push -- ''\nEOF", BLOCK),
+    ("ST-6 V2-A cat <<'EOF' | powershell -Command -", "cat <<'EOF' | powershell -NoProfile -Command -\ngit stash push -- @x\nEOF", BLOCK),
+    # B 따옴표 없이 넘긴 낱말(bash 가 @x · @() 를 글자로 넘기면 5.1 이 빈 @배열로 펼친다)
+    ("ST-6 V2-B powershell -Command git stash push -- @x", "powershell -NoProfile -Command git stash push -- @x", BLOCK),
+    ("ST-6 V2-B powershell -Command git stash push -- '@()'", "powershell -NoProfile -Command git stash push -- '@()'", BLOCK),
+    ("ST-6 V2-B bash -c 'powershell -c …'", "bash -c 'powershell -c git stash push -- @x'", BLOCK),
+    # V1 따옴표 안의 > < 와 넘긴 \> · `> 는 돌려 쓰기가 아니다 — 걷지 않는다(셋째 리뷰가 진짜 셸로 잼: "a>$F" 는 F=/.. 이면 전부)
+    ('ST-6 V1 따옴표 안의 > — "a>$F"', 'git stash push -- "a>$F"', BLOCK),
+    ("ST-6 V1 따옴표로 싼 '>' 뒤의 $F", "git stash push -- a.md '>' $F", BLOCK),
+    ('ST-6 V1 따옴표로 싼 ">" 뒤의 $F', 'git stash push -- a.md ">" $F', BLOCK),
+    ("ST-6 V1 bash 의 넘긴 \\> 뒤의 $F", "git stash push -- a.md \\> $F", BLOCK),
+    ("ST-6 V1 파워셸의 넘긴 `> 뒤의 $F(bash 에서는 닫히지 않은 백틱 — 셸이 거절한다)", "git stash push -- a.md `> $F", (PASS, BLOCK)),
+    # D bash 의 이름 붙인 fd 는 돌려 쓰기다(셋째 리뷰가 진짜 셸로 잼: git 에는 인자가 가지 않아 전부를 치운다)
+    ("ST-6 D git stash {fd}>x", "git stash {fd}>x", BLOCK),
+    ("ST-6 D push -- {fd}>x", "git stash push -- {fd}>x", BLOCK),
     # 7. 치우지 않는 하위 명령 — 지나간다(pop · apply 는 경로를 준 push 의 짝이다)
     ("ST-7 list", "git stash list", PASS),
     ("ST-7 list --stat", "git stash list --stat", PASS),
@@ -1903,6 +1936,13 @@ STASH = [
     ('ST-8 V2 Bash 도구의 powershell -Command "… push -- a.md"', 'powershell -NoProfile -Command "git stash push -- a.md"', PASS),
     ('ST-8 V2 Bash 도구의 powershell -Command "git stash list"', 'powershell -NoProfile -Command "git stash list"', PASS),
     ('ST-8 V2 Bash 도구의 powershell -Command "git status --short"', 'powershell -NoProfile -Command "git status --short"', PASS),
+    # 셋째 리뷰 뒤(2026-12-26) — 흔한 Bash 도구 파워셸 꼴은 줄 통째를 파워셸 방식으로 읽어도 지나간다 · D 경로 뒤의 {fd}>x
+    ('ST-8 V2 흔한 꼴 powershell.exe -Command "Get-ChildItem -Name"', 'powershell.exe -NoProfile -Command "Get-ChildItem -Name"', PASS),
+    ('ST-8 V2 흔한 꼴 powershell -c "git status --short"', 'powershell -c "git status --short"', PASS),
+    ('ST-8 V2 흔한 꼴 경로를 적은 커밋 && powershell -Command "Get-Date"',
+     'git commit -F msg.txt -- a.md && powershell -NoProfile -Command "Get-Date"', PASS),
+    ('ST-8 V2 흔한 꼴 powershell -Command "git log --oneline -3"', 'powershell -NoProfile -Command "git log --oneline -3"', PASS),
+    ("ST-8 D push -- a.md {fd}>x(셋째 리뷰가 잼: a.md 만)", "git stash push -- a.md {fd}>x", PASS),
     # 9. git 이 거절하는 꼴 — 지나간다(하위 명령 이름은 줄여 쓸 수 없다) · stash@{0} 은 하위 명령 낱말이 아니다
     ("ST-9 git stash a.md(2.52 로 잼: git 이 거절 — 「unexpected token」)", "git stash a.md", PASS),
     ("ST-9 git stash li(2.52 로 잼: git 이 거절)", "git stash li", PASS),
@@ -1918,6 +1958,8 @@ STASH = [
     ("ST-10 경로 이름 stash", "git log -- stash", PASS),
     ("ST-10 git reflog show stash", "git reflog show stash", PASS),
     ("ST-10 주석", "git status  # git stash 는 쓰지 않는다", PASS),
+    ("ST-10 V2 다른 따옴표 글 안의 powershell 낱말은 실행기가 아니다(셋째 리뷰 · 파워셸 도구는 글 안의 -m '' 를 ST-8 처럼 막는다)",
+     "git commit -m \"fix: powershell 글\" -m \"보기: git stash push -m '' -- a.md\" -- a.js && bash x.sh", (PASS, BLOCK)),
 ]
 
 # (명령, 까닭 글 이름) — 어느 까닭으로 막는가
@@ -2021,6 +2063,9 @@ def speed_cases():
         ("「>&」 5만 번", "git add a.js " + ">&" * 50000),
         ("「<&」 5만 번(git 없음)", "echo " + "<&" * 50000),
         ("「> x 」 3만 번", "git commit -m x -- a.js " + "> x " * 30000),
+        # 셋째 리뷰 뒤(2026-12-26) — Bash 도구 줄의 실행기는 줄마다 한 번 찾는다(따옴표 글마다 4000자 창을 다시 훑던 판은 옛 판의 6.6배)
+        ("Bash 도구 pwsh -c 'x y' 뒤 서로 다른 따옴표 글 2만 1천 개 + git status", "pwsh -c 'x y' " + "".join('"a %d" ' % i for i in range(21000))
+         + "; git status"),
     ] + [("20만 자 — " + n, c) for n, c in big_cases()]
     ps = [
         ("닫지 않은 큰따옴표 + 백틱으로 넘긴 큰따옴표 20000개", 'echo "' + '`"' * 20000),

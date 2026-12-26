@@ -110,6 +110,9 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
        본다 · 홑따옴표 · here-string 으로)도 막힌다(해가 없다 — 둘째 리뷰가 진짜 셸로 잼 · 2026-12-26 적어만 둔다). 돌려 쓰기 대상은
        경로가 아니다 — 변수 검사는 돌려 쓰기를 걷은 사본에서만 한다(파워셸 `2>$null` · `> $null` · bash `> "$LOG"` · `2>"$ERR"` 는
        지나가고, 걷으면 `push --` 만 남는 `push -- 2>$null` · `./$F` 가 남는 `push -- ./$F 2>/dev/null` 은 막힌다 · 2026-12-26 둘째 리뷰 뒤).
+       따옴표 안의 `>` `<` 와 넘긴 `\>`(bash) · `` `> ``(파워셸)는 돌려 쓰기가 아니다 — 걷지 않는다(`push -- "a>$F"` · `a.md '>' $F` 는
+       막힌다 — 셋째 리뷰가 진짜 셸로 잼: `"a>$F"` 는 F=/.. 이면 전부를 치운다). bash 의 이름 붙인 fd(`{fd}>x`)도 돌려 쓰기다
+       (`git stash {fd}>x` 는 맨 stash 다 — 셋째 리뷰가 진짜 셸로 잼 · 2026-12-26).
        bash 방식에서 `@` 는 글자다(`@files` · 파워셸 방식도
        가운데 든 `@` 는 글자 — `file@2x.png`). 빈 따옴표는 변수가 아니다 — bash 방식은 빈 인자를 그대로 넘긴다(`git stash '' -- a.js` ·
        `git stash ""` 는 git 이 거절 · `-m '' -- a.md` 는 a.md 만). 파워셸 방식은 5.1 처럼 버린 사본으로도 읽는다(`push -- ''` 는
@@ -128,9 +131,12 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      stash 를 그 명령으로 보고 막는다 — 그래서 `git $G log -- stash` 도 막힌다(확실하지 않아 막는 것).
      파워셸 5.1 은 홀로 선 빈 따옴표 인자를 버린다(아래 「낱말에 붙은 빈 따옴표」 — `git stash ''` 는 맨 git stash 가 된다 · bash 는
      git 이 거절한다 — 2.52 로 잼) — 걷힌 빈 따옴표는 없는 것으로 읽는다.
-     Bash 도구에서 부른 powershell · pwsh 의 따옴표 글(`-Command` · `-c` · 위치 인자 · 경로가 붙어도)은 파워셸 방식으로도 읽는다 —
-     하나라도 막으면 막는다(`powershell -Command "git stash push -- ''"` · `'… -- @x'` 는 5.1 이 `''` 를 버리고 빈 `@배열` 을 펼쳐
-     전부를 치운다 · 둘째 리뷰가 진짜 셸로 잼 · 2026-12-26 — 지난 판이 bash 방식으로만 읽어 연 틈).
+     Bash 도구 줄에 powershell · pwsh 실행기가 있으면(따옴표 글을 가린 사본에서 줄마다 한 번 찾는다 — 경로가 붙어도 · 따옴표로 싼
+     실행기 경로도 · 다른 따옴표 글 안에만 든 낱말은 아니다) 그 줄의 따옴표 글 모두와 줄 통째를 파워셸 방식으로도 읽는다 — 하나라도
+     막으면 막는다(`powershell -Command "git stash push -- ''"` · `'… -- @x'` 는 5.1 이 `''` 를 버리고 빈 `@배열` 을 펼쳐 전부를
+     치운다 · 둘째 리뷰가 진짜 셸로 잼 · 2026-12-26 — 지난 판이 bash 방식으로만 읽어 연 틈). 줄 통째로 읽는 것은 따옴표 밖으로 넘긴
+     글 때문이다 — 표준 입력(`… | powershell -Command -` · `-Command - <<'EOF'`)과 따옴표 없는 낱말(`powershell -Command git stash
+     push -- @x` — 셋째 리뷰가 진짜 셸로 잼: 전부를 치운다 · 2026-12-26). 그런 줄의 bash 글도 파워셸 방식으로 한 번 더 읽힌다(더 막을 뿐이다).
 
 글자일 뿐인 것은 막지 않는다 — `echo "git add -A 는 쓰지 않는다"` · `grep "git add -A" docs/` · 커밋 글에 적은 규칙 이름
 (`-m "…"` 한 줄 · `-m "$(cat <<'EOF' … EOF)"` · 파워셸 `-m @'…'@` — 묶은 옵션 `-qm` · 표지 `EOF-MSG` 도) ·
@@ -210,7 +216,8 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
    파워셸 방식에서만 ASCII 따옴표로 바꿔 읽는다 — 5.1 은 따옴표로 읽는다(`git add “-A”` · `git ‘’add -A` 가 돈다 — 한글 문서에서
    옮긴 명령에 섞인다 · bash 에서는 글자다). 그 밖의 읽기(주석 · 커밋 글)는 두 도구가 같다.
 ⚠️ 못 보는 것:
-   - 파일에 적어 두고 돌리는 스크립트 · 별칭(alias — `git ci -a`) · `python -c`/`node -e` 안에서 부르는 git.
+   - 파일에 적어 두고 돌리는 스크립트 · 별칭(alias — `git ci -a`) · `python -c`/`node -e` 안에서 부르는 git ·
+     powershell -EncodedCommand(`-enc` · `-ec` …)로 넘긴 글 — 셋째 리뷰가 진짜 셸로 잼: stash · add 모두 지나감(2026-12-26 적어만 둔다).
    - autostash 를 켜는 다른 길 — 환경 변수로 넣는 설정(`GIT_CONFIG_PARAMETERS` · `GIT_CONFIG_COUNT` · `GIT_CONFIG_KEY_<n>` ·
      `GIT_CONFIG_VALUE_<n>` · 파워셸 `$env:`) · `.git/config` 를 손으로 고치기 · `git config --edit` · `include.path` 로 들인 설정
      파일 · 별칭에 넣은 `--autostash`(`git config alias.up "pull --autostash"` · 따옴표를 키 뒤에 붙여 쓴 한 줄 별칭
@@ -281,7 +288,8 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      따옴표 없는 커밋 글 낱말에 붙여 쓴 꼴(`git commit -m fix}else -a` · `-m }catch -a` · `-m x}while -a`)은 Bash 도구에서
      그런 파일 없이도 전부 담긴다(진짜 git 으로 확인 · 파워셸에서는 `}` 가 문법 오류라 돌지 않는다).
    - Bash 도구에서 이름이 글자로 안 보이는 실행기에 넘긴 파워셸 글(`$P -c '…'`) — bash 방식으로만 읽는다(위의 `"C:\x\"` 꼴을
-     놓친다 · 같은 조각에 낱말 powershell · pwsh 가 있으면 파워셸 방식으로도 읽는다 — 2026-12-26 둘째 리뷰 V2 · _ps_runner).
+     놓친다 · 줄에(따옴표 글 밖에) 낱말 powershell · pwsh 가 있으면 따옴표 글과 줄 통째를 파워셸 방식으로도 읽는다 — 2026-12-26
+     둘째 리뷰 V2 · 셋째 리뷰 A · B · _judge 의 ps_line).
    - 느려지지 않게 묶어 둔 것 — supabase 와 functions · deploy 사이의 옵션은 12개까지(옵션의 값이 꼭 functions ·
      deploy 라는 낱말이면 값으로 읽지 않는다 — `supabase --workdir functions functions deploy` 를 놓친다),
      한 조각에서 「확실하지 않은」 git 은 넷까지(다섯째부터는 확실한 것만 본다), 그 git 하나마다 뒤쪽의
@@ -399,10 +407,14 @@ GIT_FLAG = re.compile(r"--[\w-]+(?:=.*)?|-[pP]|-[Cc].+|--%")    # --no-pager · 
 MAX_UNSURE = 4        # 한 조각에서 「확실하지 않음」으로 뒤쪽을 훑는 횟수(그 뒤로는 확실한 것만 본다 — 느려지지 않게)
 SHORT_OPT = re.compile(r"-[A-Za-z]")                      # 짧은 옵션(묶음)으로 시작하는 낱말
 SHORT_OPTS = re.compile(r"-[A-Za-z]+")                    # 낱말 전체가 짧은 옵션 묶음
-ARG_SPLIT = re.compile(r"[\s<>]+")                        # 인자 가르기 — 돌려 쓰기(> <)에 붙은 것도 뗀다
-# 돌려 쓰기 하나 — 앞의 번호(2> · 낱말에 붙은 숫자는 그 낱말이다: v2>out) · 표시(> >> <) · 돌려 쓰는 곳(파일 · &1 · $null).
+ARG_SPLIT = re.compile(r"[\s<>\x01]+")                    # 인자 가르기 — 돌려 쓰기(> <)에 붙은 것도 뗀다 · 따옴표 안의 > < 자리(QUOTED_REDIR)도
+# 돌려 쓰기 하나 — 앞의 번호(2> · 낱말에 붙은 숫자는 그 낱말이다: v2>out) · bash 의 이름 붙인 fd({fd}>x — bash 가 새 fd 를 잡아
+# 변수 fd 에 넣고 git 에는 인자가 가지 않는다 · 2026-12-26 셋째 리뷰 D) · 표시(> >> <) · 돌려 쓰는 곳(파일 · &1 · $null).
+# 넘긴 표시(bash \> · 파워셸 `>)는 글자다 — 걷지 않는다(셋째 리뷰 V1-quoted-gt · 따옴표 안의 > < 는 _skeleton 이 QUOTED_REDIR 로 바꾼다).
 # 이것을 걷은 인자로도 한 번 더 본다(_args_take_all) — 돌려 쓰는 곳을 경로로 세면 「빼기 경로뿐」(git add ':!docs' 2>&1)을 놓친다
-REDIRECT = re.compile(r"(?:(?<!\S)\d+|&)?(?:>>?|<)[&|]?[ \t]*[^\s<>]*")
+_REDIR_HEAD = r"(?:(?<!\S)(?:\d+|\{[A-Za-z_]\w*\})|&)?"
+REDIRECT = {ps: re.compile(_REDIR_HEAD + r"(?<!" + esc + r")(?:>>?|<)[&|]?[ \t]*[^\s<>]*") for ps, esc in ((False, r"\\"), (True, "`"))}
+QUOTED_REDIR = str.maketrans("<>", "\x01\x01")    # 따옴표 안의 > < 자리 — 돌려 쓰기가 아니다(ARG_SPLIT 은 거기서도 가른다)
 # 옵션 뒤에 온 낱말이 이 가운데 하나면 그것이 하위 명령이다(뒤의 add · commit 은 인자 글자). 아니면 앞 옵션의 값일 수 있다.
 GIT_COMMANDS = frozenset("""
     am annotate apply archive bisect blame branch bugreport bundle cat-file check-attr check-ignore check-mailmap
@@ -532,9 +544,10 @@ UNESC = {False: re.compile(r"(?<!\\)((?:\\\\)*)\\([A-Za-z0-9-])"), True: re.comp
 # bash 에서는 글자다: Bash 도구의 git add “-A” 는 그 이름의 경로)
 SMART_QUOTES = str.maketrans("\u2018\u2019\u201a\u201b\u201c\u201d\u201e", "''''\"\"\"")
 RUNNER = " eval "                         # 따옴표 글이 통째로 그런 것의 이름일 때 그 자리에 남기는 표시(_runner_or_text)
+PS_MARK = " pwsh "                        # 그 이름이 powershell · pwsh 일 때(_judge 가 줄의 실행기로 찾는다 — ps_line)
 ESCAPED_DQ = {False: '\\"', True: '`"'}   # 큰따옴표 글 안의 넘긴 큰따옴표 — 그 글을 넘겨받은 셸에게는 그냥 큰따옴표다
 RISKY_IN_QUOTES = re.compile(r"[;&|`]|\$\(")
-PS_RUNNER = re.compile(r"(?<![\w.-])(?:powershell|pwsh)(?:\.exe)?(?![\w.-])", re.I)   # 글을 파워셸 방식으로 돌리는 실행기(_ps_runner)
+PS_RUNNER = re.compile(r"(?<![\w.-])(?:powershell|pwsh)(?:\.exe)?(?![\w.-])", re.I)   # 글을 파워셸 방식으로 돌리는 실행기(_judge 의 ps_line)
 QUOTED_GIT = re.compile(r"(?:^|[\\/])git(?:\.exe)?$", re.I)   # "C:\Program Files\Git\bin\git.exe"
 QUOTED_SUPABASE = re.compile(r"(?:^|[\\/])supabase(?:\.exe|\.cmd|\.ps1)?$", re.I)
 TEXT = '"_"'                              # 글이 있던 자리 — 낱말 하나로 남긴다(-m 의 값 자리가 밀리지 않게)
@@ -573,6 +586,11 @@ def _no_all_streams(cmd: str) -> str:
         last = b
     out.append(PS_ALL_STREAMS.sub("", cmd[last:]))
     return "".join(out)
+
+
+def _ps_text(cmd: str) -> str:
+    """파워셸 방식으로 읽을 글 — 굽은 따옴표를 ASCII 따옴표로(SMART_QUOTES) 바꾸고 *> 의 * 를 걷는다(_no_all_streams)."""
+    return _no_all_streams(cmd.translate(SMART_QUOTES))
 
 
 OWN_EDGE = re.compile(r'[\\`].|["(){}]', re.S)
@@ -636,7 +654,7 @@ def _fold_parens(text: str) -> str:
     return "".join(out)
 
 
-REDIR_WORD = re.compile(r"(?:\d+|&)?(?:>>?|<)[&|]?(.*)")
+REDIR_WORD = re.compile(r"(?:\d+|\{[A-Za-z_]\w*\}|&)?(?:>>?|<)[&|]?(.*)")     # {fd}>x — bash 의 이름 붙인 fd(셋째 리뷰 D)
 
 
 def _clean(tok: str) -> str:
@@ -874,7 +892,7 @@ def _git_step(words, i: int, first: bool):
         return (True, (i, False)) if end is None else (False, end + 1)
     if w[0] in "$`" or (not first and _clean(w).lower() not in GIT_COMMANDS):
         return True, (i, False)           # 변수이거나, 앞 옵션의 값일 수 있다
-    if w[0] in "<>&0123456789":
+    if w[0] in "<>&0123456789{":
         r = REDIR_WORD.match(w)
         if r:
             return False, i + (1 if r.group(1) else 2)
@@ -924,7 +942,7 @@ def _args_take_all(seg: str, spans, words, k: int, ps=False):
         raw = "<" in c or ">" in c        # 돌려 쓰기를 걷지 않은 사본인가
         texts.append((c, raw))
         if raw:
-            texts.append((REDIRECT.sub(" ", c), False))
+            texts.append((REDIRECT[bool(ps)].sub(" ", c), False))
     if "(" in args:
         texts += [(_fold_parens(t), raw) for t, raw in texts]
     for text, raw in texts:
@@ -1055,14 +1073,6 @@ def _quoted(text: str, ps: bool):
                     yield k.span()
 
 
-def _ps_runner(text: str, a: int) -> bool:
-    """text[a] 에서 여는 따옴표 글을 넘겨받는 실행기가 powershell · pwsh 인가 — 같은 조각(; & | 줄바꿈 뒤 · 4000자 안)에 그 낱말이
-    있으면(경로가 붙어도 · -Command · -c · 위치 인자 — 2026-12-26 둘째 리뷰 V2)."""
-    low = max(0, a - SUB_MAX)
-    start = max(text.rfind(c, low, a) for c in ";&|\n") + 1
-    return bool(PS_RUNNER.search(text, max(start, low), a))
-
-
 def _word_edge(ch: str) -> bool:
     return ch.isspace() or ch in WORD_EDGE
 
@@ -1159,6 +1169,8 @@ def _skeleton(inner: str, mark: bool = False) -> str:
     if QUOTED_SUPABASE.search(inner):
         return "supabase"
     if inner and not re.search(r"\s", inner) and not RISKY_IN_QUOTES.search(inner):
+        if "<" in inner or ">" in inner:  # 글자인 > < — 돌려 쓰기로 걷지 않게 표시로 바꾼다(push -- "a>$F" — 2026-12-26 셋째 리뷰 V1)
+            inner = inner.translate(QUOTED_REDIR)
         if FINE_AT.search(inner):         # 글자인 { } ( ) 가 들었다 — 큰따옴표로 싸 둔다(_scan 이 거기서 끊어도 글자임을 알게)
             return '"' + inner + '"'
         return inner                      # 낱말 하나 — 따옴표만 벗긴다(git add "." · '-A')
@@ -1264,7 +1276,7 @@ def _runner_or_text(inner: str) -> str:
     글이 통째로 --ex · --exe 면 그 글을 남긴다 — 낱말 rebase 가 함께 있을 때만 runs_text 다(git rebase "--ex" "…")."""
     name = inner.replace("\\", "/").rsplit("/", 1)[-1]
     if RUNS_TEXT.fullmatch(name):
-        return RUNNER
+        return PS_MARK if PS_RUNNER.fullmatch(name) else RUNNER   # 따옴표로 싼 powershell · pwsh 경로도 줄의 실행기다(_judge 의 ps_line)
     return " %s " % inner if REBASE_EX.fullmatch(inner) else TEXT
 
 
@@ -1355,6 +1367,11 @@ def _open_subs(t: str, ps: bool, seen: set, left: list):
         yield sub
 
 
+_QE = r"[\\`'\"\u2018-\u201e]*"           # 붙여 읽는 꼴의 따옴표 · 넘김 글자(g""it · g\it · g`it — 훅은 그 낱말로 읽는다)
+MAY_BLOCK = re.compile(_QE.join("git") + "|" + _QE.join("supabase"), re.I)   # 막는 것은 모두 이 낱말을 거친다(_scan 의 HAS_GIT · DEPLOY)
+_MEMO = {}    # 판정 한 번(verdict) 안의 _judge 결과 — 실행기가 든 줄은 같은 따옴표 글을 파워셸 방식으로 두 번 읽는다(따옴표 글 · 줄 통째)
+
+
 def verdict(cmd: str, ps: bool = False):
     """막을 까닭(글) 또는 None. ps — 파워셸 도구의 명령인가.
     늘 bash 방식으로 읽고, 파워셸 도구면 파워셸 방식으로 한 번 더 읽는다 — 어느 쪽으로든 막을 것이 보이면 막는다
@@ -1362,16 +1379,34 @@ def verdict(cmd: str, ps: bool = False):
     파워셸 방식으로 읽을 때는 굽은 따옴표를 ASCII 따옴표로 바꿔 읽는다(SMART_QUOTES — 5.1 은 따옴표로 읽는다 · bash 에서는 글자다)."""
     pcmd = cmd
     if ps:
-        cmd, pcmd = _no_all_streams(cmd), _no_all_streams(cmd.translate(SMART_QUOTES))
-    why = _judge(cmd, False, 0) or (_judge(pcmd, True, 0) if ps else None)
-    if why is None and BS_NL[ps].search(cmd):
-        why = _judge(pcmd, ps, 0, True)
-    return why
+        cmd, pcmd = _no_all_streams(cmd), _ps_text(cmd)
+    _MEMO.clear()
+    try:
+        why = _judge(cmd, False, 0) or (_judge(pcmd, True, 0) if ps else None)
+        if why is None and BS_NL[ps].search(cmd):
+            why = _judge(pcmd, ps, 0, True)
+        return why
+    finally:
+        _MEMO.clear()
 
 
 def _judge(cmd: str, ps: bool, depth: int, strict: bool = False, crs: bool = True):
+    """한 가지 방식으로 읽은 판정(_judge_once). 막는 것은 모두 낱말 git · supabase 를 거치니(_scan — HAS_GIT · DEPLOY) 그 낱말이
+    없는 글은 읽지 않는다 — 사이에 든 따옴표 · 넘김 글자는 건너뛰고 찾는다(훅이 붙여 읽는 g""it · g\\it · g`it 도 그 낱말이다 ·
+    2026-12-26 셋째 리뷰 V2-speed — 실행기가 든 줄은 따옴표 글마다 두 방식으로 읽는다). 같은 판정은 판정 한 번(verdict) 안에서
+    한 번만 한다(_MEMO)."""
+    if not MAY_BLOCK.search(cmd):
+        return None
+    key = (cmd, ps, depth, strict, crs)
+    if key not in _MEMO:
+        _MEMO[key] = _judge_once(cmd, ps, depth, strict, crs)
+    return _MEMO[key]
+
+
+def _judge_once(cmd: str, ps: bool, depth: int, strict: bool = False, crs: bool = True):
     """한 가지 방식으로 읽은 판정. ps — 큰따옴표 글의 넘김 글자를 백틱으로 읽는가(아니면 역빗금).
     crs — 파워셸 방식에서 따로 쓴 CR 을 끊는가(주석을 건너뛰며 끊은 사본은 끊은 채로 한 번 더 읽는다)."""
+    line = cmd                            # 받은 줄 그대로(실행기가 든 Bash 도구 줄은 통째로 파워셸 방식으로도 읽는다 — ps_line)
     if ps and crs:
         broken = _cr_breaks(cmd)          # ⓪ 파워셸 — 따옴표 밖의 따로 쓴 CR 은 줄바꿈이다(주석 걷기 · 줄 잇기 · 조각 가르기 모두)
         if "#" in cmd and BARE_CR.search(cmd):
@@ -1396,6 +1431,11 @@ def _judge(cmd: str, ps: bool, depth: int, strict: bool = False, crs: bool = Tru
     # --ex · --exe 가 함께 있으면
     runs_text = bool(RUNS_TEXT.search(runners) or ((REBASE_X.search(runners) or REBASE_EX.search(runners))
                                                    and REBASE_WORD.search(runners)))
+    # Bash 도구 줄의 powershell · pwsh — 따옴표 글을 가린 사본(runners — 따옴표로 싼 실행기 경로는 PS_MARK 로 남는다)에 그 낱말이
+    # 있으면(경로가 붙어도) 그 줄의 따옴표 글 모두와 줄 통째를 파워셸 방식으로도 읽는다 — 하나라도 막으면 막음. 줄 통째는 따옴표 밖으로
+    # 넘긴 글 때문이다(표준 입력 … | powershell -Command - · -Command - <<'EOF' · 따옴표 없는 -Command git stash push -- @x — 2026-12-26
+    # 셋째 리뷰 A · B). 다른 따옴표 글 안에만 든 낱말(커밋 글의 powershell)은 실행기가 아니다 · 줄마다 한 번 찾는다(셋째 리뷰 V2-speed)
+    ps_line = not ps and runs_text and bool(PS_RUNNER.search(runners))
     # ④ 훑는다 — 글을 명령으로 돌리는 것이 없으면 커밋 글을 가린 것만, 있으면 안 가린 것도(가린 것을 빼지는 않는다 —
     #    안 가린 글의 따옴표가 줄마다 짝이 어긋나면 글 뒤에 붙은 -a · . 을 삼킨다). 그대로 한 번씩, 여러 줄 따옴표 글을
     #    접은 사본(커밋 글만 · 모두)으로 한 번씩 더
@@ -1417,7 +1457,7 @@ def _judge(cmd: str, ps: bool, depth: int, strict: bool = False, crs: bool = Tru
         if why:
             return why
     if depth >= 3:
-        return None
+        return _judge(_ps_text(line), True, depth, strict) if ps_line else None
     # 큰따옴표 글 안의 명령 치환에 큰따옴표가 또 있는 꼴("$(git add "a b" -A)") — 치환을 통째로 한 번 더 읽는다.
     # 접은 사본도 본다(접힌 글 자리 "_" 가 바로 그런 큰따옴표다). 치환 안은 더 들어가지 않는다(깊이 3 으로 읽는다)
     subs, left = set(), [SUB_COUNT, SUB_TOTAL]
@@ -1428,7 +1468,6 @@ def _judge(cmd: str, ps: bool, depth: int, strict: bool = False, crs: bool = Tru
                 return why
     seen = set()
     for t in texts:                       # 따옴표 안 — 확실히 글일 때만 넘어간다
-        runner = None                     # Bash 도구 — 줄에 powershell · pwsh 낱말이 있는가(아래 V2 · 쓸 때 한 번만 찾는다)
         for a, b in _quoted(t, ps):
             inner = t[a + 1:b - 1]
             if inner not in seen and re.search(r"\s", inner) and (runs_text or RISKY_IN_QUOTES.search(inner)):
@@ -1437,16 +1476,13 @@ def _judge(cmd: str, ps: bool, depth: int, strict: bool = False, crs: bool = Tru
                 # 그대로도 읽는다(풀면 글이 되어 가려지는 것을 예전처럼 막으려고).
                 bare = inner.replace(ESCAPED_DQ[ps], '"') if t[a] == '"' else inner
                 why = _judge(inner, ps, depth + 1) or (bare != inner and _judge(bare, ps, depth + 1))
-                # Bash 도구에서 부른 powershell · pwsh 의 글은 파워셸 방식으로도 읽는다 — 5.1 은 홀로 선 '' 를 버리고 빈 @배열을
-                # 펼친다(powershell -Command "git stash push -- ''" 는 전부를 치운다 · 2026-12-26 둘째 리뷰 V2 · 하나라도 막으면 막음)
-                if not why and not ps and runs_text:      # 그 낱말은 RUNS_TEXT 에도 있다
-                    if runner is None:
-                        runner = bool(PS_RUNNER.search(t))
-                    if runner and _ps_runner(t, a):
-                        why = _judge(_no_all_streams(bare.translate(SMART_QUOTES)), True, depth + 1)
+                # 실행기가 든 Bash 도구 줄의 따옴표 글은 파워셸 방식으로도 읽는다 — 5.1 은 홀로 선 '' 를 버리고 빈 @배열을 펼친다
+                # (powershell -Command "git stash push -- ''" 는 전부를 치운다 · 2026-12-26 둘째 리뷰 V2 · 하나라도 막으면 막음)
+                if not why and ps_line:
+                    why = _judge(_ps_text(bare), True, depth + 1)
                 if why:
                     return why
-    return None
+    return _judge(_ps_text(line), True, depth, strict) if ps_line else None
 
 
 def _stdin_text() -> str:
