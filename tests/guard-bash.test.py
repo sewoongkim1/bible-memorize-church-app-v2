@@ -61,6 +61,12 @@
   커밋 글의 다음 줄 git 글자(진짜는 그 파일만인데 막는다). C10 C11 을 풀려고 닫힌 덩이 주석을 정규식(<#.*?#>)으로 걷는 안은
   닫히지 않은 <# 가 많은 줄에서 제곱으로 느려(20만 자에 41초 · 파워셸 도구 82초) 넣지 않았고, 그 꼴을 [속도] 의 「20만 자」 줄로
   못 박았다. E6 줄 이름의 까닭을 바로잡았다(& 에서 끊은 앞 조각).
+2026-12-26(autostash): 친구 결정으로 autostash 를 막는다 — 공유 체크아웃에서 남이 담아 둔 고침을 치웠다 되돌린다(색인을
+  살리지 않아 apply --cached 로 고른 헝크가 흐트러지고, 되돌리다 충돌하면 남의 고침이 stash 에 남는다). [autostash] 표 —
+  AS-1 pull · rebase · merge 의 --autostash(줄인 꼴 · 뒤에 적은 것) · AS-2 -c · --config-env · AS-3 git config 로 켜는 꼴 ·
+  AS-4 글자 · AS-5 범위 밖(git stash). 「git 이 받는다 · 거절」은 git 2.52 를 스크래치 저장소에서 돌려 잰 것이다(pull · merge 는
+  --au 부터, rebase 는 --autost 부터 받는다 · -c 키만 적으면 켬 · 빈 값은 끔 · pull.autoStash 키도 있다).
+  못 보는 것(환경 변수로 넣는 설정 · .git/config 를 손으로 · --edit · 별칭 · include.path)과 확실하지 않아 막는 것은 [한계] 에.
 """
 import contextlib
 import importlib.util
@@ -1180,6 +1186,141 @@ LIMITS = [
     ('F1 [한계] 파워셸: -- 폴더\\ + CRLF 다음 줄의 .. 을 이어 읽어 commit 의 경로로 본다(진짜는 그 폴더만 · git >> 파일 뒤라 이제 보인다)', 'git >> log.txt commit -m x -- .\\docs\\\r\nSet-Location ..', BLOCK),
     ('Q8 [한계] 괄호 식 안의 | — 조각이 거기서 끊겨 커밋 글 뒤 빼기 경로뿐을 못 본다(진짜는 하나 뺀 전부)', "git commit -m (Get-Content extra.txt | ForEach-Object { $_ }) ':!docs'", PASS),
     ('MU-v1h [한계] 줄 잇기 앞 역빗금 짝이 붙은 -- 뒤의 -a 를 옵션으로 읽는다(진짜는 모르는 옵션이라 멈춘다 — 짚은 것만)', 'git add sub\\\\\ngit commit -m x --\\\\\\\n -a', (BLOCK, PASS)),
+    # autostash(2026-12-26) — 못 보는 것 · 확실하지 않아 막는 것
+    ("AS [한계] 환경 변수로 넣는 설정 GIT_CONFIG_PARAMETERS", "GIT_CONFIG_PARAMETERS=\"'rebase.autostash'='true'\" git pull --rebase", PASS),
+    ("AS [한계] 환경 변수로 넣는 설정 GIT_CONFIG_COUNT · KEY · VALUE",
+     "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=rebase.autostash GIT_CONFIG_VALUE_0=true git pull --rebase", PASS),
+    ("AS [한계] 파워셸 $env: 로 넣는 설정",
+     "$env:GIT_CONFIG_COUNT='1'; $env:GIT_CONFIG_KEY_0='rebase.autostash'; $env:GIT_CONFIG_VALUE_0='true'; git pull --rebase", PASS),
+    ("AS [한계] .git/config 를 손으로 고치기", "printf '[rebase]\\n\\tautoStash = true\\n' >> .git/config", PASS),
+    ("AS [한계] git config --edit(편집기로 고치기)", "git config --edit", PASS),
+    ("AS [한계] 별칭에 넣은 --autostash(별칭은 못 본다)", 'git config alias.up "pull --rebase --autostash"; git up', PASS),
+    ("AS [한계] include.path 로 들인 설정 파일", "git config include.path ../shared.gitconfig", PASS),
+    ("AS [한계] 빈 따옴표 값(진짜는 끔 — 따옴표 글은 접혀 값을 모르니 막는다)", 'git config rebase.autostash ""', BLOCK),
+    ("AS [한계] git $변수 뒤의 grep -c 키(하위 명령을 모르면 뒤쪽 -c 를 설정으로 읽는다 · 진짜는 셈)",
+     "git $G grep -c rebase.autostash", BLOCK),
+]
+
+# autostash(2026-12-26) — 공유 체크아웃에서 남이 담아 둔 고침을 치웠다 되돌린다(색인을 살리지 않는다).
+# 줄 이름의 「git 이 받는다 · 거절」은 git 2.52 를 스크래치 저장소에서 돌려 잰 것이다(dirty 한 작업 트리 · 「Created autostash」 로 확인).
+AUTOSTASH = [
+    # 1. pull · rebase · merge 의 --autostash — 긴 옵션은 겹치지 않는 앞부분만 적어도 받는다
+    ("AS-1 git pull --autostash", "git pull --autostash", BLOCK),
+    ("AS-1 pull --rebase --autostash", "git pull --rebase --autostash", BLOCK),
+    ("AS-1 뒤에 적은 --autostash(git 이 받는다)", "git pull origin main --autostash", BLOCK),
+    ("AS-1 rebase --autostash", "git rebase --autostash origin/main", BLOCK),
+    ("AS-1 merge --autostash", "git merge --autostash origin/main", BLOCK),
+    ("AS-1 pull --au(pull 이 받는 가장 짧은 꼴)", "git pull --au", BLOCK),
+    ("AS-1 pull --rebase --autos", "git pull --rebase --autos", BLOCK),
+    ("AS-1 merge --au(merge 가 받는 가장 짧은 꼴)", "git merge --au origin/main", BLOCK),
+    ("AS-1 rebase --autost(rebase 가 받는 가장 짧은 꼴)", "git rebase --autost origin/main", BLOCK),
+    ("AS-1 rebase --autos(--autosquash 와 겹쳐 git 이 거절 — 막아도 해가 없다)", "git rebase --autos origin/main", BLOCK),
+    ("AS-1 rebase --au(겹쳐 git 이 거절 — 막아도 해가 없다)", "git rebase --au origin/main", BLOCK),
+    ("AS-1 --no-autostash 뒤의 --autostash(뒤 것이 이긴다 — git 이 치운다)", "git pull --rebase --no-autostash --autostash", BLOCK),
+    ("AS-1 --autostash 뒤의 --no-autostash(git 은 안 치운다 — 단순하게 막는다)", "git pull --rebase --autostash --no-autostash", BLOCK),
+    ("AS-1 따옴표로 싼 --autostash", 'git pull "--autostash"', BLOCK),
+    ("AS-1 git 과 pull 사이의 -C", 'git -C "C:/Projects/bible-memorize-church-app-v2" pull --rebase --autostash', BLOCK),
+    ("AS-1 git $변수 pull — 하위 명령을 모르면 뒤쪽 pull 을 본다", "git $G pull --autostash", BLOCK),
+    ("AS-1 && 뒤", "git fetch origin && git rebase --autostash origin/main", BLOCK),
+    ("AS-1 bash -c 안", "bash -c 'git pull --rebase --autostash'", BLOCK),
+    ("AS-1 rebase --exec 에 넘긴 글", "git rebase --exec 'git pull --autostash' HEAD~1", BLOCK),
+    ("AS-1 한 줄 덩이의 else 쪽", "if (git diff --quiet) { git pull --rebase } else { git pull --rebase --autostash }", BLOCK),
+    ("AS-1 줄 잇기(역빗금) 뒤", "git pull --rebase \\\n  --autostash", BLOCK),
+    ("AS-1 줄 잇기(백틱) 뒤", "git pull --rebase `\n  --autostash", BLOCK),
+    ("AS-1 돌려 쓰기 · | 앞", "git pull --autostash 2>&1 | tail -3", BLOCK),
+    ("AS-1 파워셸 & 로 부른 git.exe", '& "C:\\Program Files\\Git\\cmd\\git.exe" pull --autostash', BLOCK),
+    ("AS-1 대문자 PULL(git 이 모르는 명령 — 막아도 해가 없다)", "git PULL --autostash", BLOCK),
+    ("AS-1 pull --rebase", "git pull --rebase", PASS),
+    ("AS-1 pull", "git pull", PASS),
+    ("AS-1 pull --rebase --no-autostash", "git pull --rebase --no-autostash", PASS),
+    ("AS-1 줄인 --no-autos(pull · merge 가 받는다)", "git pull --no-autos", PASS),
+    ("AS-1 rebase --no-autostash", "git rebase --no-autostash origin/main", PASS),
+    ("AS-1 merge --no-autostash", "git merge --no-autostash origin/main", PASS),
+    ("AS-1 rebase --autosquash", "git rebase --autosquash origin/main", PASS),
+    ("AS-1 pull --a(겹쳐 git 이 거절)", "git pull --a", PASS),
+    ("AS-1 pull --autostash=true(값을 받지 않아 git 이 거절)", "git pull --autostash=true", PASS),
+    ("AS-1 pull --all · merge --abort · rebase --continue", "git pull --all; git merge --abort; git rebase --continue", PASS),
+    ("AS-1 merge-base(merge 가 아니다)", "git merge-base --is-ancestor HEAD origin/main", PASS),
+    # 2. 명령 줄 설정 — -c 이름[=값] · --config-env[=]이름=변수. 키는 대소문자를 가리지 않고, 값이 없으면 켬 · 빈 값이면 끔
+    ("AS-2 -c rebase.autoStash=true", "git -c rebase.autoStash=true pull --rebase", BLOCK),
+    ("AS-2 값 없는 -c rebase.autostash(= 켬)", "git -c rebase.autostash pull --rebase", BLOCK),
+    ("AS-2 대문자 키 · yes", "git -c REBASE.AUTOSTASH=yes rebase origin/main", BLOCK),
+    ("AS-2 merge.autoStash=on", "git -c merge.autoStash=on merge origin/main", BLOCK),
+    ("AS-2 pull.autoStash=1(git 2.52 에 있는 키 · pull 이 따른다)", "git -c pull.autoStash=1 pull", BLOCK),
+    ("AS-2 따옴표로 싼 -c 값", 'git -c "rebase.autoStash=true" pull --rebase', BLOCK),
+    ("AS-2 둘째 -c", "git -c core.quotepath=false -c rebase.autostash=true pull --rebase", BLOCK),
+    ("AS-2 하위 명령과 상관없이", "git -c rebase.autostash=true status", BLOCK),
+    ("AS-2 값을 모르면 막는다(치환)", "git -c rebase.autostash=$(cat flag.txt) pull --rebase", BLOCK),
+    ("AS-2 파워셸 $true(bash 는 빈 값 — 막는 쪽으로)", "git -c rebase.autostash=$true pull --rebase", BLOCK),
+    ("AS-2 --config-env=이름=변수(변수 값은 모른다)", "git --config-env=rebase.autoStash=AS pull --rebase", BLOCK),
+    ("AS-2 --config-env 이름=변수(띄어 씀 · git 이 받는다)", "git --config-env rebase.autostash=AS pull --rebase", BLOCK),
+    ("AS-2 git $변수 뒤의 -c — 하위 명령을 모르면 뒤쪽을 본다", "git $G -c rebase.autostash=true pull --rebase", BLOCK),
+    ("AS-2 -c false", "git -c rebase.autostash=false pull --rebase", PASS),
+    ("AS-2 -c no · off · 0", "git -c rebase.autoStash=no -c merge.autostash=off -c pull.autostash=0 pull", PASS),
+    ("AS-2 -c 빈 값(= 끔)", "git -c rebase.autostash= pull --rebase", PASS),
+    ("AS-2 파워셸 $false(bash 는 빈 값 — 둘 다 끔)", "git -c rebase.autostash=$false pull --rebase", PASS),
+    ("AS-2 다른 키", "git -c core.quotepath=false -c rebase.autosquash=true pull --rebase", PASS),
+    ("AS-2 --config-env 다른 키", "git --config-env=core.editor=ED pull --rebase", PASS),
+    ("AS-2 붙여 쓴 -crebase.autostash=true(git 이 모르는 옵션이라 멈춘다)", "git -crebase.autostash=true pull --rebase", PASS),
+    ("AS-2 하위 명령의 -c(git grep -c 는 셈)", "git grep -c rebase.autostash -- docs", PASS),
+    # 3. 오래 남는 설정 — git config [범위] <키> <켜는 값> · git config set … · --add · --replace-all · --bool · --type
+    ("AS-3 git config rebase.autostash true", "git config rebase.autostash true", BLOCK),
+    ("AS-3 --global rebase.autoStash true", "git config --global rebase.autoStash true", BLOCK),
+    ("AS-3 --local pull.autostash yes", "git config --local pull.autostash yes", BLOCK),
+    ("AS-3 --system merge.autostash on", "git config --system merge.autostash on", BLOCK),
+    ("AS-3 --worktree", "git config --worktree rebase.autostash 1", BLOCK),
+    ("AS-3 -f 파일", "git config -f .git/config rebase.autostash true", BLOCK),
+    ("AS-3 --file=파일", "git config --file=.git/config rebase.autostash true", BLOCK),
+    ("AS-3 git config set", "git config set rebase.autostash true", BLOCK),
+    ("AS-3 git config set --global", "git config set --global rebase.autostash true", BLOCK),
+    ("AS-3 git config set --append", "git config set --append rebase.autostash true", BLOCK),
+    ("AS-3 --add", "git config --add rebase.autostash true", BLOCK),
+    ("AS-3 --replace-all", "git config --replace-all rebase.autostash true", BLOCK),
+    ("AS-3 줄인 --ad(git 이 받는다)", "git config --ad rebase.autostash true", BLOCK),
+    ("AS-3 --bool", "git config --bool rebase.autostash yes", BLOCK),
+    ("AS-3 --type=bool", "git config --type=bool rebase.autostash yes", BLOCK),
+    ("AS-3 --type bool(띄어 쓴 값)", "git config --type bool rebase.autostash yes", BLOCK),
+    ("AS-3 뒤에 적은 --global(값틀로 읽혀 로컬에 적힌다)", "git config rebase.autostash true --global", BLOCK),
+    ("AS-3 --comment 의 값 자리에 온 --get(주석 글이다 — 설정된다)", "git config --comment --get rebase.autostash true", BLOCK),
+    ("AS-3 -- 뒤", "git config -- rebase.autostash true", BLOCK),
+    ("AS-3 git -C 폴더 config", "git -C ../shared config rebase.autostash true", BLOCK),
+    ("AS-3 값이 변수", "git config --global rebase.autostash $AS", BLOCK),
+    ("AS-3 파워셸 $true", "git config --global rebase.autostash $true", BLOCK),
+    ("AS-3 git $변수 config — 하위 명령을 모르면 뒤쪽 config 를 본다", "git $G config rebase.autostash true", BLOCK),
+    ("AS-3 ; 뒤", "git status -s; git config rebase.autostash true", BLOCK),
+    ("AS-3 --get", "git config --get rebase.autostash", PASS),
+    ("AS-3 키만(읽기)", "git config rebase.autostash", PASS),
+    ("AS-3 get", "git config get rebase.autostash", PASS),
+    ("AS-3 --get 키 값틀(읽기)", "git config --get rebase.autostash true", PASS),
+    ("AS-3 --get-regexp", "git config --get-regexp autostash", PASS),
+    ("AS-3 --show-origin --get-all", "git config --show-origin --get-all rebase.autostash", PASS),
+    ("AS-3 --list · -l", "git config --list --show-origin; git config -l", PASS),
+    ("AS-3 --unset", "git config --unset rebase.autostash", PASS),
+    ("AS-3 --unset 키 값틀", "git config --unset rebase.autostash true", PASS),
+    ("AS-3 --global --unset-all 키 값틀", "git config --global --unset-all rebase.autostash true", PASS),
+    ("AS-3 unset", "git config unset rebase.autostash", PASS),
+    ("AS-3 끄는 값 false", "git config rebase.autostash false", PASS),
+    ("AS-3 --global no", "git config --global rebase.autostash no", PASS),
+    ("AS-3 set … off", "git config set rebase.autostash off", PASS),
+    ("AS-3 파워셸 $false", "git config --global rebase.autostash $false", PASS),
+    ("AS-3 --bool 읽기", "git config --bool rebase.autostash", PASS),
+    ("AS-3 --type bool 읽기", "git config --type bool rebase.autostash", PASS),
+    ("AS-3 다른 키 pull.rebase", "git config --global pull.rebase true", PASS),
+    ("AS-3 다른 키 rebase.autosquash", "git config rebase.autosquash true", PASS),
+    ("AS-3 다른 키 core.hooksPath", "git config core.hooksPath .githooks", PASS),
+    # 4. 글자일 뿐인 것
+    ("AS-4 커밋 글", 'git commit -m "docs: git pull --autostash 금지 · -c rebase.autostash=true 도" -- docs/a.md', PASS),
+    ("AS-4 heredoc 커밋 글", EOFQ % "feat(훅): --autostash 막기\n\ngit config rebase.autostash true 도 막는다" + " -- a.md", PASS),
+    ("AS-4 파워셸 here-string 커밋 글", PSQ % "feat(훅): git pull --autostash 막기" + " -- a.md", PASS),
+    ("AS-4 echo", 'echo "git pull --autostash 는 쓰지 않는다"', PASS),
+    ("AS-4 git log --grep", "git log --oneline --grep autostash", PASS),
+    ("AS-4 git log --grep=--autostash", "git log --grep=--autostash -i", PASS),
+    ("AS-4 grep", "grep -rn autostash docs/", PASS),
+    ("AS-4 git grep", "git grep -n -i -- --autostash", PASS),
+    ("AS-4 도움말", "git pull --help; git help config", PASS),
+    # 5. 범위 밖 — git stash 자체는 막지 않는다
+    ("AS-5 git stash push -- 내 경로", "git stash push -- a.js", PASS),
+    ("AS-5 git stash · -u · pop", "git stash; git stash -u; git stash pop", PASS),
 ]
 
 # (명령, 까닭 글 이름) — 어느 까닭으로 막는가
@@ -1188,9 +1329,12 @@ KINDS = [
     ("git commit -a", "WHY_COMMIT"), ("git commit -m x -- .", "WHY_COMMIT"), ("GIT COMMIT -a", "WHY_COMMIT"),
     ("git $X commit -a", "WHY_COMMIT"), ("supabase functions deploy api", "WHY_DEPLOY"),
     ("git add -A && supabase functions deploy api", "WHY_DEPLOY"), ("bash -c 'git commit -a'", "WHY_COMMIT"),
+    ("git pull --autostash", "WHY_AUTOSTASH"), ("git -c rebase.autostash pull --rebase", "WHY_AUTOSTASH"),
+    ("git config --global rebase.autostash true", "WHY_AUTOSTASH"), ("git $X pull --autostash", "WHY_AUTOSTASH"),
 ]
-# 까닭 글은 짧게 — 2026-12-25 에 한 줄(TEXT_HINT)과 커밋 두 갈래를 더하기 전 길이(178 · 135 · 152)의 1.5배 안
-WHY_MAX = {"WHY_DEPLOY": 267, "WHY_ADD": 202, "WHY_COMMIT": 228}
+# 까닭 글은 짧게 — 2026-12-25 에 한 줄(TEXT_HINT)과 커밋 두 갈래를 더하기 전 길이(178 · 135 · 152)의 1.5배 안.
+# WHY_AUTOSTASH 는 처음(2026-12-26) 길이 그대로
+WHY_MAX = {"WHY_DEPLOY": 267, "WHY_ADD": 202, "WHY_COMMIT": 228, "WHY_AUTOSTASH": 261}
 
 # 초 — 판정 한 번에 드는 시간(프로세스 띄우는 시간은 빼고). 넉넉히 둔다 — 잡으려는 것은 되짚기 · 되풀이 훑기가 터진
 # 훅(줄 하나에 수 초~수십 초 · 끝나지 않기도 한다)이지 조금 느려진 판이 아니다. 가장 느린 줄(파워셸 · 20만 자 heredoc
@@ -1217,6 +1361,9 @@ def speed_cases():
         ("대시 5000개", "git add " + "-" * 5000),
         ("git 뒤 옵션 꼴 500개", "git" + " -C x" * 500 + " status"),
         ("git 뒤 옵션 꼴 5000개", "git" + " -C x" * 5000 + " add -A"),
+        ("git 뒤 -c 5000개(autostash 끄는 값)", "git" + " -c rebase.autostash=false" * 5000 + " pull --rebase"),
+        ("「git pull x 」 3000번 + --autostash", "git pull x " * 3000 + "--autostash"),
+        ("「git $X -c 」 3000번 + autostash 키", "git $X -c " * 3000 + "rebase.autostash"),
         ("「git -C 」 5000번", "git -C " * 5000),
         ("「git --x y add z 」 3000번", "git --x y add z " * 3000),
         ("「supabase --a 」 5000번", "supabase --a " * 5000),
@@ -1384,6 +1531,7 @@ MAIN = [
     ("add → WHY_ADD", payload("git add -A"), "막음:WHY_ADD"),
     ("commit -a → WHY_COMMIT", payload("git commit -a"), "막음:WHY_COMMIT"),
     ("배포 → WHY_DEPLOY", payload("supabase functions deploy api"), "막음:WHY_DEPLOY"),
+    ("autostash → WHY_AUTOSTASH", payload("git pull --rebase --autostash"), "막음:WHY_AUTOSTASH"),
     ("경로를 적은 add → 통과", payload("git add -- app.js"), PASS),
     ("도구 이름 PowerShell → 파워셸 방식", payload(PS_ROW, "PowerShell"), "막음:WHY_ADD"),
     ("도구 이름 Bash → bash 방식", payload(PS_ROW, "Bash"), PASS),
@@ -1454,7 +1602,7 @@ def read_out(code, out):
     except Exception:  # noqa
         return "오류(출력을 못 읽음)"
     for kind in WHY_MAX:
-        if why == getattr(guard, kind):
+        if why == getattr(guard, kind, None):
             return "막음:" + kind
     return "오류(모르는 까닭 글)"
 
@@ -1547,6 +1695,10 @@ print("[끝 검증 뒤] 줄 끝 역빗금 · 한 줄 덩이 · 괄호 · *> · �
 for name, cmd, want in VERIFY4:
     check_row(name, cmd, want)
 
+print("[autostash] pull · rebase · merge 의 --autostash · -c / git config 의 autostash 키 — 켜는 꼴만 막고 끄기 · 읽기 · 글자는 지나간다")
+for name, cmd, want in AUTOSTASH:
+    check_row(name, cmd, want)
+
 print("[한계] 머리말에 적은 한계 그대로(판정이 바뀌면 머리말도 고친다)")
 for name, cmd, want in LIMITS:
     check_row(name, cmd, want)
@@ -1563,9 +1715,9 @@ for where, block in blocks:
 
 print("[까닭 글] 어느 까닭으로 막는가 · 글자 때문일 때 할 일 · 커밋 두 갈래 · 길이")
 for cmd, kind in KINDS:
-    check("%s → %s" % (cmd, kind), guard.verdict(cmd), getattr(guard, kind))
+    check("%s → %s" % (cmd, kind), guard.verdict(cmd), getattr(guard, kind, "(%s 없음)" % kind))
 for kind, limit in WHY_MAX.items():
-    why = getattr(guard, kind)
+    why = getattr(guard, kind, "")
     check("%s 끝에 글자 때문일 때 할 일 한 줄" % kind, why.endswith(guard.TEXT_HINT) and why.count(guard.TEXT_HINT) == 1, True)
     check("%s 길이 %d자 — %d자 안" % (kind, len(why), limit), len(why) <= limit, True)
 check("한 줄에 주석 · 커밋 글 · echo 와 git commit -F 가 있다",
@@ -1574,6 +1726,9 @@ check("WHY_COMMIT 에 두 갈래(경로를 적어 · 헝크만 담고 색인을 
       [w for w in ("-- <파일>", "git apply --cached", "git diff --cached", "경로 없이", "파일 전체") if w not in guard.WHY_COMMIT], [])
 check("WHY_ADD 에 경로를 적는 꼴", "git add -- <파일>" in guard.WHY_ADD, True)
 check("WHY_DEPLOY 에 배포 가드", "python tools/deploy-fn.py" in guard.WHY_DEPLOY, True)
+check("WHY_AUTOSTASH 에 까닭과 할 일(남이 담아 둔 고침 · 친구에게 · 스킬 release 0 · 내 경로만 치우기)",
+      [w for w in ("남이 담아 둔", "친구에게", "release 0", "git stash push -- <내 경로>")
+       if w not in getattr(guard, "WHY_AUTOSTASH", "")], [])
 
 print("[main] 표준 입력을 읽어 판정하고, 못 읽으면 막지 않는다")
 for name, stdin, want in MAIN:
