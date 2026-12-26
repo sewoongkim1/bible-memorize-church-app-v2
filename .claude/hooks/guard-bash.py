@@ -92,8 +92,8 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      `""` · `''` · `''""` 인자를 버린다(5.1 로 잼: `git "" version` 이 돈다 — `git "" add -A` 는 git add -A 다 · Git Bash 는
      빈 인자로 넘겨 git 이 멈춘다).
    - 따옴표 밖의 넘긴 글자는 벗겨 읽는다 — bash 는 `\X`(앞의 역빗금이 짝수일 때), 파워셸은 `` `X `` 를 X 로 넘긴다(Git Bash ·
-     5.1 로 잼: `git add \-A` · `git ad\d -A` · ``git a`dd -A`` · `--auto\stash`). X 가 글자 · 숫자 · `-` 일 때만이다(점 · 별표는
-     아래 「못 보는 것」). 파워셸의 `` `n `` · `` `t `` 같은 제어 글자도 글자로 읽는다(더 막을 뿐이다).
+     5.1 로 잼: `git add \-A` · `git ad\d -A` · ``git a`dd -A`` · `--auto\stash`). X 가 글자 · 숫자 · `-` 일 때만이다(점 · 별표 ·
+     `:` · `/` · `=` · 빈칸 · 큰따옴표는 아래 「못 보는 것」). 파워셸의 `` `n `` · `` `t `` 같은 제어 글자도 글자로 읽는다(더 막을 뿐이다).
    - git stash 자체는 막지 않는다(`git stash push -- <내 경로>` 는 쓰라는 꼴이다 · 경로 없는 git stash 는 아래 「못 보는 것」).
 
 글자일 뿐인 것은 막지 않는다 — `echo "git add -A 는 쓰지 않는다"` · `grep "git add -A" docs/` · 커밋 글에 적은 규칙 이름
@@ -102,13 +102,17 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
 줄 맨 앞이나 빈칸 뒤 `#` 부터 줄 끝까지).
 ⚠️ 그 대신 **확실하지 않으면 예전처럼 글자만 보고 막는다**(진짜 명령을 놓치는 것보다 낫다). 그래서 아래는 글자여도 막힌다:
    - 같은 명령 줄에 글을 명령으로 돌리는 것이 있을 때(bash·sh·eval·cmd·powershell·ssh·xargs·--exec … —
-     경로 가운데 낱말이 그 이름이어도: `cd docs/sh` · `-- cmd/a.md`). `--exec` 는 git 이 받는 줄인 꼴 `--ex` · `--exe` 도 본다
-     (2.52 로 잼 · 한 빼기 `-ex` 는 아니다 — `set -ex` · `bash -ex` 와 겹친다). `git rebase -x "…"` 도 그렇다 — 줄에 낱말 rebase 와
-     짧은 옵션 `-x`(묶은 `-ix` · 붙여 쓴 `-x"…"` 도)가 함께 있으면(`set -x; git rebase main; echo 'git add -A'` 줄도 — `set -x` ·
-     `grep -x` · `bash -x` 의 `-x` 도 그 옵션으로 읽는다). 이 이름들도 낱말에 붙은 빈 따옴표 · 넘긴 글자를 지우고 찾는다
-     (`-""x` · `re""base` · `--e""xec`). 따옴표로 싼 실행 파일
+     경로 가운데 낱말이 그 이름이어도: `cd docs/sh` · `-- cmd/a.md`). `git rebase -x "…"` 도 그렇다 — 줄에 낱말 rebase 와
+     짧은 옵션 `-x`(묶은 `-ix` · 붙여 쓴 `-x"…"` 도)나 git 이 `--exec` 의 줄인 꼴로 받는 `--ex` · `--exe`(2.52 로 잼 · 따옴표로 싼
+     `"--ex"` 도 · 한 빼기 `-ex` 는 아니다 — `set -ex` · `bash -ex` 와 겹친다)가 함께 있으면(`set -x; git rebase main; echo 'git add -A'`
+     줄도 — `set -x` · `grep -x` · `bash -x` 의 `-x` · 다른 명령의 `--ex` 도 그 옵션으로 읽는다). rebase 가 없는 줄의 `--ex` ·
+     `--exe` 는 보지 않는다(`mytool --ex a.txt && echo "…"` — 4a1aaebd 는 막았다 · `--exe-name` · `--ex-dir` 은 rebase 줄에서도
+     아니다). 이 이름들도 낱말에 붙은 빈 따옴표 · 넘긴 글자를 지우고 찾는다(`-""x` · `re""base` · `--e""xec`). 따옴표로 싼 실행 파일
      (`"C:\Program Files\Git\bin\bash.exe" -c "…"` · `'bash'` — 따옴표 글 전체가 그 이름이나 그 경로일 때만. 커밋 글 안의
-     낱말 bash 는 아니다) · `$SHELL` · `$env:ComSpec` 도 같다 — `echo $SHELL` 이 있는 줄도 그렇게 읽는다.
+     낱말 bash 는 아니다) · `$SHELL` · `$env:ComSpec` 도 같다 — `echo $SHELL` 이 있는 줄도 그렇게 읽는다. 따옴표 없이 쓴 역빗금
+     윈도 경로(`C:\Windows\System32\cmd.exe /c "…"` · `cd C:\tools\sh && echo "…"`)는 bash 방식에서 실행기로 보지 않는다 — 넘긴
+     글자를 벗겨 읽으니 이름이 사라지는데, 진짜 bash 도 그렇게 벗겨 경로가 망가지고 돌지 않는다(Git Bash 로 잼: rc 127 ·
+     No such file · 해가 없다). 파워셸 방식은 그대로 보고, 따옴표로 싼 경로(`"C:\Windows\System32\cmd.exe" /c "…"`)는 두 방식 다 본다.
      이때는 커밋 글(heredoc · here-string)을 가린 것과 안 가린 것을 둘 다 훑는다(글 뒤에 붙은 `-a` · `.` 을 놓치지 않게).
    - 따옴표 안에 `;` `&` `|` `$(` 백틱이 있을 때 · 따옴표 글이 여러 줄일 때(heredoc·here-string 커밋 글은 뺌 —
      커밋 글이 아닌 heredoc 은 막힌다: `gh pr create --body "$(cat <<'EOF' …)"` · `cat > msg.txt <<'EOF' …`)
@@ -160,8 +164,10 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
    여러 줄 따옴표 글과 같다). 따옴표 밖의 따로 쓴 CR(뒤에 LF 가 없는 \r)은 파워셸 방식에서 줄바꿈으로 읽는다 — 5.1 은 거기서
    문장과 주석을 끝내고, 백틱 + CR 은 줄 잇기다(5.1 로 잼: `git commit -m x -- a.js<CR>git add -A` · `git status # x<CR>git add -A`
    는 파워셸 도구에서 막는다). 한 줄 안 따옴표 글 안의 CR 은 글자다. 따옴표 밖의 주석을 건너뛰며 끊은 사본도 읽는다 — 주석 안의
-   따옴표(`# don't` · `# say "hi`)가 CR 너머의 따옴표와 짝지어져 그 사이 CR 이 따옴표 안으로 읽히지 않게(5.1 로 잼: 낱말 첫머리 —
-   빈칸 · `;` · `(` · 닫는 따옴표 뒤 — 의 `#` 는 CR · LF 까지, `<#` 는 `#>` 까지 · `a#b` 는 글자 · 닫히지 않은 `<#` 는 문법 오류).
+   따옴표(`# don't` · `# say "hi`)가 CR 너머의 따옴표와 짝지어져 그 사이 CR 이 따옴표 안으로 읽히지 않게(5.1 로 잼: 낱말 첫머리의
+   `#` 는 CR · LF 까지, `<#` 는 `#>` 까지 · `a#b` 는 글자 · 닫히지 않은 `<#` 는 문법 오류). 훅이 첫머리로 아는 것은 글 맨 앞 · 빈칸 ·
+   `; | & ( ) { }` · 닫는 따옴표 뒤뿐이다 — 5.1 은 `= , ] + ! += -and` 같은 연산자 뒤와 블록 주석 끝 `#>` 바로 뒤의 `#` 도 주석으로
+   읽는다(아래 「못 보는 것」).
    bash 방식은 끊지 않는다 — CR 은 낱말의 일부다(`-m x<CR> -a` 의 `-a` 는 같은 명령의 옵션이다). 굽은 따옴표(‘ ’ ‚ ‛ · “ ” „)는
    파워셸 방식에서만 ASCII 따옴표로 바꿔 읽는다 — 5.1 은 따옴표로 읽는다(`git add “-A”` · `git ‘’add -A` 가 돈다 — 한글 문서에서
    옮긴 명령에 섞인다 · bash 에서는 글자다). 그 밖의 읽기(주석 · 커밋 글)는 두 도구가 같다.
@@ -179,10 +185,13 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
    - 셸이 펼친 뒤에야 전부가 되는 것 — `git add */` · `git add .*` · `git add "$PWD"` · `git add $(pwd)` ·
      저장소 뿌리의 절대 경로 · `git add $(git diff --name-only)` · `git ls-files -m | xargs git add`. autostash 도 같다 — 펼침
      (백틱 치환 · `$'…'` · 중괄호 펼침 · 낱말 가운데 줄 잇기 · 변수 `A=--autostash; git pull $A` · xargs · 셸 함수)으로 만든
-     `--autostash` 와 키는 못 본다(따옴표 밖의 넘긴 글자 `--auto\stash` · ``--auto`stash`` 는 벗겨 읽는다).
+     `--autostash` 와 키는 못 본다(따옴표 밖의 넘긴 글자는 글자 · 숫자 · `-` 만 벗겨 읽는다 — `--auto\stash` · ``--auto`stash`` 는
+     보고, `-c rebase\.autostash=1` · `-c rebase.autostash\=1` 은 못 본다).
+   - bash 의 `$'…'` · `$"…"` 로 쓴 낱말 — autostash 만이 아니라 add · commit · 하위 명령도(`git add $'-A'` · `git add $'\055A'` ·
+     `git commit -m x $'-a'` · `git $'add' -A` · `git -c $'rebase.autostash=1' rebase main` · `git add $"-A"`).
    - 드문 경로 표기 — 낱 `:` · `:(glob)**`(git 2.52 에서 전부를 담는다) · `':/**'`(전부) ·
-     역빗금 · 백틱으로 넘긴 점 · 별표(`git add \.` · `git add \*` · 파워셸 ``git add `.`` — 셸이 넘김 글자를 벗겨 git 에게는
-     `.` · `*` 다 · 넘긴 글자는 글자 · 숫자 · `-` 만 벗겨 읽는다) ·
+     역빗금 · 백틱으로 넘긴 점 · 별표 · `:` · `/`(`git add \.` · `git add \*` · 파워셸 ``git add `.`` · `git add :\/` · `git add \:/` ·
+     파워셸 ``git add `:/`` — 셸이 넘김 글자를 벗겨 git 에게는 `.` · `*` · `:/` 다 · 넘긴 글자는 글자 · 숫자 · `-` 만 벗겨 읽는다) ·
      드물게 적은 빼기 경로뿐 — 역빗금으로 빈칸을 넘긴 `:^my\ file.txt` · 따옴표를 이어 붙인 `':!'my\ file.txt` ·
      역빗금으로 넘긴 `:\!docs`.
    - 드문 커밋 글 · 옵션 — 돌려 쓰기 글자만으로 된 커밋 글(`-m ">" -a` · `-m "<" -a` — 뒤의 `-a` 를 돌려 쓰는 곳으로 읽는다) ·
@@ -191,7 +200,16 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      (`git commit -m (Get-Content m.txt | ForEach-Object { $_ }) ':!docs'` — 조각이 `|` 에서 끊겨 뒤의 빼기 경로뿐을 못 본다).
    - 큰따옴표 글 안의 **백틱** 치환 속에 큰따옴표가 또 있는 꼴(``echo "`git add "a b" -A`"`` — `$( )` 꼴은 본다).
    - 드문 실행기에 넘긴 따옴표 글 안의 명령 — `script -c "…"` · `npx -c "…"` · `tmux send-keys "…"` ·
-     `source <(echo "…")`(`git rebase --exec` · `-x` 는 본다).
+     `source <(echo "…")`(`git rebase --exec` · `-x` 는 본다 — 옵션 · 하위 명령을 따옴표로 싸지 않았을 때만이다).
+   - 따옴표로 싼 rebase 옵션 · 하위 명령 — `git rebase "-x" "git add -A" HEAD~2` · `git "rebase" -x "…"` ·
+     `git rebase "--exec=git add -A" HEAD~2` · `git rebase "-xgit add -A" HEAD~2`(따옴표 글은 통째로 실행기 이름일 때만 남긴다 —
+     따옴표로 싼 `"--ex"` · `'--exec'` 는 본다).
+   - 넘긴 빈칸으로 이은 낱말 — `eval git\ add\ -A` · `bash -c git\ add\ -A` · `git rebase --exec=git\ add\ -A HEAD~2` ·
+     파워셸 ``Invoke-Expression git` add` -A``(셸이 한 낱말로 넘기고 실행기가 다시 쪼갠다).
+   - 파워셸의 넘긴 큰따옴표 — ``git add `"-A`"`` · ``git add "`"-A`""``(5.1 이 따옴표째 넘기고 git 의 인자 읽기가 벗긴다).
+   - 파워셸 주석 첫머리 — 훅은 빈칸 · `; | & ( ) { }` · 닫는 따옴표 뒤의 `#` 만 주석으로 본다. 5.1 은 `= , ] + ! += -and` 같은
+     연산자 뒤와 블록 주석 끝 `#>` 바로 뒤의 `#` 도 주석으로 읽어, 그 주석 안 따옴표가 CR 너머와 짝지어지는 꼴
+     (`$a =# don't<CR>git add -A<CR>echo 'x'` · `<#c#># don't<CR>…`)은 못 본다.
    - 파워셸 배열 인자 — `& git @('add','-A')` · `Start-Process git -ArgumentList "add","-A"`.
    - 앞에 짝 없는 큰따옴표가 있는 줄 — `echo 5" ; git commit -m "제목⏎본문" -a` 는 뒤의 따옴표 짝이 어긋나 글 뒤의 `-a` 를 놓친다.
    - 낱말에 붙여 쓴 여러 줄 작은따옴표 글(`python -c'⏎…⏎' && git commit -m 'msg' -a`) — 접지 않고 줄마다만 읽는다.
@@ -409,18 +427,22 @@ _FOLD_OPT = r"(?P<opt>(?<![\w-])(?:-[A-Za-z]*m|--message)(?:=|[ \t]*))"
 MSG_QUOTED = {False: re.compile(_FOLD_OPT + r"""(?:"(?:[^"\\]|\\.)*"|'[^']*')""", re.S),
               True: re.compile(_FOLD_OPT + r"""(?:"(?:[^"`]|`.)*"|'[^']*')""", re.S)}
 PS_HERE_OPEN = re.compile(_FOLD_OPT + r"""@"\r?\n""")
-# 글을 명령으로 돌리는 것 — 하나라도 있으면 따옴표 안도 명령으로 본다. --exec 는 git 이 받는 줄인 꼴 --ex · --exe 도(2.52 로 잼 ·
-# 한 빼기 -ex 는 아니다 — set -ex · bash -ex 와 겹친다 · --e 는 --edit-todo · --empty 와 겹쳐 git 이 거절한다)
+# 글을 명령으로 돌리는 것 — 하나라도 있으면 따옴표 안도 명령으로 본다
 RUNS_TEXT = re.compile(
     r"(?<![\w.-])(?:(?:git-)?bash|sh|zsh|dash|ksh|csh|tcsh|fish|eval|cmd|powershell|pwsh|iex|invoke-expression"
-    r"|invoke-command|icm|ssh|wsl|su|sudo|xargs|watch|foreach)(?:\.exe)?(?![\w.-])|--?exec\b|--exe?\b"
+    r"|invoke-command|icm|ssh|wsl|su|sudo|xargs|watch|foreach)(?:\.exe)?(?![\w.-])|--?exec\b"
     r"|\$(?:env:)?\{?(?:SHELL|ComSpec)\b\}?|%COMSPEC%", re.I)
-REBASE_X = re.compile(r"(?<![\w.-])-[A-Za-z]*x(?![\w.-])")   # git rebase -x <명령> · 묶은 -ix — 낱말 rebase 가 함께 있을 때만 본다
+# 아래 둘은 낱말 rebase(REBASE_WORD)가 함께 있을 때만 본다 — git rebase -x <명령> · 묶은 -ix, 그리고 git 이 --exec 의 줄인 꼴로
+# 받는 --ex · --exe(2.52 로 잼 · 한 빼기 -ex 는 아니다 — set -ex · bash -ex 와 겹친다 · --e 는 --edit-todo · --empty 와 겹쳐 git 이
+# 거절한다). --ex · --exe 를 RUNS_TEXT 에 경계 없이 두었던 판(4a1aaebd)은 mytool --ex a.txt && echo "…" 의 글까지 명령으로 읽었다
+REBASE_X = re.compile(r"(?<![\w.-])-[A-Za-z]*x(?![\w.-])")
+REBASE_EX = re.compile(r"(?<![\w.-])--exe?(?![\w.-])", re.I)     # --exe-name · --ex-dir · build--exe.log 는 아니다
 REBASE_WORD = re.compile(r"(?<![\w.-])rebase(?![\w.-])", re.I)
 WORD_EDGE = frozenset(";&|<>(){}")        # 빈칸과 함께 낱말을 끊는 글자 — 그 옆의 빈 따옴표는 홀로 선 것이다(_requote)
 BARE_CR = re.compile(r"\r(?!\n)")         # 따로 쓴 CR — 파워셸은 거기서 문장을 끝낸다(_cr_breaks)
 # 파워셸 방식의 한 줄 따옴표 글 · 주석(_ps_spans) — 넘긴 글자 · 따옴표 글 · 낱말 첫머리의 # · <#. 첫머리는 글 맨 앞 · 빈칸 ·
-# ; | & ( ) { } · 닫는 따옴표 뒤다(5.1 로 잼: Write-Output 'a'#b 의 #b 는 주석 · a#b · a<#b#>c 는 글자)
+# ; | & ( ) { } · 닫는 따옴표 뒤다(5.1 로 잼: Write-Output 'a'#b 의 #b 는 주석 · a#b · a<#b#>c 는 글자). 훅이 아는 것만이다 —
+# 5.1 은 = , ] + ! += -and 같은 연산자 뒤와 블록 주석 끝 #> 바로 뒤의 # 도 주석으로 읽는다(머리말 「못 보는 것」 · [한계] 틈1)
 PS_SCAN = re.compile(_ESC[True] + _SQ + r'''|"(?:[^"`\n]|`.)*(?P<close>"?)|(?:^|(?<=[\s;|&(){}\x27\x22]))(?P<cmt><?#)''')
 LINE_END = re.compile(r"[\r\n]")
 # 따옴표 밖의 넘긴 글자 — bash 는 \X 를, 파워셸은 `X 를 X 로 넘긴다(앞의 넘김 글자가 짝수 개일 때 · _requote 의 glue).
@@ -1076,9 +1098,12 @@ def _fold_all(s: str, ps: bool) -> str:
 
 def _runner_or_text(inner: str) -> str:
     """runs_text 를 찾을 때 따옴표 글 자리에 남길 것. 글이 통째로 「글을 명령으로 돌리는 것」의 이름이나 그 경로면
-    ("C:\\Program Files\\Git\\bin\\bash.exe" · 'bash' · "$SHELL") 표시를 남긴다 — 글 안의 낱말은 보지 않는다(커밋 글의 bash)."""
+    ("C:\\Program Files\\Git\\bin\\bash.exe" · 'bash' · "$SHELL") 표시를 남긴다 — 글 안의 낱말은 보지 않는다(커밋 글의 bash).
+    글이 통째로 --ex · --exe 면 그 글을 남긴다 — 낱말 rebase 가 함께 있을 때만 runs_text 다(git rebase "--ex" "…")."""
     name = inner.replace("\\", "/").rsplit("/", 1)[-1]
-    return RUNNER if RUNS_TEXT.fullmatch(name) else TEXT
+    if RUNS_TEXT.fullmatch(name):
+        return RUNNER
+    return " %s " % inner if REBASE_EX.fullmatch(inner) else TEXT
 
 
 def _no_comments(text: str) -> str:
@@ -1205,8 +1230,10 @@ def _judge(cmd: str, ps: bool, depth: int, strict: bool = False, crs: bool = Tru
     else:
         plain, masked = LINE_JOIN.sub(" ", cmd), LINE_JOIN.sub(" ", masked)
     runners = _requote(masked, _runner_or_text, ps, True)   # 낱말에 붙은 빈 따옴표 · 넘긴 글자를 지우고(-""x · re""base · --e""xec)
-    # git rebase 의 짧은 -x 도 --exec 처럼 글을 명령으로 돌린다 — 줄에 낱말 rebase 와 -x(묶은 -ix 도)가 함께 있으면
-    runs_text = bool(RUNS_TEXT.search(runners) or (REBASE_X.search(runners) and REBASE_WORD.search(runners)))
+    # git rebase 의 짧은 -x 와 줄인 --ex · --exe 도 --exec 처럼 글을 명령으로 돌린다 — 줄에 낱말 rebase 와 -x(묶은 -ix 도) ·
+    # --ex · --exe 가 함께 있으면
+    runs_text = bool(RUNS_TEXT.search(runners) or ((REBASE_X.search(runners) or REBASE_EX.search(runners))
+                                                   and REBASE_WORD.search(runners)))
     # ④ 훑는다 — 글을 명령으로 돌리는 것이 없으면 커밋 글을 가린 것만, 있으면 안 가린 것도(가린 것을 빼지는 않는다 —
     #    안 가린 글의 따옴표가 줄마다 짝이 어긋나면 글 뒤에 붙은 -a · . 을 삼킨다). 그대로 한 번씩, 여러 줄 따옴표 글을
     #    접은 사본(커밋 글만 · 모두)으로 한 번씩 더

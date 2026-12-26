@@ -89,6 +89,12 @@
   -x · --exec 를 쪼개거나(-""x · re""base) 줄여 쓴(--ex · --exe) 꼴 · AS-14 파워셸의 굽은 따옴표 · AS-15 따옴표 밖의 넘긴 글자
   (\\-A · `-A). 뒤의 셋은 전부터 있던 틈이다. 예전 [한계] 하나(--auto\\stash 지나감)는 진짜 쪽으로 바뀌어 AS-15 로 옮겼고,
   확실하지 않아 막는 것(git config rebase.autostash ''"" · set -x 가 있는 줄의 rebase)은 [한계] 에 더했다.
+2026-12-26(autostash 넷째 검토 뒤): 지난 판(4a1aaebd)이 RUNS_TEXT 에 경계 없이 더한 --ex · --exe 가 어느 명령 줄에서나 따옴표 글을
+  명령으로 읽게 한 거짓 막음(mytool --ex a.txt && echo "…")을 풀었다 — 낱말 rebase 가 함께 있을 때만 본다(AS-16 · 따옴표로 싼
+  "--ex" 도 rebase 줄에서는 그대로 막는다). 넷째 검토가 진짜 Git Bash · 파워셸 5.1 로 돈 것을 확인한 전부터 있던 틈 여섯(파워셸
+  연산자 뒤 · #> 뒤의 # 주석 · 따옴표로 싼 rebase 옵션 · 하위 명령 · bash 의 $'…' · $"…" · 글자 · 숫자 · - 밖의 넘긴 글자 · 넘긴
+  빈칸으로 이은 낱말 · 파워셸의 넘긴 큰따옴표)과 해 없이 덜 막는 것(따옴표 없는 역빗금 윈도 경로 — bash 방식은 실행기로 보지
+  않는다), 확실하지 않아 막는 것(rebase 가 있는 줄의 --ex)은 [한계] 에 더했다.
 """
 import contextlib
 import importlib.util
@@ -1249,6 +1255,37 @@ LIMITS = [
      "git config rebase.autostash ''\"\"", BLOCK),
     ("AS [한계] set -x 가 있는 줄의 rebase(짧은 옵션 -x 와 낱말 rebase 가 함께 있으면 따옴표 글도 명령으로 읽는다 — 진짜는 글자)",
      "set -x; git rebase main; echo 'git add -A'", BLOCK),
+    # autostash 넷째 검토 뒤(2026-12-26) — 확실하지 않아 막는 것 · 전부터 있던 틈 여섯(옛 훅 0ef71ca0 · 지난 훅 4a1aaebd 도 지나보낸다 ·
+    # 넷째 검토가 진짜 Git Bash · 파워셸 5.1 로 돈 것을 확인했다) · 해 없이 덜 막는 것(머리말 「글자여도 막힌다」 · 「못 보는 것」)
+    ("AS [한계] rebase 가 있는 줄의 --ex(낱말 rebase 와 --ex · --exe 가 함께 있으면 따옴표 글도 명령으로 읽는다 — 진짜는 글자)",
+     'git rebase main; mytool --ex a.txt; echo "git add -A"', BLOCK),
+    ("AS [한계] 틈1 파워셸: = 뒤의 # 주석(5.1 은 연산자 뒤의 # 도 주석으로 읽는다 — 주석 안 ' 가 CR 너머 따옴표와 짝지어진다)",
+     "$a =# don't\rgit add -A\recho 'x'", PASS),
+    ("AS [한계] 틈1 파워셸: #> 바로 뒤의 # 주석", "<#c#># don't\rgit add -A\recho 'x'", PASS),
+    ('AS [한계] 틈2 따옴표로 싼 rebase 옵션 "-x"', 'git rebase "-x" "git add -A" HEAD~2', PASS),
+    ('AS [한계] 틈2 따옴표로 싼 하위 명령 "rebase"', 'git "rebase" -x "git add -A" HEAD~2', PASS),
+    ('AS [한계] 틈2 옵션째 싼 "--exec=…"', 'git rebase "--exec=git add -A" HEAD~2', PASS),
+    ('AS [한계] 틈2 값을 붙여 싼 "-x…"', 'git rebase "-xgit add -A" HEAD~2', PASS),
+    ("AS [한계] 틈3 bash 의 $'-A'", "git add $'-A'", PASS),
+    ("AS [한계] 틈3 bash 의 $'\\055A'(8진수로 쓴 -)", "git add $'\\055A'", PASS),
+    ("AS [한계] 틈3 bash 의 commit $'-a'", "git commit -m x $'-a'", PASS),
+    ("AS [한계] 틈3 bash 의 하위 명령 $'add'", "git $'add' -A", PASS),
+    ("AS [한계] 틈3 bash 의 -c $'rebase.autostash=1'", "git -c $'rebase.autostash=1' rebase main", PASS),
+    ('AS [한계] 틈3 bash 의 $"-A"', 'git add $"-A"', PASS),
+    ("AS [한계] 틈4 넘긴 / — :\\/", "git add :\\/", PASS),
+    ("AS [한계] 틈4 넘긴 : — \\:/", "git add \\:/", PASS),
+    ("AS [한계] 틈4 파워셸: 넘긴 : — `:/(bash 에서는 닫히지 않은 백틱 치환)", "git add `:/", PASS),
+    ("AS [한계] 틈4 넘긴 점 — rebase\\.autostash", "git -c rebase\\.autostash=1 rebase main", PASS),
+    ("AS [한계] 틈4 넘긴 = — autostash\\=1", "git -c rebase.autostash\\=1 rebase main", PASS),
+    ("AS [한계] 틈5 넘긴 빈칸 — eval", "eval git\\ add\\ -A", PASS),
+    ("AS [한계] 틈5 넘긴 빈칸 — bash -c", "bash -c git\\ add\\ -A", PASS),
+    ("AS [한계] 틈5 넘긴 빈칸 — rebase --exec=", "git rebase --exec=git\\ add\\ -A HEAD~2", PASS),
+    ("AS [한계] 틈5 파워셸: 넘긴 빈칸 — Invoke-Expression", "Invoke-Expression git` add` -A", PASS),
+    ('AS [한계] 틈6 파워셸: 넘긴 큰따옴표 `"-A`"', 'git add `"-A`"', PASS),
+    ('AS [한계] 틈6 파워셸: 큰따옴표 글 안의 `"-A`"', 'git add "`"-A`""', PASS),
+    ("AS [한계] 따옴표 없는 역빗금 윈도 경로의 cmd.exe(bash 방식은 넘긴 글자를 벗겨 실행기로 보지 않는다 — bash 도 경로를 망가뜨려 rc 127)",
+     'C:\\Windows\\System32\\cmd.exe /c "git add -A"', (PASS, BLOCK)),
+    ("AS [한계] 따옴표 없는 역빗금 경로 가운데 sh(cd: No such file)", 'cd C:\\tools\\sh && echo "git add -A"', (PASS, BLOCK)),
 ]
 
 # autostash(2026-12-26) — 공유 체크아웃에서 남이 담아 둔 고침을 치웠다 되돌린다(색인을 살리지 않는다).
@@ -1603,6 +1640,23 @@ AUTOSTASH3 = [
     ("AS-15 역빗금 둘 + -A 는 글자 \\-A(bash)", "git add \\\\-A", PASS),
     ("AS-15 커밋 글 x\\-y", "git commit -m x\\-y -- a.js", PASS),
     ("AS-15 파워셸 경로 .\\docs\\a.js", "git add .\\docs\\a.js", PASS),
+    # 16. --ex · --exe 는 rebase 줄에서만 — 지난 판(4a1aaebd)이 RUNS_TEXT 에 --exe?\b 를 왼쪽 경계도 rebase 조건도 없이 더해, 어느 명령
+    #     줄이든 --ex · --exe 가 있으면 따옴표 안 글자까지 명령으로 읽었다(옛 훅 0ef71ca0 · ea7194ac 는 지나보냈다 · 넷째 검토 192쌍).
+    #     낱말 rebase 가 함께 있을 때만 본다(REBASE_EX — --exe-name · --ex-dir 은 아니다). 따옴표로 싼 "--ex" 도 rebase 줄에서는 막는다
+    ("AS-16 rebase 없는 줄의 --ex", 'mytool --ex a.txt && echo "git add -A"', PASS),
+    ("AS-16 npm 인자 --exe", "npm run pack -- --exe out.exe; echo 'git commit -a'", PASS),
+    ("AS-16 --ex=값 뒤의 커밋 글", 'pkg --ex=main.js; git commit -m "git add -A 금지" -- a.js', PASS),
+    ("AS-16 --exe-name", 'cargo run -- --exe-name app; echo "git add -A"', PASS),
+    ("AS-16 --ex-dir", 'tool --ex-dir out && grep -n "git add -A" docs/a.md', PASS),
+    ("AS-16 python build.py --exe", "python build.py --exe; echo 'git add -A'", PASS),
+    ("AS-16 따옴표 안의 --exe", 'grep -n "--exe" a.txt; echo "git add -A"', PASS),
+    ("AS-16 글 뒤의 --ex", 'echo "git add -A" --ex', PASS),
+    ("AS-16 낱말 가운데의 --exe", 'ls build--exe.log; echo "git add -A"', PASS),
+    ("AS-16 rebase --ex=값", 'git rebase --ex="git add -A" HEAD~2', BLOCK),
+    ("AS-16 rebase --exe=값", "git rebase --exe='git add -A' HEAD~2", BLOCK),
+    ('AS-16 rebase --e""x', 'git rebase --e""x "git add -A" HEAD~2', BLOCK),
+    ('AS-16 rebase 따옴표로 싼 "--ex"(지난 판이 막던 꼴)', 'git rebase "--ex" "git add -A" HEAD~2', BLOCK),
+    ("AS-16 따옴표로 싼 실행기 경로 cmd.exe", '"C:\\Windows\\System32\\cmd.exe" /c "git add -A"', BLOCK),
 ]
 
 # (명령, 까닭 글 이름) — 어느 까닭으로 막는가
