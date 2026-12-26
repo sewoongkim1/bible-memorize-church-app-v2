@@ -1392,7 +1392,7 @@ LIMITS = [
      'git stash push -- {a,b}.md; powershell -c "Get-Date"', BLOCK),
     ("ST [한계] git restore --source='stash@{0}' --worktree 는 지나간다(되돌리기로 권하지는 않는다 — 받은 고침을 덮는다 · 12-27)",
      "git restore --source='stash@{0}' --worktree -- a.md", PASS),
-    ("ST [한계] 그 뒤 git stash drop 'stash@{0}'(지나간다 · 12-26)", "git stash drop 'stash@{0}'", PASS),
+    ("ST [한계] 번호를 짚은 git stash drop 'stash@{0}'(지나간다 · 부딪친 pop 을 푼 뒤의 꼴 · 12-26)", "git stash drop 'stash@{0}'", PASS),
 ]
 
 # autostash(2026-12-26) — 공유 체크아웃에서 남이 담아 둔 고침을 치웠다 되돌린다(색인을 살리지 않는다).
@@ -1907,6 +1907,8 @@ STASH = [
     ("ST-7 show -p stash@{0}", "git stash show -p stash@{0}", PASS),
     ("ST-7 pop(2.52 로 잼: 경로를 준 push 뒤 — a.md 가 돌아오고 남이 담아 둔 b.md 는 그대로)", "git stash pop", PASS),
     ("ST-7 pop stash@{1}", "git stash pop stash@{1}", PASS),
+    ("ST-7 pop 'stash@{1}'(따옴표 — 파워셸 5.1 에서 깨지지 않는 꼴 · 12-27)", "git stash pop 'stash@{1}'", PASS),
+    ("ST-7 보기 글 pop 'stash@{n}'(WHY_STASH 의 꼴 · 12-27)", "git stash pop 'stash@{n}'", PASS),
     ("ST-7 apply --index", "git stash apply --index", PASS),
     ("ST-7 drop stash@{0}", "git stash drop stash@{0}", PASS),
     ("ST-7 clear", "git stash clear", PASS),
@@ -1940,7 +1942,10 @@ STASH = [
     ("ST-8 가운데 든 @ 는 글자(file@2x.png)", "git stash push -- file@2x.png", PASS),
     ("ST-8 경로 뒤 돌려 쓰기", "git stash push -- a.md 2>&1", PASS),
     ("ST-8 git -C ../wt stash push -- a.md", "git -C ../wt stash push -- a.md", PASS),
-    ("ST-8 내 것만 치우고 받기(권고 꼴)", "git stash push -- a.md && git pull --rebase && git stash pop", PASS),
+    ("ST-8 내 것만 치우고 받기 — 번호 없는 pop 도 지나간다(권하는 꼴은 아래 줄 · 12-27)", "git stash push -- a.md && git pull --rebase && git stash pop", PASS),
+    ("ST-8 내 worktree 에서 치우고 받기(권하는 꼴 — 이름을 달고 번호를 짚은 pop · 12-27)",
+     "git stash push -m mine -- a.md && git pull --rebase && git stash pop 'stash@{0}'", PASS),
+    ("ST-8 부딪친 pop 을 푼 뒤 UU 지우기(git restore --staged -- a.md · 12-27)", "git restore --staged -- a.md", PASS),
     ("ST-8 보기 글 <내 경로>(낱말 둘 — 셸에서는 문법 오류다)", "git stash push -- <내 경로>", PASS),
     # 둘째 리뷰 뒤(2026-12-26) — V1 돌려 쓰기 대상의 변수는 경로가 아니다(둘째 리뷰가 진짜 셸로 잼: 모두 rc 0 · a.md 만 치운다)
     ('ST-8 V1 파워셸 2>$null', 'git stash push -- a.md 2>$null', PASS),

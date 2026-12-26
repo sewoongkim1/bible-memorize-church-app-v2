@@ -131,7 +131,8 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      `push … -- <경로>` · `git stash … -- <경로>`(`-u` · `-a` · `-k` · `-q` · `-p` · `-m` 과 함께여도).
      pop · apply 는 stash 에 함께 든 남이 담아 둔 고침(색인 스냅숏)도 다시 얹는다 — 그사이 남이 같은 줄을 고쳐 담았으면 남의
      파일에 충돌 표시 · UU 가 남고 내 것도 담긴 채 · stash 도 남는다, 남이 담은 것을 도로 뺐으면 거절된다(2026-12-26 스크래치 저장소에서 2.52 로 잼).
-     그래서 남이 담아 둔 것이 있는 공유 체크아웃에서는 stash 로 풀지 않는다. 내 worktree 에서는 번호를 짚은 pop 으로 되돌린다
+     그래서 남의 고침이 있는 공유 체크아웃에서는(담긴 것이든 아니든 — 남의 고침이 있으면 pull --rebase 는 경로를 준 stash 뒤에도
+     거절된다 · 2026-12-27 2.52 로 잼) stash 로 풀지 않는다. 내 worktree 에서는 번호를 짚은 pop 으로 되돌린다
      (받은 고침 위에 3-way 로 얹는다). `git restore --source='stash@{n}' --worktree -- <내 경로>` 도 지나가지만 되돌리기로 쓰지 않는다 —
      그사이 받은 커밋이 그 파일을 고쳤으면 그 고침을 말없이 되돌린다(stash 때의 옛 바탕으로 덮는다 · 2026-12-27 2.52 로 잼).
      막지는 않는다(2026-12-26 정한 꼴 그대로 — 막을지는 백로그 「가드 훅 · 경로 조건 규칙」 줄 ⑤).
@@ -238,8 +239,8 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      `git clone -c rebase.autostash=true` · `--config`(새 클론에만 적히고 공유 체크아웃이 아니라 해가 적어 막지 않는다).
    - 공유 체크아웃에서 경로 없는 git stash(`git stash` · `git stash -u` · `git stash push -m tmp`)도 autostash 와 같은 해를 끼친다 —
      남이 담아 둔 고침까지 치우고, pop 은 --index 없이 색인을 살리지 않으며, 충돌하면 남의 고침이 stash 에 남는다. 예전 판은 친구가
-     정할 일이라 막지 않았고, 2026-12-26 친구 결정으로 막는다(위 3 의 「경로 없는 git stash」 · WHY_STASH · 내 것만 치울 때는
-     `git stash push -- <내 경로>`). 그 뒤로도 못 보는 것 — 별칭
+     정할 일이라 막지 않았고, 2026-12-26 친구 결정으로 막는다(위 3 의 「경로 없는 git stash」 · WHY_STASH — 내 worktree 에서 내 것만
+     치울 때는 `git stash push -- <내 경로>` · 남의 고침이 있는 공유 체크아웃에서는 stash 로 풀지 않고 멈춘다). 그 뒤로도 못 보는 것 — 별칭
      (`git -c alias.st=stash st` · `git config alias.st stash` 뒤의 `git st`) · 글로브(`'*.md'` · `':(glob)**'` — 2.52 로 잼: 맞는 것을
      남의 것까지 · 전부를 치운다) · 펼침(변수로 만든 하위 명령 `S=stash; git $S` · xargs `echo stash | xargs git` · 셸 함수).
      드문 경로 꼴(전부를 치우는데 못 본다 — revA 가 진짜 셸로 잼 · 2026-12-26 적어만 둔다) — `x/..` · `':.'` · `':(icase).'` ·
@@ -250,7 +251,8 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      `git ad\`↵`d -A` … 도 지나간다).
      `git add ./$F` 도 비면 전부를 담는 같은 틈이다 — add 는 친구가 정한 범위 밖이라 그대로 둔다(2026-12-26).
      막지 않는 것 — 목록(refs/stash)은 worktree 끼리 함께 쓴다(2.52 로 잼: 한 worktree 에서 넣은 것이 다른 worktree 의 list 에 보인다).
-     번호 없는 pop · drop 은 남이 넣은 맨 위 것을 집을 수 있으니 `git stash list` 로 내 번호를 보고 `stash@{n}` 으로(파워셸에서는
+     번호 없는 pop · drop 은 남이 넣은 맨 위 것을 집을 수 있고 그사이 남이 넣으면 번호가 밀리니, 넣을 때 이름을 달고
+     (`git stash push -m <이름> -- <내 경로>`) pop · drop 바로 앞에 `git stash list` 로 내 번호를 다시 보고 `stash@{n}` 으로(파워셸에서는
      `'stash@{n}'` 처럼 따옴표로 — 5.1 은 따옴표 없는 `{n}` 을 덩이로 읽어 깨뜨린다 · revA 로 잼), clear 는 쓰지 않는다(남의 것까지
      지운다). `pop --index` 는 남이 담아 둔 것이 있으면 거절된다(2.52 로 잼 · stash 는 남는다). `branch` 는 지나가지만 공유 체크아웃의
      가지를 바꾼다 — 적용이 실패해도(revA 가 2.52 로 잼: 남이 담아 둔 것 때문에 거절돼도 가지는 main 에서 새 가지로 바뀐 채 남는다) ·
@@ -388,9 +390,9 @@ WHY_AUTOSTASH = (
     "git stash push -- <내 경로> 로 치운 뒤 받습니다."
     + TEXT_HINT)
 WHY_STASH = (
-    "경로 없는 git stash(맨 stash · -u · -m · push · save · -- . 같은 것)는 공유 체크아웃에서 남이 담아 둔 고침까지 치우고 "
-    "색인 없이 되돌립니다. 내 것만 치울 때는 git stash push -- <내 경로>(경로는 글자로 — 변수 · 치환은 막힘 · -S · --staged 는 "
-    "경로를 무시해 늘 막습니다)."
+    "경로 없는 git stash(맨 stash · -u · -m · push · -- .)는 남이 담아 둔 고침까지 치우고 색인 없이 되돌립니다. "
+    "공유 체크아웃이면 멈추고 친구에게 · 내 worktree 의 내 것뿐이면 git stash push -- <내 경로>"
+    "(경로는 글자로 · -S · --staged 는 막힘) 뒤 git stash pop 'stash@{n}'."
     + TEXT_HINT)
 
 # ── 배포 줄 ─────────────────────────────────────────────────────────────────────────────
