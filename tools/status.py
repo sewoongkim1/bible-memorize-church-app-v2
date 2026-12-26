@@ -16,7 +16,8 @@
             api 는 `case "…"` 액션을 파일 전체에서 모아 「운영에만」·「main 에만」을 찍는다.
   3. 문   — 공개 키로 api 의 getConfig(PUBLIC_CONFIG_KEYS — origin/main 에서 읽는다)
             + origin/main 의 app.js·js/*.js 의 상수 스위치(`const 이름_LIVE|_OPEN|_HIDE… = true|false|{…}`).
-  4. 최근 Actions — gh run list --branch main --limit 4(배포 · 도구 시험 · 모니터 · 보안 점검이 섞인다 — main 푸시 하나에 둘 · PR 의 도구 시험은 뺀다).
+  4. 최근 Actions — gh run list --branch main 의 최근 넷(배포 · 도구 시험 · 모니터 · 보안 점검이 섞인다 — main 푸시 하나에 둘 · PR 의 도구 시험은 뺀다
+            — fork 의 main 가지에서 온 PR 은 가지 이름이 main 이라 event 로 한 번 더 거른다).
             「← origin/main」 은 그 커밋의 배포 실행에만 붙는다. 실패는 어느 것이든 다름.
 
 ⚠️ 읽기만 한다 — 쓰는 요청·관리자 암호·service_role 키를 쓰지 않는다. 개인정보·user_id 를 찍지 않는다
@@ -323,12 +324,13 @@ def check_switches(env):
 
 def check_actions():
     try:
-        # main 의 실행만 — PR 의 도구 시험(2026-12-26~ · PR 가지)이 빨개도 운영과 다른 것은 아니다
-        rc, out, err = run(["gh", "run", "list", "--branch", "main", "--limit", "4", "--json",
-                            "workflowName,status,conclusion,headSha,createdAt,displayTitle"])
+        # main 의 실행만 — PR 의 도구 시험(2026-12-26~)이 빨개도 운영과 다른 것은 아니다. PR 가지의 실행은 --branch 로 빠지고,
+        #   fork 의 main 가지에서 온 PR(가지 이름이 main 이다)은 event 로 한 번 더 뺀다 — 여덟을 받아 거른 뒤 넷만 본다
+        rc, out, err = run(["gh", "run", "list", "--branch", "main", "--limit", "8", "--json",
+                            "workflowName,status,conclusion,headSha,createdAt,displayTitle,event"])
         if rc != 0:
             return [("Actions", UNKNOWN, "gh run list 실패: %s" % err.strip()[:120])]
-        runs = json.loads(out)
+        runs = [r for r in json.loads(out) if r.get("event") != "pull_request"][:4]
     except Exception as e:
         return [("Actions", UNKNOWN, "gh run list 실패: %s" % e)]
     try:

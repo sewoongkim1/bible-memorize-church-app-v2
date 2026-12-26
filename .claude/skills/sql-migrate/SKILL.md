@@ -11,7 +11,7 @@ disable-model-invocation: true
 ## 0. SQL 은 파일로 — `supabase/<이름>.sql`
 - SQL Editor 에 손으로 붙여 넣고 파일로 안 남기면 아무도 모른다 — 보안 점검 E 절도 **파일만** 읽는다(`docs/notes/security-check.md`).
 - 파일 머리에 **무엇을 · 실행 순서(개발 → 운영) · 다시 돌려도 되나 · 되돌리는 법**을 적는다(`supabase/member_merge.sql`·`duty.sql` 머리가 본보기).
-- ⚠️ **크론**은 `supabase/push_report_cron.sql` 꼴로(Vault 내부 키 · api `INTERNAL_CRON_OK` · `cronOnly`) — 옛 크론 SQL 넷(`push_cron.sql` · `push_cron_hourly.sql` · `weekly_verse_push_cron.sql` · `weekly_report.sql`)은 되살리지 않는다(관리자 암호가 크론 명령에 다시 들어간다 · 그 파일들의 실행 문장은 주석이고 맨 앞에서 멈춘다). 아침 시각(작업)을 늘리면 api 의 `CRON_PUSH_HOURS` 도 함께 — 아니면 그 작업이 조용히 `bad-args`(`docs/notes/backend-api.md` 의 「옛 크론 SQL 넷」 줄 · 2026-12-26 친구 결정으로 여기에도).
+- ⚠️ **크론**은 Vault 내부 키로 — 명령에 키도 관리자 암호도 넣지 않고, 돌 때마다 `vault.decrypted_secrets` 에서 읽어 `x-internal-key` 머리에 싣는다(본보기 `supabase/push_report_cron.sql` — 아침 알림 · 주일 말씀 · 주간 리포트 셋은 api 의 `INTERNAL_CRON_OK` · `cronOnly` 를 지나고, 그 밖의 크론은 `supabase/duty_remind_cron.sql` 꼴로 `internal…` 액션을 부른다). 옛 크론 SQL 넷(`push_cron.sql` · `push_cron_hourly.sql` · `weekly_verse_push_cron.sql` · `weekly_report.sql`)은 되살리지 않는다(관리자 암호가 크론 명령에 다시 들어간다 · 그 파일들의 실행 문장은 주석이고 맨 앞에서 멈춘다). 아침 시각(작업)을 늘리면 api 의 `CRON_PUSH_HOURS` 도 함께 — 아니면 그 작업이 조용히 `bad-args`(`docs/notes/backend-api.md` 의 「옛 크론 SQL 넷」 줄 · 2026-12-26 친구 결정으로 여기에도).
 
 ## ① 여러 번 돌려도 안전하게
 - `create table if not exists` · `alter table … add column if not exists` · `create or replace function` · `create index if not exists`
