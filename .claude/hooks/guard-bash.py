@@ -117,6 +117,9 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
        가운데 든 `@` 는 글자 — `file@2x.png`). 빈 따옴표는 변수가 아니다 — bash 방식은 빈 인자를 그대로 넘긴다(`git stash '' -- a.js` ·
        `git stash ""` 는 git 이 거절 · `-m '' -- a.md` 는 a.md 만). 파워셸 방식은 5.1 처럼 버린 사본으로도 읽는다(`push -- ''` 는
        `push --` · `-m '' -- a.md` 는 `-m -- a.md` 라 해 없이 막힌다 — _judge).
+       Bash 도구에서 실행기(powershell · pwsh)가 든 줄은 bash 글도 줄 통째로 파워셸 방식으로 읽혀 `push -- @types/a.md` ·
+       `push -m '' -- a.md` · `push -- {a,b}.md` 가 해 없이 막힌다(bash 는 `@types/a.md` 를 글자로 넘기고 · `-m ''` 는 a.md 만 ·
+       `{a,b}.md` 는 a.md · b.md 만 치운다 — 넷째 리뷰가 진짜 셸로 잼 · 2026-12-26 적어만 둔다).
      · `-S` · `--staged`(줄인 `--s` … · 묶음 안 m 앞의 S `-kS` · `-Sm x`) — 경로가 있어도(2.52 로 잼: `push --staged -- a.md` 는
        경로를 무시하고 담긴 것을 모두 stash 에 넣어, 작업 트리는 되돌리고 색인은 남겨 남의 파일을 `MM` 으로 흐트러뜨린다).
      · `save` — 늘(경로를 받지 않는다 — 2.52 로 잼: `save -- a.md` 의 「-- a.md」는 글이 되어 전부를 치운다). 첫 인자에
@@ -126,6 +129,10 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      짝이다 · 2.52 로 잼: push -- a.md 뒤 pop 은 a.md 를 담지 않은 고침으로 되돌리고 남이 담아 둔 것은 그대로) · 그 밖의 낱말로
      시작하는 꼴(`git stash a.md` · `git stash li` — 2.52 로 잼: git 이 거절한다 · 하위 명령 이름은 줄여 쓸 수 없다) ·
      `push … -- <경로>` · `git stash … -- <경로>`(`-u` · `-a` · `-k` · `-q` · `-p` · `-m` 과 함께여도).
+     pop · apply 는 stash 에 함께 든 남이 담아 둔 고침(색인 스냅숏)도 다시 얹는다 — 그사이 남이 같은 줄을 고쳐 담았으면 남의
+     파일에 충돌 표시 · UU 가 남고 stash 는 남는다, 남이 담은 것을 도로 뺐으면 거절된다(2026-12-26 스크래치 저장소에서 2.52 로 잼).
+     내 것만 되돌리려면 `git restore --source='stash@{n}' --worktree -- <내 경로>` 뒤 `git stash drop 'stash@{n}'`(둘 다 지나간다 ·
+     같이 잼). 막지는 않는다(친구가 정한 「pop · apply 지나감」 그대로).
      stash 도 pull · rebase · merge · config 처럼 인자가 조각 끝까지면 뒤의 git 낱말을 계속 찾는다(`git stash list git add -A` 는
      막는다). `stash@{0}` · `stash.md` 는 하위 명령 낱말이 아니다. git 과 하위 명령 사이를 풀지 못하면(`git $G stash`) 뒤쪽의 낱말
      stash 를 그 명령으로 보고 막는다 — 그래서 `git $G log -- stash` 도 막힌다(확실하지 않아 막는 것).
@@ -191,7 +198,9 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
    - 옵션 자리에 온, `-a…` 로 시작하는 빈칸 든 따옴표 낱말(`git commit -m x "-a file.txt"`) — git 도 옵션으로 읽어
      오류를 내는 꼴이다. 그런 이름의 파일은 `--` 뒤에 적는다(그러면 통과한다)
    → 그런 글은 명령 줄 밖에 둔다. 커밋 글은 Write 도구로 파일에 적어 `git commit -F <파일>` 로 — Bash 의
-     `cat > 파일 <<'EOF'` 로 적으면 그 글자에 다시 막힌다. (막는 까닭 글 끝에도 한 줄 붙인다 — TEXT_HINT)
+     `cat > 파일 <<'EOF'` 로 적으면 그 글자에 다시 막힌다. 실행기 꼴(`powershell -c 'git stash'` · `bash -c 'git stash'`)을 적은
+     커밋 글은 `-F -` heredoc(`git commit -F - -- a.md <<'EOF'`)으로 넘겨도 막힐 수 있다(넷째 리뷰가 잼 — 진짜는 a.md 만 커밋한다 ·
+     2026-12-26) — `-F <파일>` 로. (막는 까닭 글 끝에도 한 줄 붙인다 — TEXT_HINT)
    여러 줄 따옴표 글(커밋 글 `-m "…"` · `-m '…'` · 파워셸 `-m @"…"@` 과 그 밖의 것 — `python -c "…"` · `--body "…"`)은
    글을 명령처럼 훑되, 낱말 하나로 접은 사본도 훑어 닫는 따옴표 뒤에 이어 적힌 것(`-a` · `.` · `&& git commit … -a`)을 본다.
    따옴표 밖의 넘긴 따옴표(`echo \"hi\"` · `'don'\''t'` — 파워셸 방식은 백틱)는 따옴표 글을 열지 않는다.
@@ -217,7 +226,8 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
    옮긴 명령에 섞인다 · bash 에서는 글자다). 그 밖의 읽기(주석 · 커밋 글)는 두 도구가 같다.
 ⚠️ 못 보는 것:
    - 파일에 적어 두고 돌리는 스크립트 · 별칭(alias — `git ci -a`) · `python -c`/`node -e` 안에서 부르는 git ·
-     powershell -EncodedCommand(`-enc` · `-ec` …)로 넘긴 글 — 셋째 리뷰가 진짜 셸로 잼: stash · add 모두 지나감(2026-12-26 적어만 둔다).
+     powershell -EncodedCommand(`-enc` · `-ec` …)로 넘긴 글 — stash · add 모두 지나감(셋째 리뷰가 진짜 셸로 잼: stash 꼴은 전부를
+     치운다 · 2026-12-26 적어만 둔다).
    - autostash 를 켜는 다른 길 — 환경 변수로 넣는 설정(`GIT_CONFIG_PARAMETERS` · `GIT_CONFIG_COUNT` · `GIT_CONFIG_KEY_<n>` ·
      `GIT_CONFIG_VALUE_<n>` · 파워셸 `$env:`) · `.git/config` 를 손으로 고치기 · `git config --edit` · `include.path` 로 들인 설정
      파일 · 별칭에 넣은 `--autostash`(`git config alias.up "pull --autostash"` · 따옴표를 키 뒤에 붙여 쓴 한 줄 별칭
@@ -289,7 +299,12 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      그런 파일 없이도 전부 담긴다(진짜 git 으로 확인 · 파워셸에서는 `}` 가 문법 오류라 돌지 않는다).
    - Bash 도구에서 이름이 글자로 안 보이는 실행기에 넘긴 파워셸 글(`$P -c '…'`) — bash 방식으로만 읽는다(위의 `"C:\x\"` 꼴을
      놓친다 · 줄에(따옴표 글 밖에) 낱말 powershell · pwsh 가 있으면 따옴표 글과 줄 통째를 파워셸 방식으로도 읽는다 — 2026-12-26
-     둘째 리뷰 V2 · 셋째 리뷰 A · B · _judge 의 ps_line).
+     둘째 리뷰 V2 · 셋째 리뷰 A · B · _judge 의 ps_line). 낱말이 있어도 앞이 `-` 면 못 찾는다(`${P:-powershell} -c …` ·
+     `${PS-powershell}` — `=` 뒤인 `${PS:=powershell}` 는 찾는다). 따옴표로 쪼갠 이름(`p"owershell"` · `"power"shell`) · 낱말 가운데
+     줄 잇기(`power\`↵`shell`) · `"$(command -v powershell)"` · 변수를 붙인 이름(`P=power; ${P}shell`) · 글로브(`…/powershe?l.exe`)도
+     같다. 큰따옴표 안 `$( )` 안의 큰따옴표 파워셸 글(`echo "$(powershell -c "git stash push -- @x")"` — 줄 통째는 파워셸 방식으로도
+     읽지만 그 안의 따옴표 글까지는 들어가지 않는다 · 홑따옴표면 막는다)도 놓친다. 넷째 리뷰가 진짜 셸로 잼: `-- @x` 를 넘긴 이
+     꼴은 모두 전부를 치운다 · 2026-12-26 적어만 둔다.
    - 느려지지 않게 묶어 둔 것 — supabase 와 functions · deploy 사이의 옵션은 12개까지(옵션의 값이 꼭 functions ·
      deploy 라는 낱말이면 값으로 읽지 않는다 — `supabase --workdir functions functions deploy` 를 놓친다),
      한 조각에서 「확실하지 않은」 git 은 넷까지(다섯째부터는 확실한 것만 본다), 그 git 하나마다 뒤쪽의
@@ -303,7 +318,9 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
 파이썬에서 한 번씩만 훑는다. tests/guard-bash.test.py 의 [속도] 가 못 박는다(점 · 따옴표 · 옵션 · 괄호 · 「supabase@」 수천 개 · 10만 자 heredoc ·
 닫히지 않은 덩이 주석 `<#` 10만 개 · stash 되풀이 20만 자).
 걸리는 시간은 명령 길이에 비례한다(제곱으로 늘지 않는다) — 20만 자면 1초 안팎이고(시험 줄은 0.5초쯤 · 가장 느린 꼴 1.2초쯤)
-100만 자면 그 다섯 배다(가장 느린 꼴 6초쯤). 그런 길이는 도구 부름 하나에 담기지 않으니 따로 끊지 않았다. 잰 값(2026-12-25 끝 검증 · 이 PC · 판정 함수만 잰 것):
+100만 자면 그 다섯 배다(가장 느린 꼴 6초쯤). 그런 길이는 도구 부름 하나에 담기지 않으니 따로 끊지 않았다.
+Bash 도구에서 실행기(powershell · pwsh)가 든 줄은 줄 통째를 파워셸 방식으로 한 번 더 읽어 약 2배다(넷째 리뷰가 잼: `pwsh -c x; ` 뒤
+heredoc 여는 꼴 7000개 20만 자 0.51초 · 실행기를 뺀 같은 줄 0.26초 · [속도] 에 그 줄 · 2026-12-26). 잰 값(2026-12-25 끝 검증 · 이 PC · 판정 함수만 잰 것):
    - [속도] 의 「20만 자」 줄 가운데 가장 느린 꼴(파워셸 도구 · heredoc 여는 꼴 7000개) — 끝 검증에서 고치기 전 판 0.38~0.77초,
      고친 뒤 판 0.84~1.07초(점검자 · 파이썬 3.14 · 낮과 저녁이 두 배쯤 달랐고 느릴 때도 CPU 부하는 3%),
      다른 일이 없을 때 0.49~0.50초(3.14) · 0.51~0.52초(3.11)(마지막 점검). 다른 일과 함께 돌면 더 느리다 — 고친 뒤 판의

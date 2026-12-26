@@ -131,6 +131,12 @@
   13f236bb 가 연 틈). V1 따옴표 안의 > < 와 넘긴 \\> · `> 는 돌려 쓰기가 아니다(push -- "a>$F" · a.md '>' $F 는 막는다). D bash 의
   이름 붙인 fd({fd}>x)도 돌려 쓰기다. [한계] 에 -EncodedCommand(-enc · -ec)를 적어만 두었다. [속도] 에 Bash 도구 pwsh -c 'x y' 뒤
   서로 다른 따옴표 글 20만 자를 더했다.
+2026-12-26(넷째 리뷰 뒤 — 판정은 그대로): 넷째 리뷰(진짜 셸 · 견주기 · 문서)가 짚은 것을 [한계] 와 [속도] 에 적었다(훅은 머리말만
+  고쳤다) — 이름이 글자로 안 보이는 실행기(${P:-powershell} · p"owershell" · "$(command -v powershell)")와 큰따옴표 안 $( ) 안의
+  큰따옴표 파워셸 글은 지나간다(넷째 리뷰가 진짜 셸로 잼: 전부를 치운다 · 적어만 둠). 실행기가 든 Bash 줄은 bash 글도 파워셸 방식으로
+  읽혀 push -- @types/a.md · -m '' -- a.md · push -- {a,b}.md 가 해 없이 막힌다. pop 이 남의 담은 고침과 부딪칠 때 내 것만 되돌리는
+  git restore --source='stash@{0}' --worktree -- a.md · git stash drop 'stash@{0}' 는 지나간다. [속도] 에 Bash 도구 pwsh -c x; 뒤
+  heredoc 여는 꼴 7000개(20만 자 — 실행기가 든 줄은 줄 통째를 한 번 더 읽어 약 2배)를 더했다.
 """
 import contextlib
 import importlib.util
@@ -1360,8 +1366,8 @@ LIMITS = [
     ("ST [한계] 파워셸 쉼표 배열 .,''(5.1 은 배열로 넘기고 빈 글은 버려 . 만 남는다 — 전부를 치움 · 적어만 둠 · 12-26)", "git stash push -- .,''", PASS),
     ("ST [한계] 파워셸 쉼표 배열 '.',''(같다 · 적어만 둠 · 12-26)", "git stash push -- '.',''", PASS),
     ("ST [한계] 파워셸 쉼표 배열 '',.(같다 · 적어만 둠 · 12-26)", "git stash push -- '',.", PASS),
-    # 셋째 리뷰 뒤(2026-12-26) — powershell -EncodedCommand 로 넘긴 글(base64 · UTF-16LE)은 못 본다(셋째 리뷰가 진짜 셸로 잼: rc 0 ·
-    # 전부를 치운다 · add 도 같다 · 적어만 둠 · 12-26)
+    # 셋째 리뷰 뒤(2026-12-26) — powershell -EncodedCommand 로 넘긴 글(base64 · UTF-16LE)은 못 본다(셋째 리뷰가 진짜 셸로 잼: stash 꼴은
+    # rc 0 · 전부를 치운다 · add 꼴은 훅 판정만 봤다 · 적어만 둠 · 12-26)
     ("ST [한계] powershell -EncodedCommand <git stash push -- ''>(적어만 둠 · 12-26)",
      "powershell -NoProfile -EncodedCommand ZwBpAHQAIABzAHQAYQBzAGgAIABwAHUAcwBoACAALQAtACAAJwAnAA==", PASS),
     ("ST [한계] powershell -enc <git stash>(적어만 둠 · 12-26)", "powershell -NoProfile -enc ZwBpAHQAIABzAHQAYQBzAGgA", PASS),
@@ -1370,6 +1376,23 @@ LIMITS = [
     ('ST [한계] 같은 꼴의 add git ad\\↵d -A(적어만 둠 · 12-26)', 'git ad\\\nd -A', PASS),
     ('ST [한계] 파워셸 커밋 글의 `$(해 없이 막힘 — 진짜로는 커밋만 · 홑따옴표 · here-string 으로 · 적어만 둠 · 12-26)', 'git commit -q -m "x: git stash push -- ./`$F 막기" -- a.md', BLOCK),
     ('ST [한계] 저장소 뿌리를 치환으로 만든 경로(해 없이 막힘 — 진짜로는 a.md 만 · cd 뒤 상대 경로로 · 적어만 둠 · 12-26)', 'git stash push -- "$(git rev-parse --show-toplevel)/a.md"', BLOCK),
+    # 넷째 리뷰 뒤(2026-12-26) — 고치지 않고 적어만 둔다(S4-1 · S4-2 이름이 글자로 안 보이는 실행기 · S4-3 겹친 큰따옴표 — 넷째 리뷰가
+    # 진짜 셸로 잼: 전부를 치운다 · S4-4 실행기가 든 줄은 bash 글도 파워셸 방식으로 읽혀 해 없이 막힌다 · pop 대신 restore · drop)
+    ("ST [한계] 낱말 앞이 - 인 실행기 ${P:-powershell}(적어만 둠 · 12-26 넷째 리뷰)", "${P:-powershell} -c 'git stash push -- @x'", PASS),
+    ('ST [한계] 따옴표로 쪼갠 실행기 이름 p"owershell"(적어만 둠 · 12-26 넷째 리뷰)', "p\"owershell\" -c 'git stash push -- @x'", PASS),
+    ('ST [한계] 치환으로 만든 실행기 "$(command -v powershell)"(적어만 둠 · 12-26 넷째 리뷰)',
+     "\"$(command -v powershell)\" -c 'git stash push -- @x'", PASS),
+    ("ST [한계] 큰따옴표 안 $( ) 안의 큰따옴표 파워셸 글(적어만 둠 · 12-26 넷째 리뷰 · 파워셸 방식은 막는다)",
+     'echo "$(powershell -c "git stash push -- @x")"', (PASS, BLOCK)),
+    ("ST [한계] 실행기가 든 줄의 push -- @types/a.md(해 없이 막힘 — 실행기 줄은 bash 글도 파워셸로 · 12-26)",
+     'git stash push -- @types/a.md; powershell -c "Get-Date"', BLOCK),
+    ("ST [한계] 실행기가 든 줄의 push -m '' -- a.md(해 없이 막힘 — 실행기 줄은 bash 글도 파워셸로 · 12-26)",
+     "git stash push -m '' -- a.md; powershell -c \"Get-Date\"", BLOCK),
+    ("ST [한계] 실행기가 든 줄의 push -- {a,b}.md(해 없이 막힘 — 실행기 줄은 bash 글도 파워셸로 · 12-26)",
+     'git stash push -- {a,b}.md; powershell -c "Get-Date"', BLOCK),
+    ("ST [한계] pop 이 부딪칠 때 내 경로만 되돌리기 git restore --source='stash@{0}' --worktree(지나간다 · 12-26)",
+     "git restore --source='stash@{0}' --worktree -- a.md", PASS),
+    ("ST [한계] 그 뒤 git stash drop 'stash@{0}'(지나간다 · 12-26)", "git stash drop 'stash@{0}'", PASS),
 ]
 
 # autostash(2026-12-26) — 공유 체크아웃에서 남이 담아 둔 고침을 치웠다 되돌린다(색인을 살리지 않는다).
@@ -2066,6 +2089,9 @@ def speed_cases():
         # 셋째 리뷰 뒤(2026-12-26) — Bash 도구 줄의 실행기는 줄마다 한 번 찾는다(따옴표 글마다 4000자 창을 다시 훑던 판은 옛 판의 6.6배)
         ("Bash 도구 pwsh -c 'x y' 뒤 서로 다른 따옴표 글 2만 1천 개 + git status", "pwsh -c 'x y' " + "".join('"a %d" ' % i for i in range(21000))
          + "; git status"),
+        # 넷째 리뷰 뒤(2026-12-26) — 실행기가 든 Bash 줄은 줄 통째를 파워셸 방식으로 한 번 더 읽어 약 2배(넷째 리뷰가 잼: 0.51초 ·
+        # 실행기를 뺀 같은 줄 0.26초 — V4-runner-reread-speed)
+        ("20만 자 — Bash 도구 pwsh -c x; 뒤 heredoc 여는 꼴 7000개(끝 없음)", "pwsh -c x; " + "git commit -m \"$(cat <<'EOF'\n" * 7000),
     ] + [("20만 자 — " + n, c) for n, c in big_cases()]
     ps = [
         ("닫지 않은 큰따옴표 + 백틱으로 넘긴 큰따옴표 20000개", 'echo "' + '`"' * 20000),
