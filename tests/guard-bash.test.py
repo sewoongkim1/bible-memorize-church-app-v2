@@ -1367,7 +1367,7 @@ AUTOSTASH = [
     ("AS-2 같은 꼴 · -C 뒤의 merge.autostash", 'git -C . -c "merge.autostash= 1" merge origin/main', BLOCK),
     ("AS-2 같은 꼴 · 값 앞의 탭", 'git -c "rebase.autostash=\t1" pull --rebase', BLOCK),
     ("AS-2 같은 꼴 · 값에 빈칸 · 다른 키(core.editor)", 'git -c "core.editor=code --wait" pull --rebase', PASS),
-    ("AS-2 같은 꼴 · 다른 키(user.name) · 경로를 적은 커밋", 'git -c "user.name=Kim Se" commit -m x -- a.md', PASS),
+    ("AS-2 같은 꼴 · 다른 키(user.name) · 경로를 적은 커밋", 'git -c "user.name=A B" commit -m x -- a.md', PASS),
     # 한 줄 안의 별칭 — -c alias.<이름>=… 의 값에 autostash 낱말이 있으면 막는다(2.52 로 잼: 둘 다 치운다)
     ("AS-2 한 줄 안의 별칭(따옴표로 싼 alias.up=pull … --autostash)", 'git -c "alias.up=pull --rebase --autostash" up', BLOCK),
     ("AS-2 한 줄 안의 ! 별칭", "git -c 'alias.up=!git pull --rebase --autostash' up", BLOCK),
@@ -1535,7 +1535,7 @@ AUTOSTASH2 = [
     ('AS-7 다른 키 가운데의 따옴표', 'git -c core."editor=code --wait" pull --rebase', PASS),
     ('AS-7 rebase 절의 다른 키 가운데 따옴표(키 나머지 이름= 는 남긴다)', 'git -c rebase."instructionFormat=%s %an" rebase -i HEAD~3', PASS),
     ('AS-7 키가 따옴표 안에서 끝나지 않는 꼴(2.52: invalid key — 막아도 해가 없다)', 'git -c rebase."a b" pull --rebase', BLOCK),
-    ('AS-7 다른 키 · 경로를 적은 커밋', 'git -c user.name"=Kim Se" commit -m x -- a.md', PASS),
+    ('AS-7 다른 키 · 경로를 적은 커밋', 'git -c user.name"=A B" commit -m x -- a.md', PASS),
     ('AS-7 비슷한 키 rebase.autosquash', 'git -c rebase.autosquash"= 1" pull --rebase', PASS),
     ('AS-7 키 이름이 더 긴 것', 'git -c rebase.autostashx"= 1" pull --rebase', PASS),
     # 8. 낱말에 붙은 빈 따옴표 — bash · 파워셸 모두 지운다(5.1 로 잼: --autostash"" · ""--autostash · --auto''stash · -""c · ""pull).
