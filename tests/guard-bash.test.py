@@ -117,6 +117,13 @@
   ':(top,icase)' · ':(attr:x,exclude)a.md' · 파워셸 '.'a.md · bash {,} · ~+ · & (Get-Command git) stash · git (echo stash))과
   git add ./$F 를 적어만 두었다. [속도] 에 stash 되풀이 20만 자 둘(git stash list; · git stash push -- a.md;)과 heredoc 여는 꼴의
   _scan 부름 수(bash 2 · 파워셸 4 — stash 낱말이 없는 줄은 접은 사본이 옛 판과 같아 겹친 사본을 뺀다 · 지난 판은 3 · 6)를 더했다.
+2026-12-26(둘째 리뷰 뒤): 둘째 리뷰(진짜 셸 · 견주기 · 문서)가 짚은 것을 못 박았다 — V1 돌려 쓰기 대상은 경로가 아니다(파워셸
+  push -- a.md 2>$null · > $null · *> $null · $null = … · bash > "$LOG" · 2>"$ERR" · &>"$LOG" · >> $LOG 는 지나간다 — 진짜로 a.md 만 ·
+  변수 검사는 돌려 쓰기를 걷은 사본에서만 · push -- 2>$null · ./$F 2>/dev/null · ./$F>/dev/null 은 그대로 막는다). V2 Bash 도구에서
+  부른 powershell · pwsh 의 따옴표 글은 파워셸 방식으로도 읽는다(-Command "git stash push -- ''" · '… -- @x' — 5.1 이 '' 를 버리고
+  빈 @배열을 펼쳐 전부를 치운다 · 지난 판이 연 틈 — 그래서 H6 · AS-6 의 Bash 도구 줄(pwsh -c 의 "C:\\x\\" · powershell -Command 글
+  안의 CR — 진짜로 git add 가 돈다)도 이제 막는다 · 예전에는 bash 통과). [한계] 에 파워셸 쉼표 배열(.,'' · '.','' · '',.) · bash 낱말 가운데 줄 잇기
+  (git st\\↵ash · git ad\\↵d -A)와 해 없이 막히는 것(파워셸 커밋 글의 `$ · 저장소 뿌리를 치환으로 만든 경로)을 적어만 두었다.
 """
 import contextlib
 import importlib.util
@@ -446,8 +453,8 @@ POWERSHELL = [
      'if (Test-Path "C:\\x\\") { git add . } else { Write-Host "없음" }', (PASS, BLOCK)),
     ("H6 역빗금으로 끝나는 큰따옴표 글 뒤의 -A", PS_ROW, (PASS, BLOCK)),
     ("H6 역빗금으로 넘긴 따옴표가 든 글(bash 에서는 글자일 뿐)", 'echo "a \\" git add -A \\" b"', (PASS, BLOCK)),
-    ("H6 따옴표 안으로 되들어갈 때도 같은 방식(Bash 도구의 pwsh -c 는 못 본다)",
-     "pwsh -c 'if (Test-Path \"C:\\x\\\") { git add . } else { Write-Host \"none\" }'", (PASS, BLOCK)),
+    ("H6 따옴표 안으로 되들어갈 때도 같은 방식(Bash 도구의 pwsh -c 도 파워셸 방식으로 읽는다 — 2026-12-26 둘째 리뷰 V2 · 예전 줄은 bash 통과)",
+     "pwsh -c 'if (Test-Path \"C:\\x\\\") { git add . } else { Write-Host \"none\" }'", BLOCK),
     ("H6 앞줄에 짝 없는 큰따옴표 + 백틱으로 넘긴 따옴표가 든 여러 줄 커밋 글 뒤의 -a(-m 에 붙여 접은 사본만 본다)",
      'echo 5" x\ngit commit -m "제목 `"인용`"\n본문" -a', (PASS, BLOCK)),
     ("H6 백틱으로 넘긴 따옴표가 든 글 뒤의 -A", 'git add "x `" y" -A "z"', (PASS, BLOCK)),
@@ -1341,6 +1348,14 @@ LIMITS = [
     ("ST [한계] 파워셸 & (Get-Command git) stash(적어만 둠 · 12-26 — add 도 같다)", "& (Get-Command git) stash", PASS),
     ("ST [한계] 파워셸 git (echo stash)(적어만 둠 · 12-26 — add 도 같다)", "git (echo stash)", PASS),
     ("ST [한계] git add ./$F(비면 전부를 담는 같은 틈 — add 는 친구가 정한 범위 밖 · 적어만 둠 · 12-26)", "git add ./$F", PASS),
+    # 둘째 리뷰 뒤(2026-12-26) — 고치지 않고 적어만 둔다(V3 · V4 못 보는 것 · V5 · V6 해 없이 막히는 것 — 둘째 리뷰가 진짜 셸로 잼)
+    ("ST [한계] 파워셸 쉼표 배열 .,''(5.1 은 배열로 넘기고 빈 글은 버려 . 만 남는다 — 전부를 치움 · 적어만 둠 · 12-26)", "git stash push -- .,''", PASS),
+    ("ST [한계] 파워셸 쉼표 배열 '.',''(같다 · 적어만 둠 · 12-26)", "git stash push -- '.',''", PASS),
+    ("ST [한계] 파워셸 쉼표 배열 '',.(같다 · 적어만 둠 · 12-26)", "git stash push -- '',.", PASS),
+    ('ST [한계] bash 낱말 가운데 줄 잇기 git st\\↵ash(bash 가 낱말을 이어 맨 git stash — 전부를 치움 · 적어만 둠 · 12-26)', 'git st\\\nash', PASS),
+    ('ST [한계] 같은 꼴의 add git ad\\↵d -A(적어만 둠 · 12-26)', 'git ad\\\nd -A', PASS),
+    ('ST [한계] 파워셸 커밋 글의 `$(해 없이 막힘 — 진짜로는 커밋만 · 홑따옴표 · here-string 으로 · 적어만 둠 · 12-26)', 'git commit -q -m "x: git stash push -- ./`$F 막기" -- a.md', BLOCK),
+    ('ST [한계] 저장소 뿌리를 치환으로 만든 경로(해 없이 막힘 — 진짜로는 a.md 만 · cd 뒤 상대 경로로 · 적어만 둠 · 12-26)', 'git stash push -- "$(git rev-parse --show-toplevel)/a.md"', BLOCK),
 ]
 
 # autostash(2026-12-26) — 공유 체크아웃에서 남이 담아 둔 고침을 치웠다 되돌린다(색인을 살리지 않는다).
@@ -1529,7 +1544,8 @@ AUTOSTASH2 = [
      "git commit -m x -- a.js\rgit add -A", (PASS, BLOCK)),
     ("AS-6 파워셸: 경로를 적은 add 뒤 CR · commit -a(전부터 있던 틈)", "git add a.js\rgit commit -a", (PASS, BLOCK)),
     ("AS-6 파워셸: 주석은 CR 에서 끝난다(5.1 로 잼 — bash 에서는 줄 끝까지 주석)", "git status  # x\rgit add -A", (PASS, BLOCK)),
-    ("AS-6 파워셸: 넘긴 글 안의 CR", 'powershell -Command "git commit -m x -- a.js\rgit add -A"', (PASS, BLOCK)),
+    ("AS-6 파워셸: 넘긴 글 안의 CR(Bash 도구에서 부른 powershell 글도 파워셸 방식으로 — 5.1 은 CR 에서 끊는다 · 2026-12-26 둘째 리뷰 V2 · 예전 줄은 bash 통과)",
+     'powershell -Command "git commit -m x -- a.js\rgit add -A"', BLOCK),
     ("AS-6 백틱 + CR 은 줄 잇기(5.1 로 잼 — 한 명령의 -a)", "git commit -m x `\r-a", BLOCK),
     ("AS-6 bash: CR 은 낱말의 일부(-a 는 같은 명령의 옵션 — 그래서 Bash 도구는 CR 에서 끊지 않는다)", "git commit -m x\r -a", BLOCK),
     ("AS-6 CRLF 로 이은 줄(그대로)", "git pull\r\ngit add -A", BLOCK),
@@ -1718,6 +1734,7 @@ AUTOSTASH3 = [
 # 줄 이름의 「2.52 로 잼」은 git 2.52 를 스크래치 저장소에서 돌려 잰 것이다(내 고침 a.md · 남이 담아 둔 b.md · y.md · 남의 담지 않은
 # 고침 z.md · 추적 안 하는 c.md · d.md). 「파워셸 5.1 은 빈 인자를 버린다」는 훅 머리말의 5.1 로 잰 것이다(git "" version 이 돈다 —
 # 그래서 git stash '' 는 맨 git stash 가 된다 · Git Bash 는 빈 인자로 넘겨 git 이 거절한다).
+PSC = "powershell.exe -NoProfile -NonInteractive -Command "     # Bash 도구에서 부른 파워셸(V2 줄)
 STASH = [
     # 1. 맨 git stash · 옵션으로 시작하는 꼴 · push — -- 뒤에 경로가 하나 이상 없으면 막는다
     ("ST-1 맨 git stash(2.52 로 잼: a · b · z 를 다 치운다)", "git stash", BLOCK),
@@ -1812,6 +1829,22 @@ STASH = [
     ("ST-6 > 파일", "git stash > out.txt", BLOCK),
     ("ST-6 -- 뒤가 돌려 쓰기뿐", "git stash push -- 2>/dev/null", BLOCK),
     ("ST-6 stash 인자 뒤의 git 낱말(옛 판처럼 뒤의 git add 를 본다)", "git stash list git add -A", BLOCK),
+    # 둘째 리뷰 뒤(2026-12-26) — V1 돌려 쓰기 대상은 경로가 아니다(변수 검사는 걷은 사본에서만) · 걷어도 막히는 꼴은 그대로
+    ('ST-6 V1 -- 뒤가 2>$null 뿐(걷으면 push -- — 경로가 남지 않는다)', 'git stash push -- 2>$null', BLOCK),
+    ('ST-6 V1 ./$F 뒤의 2>/dev/null(걷은 사본에 ./$F 가 남는다)', 'git stash push -- ./$F 2>/dev/null', BLOCK),
+    ('ST-6 V1 ./$F 에 붙은 >/dev/null(걷은 사본에 ./$F 가 남는다)', 'git stash push -- ./$F>/dev/null', BLOCK),
+    # V2 Bash 도구에서 부른 powershell · pwsh 의 따옴표 글은 파워셸 방식으로도 읽는다(둘째 리뷰가 진짜 셸로 잼: 5.1 이 '' 를
+    # 버리고 빈 @배열을 펼쳐 전부를 치운다 · stash@{0} 에 남의 것까지 든다)
+    ('ST-6 V2 powershell.exe -Command "… push -- \'\'"', PSC + '"git stash push -- \'\'"', BLOCK),
+    ('ST-6 V2 powershell.exe -Command "git stash \'\'"', PSC + '"git stash \'\'"', BLOCK),
+    ('ST-6 V2 powershell.exe -Command "git stash -- \'\'"', PSC + '"git stash -- \'\'"', BLOCK),
+    ('ST-6 V2 powershell.exe -Command "git stash \'\' -m x"', PSC + '"git stash \'\' -m x"', BLOCK),
+    ('ST-6 V2 powershell.exe -Command \'… push -- ""\'', PSC + '\'git stash push -- ""\'', BLOCK),
+    ("ST-6 V2 powershell.exe -Command '… push -- @()'", PSC + "'git stash push -- @()'", BLOCK),
+    ("ST-6 V2 powershell.exe -Command '… push -- @x'", PSC + "'git stash push -- @x'", BLOCK),
+    ("ST-6 V2 powershell.exe -Command '… push -- @files'", PSC + "'git stash push -- @files'", BLOCK),
+    ("ST-6 V2 pwsh -Command '… @x'", "pwsh -Command 'git stash push -- @x'", BLOCK),
+    ('ST-6 V2 powershell -Command "… push -- \'\'"', 'powershell -Command "git stash push -- \'\'"', BLOCK),
     # 7. 치우지 않는 하위 명령 — 지나간다(pop · apply 는 경로를 준 push 의 짝이다)
     ("ST-7 list", "git stash list", PASS),
     ("ST-7 list --stat", "git stash list --stat", PASS),
@@ -1853,6 +1886,23 @@ STASH = [
     ("ST-8 git -C ../wt stash push -- a.md", "git -C ../wt stash push -- a.md", PASS),
     ("ST-8 내 것만 치우고 받기(권고 꼴)", "git stash push -- a.md && git pull --rebase && git stash pop", PASS),
     ("ST-8 보기 글 <내 경로>(낱말 둘 — 셸에서는 문법 오류다)", "git stash push -- <내 경로>", PASS),
+    # 둘째 리뷰 뒤(2026-12-26) — V1 돌려 쓰기 대상의 변수는 경로가 아니다(둘째 리뷰가 진짜 셸로 잼: 모두 rc 0 · a.md 만 치운다)
+    ('ST-8 V1 파워셸 2>$null', 'git stash push -- a.md 2>$null', PASS),
+    ('ST-8 V1 파워셸 > $null', 'git stash push -- a.md > $null', PASS),
+    ('ST-8 V1 파워셸 *> $null(bash 에서는 * 가 글로브라 막음)', 'git stash push -- a.md *> $null', (BLOCK, PASS)),
+    ('ST-8 V1 파워셸 2> $null', 'git stash push -- a.md 2> $null', PASS),
+    ('ST-8 V1 파워셸 > $out', "$out='out.txt'; git stash push -- a.md > $out", PASS),
+    ('ST-8 V1 파워셸 $null = … 2>$null', '$null = git stash push -- a.md 2>$null', PASS),
+    ('ST-8 V1 파워셸 2>&1 >$null', 'git stash push -- a.md 2>&1 >$null', PASS),
+    ('ST-8 V1 bash > "$LOG"', 'LOG=out.txt; git stash push -- a.md > "$LOG"', PASS),
+    ('ST-8 V1 bash > "$LOG" 2>&1', 'LOG=out.txt; git stash push -- a.md > "$LOG" 2>&1', PASS),
+    ('ST-8 V1 bash 2>"$ERR"', 'ERR=err.txt; git stash push -- a.md 2>"$ERR"', PASS),
+    ('ST-8 V1 bash &>"$LOG"', 'LOG=out.txt; git stash push -- a.md &>"$LOG"', PASS),
+    ('ST-8 V1 bash >> $LOG', 'git stash push -- a.md >> $LOG', PASS),
+    ('ST-8 V1 Bash 도구의 powershell.exe -Command "… 2>`$null"', 'powershell.exe -Command "git stash push -- a.md 2>`$null"', PASS),
+    ('ST-8 V2 Bash 도구의 powershell -Command "… push -- a.md"', 'powershell -NoProfile -Command "git stash push -- a.md"', PASS),
+    ('ST-8 V2 Bash 도구의 powershell -Command "git stash list"', 'powershell -NoProfile -Command "git stash list"', PASS),
+    ('ST-8 V2 Bash 도구의 powershell -Command "git status --short"', 'powershell -NoProfile -Command "git status --short"', PASS),
     # 9. git 이 거절하는 꼴 — 지나간다(하위 명령 이름은 줄여 쓸 수 없다) · stash@{0} 은 하위 명령 낱말이 아니다
     ("ST-9 git stash a.md(2.52 로 잼: git 이 거절 — 「unexpected token」)", "git stash a.md", PASS),
     ("ST-9 git stash li(2.52 로 잼: git 이 거절)", "git stash li", PASS),

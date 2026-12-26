@@ -105,14 +105,20 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      · `--` 뒤 경로가 「전부」(`.` · `:/` · `*` … — add 와 같은 ALL_PATH) · 빼기 경로뿐이거나, 변수 · 치환이 든 경로가 하나라도
        있으면 — 어디에 들었든(`$X` · `./$F` · `:/$F` · `docs/$F` · `"./$F"` · `$(…)` · `"$(…)"` · 백틱 · 파워셸 `$null` · 낱말 첫머리의
        `@(…)` · `@배열` — 비면 `push --` · `./` · `:/` · `docs/` 가 되어 그만큼을 치운다 · revA 가 진짜 셸로 잼 · 2026-12-26 리뷰 뒤).
-       경로는 글자로 — 비지 않는 변수(`"$DIR/a.md"`)도 막힌다(해가 없다). bash 방식에서 `@` 는 글자다(`@files` · 파워셸 방식도
+       경로는 글자로 — 비지 않는 변수(`"$DIR/a.md"`)도 · 저장소 뿌리를 치환으로 만든 경로(`"$(git rev-parse --show-toplevel)/a.md"`
+       — `cd` 뒤 상대 경로로)도 · 파워셸 커밋 글 안의 `` `$ ``(``-m "… ./`$F …"`` — 따옴표 안 글을 명령으로도 읽어 백틱을 변수로
+       본다 · 홑따옴표 · here-string 으로)도 막힌다(해가 없다 — 둘째 리뷰가 진짜 셸로 잼 · 2026-12-26 적어만 둔다). 돌려 쓰기 대상은
+       경로가 아니다 — 변수 검사는 돌려 쓰기를 걷은 사본에서만 한다(파워셸 `2>$null` · `> $null` · bash `> "$LOG"` · `2>"$ERR"` 는
+       지나가고, 걷으면 `push --` 만 남는 `push -- 2>$null` · `./$F` 가 남는 `push -- ./$F 2>/dev/null` 은 막힌다 · 2026-12-26 둘째 리뷰 뒤).
+       bash 방식에서 `@` 는 글자다(`@files` · 파워셸 방식도
        가운데 든 `@` 는 글자 — `file@2x.png`). 빈 따옴표는 변수가 아니다 — bash 방식은 빈 인자를 그대로 넘긴다(`git stash '' -- a.js` ·
        `git stash ""` 는 git 이 거절 · `-m '' -- a.md` 는 a.md 만). 파워셸 방식은 5.1 처럼 버린 사본으로도 읽는다(`push -- ''` 는
        `push --` · `-m '' -- a.md` 는 `-m -- a.md` 라 해 없이 막힌다 — _judge).
      · `-S` · `--staged`(줄인 `--s` … · 묶음 안 m 앞의 S `-kS` · `-Sm x`) — 경로가 있어도(2.52 로 잼: `push --staged -- a.md` 는
        경로를 무시하고 담긴 것을 모두 stash 에 넣어, 작업 트리는 되돌리고 색인은 남겨 남의 파일을 `MM` 으로 흐트러뜨린다).
-     · `save` — 늘(경로를 받지 않는다 — 2.52 로 잼: `save -- a.md` 의 「-- a.md」는 글이 되어 전부를 치운다). 첫 인자가
-       변수 · 치환이면(`git stash $MODE` — 빈 값이면 맨 git stash 다).
+     · `save` — 늘(경로를 받지 않는다 — 2.52 로 잼: `save -- a.md` 의 「-- a.md」는 글이 되어 전부를 치운다). 첫 인자에
+       변수 · 치환이 들었으면(`git stash $MODE` — 빈 값이면 맨 git stash 다 · 따옴표 안의 `git stash "x $y"` 도 — git 이 거절하는
+       꼴이라 해가 없다).
      지나간다 — list · show · pop · apply · drop · clear · branch · create · store · export · import(치우지 않는다 — export · import 는 2.52 로 잼 · pop · apply 는 경로를 준 push 의
      짝이다 · 2.52 로 잼: push -- a.md 뒤 pop 은 a.md 를 담지 않은 고침으로 되돌리고 남이 담아 둔 것은 그대로) · 그 밖의 낱말로
      시작하는 꼴(`git stash a.md` · `git stash li` — 2.52 로 잼: git 이 거절한다 · 하위 명령 이름은 줄여 쓸 수 없다) ·
@@ -122,6 +128,9 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      stash 를 그 명령으로 보고 막는다 — 그래서 `git $G log -- stash` 도 막힌다(확실하지 않아 막는 것).
      파워셸 5.1 은 홀로 선 빈 따옴표 인자를 버린다(아래 「낱말에 붙은 빈 따옴표」 — `git stash ''` 는 맨 git stash 가 된다 · bash 는
      git 이 거절한다 — 2.52 로 잼) — 걷힌 빈 따옴표는 없는 것으로 읽는다.
+     Bash 도구에서 부른 powershell · pwsh 의 따옴표 글(`-Command` · `-c` · 위치 인자 · 경로가 붙어도)은 파워셸 방식으로도 읽는다 —
+     하나라도 막으면 막는다(`powershell -Command "git stash push -- ''"` · `'… -- @x'` 는 5.1 이 `''` 를 버리고 빈 `@배열` 을 펼쳐
+     전부를 치운다 · 둘째 리뷰가 진짜 셸로 잼 · 2026-12-26 — 지난 판이 bash 방식으로만 읽어 연 틈).
 
 글자일 뿐인 것은 막지 않는다 — `echo "git add -A 는 쓰지 않는다"` · `grep "git add -A" docs/` · 커밋 글에 적은 규칙 이름
 (`-m "…"` 한 줄 · `-m "$(cat <<'EOF' … EOF)"` · 파워셸 `-m @'…'@` — 묶은 옵션 `-qm` · 표지 `EOF-MSG` 도) ·
@@ -216,7 +225,10 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      남의 것까지 · 전부를 치운다) · 펼침(변수로 만든 하위 명령 `S=stash; git $S` · xargs `echo stash | xargs git` · 셸 함수).
      드문 경로 꼴(전부를 치우는데 못 본다 — revA 가 진짜 셸로 잼 · 2026-12-26 적어만 둔다) — `x/..` · `':.'` · `':(icase).'` ·
      `':(top,icase)'` · 빼기만인 `':(attr:x,exclude)a.md'` · 파워셸의 이어 붙인 낱말 `'.'a.md`(5.1 은 `.` 과 `a.md` 로 넘긴다) ·
-     bash `{,}` · `~+` · 파워셸 `& (Get-Command git) stash` · `git (echo stash)`. `{,}` 밖은 add 도 같다(`git add x/..` … 도 지나간다).
+     bash `{,}` · `~+` · 파워셸 `& (Get-Command git) stash` · `git (echo stash)` · 파워셸 쉼표 배열에 빈 글이 낀 꼴(`.,''` · `'.',''` ·
+     `'',.` — 5.1 은 배열로 넘기고 빈 글은 버려 `.` 만 남는다) · bash 낱말 가운데 줄 잇기(`git st\`↵`ash` — bash 가 낱말을 이어 맨
+     git stash 가 된다 · 이 둘은 둘째 리뷰가 진짜 셸로 잼 · 2026-12-26 적어만 둔다). `{,}` 밖은 add 도 같다(`git add x/..` · `.,''` ·
+     `git ad\`↵`d -A` … 도 지나간다).
      `git add ./$F` 도 비면 전부를 담는 같은 틈이다 — add 는 친구가 정한 범위 밖이라 그대로 둔다(2026-12-26).
      막지 않는 것 — 목록(refs/stash)은 worktree 끼리 함께 쓴다(2.52 로 잼: 한 worktree 에서 넣은 것이 다른 worktree 의 list 에 보인다).
      번호 없는 pop · drop 은 남이 넣은 맨 위 것을 집을 수 있으니 `git stash list` 로 내 번호를 보고 `stash@{n}` 으로(파워셸에서는
@@ -268,7 +280,8 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      파일이 저장소에 있을 때만 구멍이다(없으면 진짜 git 이 멈춘다 · 그런 파일이 있는 저장소에서는 돌려 보지 않았다).
      따옴표 없는 커밋 글 낱말에 붙여 쓴 꼴(`git commit -m fix}else -a` · `-m }catch -a` · `-m x}while -a`)은 Bash 도구에서
      그런 파일 없이도 전부 담긴다(진짜 git 으로 확인 · 파워셸에서는 `}` 가 문법 오류라 돌지 않는다).
-   - Bash 도구에서 다른 셸에 넘긴 파워셸 글(`pwsh -c '…'`) — bash 방식으로 읽는다(위의 `"C:\x\"` 꼴을 놓친다).
+   - Bash 도구에서 이름이 글자로 안 보이는 실행기에 넘긴 파워셸 글(`$P -c '…'`) — bash 방식으로만 읽는다(위의 `"C:\x\"` 꼴을
+     놓친다 · 같은 조각에 낱말 powershell · pwsh 가 있으면 파워셸 방식으로도 읽는다 — 2026-12-26 둘째 리뷰 V2 · _ps_runner).
    - 느려지지 않게 묶어 둔 것 — supabase 와 functions · deploy 사이의 옵션은 12개까지(옵션의 값이 꼭 functions ·
      deploy 라는 낱말이면 값으로 읽지 않는다 — `supabase --workdir functions functions deploy` 를 놓친다),
      한 조각에서 「확실하지 않은」 git 은 넷까지(다섯째부터는 확실한 것만 본다), 그 git 하나마다 뒤쪽의
@@ -521,6 +534,7 @@ SMART_QUOTES = str.maketrans("\u2018\u2019\u201a\u201b\u201c\u201d\u201e", "''''
 RUNNER = " eval "                         # 따옴표 글이 통째로 그런 것의 이름일 때 그 자리에 남기는 표시(_runner_or_text)
 ESCAPED_DQ = {False: '\\"', True: '`"'}   # 큰따옴표 글 안의 넘긴 큰따옴표 — 그 글을 넘겨받은 셸에게는 그냥 큰따옴표다
 RISKY_IN_QUOTES = re.compile(r"[;&|`]|\$\(")
+PS_RUNNER = re.compile(r"(?<![\w.-])(?:powershell|pwsh)(?:\.exe)?(?![\w.-])", re.I)   # 글을 파워셸 방식으로 돌리는 실행기(_ps_runner)
 QUOTED_GIT = re.compile(r"(?:^|[\\/])git(?:\.exe)?$", re.I)   # "C:\Program Files\Git\bin\git.exe"
 QUOTED_SUPABASE = re.compile(r"(?:^|[\\/])supabase(?:\.exe|\.cmd|\.ps1)?$", re.I)
 TEXT = '"_"'                              # 글이 있던 자리 — 낱말 하나로 남긴다(-m 의 값 자리가 밀리지 않게)
@@ -691,14 +705,15 @@ def _has_var(t: str, ps: bool) -> bool:
     return "$" in t or "`" in t or (ps and t[:1] == "@")
 
 
-def _stash_takes_all(tokens, ps: bool = False) -> bool:
+def _stash_takes_all(tokens, ps: bool = False, var: bool = True) -> bool:
     """git stash 의 인자가 경로 없이 치우는 꼴인가(2026-12-26 친구 결정 — 공유 체크아웃에서 남이 담아 둔 고침까지 치운다).
     맨 git stash · 옵션으로 시작하는 꼴 · push 는 -- 뒤에 경로가 하나 이상 있어야 지나간다. -- 를 찾을 때 값을 받는 옵션의 값은
     건너뛴다(-m 글 · 묶음 끝의 m · 붙여 쓴 -kmx · --message 와 줄인 --m … — 그래서 -m -- a.md 는 막힌다 · 해가 없다). -- 없는 경로
     (push a.md)는 경로로 치지 않는다. 경로가 전부(ALL_PATH) · 빼기 경로뿐이거나 변수 · 치환이 든 경로가 하나라도 있으면(어디에
     들었든 — ./$F 는 비면 ./ 다 · 경로는 글자로) 막는다. -S · --staged(줄인 --s … · 묶음 안 m 앞의 S)는 경로를 무시하니 늘, --pathspec-from-file(줄인 꼴도)은 경로가 안 보여 막는다.
     save 는 경로를 받지 않으니 늘 막는다. 치우지 않는 하위 명령(STASH_KEEP — export · import 도)과 그 밖의 낱말(git 이 거절한다)은
-    지나간다. ps — 파워셸 방식으로 읽는가(@ 로 시작하는 낱말도 변수다 — @배열 · @(…) · bash 의 @files 는 글자)."""
+    지나간다. ps — 파워셸 방식으로 읽는가(@ 로 시작하는 낱말도 변수다 — @배열 · @(…) · bash 의 @files 는 글자). var — 경로의
+    변수 · 치환을 보는가(돌려 쓰기를 걷지 않은 사본은 보지 않는다 — 2>$null · > "$LOG" 의 대상은 경로가 아니다 · _args_take_all)."""
     tokens = [t for t in tokens if t]     # 걷힌 } ) 는 없는 것으로(빈 따옴표는 "_" 로 남는다 — 5.1 이 버리는 것은 _judge 의 버린 사본)
     if not tokens:
         return True                       # 맨 git stash
@@ -729,7 +744,7 @@ def _stash_takes_all(tokens, ps: bool = False) -> bool:
                     break
     if not paths:
         return True                       # -- 가 없거나 그 뒤에 경로가 없다
-    if any(_has_var(p, ps) for p in paths):
+    if var and any(_has_var(p, ps) for p in paths):
         return True                       # 변수 · 치환이 든 경로 — 비면 ./ · :/ · docs/ · push -- 가 된다(경로는 글자로)
     return any(p[:1] in ".*:" and ALL_PATH.match(p) for p in paths) or _only_excludes(paths)
 
@@ -896,23 +911,25 @@ def _args_take_all(seg: str, spans, words, k: int, ps=False):
         args = args[:cut]
     name = m.group(1).lower()
     takes, why = TAKES[name]
-    if name == "stash":                   # stash 만 읽는 방식을 받는다(파워셸 방식이면 @ 도 변수)
-        if ps is None:                    # bash 방식으로 빈 인자를 버린 사본 — 보지 않는다(bash 는 빈 인자를 넘긴다 · _judge)
-            return None, (None if cut is None else start + cut)
-        takes = lambda tokens, f=takes: f(tokens, ps)  # noqa: E731
-    # 돌려 쓰기가 있으면 그것을 걷은 인자로도 본다 — 걷지 않은 것도 그대로 본다(돌려 쓰기에 붙은 -A>/dev/null · 글자인 < >)
+    stash = name == "stash"               # stash 만 읽는 방식을 받는다(파워셸 방식이면 @ 도 변수)
+    if stash and ps is None:              # bash 방식으로 빈 인자를 버린 사본 — 보지 않는다(bash 는 빈 인자를 넘긴다 · _judge)
+        return None, (None if cut is None else start + cut)
+    # 돌려 쓰기가 있으면 그것을 걷은 인자로도 본다 — 걷지 않은 것도 그대로 본다(돌려 쓰기에 붙은 -A>/dev/null · 글자인 < >).
+    # stash 의 변수 검사는 걷은 사본에서만 — 돌려 쓰기 대상은 경로가 아니다(2>$null · > "$LOG" — 2026-12-26 둘째 리뷰 V1)
     cuts = [args]
     if "#" in args:
         cuts += [COMMENT_AT.split(args, maxsplit=1)[0], args.split("<#", 1)[0]]
     texts = []
     for c in cuts:
-        texts.append(c)
-        if "<" in c or ">" in c:
-            texts.append(REDIRECT.sub(" ", c))
+        raw = "<" in c or ">" in c        # 돌려 쓰기를 걷지 않은 사본인가
+        texts.append((c, raw))
+        if raw:
+            texts.append((REDIRECT.sub(" ", c), False))
     if "(" in args:
-        texts += [_fold_parens(t) for t in texts]
-    for text in texts:
-        if takes([_clean(t) for t in ARG_SPLIT.split(text) if t]):
+        texts += [(_fold_parens(t), raw) for t, raw in texts]
+    for text, raw in texts:
+        tokens = [_clean(t) for t in ARG_SPLIT.split(text) if t]
+        if (takes(tokens, ps, not raw) if stash else takes(tokens)):
             return why, None
     return None, (None if cut is None else start + cut)
 
@@ -1036,6 +1053,14 @@ def _quoted(text: str, ps: bool):
             for k in SQUOTED[ps].finditer(text, a + 1, b):
                 if not k.group("esc"):
                     yield k.span()
+
+
+def _ps_runner(text: str, a: int) -> bool:
+    """text[a] 에서 여는 따옴표 글을 넘겨받는 실행기가 powershell · pwsh 인가 — 같은 조각(; & | 줄바꿈 뒤 · 4000자 안)에 그 낱말이
+    있으면(경로가 붙어도 · -Command · -c · 위치 인자 — 2026-12-26 둘째 리뷰 V2)."""
+    low = max(0, a - SUB_MAX)
+    start = max(text.rfind(c, low, a) for c in ";&|\n") + 1
+    return bool(PS_RUNNER.search(text, max(start, low), a))
 
 
 def _word_edge(ch: str) -> bool:
@@ -1403,6 +1428,7 @@ def _judge(cmd: str, ps: bool, depth: int, strict: bool = False, crs: bool = Tru
                 return why
     seen = set()
     for t in texts:                       # 따옴표 안 — 확실히 글일 때만 넘어간다
+        runner = None                     # Bash 도구 — 줄에 powershell · pwsh 낱말이 있는가(아래 V2 · 쓸 때 한 번만 찾는다)
         for a, b in _quoted(t, ps):
             inner = t[a + 1:b - 1]
             if inner not in seen and re.search(r"\s", inner) and (runs_text or RISKY_IN_QUOTES.search(inner)):
@@ -1411,6 +1437,13 @@ def _judge(cmd: str, ps: bool, depth: int, strict: bool = False, crs: bool = Tru
                 # 그대로도 읽는다(풀면 글이 되어 가려지는 것을 예전처럼 막으려고).
                 bare = inner.replace(ESCAPED_DQ[ps], '"') if t[a] == '"' else inner
                 why = _judge(inner, ps, depth + 1) or (bare != inner and _judge(bare, ps, depth + 1))
+                # Bash 도구에서 부른 powershell · pwsh 의 글은 파워셸 방식으로도 읽는다 — 5.1 은 홀로 선 '' 를 버리고 빈 @배열을
+                # 펼친다(powershell -Command "git stash push -- ''" 는 전부를 치운다 · 2026-12-26 둘째 리뷰 V2 · 하나라도 막으면 막음)
+                if not why and not ps and runs_text:      # 그 낱말은 RUNS_TEXT 에도 있다
+                    if runner is None:
+                        runner = bool(PS_RUNNER.search(t))
+                    if runner and _ps_runner(t, a):
+                        why = _judge(_no_all_streams(bare.translate(SMART_QUOTES)), True, depth + 1)
                 if why:
                     return why
     return None
