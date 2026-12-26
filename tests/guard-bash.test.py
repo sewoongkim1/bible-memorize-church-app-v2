@@ -137,6 +137,17 @@
   읽혀 push -- @types/a.md · -m '' -- a.md · push -- {a,b}.md 가 해 없이 막힌다. git restore --source='stash@{0}'
   --worktree -- a.md · git stash drop 'stash@{0}' 는 지나간다(restore 는 되돌리기로 권하지 않는다 — 받은 고침을 덮는다 · 12-27). [속도] 에 Bash 도구 pwsh -c x; 뒤
   heredoc 여는 꼴 7000개(20만 자 — 실행기가 든 줄은 줄 통째를 한 번 더 읽어 약 2배)를 더했다.
+2026-12-27(git add · stage 경로의 변수 · 치환 · 친구 결정): ./$F 는 비면 ./ 가 되어 남의 고침까지 담는다(stash 와 같은 틈) —
+  [add 경로 변수] 표(ADDVAR)에 막는 꼴(AV-1~5) · 해 없이 막히는 꼴(AV-6) · 지나가는 꼴(AV-7)을 못 박았다. 예전에 지나가던 줄
+  (V2-2 ./$(…) · [한계] 의 git add "$PWD" · $(pwd) · $(git diff --name-only) · K3 파워셸 & { git add $args } else -A · AS 틈3 의
+  add 셋 · ST [한계] git add ./$F)은 막음으로 옮겼다. 따옴표 글 안의 치환(git add "$(pwd)")은 줄에 add · stage 낱말이 있으면
+  변수 표시를 남겨 본다(ADD_LETTERS). 셸 틈 여섯(낱말 가운데 줄 잇기 · 파워셸 쉼표 배열 · -EncodedCommand · 이름이 글자로 안
+  보이는 실행기 둘 · 큰따옴표 안 $( ) 안의 파워셸 글)은 고치지 않고 적어만 두고, 공유 체크아웃의 pop · apply 도 막지 않는다(같은 날
+  친구 결정 — 그 [한계] 줄은 그대로). 까닭 글 WHY_ADD 는 240자 안으로. [속도] 에 add 줄의 따옴표 변수 표시 넷을 더했다.
+  곁에서 바뀐 것 — R2 함수의 "$1" · V2-1 치환 뒤의 "$x" 는 해 없이 막혀 AV-6 으로(두 줄은 경로를 글자로 바꿔 남겼다), 셸 읽기 틈
+  가운데 add 쪽 넷(파워셸 백틱 꼴 `. · `:/ · 넘긴 큰따옴표 둘 — 진짜는 전부를 담는다)은 백틱이 든 경로라 막혀 AV-8 로, H6 · AS-15 는
+  bash 방식으로도 막는다(닫히지 않은 백틱 치환 — 문법 오류라 해 없음). 한도 줄 UNSURE4 는 $ 없는 꼴(git --x y)로 바꿨다 — git $a 꼴은
+  뒤의 $a 가 add 의 경로 자리라 막혀 한도를 못 잰다(한도를 다섯으로 올린 사본은 여전히 막는다 — 12-27 잼).
 """
 import contextlib
 import importlib.util
@@ -470,7 +481,7 @@ POWERSHELL = [
      "pwsh -c 'if (Test-Path \"C:\\x\\\") { git add . } else { Write-Host \"none\" }'", BLOCK),
     ("H6 앞줄에 짝 없는 큰따옴표 + 백틱으로 넘긴 따옴표가 든 여러 줄 커밋 글 뒤의 -a(-m 에 붙여 접은 사본만 본다)",
      'echo 5" x\ngit commit -m "제목 `"인용`"\n본문" -a', (PASS, BLOCK)),
-    ("H6 백틱으로 넘긴 따옴표가 든 글 뒤의 -A", 'git add "x `" y" -A "z"', (PASS, BLOCK)),
+    ("H6 백틱으로 넘긴 따옴표가 든 글 뒤의 -A(bash 에서는 닫히지 않은 백틱 치환 — 12-27 부터 백틱이 든 경로라 bash 방식으로도 막는다 · 해 없음)", 'git add "x `" y" -A "z"', BLOCK),
     ("H6 넘긴 글 안의 백틱 따옴표(따옴표 안도 파워셸 방식으로 다시 읽는다 · Bash 도구는 줄 통째를 파워셸 방식으로도 읽어 막는다 — bash 에서는 큰따옴표 안 백틱이 치환이라 셸이 거절 · 해 없이 막음 · 셋째 리뷰 뒤)",
      'powershell -Command "git add `"my file`" -A"', BLOCK),
     ("H6 역빗금으로 끝나는 큰따옴표 글 뒤의 bash — 글을 명령으로 돌리니 here-string 커밋 글도 훑는다",
@@ -688,7 +699,7 @@ VERIFY = [
     ("R2 -C $(…) 뒤 경로를 적은 add", "git -C $(git rev-parse --show-toplevel) add -- a.js", PASS),
     ("R2 명령 치환이 인자인 diff -- .", "git diff $(git merge-base main HEAD) -- .", PASS),
     ("R2 괄호로 묶은 명령", "(cd sub && git add -- a.js) && git status", PASS),
-    ("R2 함수", 'foo() { git add -- "$1"; }; foo a.js', PASS),
+    ("R2 함수(경로를 글자로 — 예전 줄의 \"$1\" 꼴은 12-27 부터 해 없이 막힘 · [add 경로 변수] AV-6)", "foo() { git add -- a.js; }; foo", PASS),
     ("R2 커밋 글의 괄호", 'git commit -m "fix(훅)" -- a.js', PASS),
     # N2 — 여러 줄 따옴표 글이 닫히는 줄에 이어 적힌 명령(글을 모두 낱말 하나로 접은 사본에서 본다)
     ("N2 여러 줄 글이 닫힌 줄의 commit -a", 'echo "multi\nline" && git commit -m "msg" -a', BLOCK),
@@ -815,7 +826,7 @@ VERIFY2 = [
     ("V2-1 치환 속 git diff -- \"a b.md\" .", 'echo "$(git diff --stat -- "a b.md" .)"', PASS),
     ("V2-1 $(printf …) 커밋 글 + 경로", 'git commit -m "$(printf "%s\\n" "제목" "본문")" -- a.js', PASS),
     ("V2-1 $(cat \"…\") 커밋 글 + 경로", 'git commit -m "$(cat "msg file.txt")" -- a.js', PASS),
-    ("V2-1 치환 속 git status 뒤 경로를 적은 add", 'x="$(git status --short "a b")"; git add -- "$x"', PASS),
+    ("V2-1 치환 속 git status 뒤 경로를 적은 add(경로를 글자로 — 예전 줄의 \"$x\" 꼴은 12-27 부터 해 없이 막힘 · [add 경로 변수] AV-6)", 'x="$(git status --short "a b")"; git add -- a.md', PASS),
     ("V2-1 치환 속 경로를 적은 커밋(글에 . 과 -a)", 'echo "$(git commit -m "docs: 표 . 정리 -a" -- a.md)"', PASS),
     ("V2-1 치환 속 경로를 적은 add", 'echo "$(git add -- "a b.txt")"', PASS),
     ("V2-1 치환 속 경로를 적은 커밋", 'echo "$(git commit -m "x y" -- "a b.txt")"', PASS),
@@ -855,7 +866,7 @@ VERIFY2 = [
     ("V2-2 작은따옴표 한 낱말 커밋 글 + 경로", "git commit -m 'fix(app):x' -- a.js", PASS),
     ("V2-2 괄호가 든 -C 값 + 경로를 적은 add", 'git -C "C:/My(x)/repo" add -- a.js', PASS),
     ("V2-2 괄호 · 중괄호가 든 파일 이름 둘", 'git add "a(b).txt" "c{d}.txt"', PASS),
-    ("V2-2 ./$(…)", "git add ./$(basename $f)", PASS),
+    # (예전 줄 「V2-2 ./$(…)」 통과는 12-27 막음 — [add 경로 변수] 의 AV-2 로 옮겼다)
     ("V2-2 가운데의 중괄호 펼침", "git add src/{a,b}.js -- b{1,2}.js", PASS),
     # 파워셸은 따옴표 밖의 ( 에서 낱말을 끊는다 — 앞의 . · -A 가 그대로 인자다(bash 에서는 문법 오류라 돌지 않는다)
     ("V2-2 .($null)", "git add .($null)", BLOCK),
@@ -1161,7 +1172,7 @@ VERIFY4 = [
 ]
 
 # ── 머리말에 적은 한계 그대로(바람이 아니라 지금 동작) — 판정이 바뀌면 훅 머리말도 함께 고친다 ───────────
-UNSURE4 = "git $a add x add y " * 4
+UNSURE4 = "git --x y add x add y " * 4     # 확실하지 않은 git 넷(12-27 — git $a 꼴은 뒤의 $a 가 add 의 경로 자리라 막혀 한도를 못 잰다)
 LIMITS = [
     # 글자여도 막힌다
     ("[한계] 따옴표 안의 ;", 'echo "a; git add -A"', BLOCK),
@@ -1202,22 +1213,21 @@ LIMITS = [
     ("[한계] python -c 안의 git", "python -c \"import subprocess as s; s.run(['git','add','-A'])\"", PASS),
     ("[한계] 셸이 펼치는 */", "git add */", PASS),
     ("[한계] 셸이 펼치는 .*", "git add .*", PASS),
-    ("[한계] 변수 $PWD", 'git add "$PWD"', PASS),
-    ("[한계] 명령 치환 $(pwd)", "git add $(pwd)", PASS),
+    # (예전 줄 「[한계] 변수 $PWD」 · 「명령 치환 $(pwd)」 는 12-27 막음 — [add 경로 변수] 의 AV-2 로 옮겼다)
     ("[한계] 저장소 뿌리의 절대 경로", "git add /c/Projects/bible-memorize-church-app-v2", PASS),
-    ("[한계] 명령 치환으로 만든 목록", "git add $(git diff --name-only)", PASS),
+    # (예전 줄 「[한계] 명령 치환으로 만든 목록」 은 12-27 막음 — [add 경로 변수] 의 AV-2 로 옮겼다)
     ("[한계] xargs 로 넘긴 목록", "git ls-files -m | xargs git add", PASS),
     ("[한계] 낱 :", "git add :", PASS),
     ("[한계] 역빗금으로 넘긴 점", "git add \\.", PASS),
     ("[한계] 역빗금으로 넘긴 별표", "git add \\*", PASS),
-    ("[한계] 파워셸 백틱으로 넘긴 점(넘긴 글자는 글자 · 숫자 · - 만 벗겨 읽는다 — 진짜는 git add .)", "git add `.", PASS),
+    # (예전 줄 「[한계] 파워셸 백틱으로 넘긴 점」 은 12-27 부터 막힘 — 백틱이 든 경로다 · [add 경로 변수] 의 AV-8 로 옮겼다)
     ("[한계] :(glob)**", "git add ':(glob)**'", PASS),
     ("[한계] 옵션 자리의 -a 로 시작하는 빈칸 든 따옴표 낱말(git 도 옵션으로 읽어 오류를 낸다)", 'git commit -m x "-a file.txt"', BLOCK),
     ("[한계] 괄호 · 중괄호 · 백틱 없이 이어 적힌 둘째 git(셸에서도 명령이 아니다)", "git add a.js git commit -a", PASS),
     ("[한계] 모르는 옵션의 값이 git 명령 이름", "git --새옵션 log add -A", PASS),
     ("[한계] 배포 줄 사이의 옵션 13개", "supabase" + " --a" * 13 + " functions deploy api", PASS),
     ("[한계] 「확실하지 않은」 git 넷째까지는 본다", "git $a add x add y " * 3 + "git $a commit -a", BLOCK),
-    ("[한계] 「확실하지 않은」 git 다섯째", UNSURE4 + "git $a commit -a", PASS),
+    ("[한계] 「확실하지 않은」 git 다섯째", UNSURE4 + "git --x y commit -a", PASS),
     ("[한계] 풀지 못한 git 뒤의 하위 명령 낱말은 둘까지", "git $a add x add y commit -a", PASS),
     ("[한계] 앞에 짝 없는 큰따옴표가 있는 줄의 여러 줄 커밋 글 뒤의 -a", 'echo 5" ; git commit -m "제목\n본문" -a', PASS),
     ("[한계] 낱말에 붙여 쓴 여러 줄 작은따옴표 글 뒤", "python -c'\nprint(1)\n' && git commit -m 'msg' -a", PASS),
@@ -1236,7 +1246,7 @@ LIMITS = [
     # 따옴표 없는 커밋 글에 붙여 쓴 K20 K21 K24 는 그런 파일 없이도 전부 담긴다)
     ("K1 [한계] } 뒤 else 가 git 의 인자인 꼴(bash) — 뒤의 -a", "git commit -m fix} else -a", PASS),
     ("K2 [한계] } · else 가 add 의 경로 인자인 꼴(bash) — 뒤의 -A", "git add a.js } else -A", PASS),
-    ("K3 [한계] 덩이에 넘긴 else -A(파워셸)", "& { git add $args } else -A", PASS),
+    # (예전 줄 「K3 [한계] 덩이에 넘긴 else -A(파워셸)」 는 12-27 막음 — $args 가 경로 자리다 · [add 경로 변수] 의 AV-4 로 옮겼다)
     ("K5 [한계] } 뒤 catch 가 git 의 인자인 꼴(bash) — 뒤의 -a", "git commit -m x } catch -a", PASS),
     ("K20 [한계] 따옴표 없는 커밋 글에 붙은 }else 뒤의 -a(bash — 진짜는 파일 없이도 전부 · 파워셸은 문법 오류)", 'git commit -m fix}else -a', PASS),
     ("K21 [한계] 커밋 글 }catch 뒤의 -a(bash — 진짜는 전부)", 'git commit -m }catch -a', PASS),
@@ -1315,23 +1325,21 @@ LIMITS = [
     ("AS [한계] rebase 줄이 아닌 --exe — git ls-remote", "git ls-remote --exe 'git add -A' .", PASS),
     ("AS [한계] 온전한 --exec 는 rebase 가 없어도 본다 — git push", 'git push --exec "git add -A" . HEAD:refs/heads/tmp', BLOCK),
     ("AS [한계] rebase 줄의 묶은 -ex(set -ex 의 -ex 를 -x 로 읽는다 — 진짜는 글자)", "set -ex; git rebase main; echo 'git add -A'", BLOCK),
-    ("AS [한계] 틈3 bash 의 $'-A'", "git add $'-A'", PASS),
-    ("AS [한계] 틈3 bash 의 $'\\055A'(8진수로 쓴 -)", "git add $'\\055A'", PASS),
+    # (예전 줄 「AS [한계] 틈3 bash 의 $'-A'」 · 「$'\\055A'」 는 12-27 막음 — $ 가 든 경로다 · [add 경로 변수] 의 AV-3 으로 옮겼다)
     ("AS [한계] 틈3 bash 의 commit $'-a'", "git commit -m x $'-a'", PASS),
     ("AS [한계] 틈3 bash 의 하위 명령 $'add'", "git $'add' -A", PASS),
     ("AS [한계] 틈3 bash 의 -c $'rebase.autostash=1'", "git -c $'rebase.autostash=1' rebase main", PASS),
-    ('AS [한계] 틈3 bash 의 $"-A"', 'git add $"-A"', PASS),
+    # (예전 줄 「AS [한계] 틈3 bash 의 $"-A"」 는 12-27 막음 — [add 경로 변수] 의 AV-3 으로 옮겼다)
     ("AS [한계] 틈4 넘긴 / — :\\/", "git add :\\/", PASS),
     ("AS [한계] 틈4 넘긴 : — \\:/", "git add \\:/", PASS),
-    ("AS [한계] 틈4 파워셸: 넘긴 : — `:/(bash 에서는 닫히지 않은 백틱 치환)", "git add `:/", PASS),
+    # (예전 줄 「AS [한계] 틈4 파워셸: 넘긴 : — `:/」 는 12-27 부터 막힘 — 백틱이 든 경로다 · [add 경로 변수] 의 AV-8 로 옮겼다)
     ("AS [한계] 틈4 넘긴 점 — rebase\\.autostash", "git -c rebase\\.autostash=1 rebase main", PASS),
     ("AS [한계] 틈4 넘긴 = — autostash\\=1", "git -c rebase.autostash\\=1 rebase main", PASS),
     ("AS [한계] 틈5 넘긴 빈칸 — eval", "eval git\\ add\\ -A", PASS),
     ("AS [한계] 틈5 넘긴 빈칸 — bash -c", "bash -c git\\ add\\ -A", PASS),
     ("AS [한계] 틈5 넘긴 빈칸 — rebase --exec=", "git rebase --exec=git\\ add\\ -A HEAD~2", PASS),
     ("AS [한계] 틈5 파워셸: 넘긴 빈칸 — Invoke-Expression", "Invoke-Expression git` add` -A", PASS),
-    ('AS [한계] 틈6 파워셸: 넘긴 큰따옴표 `"-A`"', 'git add `"-A`"', PASS),
-    ('AS [한계] 틈6 파워셸: 큰따옴표 글 안의 `"-A`"', 'git add "`"-A`""', PASS),
+    # (예전 줄 「AS [한계] 틈6 파워셸: 넘긴 큰따옴표」 둘은 12-27 부터 막힘 — 백틱이 든 경로다 · [add 경로 변수] 의 AV-8 로 옮겼다)
     ("AS [한계] 따옴표 없는 역빗금 윈도 경로의 cmd.exe(bash 방식은 넘긴 글자를 벗겨 실행기로 보지 않는다 — bash 도 경로를 망가뜨려 rc 127)",
      'C:\\Windows\\System32\\cmd.exe /c "git add -A"', (PASS, BLOCK)),
     ("AS [한계] 따옴표 없는 역빗금 경로 가운데 sh(cd: No such file)", 'cd C:\\tools\\sh && echo "git add -A"', (PASS, BLOCK)),
@@ -1361,7 +1369,7 @@ LIMITS = [
     ("ST [한계] bash ~+(현재 폴더 · 적어만 둠 · 12-26 — add 도 같다)", "git stash push -- ~+", PASS),
     ("ST [한계] 파워셸 & (Get-Command git) stash(적어만 둠 · 12-26 — add 도 같다)", "& (Get-Command git) stash", PASS),
     ("ST [한계] 파워셸 git (echo stash)(적어만 둠 · 12-26 — add 도 같다)", "git (echo stash)", PASS),
-    ("ST [한계] git add ./$F(비면 전부를 담는 같은 틈 — add 는 친구가 정한 범위 밖 · 적어만 둠 · 12-26)", "git add ./$F", PASS),
+    # (예전 줄 「ST [한계] git add ./$F」 는 12-27 친구 결정으로 막음 — [add 경로 변수] 의 AV-1 로 옮겼다)
     # 둘째 리뷰 뒤(2026-12-26) — 고치지 않고 적어만 둔다(V3 · V4 못 보는 것 · V5 · V6 해 없이 막히는 것 — 둘째 리뷰가 진짜 셸로 잼)
     ("ST [한계] 파워셸 쉼표 배열 .,''(5.1 은 배열로 넘기고 빈 글은 버려 . 만 남는다 — 전부를 치움 · 적어만 둠 · 12-26)", "git stash push -- .,''", PASS),
     ("ST [한계] 파워셸 쉼표 배열 '.',''(같다 · 적어만 둠 · 12-26)", "git stash push -- '.',''", PASS),
@@ -1741,7 +1749,7 @@ AUTOSTASH3 = [
     ("AS-15 git add \\-A", "git add \\-A", BLOCK),
     ("AS-15 commit -m x \\-a", "git commit -m x \\-a", BLOCK),
     ("AS-15 git ad\\d -A", "git ad\\d -A", BLOCK),
-    ("AS-15 파워셸: git add `-A(bash 에서는 닫히지 않은 백틱 치환 — 문법 오류라 아무것도 돌지 않는다)", "git add `-A", (PASS, BLOCK)),
+    ("AS-15 파워셸: git add `-A(bash 에서는 닫히지 않은 백틱 치환 — 문법 오류라 아무것도 돌지 않는다 · 12-27 부터 백틱이 든 경로라 bash 방식으로도 막는다)", "git add `-A", BLOCK),
     ("AS-15 파워셸: commit -m x `-a", "git commit -m x `-a", (PASS, BLOCK)),
     ("AS-15 파워셸: git a`dd -A", "git a`dd -A", (PASS, BLOCK)),
     ("AS-15 --auto\\stash(예전 [한계] — bash 가 역빗금을 벗겨 --autostash 가 된다)", "git pull --rebase --auto\\stash", BLOCK),
@@ -1990,9 +1998,105 @@ STASH = [
      "git commit -m \"fix: powershell 글\" -m \"보기: git stash push -m '' -- a.md\" -- a.js && bash x.sh", (PASS, BLOCK)),
 ]
 
+# git add · stage 의 경로에 든 변수 · 치환(2026-12-27 친구 결정 — stash 와 같은 규칙 · 경로는 글자로 · 훅 머리 주석 2)
+ADDVAR = [
+    # AV-1 비면 전부가 되는 꼴(./$F 는 비면 ./ — 남의 고침까지 담는다 · 12-26 리뷰가 진짜 셸로 잼)
+    ("AV-1 ./$F(비면 ./)", "git add ./$F", BLOCK),
+    ("AV-1 .$F(비면 .)", "git add .$F", BLOCK),
+    ("AV-1 :/$F(비면 :/ — 저장소 전부)", "git add :/$F", BLOCK),
+    ("AV-1 ./${F}", "git add ./${F}", BLOCK),
+    ("AV-1 .${F:-}", "git add .${F:-}", BLOCK),
+    ("AV-1 docs/$F(비면 docs/ 전체)", "git add docs/$F", BLOCK),
+    ("AV-1 -- 뒤 ./$F", "git add -- ./$F", BLOCK),
+    ('AV-1 따옴표로 싼 "./$F"', 'git add "./$F"', BLOCK),
+    ('AV-1 따옴표로 싼 "$F"(비면 git 이 거절하지만 — 경로는 글자로)', 'git add -- "$F"', BLOCK),
+    ("AV-1 경로 + 변수가 든 경로 a.md ./$F(하나라도 있으면)", "git add -- a.md ./$F", BLOCK),
+    ("AV-1 변수뿐 $FILES", "git add $FILES", BLOCK),
+    ("AV-1 빼기 경로 + 변수(비면 빼기 경로뿐)", "git add ':!docs' $X", BLOCK),
+    ('AV-1 bash 배열 "${files[@]}"', 'git add -- "${files[@]}"', BLOCK),
+    ("AV-1 git stage ./$F", "git stage ./$F", BLOCK),
+    # AV-2 펼치면 전부가 되는 꼴 — 치환(예전 [한계] 셋 · V2-2 한 줄)
+    ("AV-2 $(pwd)(예전 [한계])", "git add $(pwd)", BLOCK),
+    ('AV-2 따옴표로 싼 "$(pwd)"(따옴표 글의 변수 표시 — ADD_LETTERS)', 'git add "$(pwd)"', BLOCK),
+    ('AV-2 "$PWD"(예전 [한계])', 'git add "$PWD"', BLOCK),
+    ("AV-2 $(git diff --name-only)(= -u · 예전 [한계])", "git add $(git diff --name-only)", BLOCK),
+    ("AV-2 -- 뒤 $(git diff --name-only)", "git add -- $(git diff --name-only)", BLOCK),
+    ('AV-2 "$(git rev-parse --show-toplevel)"(저장소 뿌리)', 'git add "$(git rev-parse --show-toplevel)"', BLOCK),
+    ("AV-2 ./$(basename $f)(예전 V2-2 통과 줄)", "git add ./$(basename $f)", BLOCK),
+    ('AV-2 "./$(basename "$f")"(따옴표 안 치환 · 안쪽 따옴표)', 'git add "./$(basename "$f")"', BLOCK),
+    ("AV-2 백틱 치환", "git add `git diff --name-only`", BLOCK),
+    # AV-3 bash 의 $'…' · $"…"(예전 [한계] 틈3 — $ 가 든 경로라 막힌다)
+    ("AV-3 bash 의 $'-A'", "git add $'-A'", BLOCK),
+    ("AV-3 bash 의 $'\\055A'(8진수로 쓴 -)", "git add $'\\055A'", BLOCK),
+    ('AV-3 bash 의 $"-A"', 'git add $"-A"', BLOCK),
+    # AV-4 파워셸
+    ("AV-4 파워셸 $f='' 뒤 ./$f", "$f=''; git add ./$f", BLOCK),
+    ("AV-4 파워셸 ./$null", "git add ./$null", BLOCK),
+    ("AV-4 파워셸 .\\$($null)", "git add .\\$($null)", BLOCK),
+    ("AV-4 파워셸 ForEach-Object 의 $_(= -u)", "git diff --name-only | ForEach-Object { git add $_ }", BLOCK),
+    ("AV-4 파워셸 덩이에 넘긴 $args(예전 K3 [한계] — else -A 가 넘어간다)", "& { git add $args } else -A", BLOCK),
+    ("AV-4 파워셸 @배열(bash 의 @files 는 글자)", "git add @files", (PASS, BLOCK)),
+    ("AV-4 파워셸 @(…)(bash 에서는 글자)", "git add @(git diff --name-only)", (PASS, BLOCK)),
+    # AV-5 길 — 돌려 쓰기 · git 과 add 사이 옵션 · 셸에 넘긴 글 · 주석 · 조각 · 따옴표를 끼운 add
+    ("AV-5 ./$F 뒤의 2>/dev/null(걷은 사본에 ./$F 가 남는다)", "git add -v -- ./$F 2>/dev/null", BLOCK),
+    ("AV-5 ./$F 에 붙은 >/dev/null", "git add -- ./$F>/dev/null", BLOCK),
+    ('AV-5 git -C "$W" 뒤의 ./$F', 'git -C "$W" add ./$F', BLOCK),
+    ("AV-5 bash -c 로 넘긴 글", "bash -c 'git add ./$F'", BLOCK),
+    ("AV-5 주석 앞", "git add -- ./$F # 주석", BLOCK),
+    ("AV-5 ; 뒤 조각", "echo x; git add ./$F", BLOCK),
+    ("AV-5 && 앞 조각", "git add ./$F && git commit -m x -- a.md", BLOCK),
+    ('AV-5 낱말 가운데 빈 따옴표 a""dd', 'git a""dd ./$F', BLOCK),
+    ('AV-5 따옴표로 싼 "add"', 'git "add" ./$F', BLOCK),
+    ("AV-5 --chmod 뒤", "git add --chmod=+x $F", BLOCK),
+    # AV-6 해 없이 막히는 꼴(경로는 글자로 — 막는 글이 고칠 꼴을 알려 준다)
+    ('AV-6 비지 않는 변수 "$DIR/a.md"', 'git add -f -- "$DIR/a.md"', BLOCK),
+    ("AV-6 홑따옴표 안의 $(글자다)", "git add 'a$b.md'", BLOCK),
+    ('AV-6 빈칸이 든 따옴표 글 "$F b"(비어도 " b" 한 낱말 — 전부가 아니다)', 'git add "$F b"', BLOCK),
+    ('AV-6 for 되풀이의 "$f"', 'for f in a.md b.md; do git add -- "$f"; done', BLOCK),
+    ("AV-6 파워셸 커밋 글 안의 `$F(따옴표 안 글을 명령으로도 읽는다 — 홑따옴표 · here-string · -F 로 · 예전부터 막힘)",
+     'git commit -q -m "x: git add ./`$F 막기" -- a.md', BLOCK),
+    ("AV-6 파워셸 @ 로 시작하는 파일 이름(bash 에서는 글자)", "git add -- @types.d.ts", (PASS, BLOCK)),
+    ('AV-6 셸 함수의 "$1"(예전 R2 통과 줄)', 'foo() { git add -- "$1"; }; foo a.js', BLOCK),
+    ('AV-6 치환 뒤의 "$x"(예전 V2-1 통과 줄)', 'x="$(git status --short "a b")"; git add -- "$x"', BLOCK),
+    # AV-7 지나가는 꼴 — 돌려 쓰기 대상 · git 의 -C 값 · 다른 명령의 변수 · 커밋 글 · 글자로 적은 경로
+    ("AV-7 경로를 글자로", "git add -- a.md", PASS),
+    ("AV-7 git stage 도", "git stage -- a.md", PASS),
+    ("AV-7 파워셸 2>$null(돌려 쓰기 대상은 경로가 아니다)", "git add -- a.md 2>$null", PASS),
+    ("AV-7 파워셸 > $null", "git add -- a.md > $null", PASS),
+    ("AV-7 파워셸 2>&1 >$null", "git add -- a.md 2>&1 >$null", PASS),
+    ("AV-7 파워셸 $null = … 2>$null", "$null = git add -- a.md 2>$null", PASS),
+    ("AV-7 bash >> $LOG", "git add -- a.md >> $LOG", PASS),
+    ('AV-7 bash 2>"$ERR"', 'git add -- a.md 2>"$ERR"', PASS),
+    ('AV-7 bash > "$LOG" 2>&1', 'git add -- a.md > "$LOG" 2>&1', PASS),
+    ('AV-7 git -C "$W" 값', 'git -C "$W" add -- a.md', PASS),
+    ("AV-7 git -C $W 값", "git -C $W add -- a.md", PASS),
+    ('AV-7 cd "$W" 뒤', 'cd "$W" && git add -- a.md', PASS),
+    ("AV-7 변수에 넣기만 하고 경로는 글자로", "F=a.md; git add -- a.md", PASS),
+    ("AV-7 파워셸 변수에 넣기만", "$f = 'a.md'; git add -- a.md", PASS),
+    ('AV-7 다음 명령의 변수(echo "$X")', 'git add -- a.md && echo "$X"', PASS),
+    ("AV-7 커밋 글의 변수", 'git add -- a.md; git commit -m "fix: $X 고침" -- a.md', PASS),
+    ("AV-7 커밋 글의 치환", 'git add -- a.md && git commit -m "a $(date) b" -- a.md', PASS),
+    ("AV-7 heredoc 커밋 글의 변수", "git add -- a.md && git commit -m \"$(cat <<'EOF'\n고침 $X\nEOF\n)\" -- a.md", PASS),
+    ("AV-7 커밋 -F 값의 변수", 'git add -- a.md && git commit -F "$TMP/msg.txt" -- a.md', PASS),
+    ("AV-7 bash 커밋 글이 이 규칙을 적음(넘긴 \\$)", 'git commit -m "docs: git add ./\\$F 막음" -- a.md', PASS),
+    ("AV-7 홑따옴표 커밋 글이 이 규칙을 적음", "git commit -m 'docs: git add ./$F 막음' -- a.md", PASS),
+    ("AV-7 빈칸이 든 파일 이름", 'git add -- "a b.md"', PASS),
+    ("AV-7 파워셸 다음 명령의 변수", 'git add -- a.md; Write-Host "added $n"', PASS),
+    ("AV-7 bash 의 낱말 가운데 @ 는 글자(file@2x.png)", "git add -- file@2x.png", PASS),
+    ("AV-7 치환 안의 add(경로는 글자)", 'echo "$(git add -- a.md)"', PASS),
+    ("AV-7 push 의 변수(add 가 아니다)", 'git add -- a.md; git push origin "$B"', PASS),
+    # AV-8 예전 셸 읽기 틈 가운데 add 쪽 — 백틱이 든 경로라 함께 막힌다(12-26 에 적어만 두기로 한 틈 · bash 에서는 닫히지 않은 백틱
+    # 치환이라 문법 오류 — 해 없음 · commit · rebase · stash 쪽과 bash 역빗금 꼴 git add \. 은 그대로 — [한계])
+    ("AV-8 파워셸 백틱으로 넘긴 점(진짜는 git add .)", "git add `.", BLOCK),
+    ("AV-8 파워셸 백틱으로 넘긴 : — `:/(진짜는 git add :/)", "git add `:/", BLOCK),
+    ('AV-8 파워셸 넘긴 큰따옴표 `"-A`"(5.1 이 따옴표째 넘기고 git 이 벗긴다)', 'git add `"-A`"', BLOCK),
+    ('AV-8 파워셸 큰따옴표 글 안의 `"-A`"', 'git add "`"-A`""', BLOCK),
+]
+
 # (명령, 까닭 글 이름) — 어느 까닭으로 막는가
 KINDS = [
     ("git add -A", "WHY_ADD"), ("git stage -A", "WHY_ADD"), ("git add .", "WHY_ADD"), ("git $X add -A", "WHY_ADD"),
+    ("git add ./$F", "WHY_ADD"), ("git stage $(pwd)", "WHY_ADD"),
     ("git commit -a", "WHY_COMMIT"), ("git commit -m x -- .", "WHY_COMMIT"), ("GIT COMMIT -a", "WHY_COMMIT"),
     ("git $X commit -a", "WHY_COMMIT"), ("supabase functions deploy api", "WHY_DEPLOY"),
     ("git add -A && supabase functions deploy api", "WHY_DEPLOY"), ("bash -c 'git commit -a'", "WHY_COMMIT"),
@@ -2002,7 +2106,8 @@ KINDS = [
 ]
 # 까닭 글은 짧게 — 2026-12-25 에 한 줄(TEXT_HINT)과 커밋 두 갈래를 더하기 전 길이(178 · 135 · 152)의 1.5배 안.
 # WHY_AUTOSTASH 는 처음(2026-12-26) 길이 그대로(검토 뒤 「경로 없는 git stash 도」를 넣으며 다른 말을 줄였다) · WHY_STASH 는 260자 안(2026-12-26)
-WHY_MAX = {"WHY_DEPLOY": 267, "WHY_ADD": 202, "WHY_COMMIT": 228, "WHY_AUTOSTASH": 261, "WHY_STASH": 260}
+# WHY_ADD 는 경로의 변수 · 치환을 더해 240자 안(2026-12-27 — 다른 까닭 글 228~267자와 비슷하게)
+WHY_MAX = {"WHY_DEPLOY": 267, "WHY_ADD": 240, "WHY_COMMIT": 228, "WHY_AUTOSTASH": 261, "WHY_STASH": 260}
 
 # 초 — 판정 한 번에 드는 시간(프로세스 띄우는 시간은 빼고). 넉넉히 둔다 — 잡으려는 것은 되짚기 · 되풀이 훑기가 터진
 # 훅(줄 하나에 수 초~수십 초 · 끝나지 않기도 한다)이지 조금 느려진 판이 아니다. 가장 느린 줄(파워셸 · 20만 자 heredoc
@@ -2097,6 +2202,10 @@ def speed_cases():
         # 넷째 리뷰 뒤(2026-12-26) — 실행기가 든 Bash 줄은 줄 통째를 파워셸 방식으로 한 번 더 읽어 약 2배(넷째 리뷰가 잼: 0.51초 ·
         # 실행기를 뺀 같은 줄 0.26초 — V4-runner-reread-speed)
         ("20만 자 — Bash 도구 pwsh -c x; 뒤 heredoc 여는 꼴 7000개(끝 없음)", "pwsh -c x; " + "git commit -m \"$(cat <<'EOF'\n" * 7000),
+        # add · stage 경로의 변수(2026-12-27) — add 낱말이 있는 줄은 따옴표 글에도 변수 표시를 남겨 접는다(ADD_LETTERS)
+        ('「echo "$a b" 」 15000번 + git add -- a.md(add 줄의 따옴표 변수 표시)', 'echo "$a b" ' * 15000 + "; git add -- a.md"),
+        ('「git add -- "a b" 」 15000번 + $F(경로의 변수는 끝에)', "git add -- " + '"a b" ' * 15000 + "$F"),
+        ("10만 자 여러 줄 큰따옴표 커밋 글 + git add(add 줄의 접은 사본)", 'git add -- a.md && git commit -m "' + body + '$x" -- a.md'),
     ] + [("20만 자 — " + n, c) for n, c in big_cases()]
     ps = [
         ("닫지 않은 큰따옴표 + 백틱으로 넘긴 큰따옴표 20000개", 'echo "' + '`"' * 20000),
@@ -2112,6 +2221,7 @@ def speed_cases():
         ("서로 다른 겹친 치환 5000개", "".join('$x = "$(Split-Path "$a%d")"; ' % i for i in range(5000))),
         ("괄호가 든 따옴표 낱말 20000개", "git add -- " + '"a(b).js" ' * 20000),
         ("「git add .(」 5000번", "git add .(" * 5000),
+        ('「git add -- "$a b" 」 15000번(add 줄의 따옴표 변수 표시 · 2026-12-27)', "git add -- " + '"$a b" ' * 15000),
     ] + [("20만 자 — " + n, c) for n, c in big_cases()]
     return [(n, c, False) for n, c in bash] + [("파워셸: " + n, c, True) for n, c in ps]
 
@@ -2395,6 +2505,10 @@ for name, cmd, want in AUTOSTASH3:
 
 print("[stash] 경로 없는 git stash · --staged · save 는 막고, 경로를 준 push · 치우지 않는 하위 명령 · 글자는 지나간다")
 for name, cmd, want in STASH:
+    check_row(name, cmd, want)
+
+print("[add 경로 변수] git add · stage 의 경로에 든 변수 · 치환은 막고(2026-12-27 친구 결정), 돌려 쓰기 대상 · 다른 명령의 변수 · 글자는 지나간다")
+for name, cmd, want in ADDVAR:
     check_row(name, cmd, want)
 
 print("[한계] 머리말에 적은 한계 그대로(판정이 바뀌면 머리말도 고친다)")
