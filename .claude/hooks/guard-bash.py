@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026-10-12 · 놓친 표기 더함 2026-12-25 · 검토 · 검증 · 두 번째 검증 · 실제 세션 · 끝 검증 뒤 고침 2026-12-25 · autostash 2026-12-26).
+r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026-10-12 · 놓친 표기 더함 2026-12-25 · 검토 · 검증 · 두 번째 검증 · 실제 세션 · 끝 검증 뒤 고침 2026-12-25 · autostash 2026-12-26 · 그 검토 뒤 고침 2026-12-26).
 
 1. `supabase functions deploy` 를 직접 부르지 않는다 → `python tools/deploy-fn.py <함수> --dev|--prod`(배포 가드).
    직접 부르면 작업 트리를 통째로 올려, 남의 커밋 안 된 코드가 실리거나 낡은 체크아웃이면 남의 액션이 조용히 빠진다.
@@ -57,15 +57,22 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
    - 명령 줄 설정 — git 과 하위 명령 사이의 `-c <키>[=<값>]`(키만 적으면 켠다) · `--config-env=<키>=<변수>` ·
      `--config-env <키>=<변수>`(변수 값은 모르니 키만 보고 막는다). 키는 rebase.autoStash · merge.autoStash · pull.autoStash
      (git help --config · 대소문자 무관). 끄는 값(false · no · off · 0 · 빈 값 · `$false`)은 지나가고, 그 밖의 값(변수 · 치환 ·
-     접힌 따옴표 글)은 켜는 것으로 읽는다. 붙여 쓴 `-crebase.autoStash=true` 는 git 이 모르는 옵션이다(지나간다).
+     빈칸이 든 따옴표 글)은 켜는 것으로 읽는다 — 키=값 전체를 따옴표로 싸도 키는 남긴다(`-c "rebase.autostash= 1"` — git 은 정수
+     앞 빈칸을 건너뛰어 켠다 · 2.52 로 잼). 그래서 확실하지 않아 막는 것이 있다 — `-c rebase.autostash=""` ·
+     `-c "rebase.autostash= 0"` · `git config rebase.autostash ""` 는 진짜는 끄는 값인데 막힌다. 한 줄 안의 별칭
+     (`-c "alias.up=pull --rebase --autostash" up` · `'alias.up=!git pull …'`)은 값에 autostash 낱말이 있으면 막는다
+     (`--no-autostash` 여도 — 단순하게). 붙여 쓴 `-crebase.autoStash=true` 는 git 이 모르는 옵션이다(지나간다).
    - 오래 남는 설정 — `git config [--local|--global|--system|--worktree|-f 파일] <키> <켜는 값>` · `git config set …` ·
-     `--add` · `--replace-all` · `--bool` · `--type` 이 낀 꼴 · 키 뒤에 적은 옵션(`git config <키> true --global` — git 은 값틀로
-     읽어 로컬에 적는다) · 값을 받는 옵션의 값 자리에 온 `--get`(`--comment --get <키> true` 는 설정이다).
-     키 · 값틀을 받는 읽기 · 지우기(`--get …` · `--unset …`) · 키만 적은 것(`git config <키>` · `get <키>` · `unset <키>`) ·
+     `--add` · `--replace-all` · `--bool` · `--type` 이 낀 꼴. git config 는 첫 위치 인자(키 — 새 꼴은 맨 앞 하위 명령 다음의 키)
+     에서 옵션 읽기를 멈춘다(2.52 로 잼) — 키 다음 낱말은 무엇이든 값이다: 키 뒤에 적은 옵션(`<키> true --global` ·
+     `<키> true --get` — git 은 값틀로 읽어 로컬에 적는다) · `-` 로 시작하는 값(`<키> -1` · `-0x1` — 0 이 아닌 정수는 켬)도 막는다.
+     값을 띄어 받는 옵션(`-f` · `-t` · `--file` · `--blob` · `--type` · `--value` · `--comment` · `--default` — 긴 것은 줄인 꼴
+     `--co` · `--v` 도 git 이 받는다)의 값 자리에 온 `--get` 은 글이다(`--co --get <키> true` 는 설정이다).
+     키 앞의 읽기 · 지우기(`--get …` · `--unset …`) · 키만 적은 것(`git config <키>` · `get <키>` · `unset <키>`) ·
      끄는 값은 지나간다.
    - git 과 하위 명령 사이를 풀지 못하면(`git $변수 …`) 뒤쪽의 pull · rebase · merge · config 와 `-c` · `--config-env` 를 보고 막는다
      — 그래서 `git $G grep -c rebase.autostash`(셈) 도 막힌다. `git grep -c <키>` 처럼 하위 명령이 분명하면 그 `-c` 는 설정이 아니다.
-   - git stash 자체는 막지 않는다(`git stash push -- <내 경로>` 는 쓰라는 꼴이다).
+   - git stash 자체는 막지 않는다(`git stash push -- <내 경로>` 는 쓰라는 꼴이다 · 경로 없는 git stash 는 아래 「못 보는 것」).
 
 글자일 뿐인 것은 막지 않는다 — `echo "git add -A 는 쓰지 않는다"` · `grep "git add -A" docs/` · 커밋 글에 적은 규칙 이름
 (`-m "…"` 한 줄 · `-m "$(cat <<'EOF' … EOF)"` · 파워셸 `-m @'…'@` — 묶은 옵션 `-qm` · 표지 `EOF-MSG` 도) ·
@@ -129,10 +136,17 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
    - 파일에 적어 두고 돌리는 스크립트 · 별칭(alias — `git ci -a`) · `python -c`/`node -e` 안에서 부르는 git.
    - autostash 를 켜는 다른 길 — 환경 변수로 넣는 설정(`GIT_CONFIG_PARAMETERS` · `GIT_CONFIG_COUNT` · `GIT_CONFIG_KEY_<n>` ·
      `GIT_CONFIG_VALUE_<n>` · 파워셸 `$env:`) · `.git/config` 를 손으로 고치기 · `git config --edit` · `include.path` 로 들인 설정
-     파일 · 별칭에 넣은 `--autostash`(`git config alias.up "pull --autostash"`). 따옴표 글 값은 접혀 값을 모르니 켜는 것으로
-     읽는다(`git config rebase.autostash ""` 는 진짜는 끄는 값인데 막힌다).
+     파일 · 별칭에 넣은 `--autostash`(`git config alias.up "pull --autostash"` · 따옴표를 키 뒤에 붙여 쓴 한 줄 별칭
+     `-c alias.up='!git pull --autostash'` — 접힌 값에 그 낱말이 안 남는다) · 절 이름 바꾸기(`git config --rename-section foo rebase` ·
+     새 꼴 `rename-section` — foo.autostash 가 rebase.autostash 가 되어 그 뒤 rebase 가 치운다 · 2.52 로 잼) ·
+     `git clone -c rebase.autostash=true` · `--config`(새 클론에만 적히고 공유 체크아웃이 아니라 해가 적어 막지 않는다).
+   - 공유 체크아웃에서 경로 없는 git stash(`git stash` · `git stash -u` · `git stash push -m tmp`)도 autostash 와 같은 해를 끼친다 —
+     남이 담아 둔 고침까지 치우고, pop 은 --index 없이 색인을 살리지 않으며, 충돌하면 남의 고침이 stash 에 남는다. 친구가 정할
+     일이라 막지 않는다 — 쓰지 않는다(내 것만 치울 때는 `git stash push -- <내 경로>` · 까닭 글 WHY_AUTOSTASH 에도 적었다).
    - 셸이 펼친 뒤에야 전부가 되는 것 — `git add */` · `git add .*` · `git add "$PWD"` · `git add $(pwd)` ·
-     저장소 뿌리의 절대 경로 · `git add $(git diff --name-only)` · `git ls-files -m | xargs git add`.
+     저장소 뿌리의 절대 경로 · `git add $(git diff --name-only)` · `git ls-files -m | xargs git add`. autostash 도 같다 — 넘긴
+     글자 · 펼침(역빗금 `--auto\stash` · 백틱 · `$'…'` · 중괄호 펼침 · 낱말 가운데 줄 잇기 · 변수 `A=--autostash; git pull $A` ·
+     xargs · 셸 함수)으로 만든 `--autostash` 와 키는 못 본다.
    - 드문 경로 표기 — 낱 `:` · `:(glob)**`(git 2.52 에서 전부를 담는다) · `':/**'`(전부) ·
      역빗금으로 넘긴 점 · 별표(`git add \.` · `git add \*` — bash 가 역빗금을 벗겨 git 에게는 `.` · `*` 다) ·
      드물게 적은 빼기 경로뿐 — 역빗금으로 빈칸을 넘긴 `:^my\ file.txt` · 따옴표를 이어 붙인 `':!'my\ file.txt` ·
@@ -229,9 +243,9 @@ WHY_COMMIT = (
     "커밋(경로를 주면 파일 전체가 나감)."
     + TEXT_HINT)
 WHY_AUTOSTASH = (
-    "autostash(--autostash · -c/git config 의 *.autoStash)는 공유 체크아웃에서 남이 담아 둔 고침을 치웠다 되돌립니다"
-    "(색인은 못 살림). pull --rebase 가 거절되면 멈추고 친구에게(스킬 release 0) · 내 worktree 의 내 고침뿐이면 "
-    "git stash push -- <내 경로> 로 내 것만 치운 뒤 받습니다."
+    "autostash(--autostash · -c/git config 의 *.autoStash)와 경로 없는 git stash 는 공유 체크아웃에서 남이 담아 둔 고침을 "
+    "치우고 색인 없이 되돌립니다. pull 이 거절되면 멈추고 친구에게(스킬 release 0) · 내 worktree 의 내 고침뿐이면 "
+    "git stash push -- <내 경로> 로 치운 뒤 받습니다."
     + TEXT_HINT)
 
 # ── 배포 줄 ─────────────────────────────────────────────────────────────────────────────
@@ -310,10 +324,19 @@ STASH_TEXT = re.compile(r"autostash", re.I)
 # 그 밖의 값(true · yes · on · 1 · 2 · 1k · 변수 · 치환 · 접힌 따옴표 글)은 켜는 것으로 읽는다(모르면 막는다)
 STASH_OFF = frozenset(("false", "no", "off", "0", "", "$false"))
 STASH = "autostash"       # _git_step 이 돌려주는 표시 — git 과 하위 명령 사이의 -c · --config-env 가 autostash 를 켠다
-# git config 의 값을 띄어 받는 옵션(git config set -h · 2.52) — 그 값은 건너뛴다(--comment --get 키 값 은 설정이다 · 2.52 로 잼).
-# --bool · --int 같은 것은 값을 받지 않는다 — 여기에 넣으면 키를 값으로 삼킨다
-CONFIG_VALUE_OPTS = frozenset(("-f", "--file", "--blob", "-t", "--type", "--value", "--comment"))
+# git config 의 값을 띄어 받는 옵션(git config -h · set -h · 2.52 — --value 는 새 꼴, --default 는 읽기) — 그 값은 건너뛴다
+# (--comment --get 키 값 은 설정이다 · 2.52 로 잼). 긴 것은 겹치지 않는 앞부분만 적어도 받는다(--co = --comment · set 의
+# --v = --value — 2.52 로 잼). 겹쳐 git 이 거절하는 앞부분(--f: --file · --fixed-value · --b: --blob · --bool …)은 어느 쪽으로
+# 읽어도 해가 없다. --bool · --int · --fixed-value 같은 것은 값을 받지 않는다 — 여기에 넣으면 키를 값으로 삼킨다
+CONFIG_VALUE_SHORT = frozenset(("-f", "-t"))
+CONFIG_VALUE_LONG = ("--file", "--blob", "--type", "--value", "--comment", "--default")
 CONFIG_READS = ("--get", "--unset")       # 키 · 값틀을 받는 읽기 · 지우기(앞머리 — --get-all · --get-regexp · --unset-all 도)
+# 새 꼴의 하위 명령(git config -h · 2.52) — 맨 앞에 와야 새 꼴이다(git config --global set … 은 키 set 으로 읽혀 거절된다).
+# 적는 것은 set 뿐이다(rename-section 은 머리말 「못 보는 것」)
+CONFIG_SUBS = frozenset(("list", "get", "set", "unset", "rename-section", "remove-section", "edit"))
+# 접는 따옴표 글의 앞머리가 설정 키= 이면 그것은 남긴다(-c "rebase.autostash= 1" — _fold). 글자 · 숫자 · - 와 점만 —
+# 셸에 뜻이 있는 글자가 접힌 글 밖으로 나오지 않게. 점으로 나뉜 마디라 되짚기가 커지지 않는다
+CONFIG_HEAD = re.compile(r"[A-Za-z][A-Za-z0-9-]*(?:\.[A-Za-z0-9-]+)+=")
 
 # ── 글과 명령 가르기 ────────────────────────────────────────────────────────────────────
 LINE_JOIN = re.compile(r"[\\`]\r?\n")                     # 줄 잇기(bash 역빗금 · 파워셸 백틱)
@@ -530,29 +553,46 @@ def _stash_on(value: str) -> bool:
     return _clean(value).lower() not in STASH_OFF
 
 
+def _config_value_opt(t: str) -> bool:
+    """t 가 값을 띄어 받는 git config 옵션인가 — -f · -t · 긴 것은 앞부분만 적어도(--co = --comment). = 가 붙으면 값도 붙었다."""
+    if t in CONFIG_VALUE_SHORT:
+        return True
+    return len(t) > 2 and t[:2] == "--" and "=" not in t and any(o.startswith(t) for o in CONFIG_VALUE_LONG)
+
+
 def _config_sets_stash(tokens) -> bool:
     """git config 의 인자가 autostash 키를 켜는 값으로 적는가 — git config [범위] <키> <값> · set … · --add · --replace-all ·
-    --bool · --type 이 낀 꼴. 키 · 값틀을 받는 읽기 · 지우기(--get … · --unset …)면 아니다. 키 다음의 인자(옵션과 그 값은
-    건너뛴다)가 값이다 — 없으면 읽기다(git config 키 · get 키 · unset 키). 값을 띄어 받는 옵션을 모르면 그 값이 인자로 남는다 —
-    키 앞이면 해가 없고, 키와 값 사이면 막는 쪽이다."""
-    opts, skip, pos = True, False, []
+    --bool · --type 이 낀 꼴. git 은 첫 위치 인자(키 — 새 꼴은 맨 앞 하위 명령 다음의 키)에서 옵션 읽기를 멈춘다(2.52 로 잼).
+    그 앞에서만 옵션을 읽는다 — 읽기 · 지우기(--get … · --unset …)면 아니고, 값을 띄어 받는 옵션은 그 값을 건너뛴다. 키부터는
+    무엇이든 위치 인자다(<키> true --get · <키> -1 · <키> -2 --global — git 은 값 · 값틀로 읽어 적는다). 키 다음이 값이다 — 없으면
+    읽기다(git config 키). 새 꼴은 set 만 적는다(get 키 · unset 키는 아니다). 값을 띄어 받는 옵션을 모르면 그 값을 키로 읽는다 —
+    그래서 키 하나가 아니라 위치 인자에서 이웃한 둘(키 · 켜는 값)을 모두 본다(막는 쪽으로)."""
+    pos, skip, opts = [], False, True
     for t in tokens:
-        if skip:                          # 앞 옵션의 값(-f 파일 · --type bool)
+        if skip:                          # 앞 옵션의 값(-f 파일 · --type bool · --comm 글)
             skip = False
-        elif opts and t == "--":
+        elif not opts or (pos and pos != ["set"]):
+            pos.append(t)                 # 키부터는 위치 인자다(-1 · --get · --global 도)
+        elif t == "--":
             opts = False
-        elif opts and t[:1] == "-" and len(t) > 1:
+        elif t[:1] == "-" and len(t) > 1:
             if t.startswith(CONFIG_READS):
                 return False
-            skip = t in CONFIG_VALUE_OPTS
+            skip = _config_value_opt(t)
         elif t:
             pos.append(t)
+    if pos[:1] == ["set"]:
+        pos = pos[1:]
+    elif pos[:1] and pos[0] in CONFIG_SUBS:
+        return False                      # 새 꼴의 읽기 · 지우기 · 목록 · 편집 · 절 다루기
     return any(p.lower() in STASH_KEYS and _stash_on(v) for p, v in zip(pos, pos[1:]))
 
 
 def _stash_setting(words, i: int) -> bool:
     """words[i] 가 git 의 명령 줄 설정으로 autostash 를 켜는가 — -c <키>[=<값>](값 없이 키만 적으면 켜고 빈 값은 끈다) ·
-    --config-env=<키>=<변수> · --config-env <키>=<변수>(변수 값은 모르니 키만 본다). 붙여 쓴 -c<키>=… 는 git 이 모르는 옵션이다."""
+    --config-env=<키>=<변수> · --config-env <키>=<변수>(변수 값은 모르니 키만 본다). 붙여 쓴 -c<키>=… 는 git 이 모르는 옵션이다.
+    한 줄 안의 별칭 alias.<이름>=<값> 은 값에 autostash 낱말이 있으면 켜는 것으로 본다(--no-autostash 여도 — 단순하게 ·
+    따옴표로 싼 키=값은 _fold 가 그 낱말을 표시로 남긴다)."""
     w = words[i]
     if w[:13].lower() == "--config-env=":
         value, plain = w[13:], False
@@ -561,7 +601,10 @@ def _stash_setting(words, i: int) -> bool:
     else:
         return False
     key, eq, val = _clean(value).partition("=")
-    return key.lower() in STASH_KEYS and (not plain or not eq or _stash_on(val))
+    key = key.lower()
+    if key.startswith("alias."):
+        return bool(STASH_TEXT.search(val))
+    return key in STASH_KEYS and (not plain or not eq or _stash_on(val))
 
 
 # 하위 명령마다 인자를 읽는 법과 막는 까닭
@@ -786,12 +829,19 @@ def _skeleton(inner: str) -> str:
 
 
 def _fold(inner: str) -> str:
-    """접는 따옴표 글 자리에 남길 낱말 하나. 앞머리가 빼기 경로 표시나 옵션 이름이면 그것은 남긴다(그 뒤는 글이다) —
-    git 에게 ':!a b.txt' 는 빼기 경로이고, "-am 글" 은 -a 와 -m " 글" 이며, "--git-dir=my repo/.git" 은 옵션이다."""
+    """접는 따옴표 글 자리에 남길 낱말 하나. 앞머리가 빼기 경로 표시나 옵션 이름 · 설정 키= 이면 그것은 남긴다(그 뒤는 글이다) —
+    git 에게 ':!a b.txt' 는 빼기 경로이고, "-am 글" 은 -a 와 -m " 글" 이며, "--git-dir=my repo/.git" 은 옵션이고,
+    -c "rebase.autostash= 1" 은 그 키를 켠다(값 자리 _ 는 켜는 것으로 읽힌다). 키 뒤 글에 autostash 낱말이 있으면 그것도
+    남긴다(-c "alias.up=pull --autostash" — _stash_setting). 커밋 글 · 경로 자리에서는 낱말 하나일 뿐이라 판정이 그대로다."""
     if EXCLUDE_PATH.match(inner):
         return EXCLUDED
     head = OPT_HEAD.match(inner)
-    return head.group() + "_" if head else TEXT
+    if head:
+        return head.group() + "_"
+    key = CONFIG_HEAD.match(inner)
+    if key:
+        return key.group() + ("_autostash" if STASH_TEXT.search(inner, key.end()) else "_")
+    return TEXT
 
 
 def _mask_heredocs(cmd: str) -> str:
