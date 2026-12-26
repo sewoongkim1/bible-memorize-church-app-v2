@@ -83,6 +83,12 @@
   백틱(파워셸 =` 1) · AS-10 git rebase -x. 예전 [한계] 셋(git add ''-A 지나감 · -c rebase.autostash="" 막음 · rebase -x 지나감)은
   진짜 git 쪽으로 바뀌어 AS-8 · AS-10 으로 옮겼고, 확실하지 않아 막는 것(<다른 키> <autostash 키 이름> <켜는 값> · 파워셸 5.1 이 버리는
   홀로 선 빈 따옴표)과 add 뒤로는 git 을 찾지 않는 것은 [한계] 에 더했다.
+2026-12-26(autostash 셋째 검토 뒤): 셋째 검토가 진짜 Git Bash · 파워셸 5.1 · git 2.52 로 찾은 것을 [autostash 셋째 검토 뒤]
+  표(AUTOSTASH3)와 [속도] 의 「20만 자」 줄에 못 박았다 — AS-11 빈 따옴표만으로 된 낱말(지난 판 ea7194ac 가 연 구멍: -m '''' -a ·
+  git -C '''' rebase --autostash) · AS-12 파워셸: 주석 안 따옴표가 CR 너머의 따옴표와 짝지어 CR 끊기를 막던 것 · AS-13 git rebase
+  -x · --exec 를 쪼개거나(-""x · re""base) 줄여 쓴(--ex · --exe) 꼴 · AS-14 파워셸의 굽은 따옴표 · AS-15 따옴표 밖의 넘긴 글자
+  (\\-A · `-A). 뒤의 셋은 전부터 있던 틈이다. 예전 [한계] 하나(--auto\\stash 지나감)는 진짜 쪽으로 바뀌어 AS-15 로 옮겼고,
+  확실하지 않아 막는 것(git config rebase.autostash ''"" · set -x 가 있는 줄의 rebase)은 [한계] 에 더했다.
 """
 import contextlib
 import importlib.util
@@ -1155,6 +1161,7 @@ LIMITS = [
     ("[한계] 낱 :", "git add :", PASS),
     ("[한계] 역빗금으로 넘긴 점", "git add \\.", PASS),
     ("[한계] 역빗금으로 넘긴 별표", "git add \\*", PASS),
+    ("[한계] 파워셸 백틱으로 넘긴 점(넘긴 글자는 글자 · 숫자 · - 만 벗겨 읽는다 — 진짜는 git add .)", "git add `.", PASS),
     ("[한계] :(glob)**", "git add ':(glob)**'", PASS),
     ("[한계] 옵션 자리의 -a 로 시작하는 빈칸 든 따옴표 낱말(git 도 옵션으로 읽어 오류를 낸다)", 'git commit -m x "-a file.txt"', BLOCK),
     ("[한계] 괄호 · 중괄호 · 백틱 없이 이어 적힌 둘째 git(셸에서도 명령이 아니다)", "git add a.js git commit -a", PASS),
@@ -1222,7 +1229,6 @@ LIMITS = [
     ("AS [한계] git clone --config", "git clone --config rebase.autostash=true https://example.com/r.git", PASS),
     ("AS [한계] 따옴표를 키 뒤에 붙여 쓴 한 줄 별칭(접힌 값에 autostash 낱말이 안 남는다 — 진짜는 치운다)",
      "git -c alias.up='!git pull --rebase --autostash' up", PASS),
-    ("AS [한계] 넘긴 글자(bash 가 역빗금을 벗겨 --autostash 가 된다)", "git pull --rebase --auto\\stash", PASS),
     ("AS [한계] 변수로 만든 --autostash", "A=--autostash; git pull --rebase $A", PASS),
     ("AS [한계] 따옴표 안 빈칸 뒤의 0(진짜는 끔 — 빈칸이 든 따옴표 값은 켜는 것으로 읽는다)",
      'git -c "rebase.autostash= 0" pull --rebase', BLOCK),
@@ -1238,6 +1244,11 @@ LIMITS = [
      "git add a.js git pull --autostash", PASS),
     ("AS [한계] 경로 없는 git stash(공유 체크아웃에서는 autostash 와 같은 해 — 친구가 정할 일이라 막지 않는다)",
      "git stash; git pull --rebase; git stash pop", PASS),
+    # autostash 셋째 검토 뒤(2026-12-26) — 확실하지 않아 막는 것
+    ("AS [한계] 맞붙은 빈 따옴표 값 ''\"\"(진짜는 빈 값 — 파워셸 5.1 은 인자를 버려 읽기 · 빈 글 자리 하나로 두어 켜는 값으로 읽는다)",
+     "git config rebase.autostash ''\"\"", BLOCK),
+    ("AS [한계] set -x 가 있는 줄의 rebase(짧은 옵션 -x 와 낱말 rebase 가 함께 있으면 따옴표 글도 명령으로 읽는다 — 진짜는 글자)",
+     "set -x; git rebase main; echo 'git add -A'", BLOCK),
 ]
 
 # autostash(2026-12-26) — 공유 체크아웃에서 남이 담아 둔 고침을 치웠다 되돌린다(색인을 살리지 않는다).
@@ -1520,6 +1531,80 @@ AUTOSTASH2 = [
     ('AS-10 -x "npm run build"', 'git rebase -x "npm run build" HEAD~2', PASS),
 ]
 
+# autostash 셋째 검토 뒤(2026-12-26) — 진짜 Git Bash · 파워셸 5.1 · git 2.52 로 잰 값은 줄 이름에
+AUTOSTASH3 = [
+    # 11. 빈 따옴표만으로 된 낱말 — 지난 판(ea7194ac)이 연 구멍. 빈 따옴표마다 앞뒤 글자만 보면 맞붙은 빈 따옴표가 서로를 붙은 글자로
+    #     보고 모두 지워 낱말이 통째로 사라진다 — 값을 받는 옵션(-m · --trailer · git -C)이 다음 낱말(-a · rebase · -c)을 값으로 삼킨다.
+    #     맞붙은 따옴표 글 덩이가 홀로 서고 빈 따옴표뿐이면 빈 글 자리 하나로 둔다(Git Bash 로 잼: commit 은 -a 로 담기고 -C 둘은 치웠다)
+    ('AS-11 -m x -m """" -a', 'git commit -m x -m """" -a', BLOCK),
+    ("AS-11 -m x -m '''' -a(파워셸 5.1 은 글자 ' 로 넘긴다 — 두 도구 다 -a 로 담긴다)", "git commit -m x -m '''' -a", BLOCK),
+    ('AS-11 --allow-empty-message -m """" -a', 'git commit --allow-empty-message -m """" -a', BLOCK),
+    ('AS-11 --trailer """" -a', 'git commit -m x --trailer """" -a', BLOCK),
+    ('AS-11 git -C """" rebase --autostash', 'git -C """" rebase --autostash main', BLOCK),
+    ('AS-11 git -C """" -c rebase.autostash=1 rebase', 'git -C """" -c rebase.autostash=1 rebase main', BLOCK),
+    ("AS-11 파워셸: -m '''' -a(5.1 — 글자 ' 가 커밋 글)", "git commit -m '''' -a", BLOCK),
+    ('AS-11 파워셸: -m x -m """""" -a(5.1 은 빈 글로 넘긴다)', 'git commit -m x -m """""" -a', BLOCK),
+    ("AS-11 섞인 덩이 \"\"'' 도 빈 글 자리 하나", "git commit -m x -m \"\"'' -a", BLOCK),
+    ('AS-11 글자가 붙은 덩이는 지운다 — """"--autostash', 'git pull --rebase """"--autostash', BLOCK),
+    ('AS-11 글이 든 덩이 "a""" 는 그 글만', 'git commit -m "a""" -- a.js', PASS),
+    ('AS-11 홀로 선 덩이 뒤 경로', 'git commit -m """" -- a.js', PASS),
+    ("AS-11 git add '''' 는 빈 경로 하나", "git add ''''", PASS),
+    # 파워셸 5.1 은 홀로 선 빈 따옴표 인자("" · '' · ''"")를 버린다 — 하위 명령 자리면 뒤 낱말이 하위 명령이 된다(5.1 로 잼:
+    # git "" version · git ''"" version 이 돈다 · """" 는 글자 " 다). Git Bash 는 빈 인자로 넘겨 git 이 멈춘다(막아도 해가 없다).
+    # 빈 글 자리로 읽은 사본과 없는 것으로 읽은 사본을 둘 다 읽는다(전부터 있던 틈 · ''"" 꼴은 지난 판이 막던 것)
+    ("AS-11 git '' add -A(파워셸 5.1 — git add -A 가 돈다)", "git '' add -A", BLOCK),
+    ('AS-11 git "" commit -a', 'git "" commit -a', BLOCK),
+    ("AS-11 git ''\"\" add -A", "git ''\"\" add -A", BLOCK),
+    ('AS-11 git "" pull --autostash', 'git "" pull --autostash', BLOCK),
+    ("AS-11 supabase ''\"\" functions deploy api", "supabase ''\"\" functions deploy api", BLOCK),
+    ('AS-11 버린 사본에서도 경로를 준 commit -m "" -- a.js 는 지나간다', 'git commit -m "" -- a.js', PASS),
+    ("AS-11 버린 사본 — git add '' a.js", "git add '' a.js", PASS),
+    # 12. 파워셸: 주석 안의 따옴표(don't · "hi)가 CR 너머의 따옴표와 짝지어져 그 사이 CR 이 따옴표 안으로 읽히던 것. 따옴표 밖의 주석을
+    #     건너뛰며 CR 을 끊은 사본도 읽는다(5.1 로 잼: 낱말 첫머리 — 빈칸 · ; · ( · 닫는 따옴표 뒤 — 의 # 는 CR · LF 까지 · <# 는 #> 까지 ·
+    #     a#b · a<#b#>c 는 글자). 앞의 넷은 5.1 에서 git add -A 가 돌았다. bash 에서는 # 부터 줄 끝(LF)까지가 주석이다
+    ("AS-12 파워셸: 주석의 don't 뒤 CR", "git status # don't\rgit add -A\recho 'ok'", (PASS, BLOCK)),
+    ('AS-12 파워셸: 주석의 "hi 뒤 CR', 'git status # say "hi\rgit add -A\recho "bye"', (PASS, BLOCK)),
+    ("AS-12 파워셸: 덩이 주석의 it's 뒤 CR", "<# it's #> git status\rgit add -A\recho 'x'", (PASS, BLOCK)),
+    ("AS-12 파워셸: 경로를 적은 commit 뒤 주석의 it's", "git commit -m x -- a.txt # it's\rgit add -A\rWrite-Output 'done'", (PASS, BLOCK)),
+    ("AS-12 파워셸: 닫는 따옴표에 붙은 #(5.1 — 'a'#b 의 #b 는 주석)", "Write-Output 'a'# don't\rgit add -A\recho 'b'", (PASS, BLOCK)),
+    ('AS-12 따옴표 안의 # 와 CR 은 글자', 'git commit -m "fix #12\rgit add -A 금지" -- a.js', PASS),
+    ("AS-12 주석 뒤 문장의 따옴표 안 CR 은 글자", "git status # note\rgit commit -m 'a\rgit add -A 금지' -- a.js", PASS),
+    ("AS-12 낱말 가운데 # 는 주석이 아니다(a#b)", "Write-Output a#b'\rgit add -A'", PASS),
+    # 13. git rebase -x · --exec 를 쪼개거나 줄여 쓴 꼴 — 글을 명령으로 돌리는 것을 찾을 때도 낱말에 붙은 빈 따옴표를 지우고 읽고,
+    #     두 빼기의 줄인 꼴(--ex · --exe)도 --exec 로 본다(git 2.52 로 잼 — 다섯 다 「Executing: git add -A」 · --e 는 --edit-todo ·
+    #     --empty 와 겹쳐 git 이 거절한다). 한 빼기 -ex 는 보지 않는다(set -ex · bash -ex 와 겹친다)
+    ('AS-13 -""x', 'git rebase -""x "git add -A" HEAD~2', BLOCK),
+    ('AS-13 re""base -x', 'git re""base -x "git add -A" HEAD~2', BLOCK),
+    ('AS-13 --e""xec', 'git rebase --e""xec "git add -A" HEAD~2', BLOCK),
+    ('AS-13 줄여 쓴 --exe', 'git rebase --exe "git add -A" HEAD~2', BLOCK),
+    ('AS-13 줄여 쓴 --ex', 'git rebase --ex "git add -A" HEAD~2', BLOCK),
+    ("AS-13 --exclude 는 --ex 가 아니다", "git rebase main; grep --exclude=x 'git add -A' docs", PASS),
+    ("AS-13 --ex 'npm test'", "git rebase --ex 'npm test' main", PASS),
+    # 14. 파워셸의 굽은 따옴표 — 5.1 은 ‘ ’ ‚ ‛ 를 작은따옴표로, “ ” „ 를 큰따옴표로 읽는다(한글 문서에서 옮긴 명령에 섞인다).
+    #     파워셸 방식으로 읽을 때만 ASCII 따옴표로 바꿔 읽는다 — bash 에서는 글자다(그 이름의 경로 · 하위 명령). 앞의 넷은 5.1 에서 돌았다
+    #     (add 셋은 색인에 올렸고 commit 은 a.txt 를 커밋했다)
+    ("AS-14 파워셸: git add \u201c-A\u201d", "git add \u201c-A\u201d", (PASS, BLOCK)),
+    ("AS-14 파워셸: git add \u2018-A\u2019", "git add \u2018-A\u2019", (PASS, BLOCK)),
+    ("AS-14 파워셸: commit -m x \u2018-a\u2019", "git commit -m x \u2018-a\u2019", (PASS, BLOCK)),
+    ("AS-14 파워셸: git \u2018\u2019add -A", "git \u2018\u2019add -A", (PASS, BLOCK)),
+    ("AS-14 파워셸: \u201e \u201c 짝", "git add \u201e-A\u201c", (PASS, BLOCK)),
+    ("AS-14 굽은 큰따옴표 커밋 글", "git commit -m \u201cfix it\u201d -- a.js", PASS),
+    ("AS-14 굽은 큰따옴표 글 안의 \u2019", "Write-Output \u201cit\u2019s\u201d; git status", PASS),
+    # 15. 따옴표 밖의 넘긴 글자 — bash 는 역빗금을(\-A → -A · 앞의 역빗금이 짝수일 때), 파워셸은 백틱을(`-A → -A) 벗겨 넘긴다.
+    #     넘긴 글자가 [A-Za-z0-9-] 일 때만 벗겨 읽는다(점 · 별표는 [한계] 그대로 — git add \. · git add \*). 앞의 여섯은 진짜 셸에서
+    #     add -A · commit -a 가 돌았다
+    ("AS-15 git add \\-A", "git add \\-A", BLOCK),
+    ("AS-15 commit -m x \\-a", "git commit -m x \\-a", BLOCK),
+    ("AS-15 git ad\\d -A", "git ad\\d -A", BLOCK),
+    ("AS-15 파워셸: git add `-A(bash 에서는 닫히지 않은 백틱 치환 — 문법 오류라 아무것도 돌지 않는다)", "git add `-A", (PASS, BLOCK)),
+    ("AS-15 파워셸: commit -m x `-a", "git commit -m x `-a", (PASS, BLOCK)),
+    ("AS-15 파워셸: git a`dd -A", "git a`dd -A", (PASS, BLOCK)),
+    ("AS-15 --auto\\stash(예전 [한계] — bash 가 역빗금을 벗겨 --autostash 가 된다)", "git pull --rebase --auto\\stash", BLOCK),
+    ("AS-15 역빗금 둘 + -A 는 글자 \\-A(bash)", "git add \\\\-A", PASS),
+    ("AS-15 커밋 글 x\\-y", "git commit -m x\\-y -- a.js", PASS),
+    ("AS-15 파워셸 경로 .\\docs\\a.js", "git add .\\docs\\a.js", PASS),
+]
+
 # (명령, 까닭 글 이름) — 어느 까닭으로 막는가
 KINDS = [
     ("git add -A", "WHY_ADD"), ("git stage -A", "WHY_ADD"), ("git add .", "WHY_ADD"), ("git $X add -A", "WHY_ADD"),
@@ -1657,6 +1742,14 @@ def big_cases():
         # 주석 자리에서 끊기(HB-4) — 닫힌 덩이 주석만 걷는 정규식 <#.*?#> 는 닫히지 않은 <# 가 많으면 제곱으로 늘어 이 줄에서
         # 41초(파워셸 도구 82초)였다(2026-12-25 마지막 점검 뒤 · 넣지 않은 안). 지금은 <# 에서 한 번 끊는다
         ("닫히지 않은 덩이 주석 「<#」 10만 개 — 주석 자리는 한 번씩만 훑는다", "git add a.js " + "<#" * 100000),
+        # autostash 셋째 검토 뒤(2026-12-26) — 맞붙은 빈 따옴표 덩이 · 넘긴 글자 · 굽은 따옴표 · 주석을 건너뛰는 CR 끊기는 한 번씩만 훑는다
+        ('맞붙은 빈 따옴표 「""」 10만 개(덩이 하나)', "git commit -m x -m " + '""' * 100000 + " -a"),
+        ("따옴표 밖 넘긴 글자 「\\x」 10만 개", "git add " + "\\x" * 100000),
+        ("따옴표 밖 넘긴 글자 「`x」 10만 개", "git add " + "`x" * 100000),
+        ("굽은 큰따옴표 쌍 10만 개", "git add " + "\u201c\u201d" * 100000),
+        ("「# x<CR>」 5만 번", "# x\r" * 50000),
+        ("「git status # don't<CR>'」 1만 번", "git status # don't\r'" * 10000),
+        ("「<# '<CR> #> 」 2만 2천 번", "<# '\r #> " * 22000),
     ]
 
 
@@ -1898,6 +1991,10 @@ for name, cmd, want in AUTOSTASH:
 
 print("[autostash 둘째 검토 뒤] pull · rebase · merge · config 뒤의 git · 파워셸의 따로 쓴 CR · 낱말 가운데 따옴표 · 붙은 빈 따옴표 · 값 끝 백틱 · rebase -x")
 for name, cmd, want in AUTOSTASH2:
+    check_row(name, cmd, want)
+
+print("[autostash 셋째 검토 뒤] 빈 따옴표만으로 된 낱말 · 주석 안 따옴표와 CR · rebase -x 쪼개 쓰기 · 굽은 따옴표 · 따옴표 밖 넘긴 글자")
+for name, cmd, want in AUTOSTASH3:
     check_row(name, cmd, want)
 
 print("[한계] 머리말에 적은 한계 그대로(판정이 바뀌면 머리말도 고친다)")
