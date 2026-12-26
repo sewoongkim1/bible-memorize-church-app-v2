@@ -95,6 +95,9 @@
   연산자 뒤 · #> 뒤의 # 주석 · 따옴표로 싼 rebase 옵션 · 하위 명령 · bash 의 $'…' · $"…" · 글자 · 숫자 · - 밖의 넘긴 글자 · 넘긴
   빈칸으로 이은 낱말 · 파워셸의 넘긴 큰따옴표)과 해 없이 덜 막는 것(따옴표 없는 역빗금 윈도 경로 — bash 방식은 실행기로 보지
   않는다), 확실하지 않아 막는 것(rebase 가 있는 줄의 --ex)은 [한계] 에 더했다.
+2026-12-26(마지막 견주기 뒤): 9fd6f0af 를 옛 훅 · 지난 훅과 견주어 짚은 것을 [한계] 에 적었다 — 낱말 가운데를 싼 --e"x" ·
+  rebase 를 감춘 줄의 --ex(4a1aaebd 는 막았다) · rebase 줄이 아닌 git push · ls-remote 의 --ex · --exe(git 이 --exec 로 받는다)는
+  지나감, 온전한 --exec(rebase 가 없어도)와 rebase 줄의 묶은 -ex(set -ex)는 막음. 코드는 바꾸지 않았다.
 """
 import contextlib
 import importlib.util
@@ -1266,6 +1269,13 @@ LIMITS = [
     ('AS [한계] 틈2 따옴표로 싼 하위 명령 "rebase"', 'git "rebase" -x "git add -A" HEAD~2', PASS),
     ('AS [한계] 틈2 옵션째 싼 "--exec=…"', 'git rebase "--exec=git add -A" HEAD~2', PASS),
     ('AS [한계] 틈2 값을 붙여 싼 "-x…"', 'git rebase "-xgit add -A" HEAD~2', PASS),
+    ('AS [한계] 틈2 낱말 가운데를 싼 옵션 --e"x"', 'git rebase --e"x" "git add -A" HEAD~2', PASS),
+    ('AS [한계] 틈2 rebase 를 감춘 줄의 --ex(4a1aaebd 는 --ex 만 보고 막았다)', 'git "rebase" --ex "git add -A" HEAD~2', PASS),
+    ("AS [한계] rebase 줄이 아닌 --ex — git push(--exec 로 받아 지역 경로 원격이면 그 글을 돌린다)",
+     'git push --ex "git add -A" . HEAD:refs/heads/tmp', PASS),
+    ("AS [한계] rebase 줄이 아닌 --exe — git ls-remote", "git ls-remote --exe 'git add -A' .", PASS),
+    ("AS [한계] 온전한 --exec 는 rebase 가 없어도 본다 — git push", 'git push --exec "git add -A" . HEAD:refs/heads/tmp', BLOCK),
+    ("AS [한계] rebase 줄의 묶은 -ex(set -ex 의 -ex 를 -x 로 읽는다 — 진짜는 글자)", "set -ex; git rebase main; echo 'git add -A'", BLOCK),
     ("AS [한계] 틈3 bash 의 $'-A'", "git add $'-A'", PASS),
     ("AS [한계] 틈3 bash 의 $'\\055A'(8진수로 쓴 -)", "git add $'\\055A'", PASS),
     ("AS [한계] 틈3 bash 의 commit $'-a'", "git commit -m x $'-a'", PASS),

@@ -104,10 +104,12 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
    - 같은 명령 줄에 글을 명령으로 돌리는 것이 있을 때(bash·sh·eval·cmd·powershell·ssh·xargs·--exec … —
      경로 가운데 낱말이 그 이름이어도: `cd docs/sh` · `-- cmd/a.md`). `git rebase -x "…"` 도 그렇다 — 줄에 낱말 rebase 와
      짧은 옵션 `-x`(묶은 `-ix` · 붙여 쓴 `-x"…"` 도)나 git 이 `--exec` 의 줄인 꼴로 받는 `--ex` · `--exe`(2.52 로 잼 · 따옴표로 싼
-     `"--ex"` 도 · 한 빼기 `-ex` 는 아니다 — `set -ex` · `bash -ex` 와 겹친다)가 함께 있으면(`set -x; git rebase main; echo 'git add -A'`
+     `"--ex"` 도 · 한 빼기 `-ex` 를 `--ex` 로 보지는 않는다 — `set -ex` · `bash -ex` 와 겹친다 · 다만 rebase 줄의
+     `-ex` 는 묶은 `-x` 로 읽혀 막힌다)가 함께 있으면(`set -x; git rebase main; echo 'git add -A'`
      줄도 — `set -x` · `grep -x` · `bash -x` 의 `-x` · 다른 명령의 `--ex` 도 그 옵션으로 읽는다). rebase 가 없는 줄의 `--ex` ·
      `--exe` 는 보지 않는다(`mytool --ex a.txt && echo "…"` — 4a1aaebd 는 막았다 · `--exe-name` · `--ex-dir` 은 rebase 줄에서도
-     아니다). 이 이름들도 낱말에 붙은 빈 따옴표 · 넘긴 글자를 지우고 찾는다(`-""x` · `re""base` · `--e""xec`). 따옴표로 싼 실행 파일
+     아니다 — 그래서 `git push --ex "…" .` · `git ls-remote --exe "…" .` 도 보지 않는다: push · ls-remote 도 `--ex` · `--exe` 를
+     `--exec` 로 받고 지역 경로 원격이면 그 글을 셸로 돌린다 · 온전한 `--exec` 는 어느 줄에서나 본다). 이 이름들도 낱말에 붙은 빈 따옴표 · 넘긴 글자를 지우고 찾는다(`-""x` · `re""base` · `--e""xec`). 따옴표로 싼 실행 파일
      (`"C:\Program Files\Git\bin\bash.exe" -c "…"` · `'bash'` — 따옴표 글 전체가 그 이름이나 그 경로일 때만. 커밋 글 안의
      낱말 bash 는 아니다) · `$SHELL` · `$env:ComSpec` 도 같다 — `echo $SHELL` 이 있는 줄도 그렇게 읽는다. 따옴표 없이 쓴 역빗금
      윈도 경로(`C:\Windows\System32\cmd.exe /c "…"` · `cd C:\tools\sh && echo "…"`)는 bash 방식에서 실행기로 보지 않는다 — 넘긴
@@ -203,7 +205,9 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      `source <(echo "…")`(`git rebase --exec` · `-x` 는 본다 — 옵션 · 하위 명령을 따옴표로 싸지 않았을 때만이다).
    - 따옴표로 싼 rebase 옵션 · 하위 명령 — `git rebase "-x" "git add -A" HEAD~2` · `git "rebase" -x "…"` ·
      `git rebase "--exec=git add -A" HEAD~2` · `git rebase "-xgit add -A" HEAD~2`(따옴표 글은 통째로 실행기 이름일 때만 남긴다 —
-     따옴표로 싼 `"--ex"` · `'--exec'` 는 본다).
+     따옴표로 싼 `"--ex"` · `'--exec'` 는 본다). 낱말 가운데를 싼 옵션(`git rebase --e"x" "…"` · `--'ex'` · `"--"ex`)과
+     낱말 rebase 를 감춘 줄의 `--ex` · `--exe`(`git "rebase" --ex "…"` · `R=rebase; git $R --ex …` · 별칭 — 4a1aaebd 는
+     `--ex` 만 보고 막았다)도 못 본다.
    - 넘긴 빈칸으로 이은 낱말 — `eval git\ add\ -A` · `bash -c git\ add\ -A` · `git rebase --exec=git\ add\ -A HEAD~2` ·
      파워셸 ``Invoke-Expression git` add` -A``(셸이 한 낱말로 넘기고 실행기가 다시 쪼갠다).
    - 파워셸의 넘긴 큰따옴표 — ``git add `"-A`"`` · ``git add "`"-A`""``(5.1 이 따옴표째 넘기고 git 의 인자 읽기가 벗긴다).
