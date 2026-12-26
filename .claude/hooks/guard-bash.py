@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026-10-12 · 놓친 표기 더함 2026-12-25 · 검토 · 검증 · 두 번째 검증 · 실제 세션 · 끝 검증 뒤 고침 2026-12-25 · autostash 2026-12-26 · 그 검토 뒤 고침 2026-12-26 · 둘째 검토 뒤 고침 2026-12-26 · 셋째 검토 뒤 고침 2026-12-26).
+r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026-10-12 · 놓친 표기 더함 2026-12-25 · 검토 · 검증 · 두 번째 검증 · 실제 세션 · 끝 검증 뒤 고침 2026-12-25 · autostash 2026-12-26 · 그 검토 뒤 고침 2026-12-26 · 둘째 검토 뒤 고침 2026-12-26 · 셋째 검토 뒤 고침 2026-12-26 · 경로 없는 git stash 2026-12-26).
 
 1. `supabase functions deploy` 를 직접 부르지 않는다 → `python tools/deploy-fn.py <함수> --dev|--prod`(배포 가드).
    직접 부르면 작업 트리를 통째로 올려, 남의 커밋 안 된 코드가 실리거나 낡은 체크아웃이면 남의 액션이 조용히 빠진다.
@@ -44,7 +44,7 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
    - 남도 고치는 파일 → `git apply --cached` 로 내 헝크만 담고 `git diff --cached` 로 색인에 내 것만 있는지 본 뒤
      **경로 없이** 커밋한다(경로를 주면 색인에 담아 둔 헝크가 아니라 파일 전체가 나간다). 색인에 남의 것이 있으면
      경로 없는 커밋이 그것까지 싣는다 — 그럴 때는 따로 낸 worktree 에서.
-3. autostash 를 쓰지 않는다 → 담긴 것 · 고친 것이 있어 pull --rebase 가 거절되면 멈추고 친구에게(스킬 release 0) ·
+3. autostash 와 경로 없는 git stash 를 쓰지 않는다 → 담긴 것 · 고친 것이 있어 pull --rebase 가 거절되면 멈추고 친구에게(스킬 release 0) ·
    내 worktree 에 내 고침뿐이면 `git stash push -- <내 경로>` 로 내 것만 치운 뒤 받는다(막는 까닭 글 WHY_AUTOSTASH).
    공유 체크아웃에서 autostash 는 남의 고침까지 치웠다 되돌린다 — 되돌릴 때 색인을 살리지 않아 `git apply --cached` 로
    고른 헝크가 흐트러지고, 되돌리다 충돌하면 남의 고침이 stash 에 남는다(2026-12-26 친구 결정 · 메인 폴더는
@@ -94,7 +94,30 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
    - 따옴표 밖의 넘긴 글자는 벗겨 읽는다 — bash 는 `\X`(앞의 역빗금이 짝수일 때), 파워셸은 `` `X `` 를 X 로 넘긴다(Git Bash ·
      5.1 로 잼: `git add \-A` · `git ad\d -A` · ``git a`dd -A`` · `--auto\stash`). X 가 글자 · 숫자 · `-` 일 때만이다(점 · 별표 ·
      `:` · `/` · `=` · 빈칸 · 큰따옴표는 아래 「못 보는 것」). 파워셸의 `` `n `` · `` `t `` 같은 제어 글자도 글자로 읽는다(더 막을 뿐이다).
-   - git stash 자체는 막지 않는다(`git stash push -- <내 경로>` 는 쓰라는 꼴이다 · 경로 없는 git stash 는 아래 「못 보는 것」).
+   - 경로 없는 git stash(2026-12-26 친구 결정 · 막는 까닭 글 WHY_STASH — 예전 판은 「git stash 자체는 막지 않는다 · 친구가 정할
+     일」이었다) — 공유 체크아웃에서 남이 담아 둔 고침까지 치우고 색인 없이 되돌린다(autostash 와 같은 해). git stash 의 인자를
+     읽어 막는다(잰 것은 git 2.52 · 스크래치 저장소 — tests/guard-bash.test.py 의 [stash] 줄 이름에):
+     · 맨 `git stash` · 첫 인자가 옵션인 꼴(`-u` · `-k` · `-m x` · `-p` · `-q` …) · `push` — `--` 뒤에 경로가 하나 이상 없으면.
+       `--` 를 찾을 때 값을 받는 옵션의 값은 건너뛴다(`-m <글>` · 묶음 끝의 m `-km x` · 붙여 쓴 `-kmx` · `--message` 와 줄인 `--m` …).
+       그래서 해 없이 막히는 것이 있다 — `push -m -- a.md`(2.52: -m 이 `--` 를 글로 먹고 a.md 만 치운다) · `push a.md`(`--` 없는
+       경로 — 2.52: 그 파일만) · `--pathspec-from-file`(줄인 `--pathspec-fr` 도 — 2.52: 파일 안 경로로 한정 · 경로가 안 보인다).
+       막는 글이 고칠 꼴(`git stash push -- <경로>`)을 알려 준다.
+     · `--` 뒤 경로가 「전부」(`.` · `:/` · `*` … — add 와 같은 ALL_PATH) · 빼기 경로뿐 · 변수 · 치환뿐(`$X` · `$(…)` · `"$(…)"` ·
+       백틱 · 파워셸 `@(…)` — 비어 펼쳐지면 `push --` 가 되어 전부를 치운다 · 변수를 뺀 나머지가 빼기 경로뿐이어도)이면.
+       변수로 시작하는 낱말은 비지 않아도 막힌다(`"$DIR/a.md"`).
+     · `-S` · `--staged`(줄인 `--s` … · 묶음 안 m 앞의 S `-kS` · `-Sm x`) — 경로가 있어도(2.52 로 잼: `push --staged -- a.md` 는
+       경로를 무시하고 담긴 것을 모두 stash 에 넣어, 작업 트리는 되돌리고 색인은 남겨 남의 파일을 `MM` 으로 흐트러뜨린다).
+     · `save` — 늘(경로를 받지 않는다 — 2.52 로 잼: `save -- a.md` 의 「-- a.md」는 글이 되어 전부를 치운다). 첫 인자가
+       변수 · 치환이면(`git stash $MODE` — 빈 값이면 맨 git stash 다).
+     지나간다 — list · show · pop · apply · drop · clear · branch · create · store(치우지 않는다 — pop · apply 는 경로를 준 push 의
+     짝이다 · 2.52 로 잼: push -- a.md 뒤 pop 은 a.md 를 담지 않은 고침으로 되돌리고 남이 담아 둔 것은 그대로) · 그 밖의 낱말로
+     시작하는 꼴(`git stash a.md` · `git stash li` — 2.52 로 잼: git 이 거절한다 · 하위 명령 이름은 줄여 쓸 수 없다) ·
+     `push … -- <경로>` · `git stash … -- <경로>`(`-u` · `-a` · `-k` · `-q` · `-p` · `-m` 과 함께여도).
+     stash 도 pull · rebase · merge · config 처럼 인자가 조각 끝까지면 뒤의 git 낱말을 계속 찾는다(`git stash list git add -A` 는
+     막는다). `stash@{0}` · `stash.md` 는 하위 명령 낱말이 아니다. git 과 하위 명령 사이를 풀지 못하면(`git $G stash`) 뒤쪽의 낱말
+     stash 를 그 명령으로 보고 막는다 — 그래서 `git $G log -- stash` 도 막힌다(확실하지 않아 막는 것).
+     파워셸 5.1 은 홀로 선 빈 따옴표 인자를 버린다(아래 「낱말에 붙은 빈 따옴표」 — `git stash ''` 는 맨 git stash 가 된다 · bash 는
+     git 이 거절한다 — 2.52 로 잼) — 걷힌 빈 따옴표는 없는 것으로 읽는다.
 
 글자일 뿐인 것은 막지 않는다 — `echo "git add -A 는 쓰지 않는다"` · `grep "git add -A" docs/` · 커밋 글에 적은 규칙 이름
 (`-m "…"` 한 줄 · `-m "$(cat <<'EOF' … EOF)"` · 파워셸 `-m @'…'@` — 묶은 옵션 `-qm` · 표지 `EOF-MSG` 도) ·
@@ -184,6 +207,13 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
    - 공유 체크아웃에서 경로 없는 git stash(`git stash` · `git stash -u` · `git stash push -m tmp`)도 autostash 와 같은 해를 끼친다 —
      남이 담아 둔 고침까지 치우고, pop 은 --index 없이 색인을 살리지 않으며, 충돌하면 남의 고침이 stash 에 남는다. 친구가 정할
      일이라 막지 않는다 — 쓰지 않는다(내 것만 치울 때는 `git stash push -- <내 경로>` · 까닭 글 WHY_AUTOSTASH 에도 적었다).
+     → 2026-12-26 친구 결정으로 막는다(위 3 의 「경로 없는 git stash」 · WHY_STASH). 그 뒤로도 못 보는 것 — 별칭
+     (`git -c alias.st=stash st` · `git config alias.st stash` 뒤의 `git st`) · 글로브(`'*.md'` · `':(glob)**'` — 2.52 로 잼: 맞는 것을
+     남의 것까지 · 전부를 치운다) · 펼침(변수로 만든 하위 명령 `S=stash; git $S` · xargs `echo stash | xargs git` · 셸 함수).
+     막지 않는 것 — 목록(refs/stash)은 worktree 끼리 함께 쓴다(2.52 로 잼: 한 worktree 에서 넣은 것이 다른 worktree 의 list 에 보인다).
+     번호 없는 pop · drop 은 남이 넣은 맨 위 것을 집을 수 있으니 `git stash list` 로 내 번호를 보고 `stash@{n}` 으로, clear 는
+     쓰지 않는다(남의 것까지 지운다). `pop --index` 는 남이 담아 둔 것이 있으면 거절된다(2.52 로 잼 · stash 는 남는다).
+   - 셸 읽기 틈 일곱은 2026-12-26 친구 결정으로 고치지 않고 적어만 둔다.
    - 셸이 펼친 뒤에야 전부가 되는 것 — `git add */` · `git add .*` · `git add "$PWD"` · `git add $(pwd)` ·
      저장소 뿌리의 절대 경로 · `git add $(git diff --name-only)` · `git ls-files -m | xargs git add`. autostash 도 같다 — 펼침
      (백틱 치환 · `$'…'` · 중괄호 펼침 · 낱말 가운데 줄 잇기 · 변수 `A=--autostash; git pull $A` · xargs · 셸 함수)으로 만든
@@ -230,9 +260,9 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
    - 느려지지 않게 묶어 둔 것 — supabase 와 functions · deploy 사이의 옵션은 12개까지(옵션의 값이 꼭 functions ·
      deploy 라는 낱말이면 값으로 읽지 않는다 — `supabase --workdir functions functions deploy` 를 놓친다),
      한 조각에서 「확실하지 않은」 git 은 넷까지(다섯째부터는 확실한 것만 본다), 그 git 하나마다 뒤쪽의
-     add · stage · commit 낱말은 둘까지(pull · rebase · merge · config 낱말도 따로 둘까지), 끊은 자리 뒤의 git 을 이어 보는 것은
+     add · stage · commit 낱말은 둘까지(pull · rebase · merge · config 낱말도 · stash 낱말도 따로 둘까지), 끊은 자리 뒤의 git 을 이어 보는 것은
      여덟 번까지(한 줄 덩이 열째의 git 부터는 못 본다), 한 조각에서 인자가 조각 끝까지인 pull · rebase · merge · config 를 읽는
-     것도 여덟 번까지(아홉째부터는 그 autostash 를 못 본다 — 그 뒤의 git add · commit 은 본다). 큰따옴표 글 안의 겹친
+     것도 여덟 번까지(아홉째부터는 그 autostash 를 못 본다 — 그 뒤의 git add · commit 은 본다 · stash 는 따로 여덟 번까지). 큰따옴표 글 안의 겹친
      치환(위 2 의 끝 줄)은 한 번 읽을 때 앞에서부터 32개, 따로 읽는 글자는 모두 16,000자, 치환 하나는 4,000자까지 —
      통째 표기가 그 뒤에 있으면 놓친다.
 
@@ -305,6 +335,10 @@ WHY_AUTOSTASH = (
     "치우고 색인 없이 되돌립니다. pull 이 거절되면 멈추고 친구에게(스킬 release 0) · 내 worktree 의 내 고침뿐이면 "
     "git stash push -- <내 경로> 로 치운 뒤 받습니다."
     + TEXT_HINT)
+WHY_STASH = (
+    "경로 없는 git stash(맨 stash · -u · -m · push · save · -- . 같은 것)는 공유 체크아웃에서 남이 담아 둔 고침까지 치우고 "
+    "색인 없이 되돌립니다. 내 것만 치울 때는 git stash push -- <내 경로>(-S · --staged 는 경로를 무시해 늘 막습니다)."
+    + TEXT_HINT)
 
 # ── 배포 줄 ─────────────────────────────────────────────────────────────────────────────
 # supabase[@판] [옵션 …] functions [옵션 …] deploy. 옵션은 「-이름」 「-이름=값」 「-이름 값」.
@@ -328,8 +362,9 @@ WORD = re.compile(r"\S+")
 HAS_GIT = re.compile(r"(?<!\w)git(?:\.exe)?\s", re.I)
 GIT_WORD = re.compile(r"(?<!\w)git(?:\.exe)?$", re.I)     # 낱말의 끝이 git — git · /usr/bin/git · (git · $(git
 # 하위 명령 낱말 — 「add)」 「add>파일」 처럼 뒤가 붙은 것도. 「commit.gpgsign=false」 「add.txt」 같은 값 · 파일 이름은 아니다.
-# pull · rebase · merge · config 는 autostash 를 본다(merge-base · rebase.autostash 는 아니다). 인자를 읽는 법은 TAKES 에.
-SUB = re.compile(r"(add|stage|commit|pull|rebase|merge|config)(?![\w.=:/\\-])", re.I)
+# pull · rebase · merge · config 는 autostash 를 본다(merge-base · rebase.autostash 는 아니다). stash 는 경로 없는 git stash 를
+# 본다(stash@{0} · stash.md 는 아니다 — @ 뒤는 다른 하위 명령의 판정이 바뀌지 않게 stash 에만 둔다). 인자를 읽는 법은 TAKES 에.
+SUB = re.compile(r"(add|stage|commit|pull|rebase|merge|config|stash(?!@))(?![\w.=:/\\-])", re.I)
 SUB_NAMES = frozenset(("add", "stage", "commit"))
 # git 과 하위 명령 사이의 옵션 — 값을 띄어 받는 것(-C 폴더 · -c 이름=값 · --git-dir 폴더 …)과 낱말 하나짜리
 GIT_VALUE_OPTS = frozenset(("-C", "-c"))
@@ -370,6 +405,16 @@ ADD_ALL_LONG = ("--all", "--update", "--no-ignore-removal")
 
 COMMIT_VALUE_LONG = {"--message", "--file", "--author", "--date", "--reuse-message", "--reedit-message",
                      "--fixup", "--squash", "--template", "--cleanup", "--trailer", "--pathspec-from-file"}
+
+# git stash 의 하위 명령 가운데 치우지 않는 것(pop · apply 는 경로를 준 push 의 짝이다). git 은 하위 명령 이름을 줄여 받지 않는다
+# (git stash li 는 거절 — 2.52 로 잼). push 의 긴 옵션은 겹치지 않는 앞부분만 적어도 받는다(--m = --message · --pathspec-fr =
+# --pathspec-from-file — 2.52 로 잼 · s 로 시작하는 긴 옵션은 --staged 뿐이다 — 2.52 의 git stash push -h). 겹치는 앞부분
+# (--pathspec-f — 2.52 로 잼: 거절 · --p 도 --patch 와 겹친다)은 막아도 해가 없다. -U · --unified · --inter-hunk-context 도 값을
+# 받지만 모른 채 둔다(값 자리의 -- 는 git 이 숫자가 아니라고 거절한다 — 2.52 로 잼: push -U -- a.md 는 rc 129 · 안 치움)
+STASH_KEEP = frozenset(("list", "show", "pop", "apply", "drop", "clear", "branch", "create", "store"))
+STASH_STAGED = "--staged"
+STASH_FROM_FILE = "--pathspec-from-file"
+STASH_MESSAGE = "--message"
 
 # ── autostash ─────────────────────────────────────────────────────────────────────────
 # pull · rebase · merge 의 --autostash 는 겹치지 않는 앞부분만 적어도 받는다(git 2.52 로 잼: pull · merge 는 --au 부터,
@@ -617,6 +662,54 @@ def _commit_takes_all(tokens) -> bool:
     return _only_excludes(paths)
 
 
+def _maybe_empty(t: str) -> bool:
+    """변수 · 치환으로 시작하는 낱말인가 — 비어 펼쳐질 수 있다($X · $(…) · 접힌 "$(…)" — _fold · 백틱 · 파워셸 @(…) · @배열)."""
+    return t[:1] in "$`@"
+
+
+def _stash_takes_all(tokens) -> bool:
+    """git stash 의 인자가 경로 없이 치우는 꼴인가(2026-12-26 친구 결정 — 공유 체크아웃에서 남이 담아 둔 고침까지 치운다).
+    맨 git stash · 옵션으로 시작하는 꼴 · push 는 -- 뒤에 경로가 하나 이상 있어야 지나간다. -- 를 찾을 때 값을 받는 옵션의 값은
+    건너뛴다(-m 글 · 묶음 끝의 m · 붙여 쓴 -kmx · --message 와 줄인 --m … — 그래서 -m -- a.md 는 막힌다 · 해가 없다). -- 없는 경로
+    (push a.md)는 경로로 치지 않는다. 경로가 전부(ALL_PATH) · 빼기 경로뿐 · 변수 · 치환뿐(비면 push -- 다 — 변수를 뺀 나머지로 본다)이면
+    막는다. -S · --staged(줄인 --s … · 묶음 안 m 앞의 S)는 경로를 무시하니 늘, --pathspec-from-file(줄인 꼴도)은 경로가 안 보여 막는다.
+    save 는 경로를 받지 않으니 늘 막는다. 치우지 않는 하위 명령(STASH_KEEP)과 그 밖의 낱말(git 이 거절한다)은 지나간다."""
+    tokens = [t for t in tokens if t]     # 걷힌 } ) 와 빈 따옴표는 없는 것으로(파워셸 5.1 은 빈 인자를 버린다)
+    if not tokens:
+        return True                       # 맨 git stash
+    head = tokens[0].lower()
+    if _maybe_empty(head) or head == "save":
+        return True                       # 첫 인자가 변수 · 치환이면 빈 값일 때 맨 git stash 다
+    if head in STASH_KEEP or (head != "push" and head[:1] != "-"):
+        return False
+    skip, paths = False, None
+    for t in (tokens[1:] if head == "push" else tokens):
+        if skip:                          # 앞 옵션의 값(-m 글)
+            skip = False
+        elif paths is not None:
+            paths.append(t)
+        elif t == "--":
+            paths = []
+        elif t[:2] == "--":
+            name, eq, _ = t.partition("=")
+            if len(name) > 2 and (STASH_STAGED.startswith(name) or STASH_FROM_FILE.startswith(name)):
+                return True
+            skip = not eq and len(name) > 2 and STASH_MESSAGE.startswith(name)
+        elif t[:1] == "-":
+            for i, ch in enumerate(t[1:], 1):
+                if ch == "S":
+                    return True
+                if ch == "m":             # 값을 받는다 — 붙여 썼으면 나머지가 값(-mS 의 S 는 글), 아니면 다음 낱말이 값
+                    skip = i == len(t) - 1
+                    break
+    if not paths:
+        return True                       # -- 가 없거나 그 뒤에 경로가 없다
+    if any(p[:1] in ".*:" and ALL_PATH.match(p) for p in paths):
+        return True
+    sure = [p for p in paths if not _maybe_empty(p)]
+    return not sure or _only_excludes(sure)
+
+
 def _stash_opt(tokens) -> bool:
     """pull · rebase · merge 의 인자에 --autostash(줄인 --au … 도)가 있는가 — 어디에 있든(git 은 인자 뒤의 옵션도 받는다).
     -- 뒤는 옵션이 아니다. --no-autostash 와 함께 적어도 막는다(뒤 것이 이기지만 단순하게)."""
@@ -694,7 +787,7 @@ def _stash_setting(words, i: int) -> bool:
 # 하위 명령마다 인자를 읽는 법과 막는 까닭
 TAKES = {"add": (_add_takes_all, WHY_ADD), "stage": (_add_takes_all, WHY_ADD), "commit": (_commit_takes_all, WHY_COMMIT),
          "pull": (_stash_opt, WHY_AUTOSTASH), "rebase": (_stash_opt, WHY_AUTOSTASH), "merge": (_stash_opt, WHY_AUTOSTASH),
-         "config": (_config_sets_stash, WHY_AUTOSTASH)}
+         "config": (_config_sets_stash, WHY_AUTOSTASH), "stash": (_stash_takes_all, WHY_STASH)}
 
 
 def _value_end(words, i: int):
@@ -716,7 +809,7 @@ def _value_end(words, i: int):
 def _git_step(words, i: int, first: bool):
     """git 뒤의 낱말 하나(words[i])를 읽는다 → (끝났나, 값).
     안 끝났으면 값은 다음에 읽을 자리. 끝났으면 값은
-      (낱말 번호, True)  — 그 낱말이 add · stage · commit(· pull · rebase · merge · config — SUB)이다
+      (낱말 번호, True)  — 그 낱말이 add · stage · commit(· pull · rebase · merge · config · stash — SUB)이다
       (낱말 번호, False) — 풀지 못했다. 그 낱말 뒤 어딘가에 하위 명령이 있을 수 있다
       (낱말 번호, STASH) — 그 낱말이 명령 줄 설정으로 autostash 를 켠다(-c rebase.autoStash=true — 하위 명령과 상관없이 막는다)
       None               — 그런 하위 명령이 아니다.
@@ -800,7 +893,8 @@ def _scan_git(seg: str):
     spans = [m.span() for m in WORD.finditer(seg)]
     words = [seg[a:b] for a, b in spans]
     memo, subs, sets, tried, unsure_left = {}, None, None, set(), MAX_UNSURE
-    skip_to, chain, tail_left = 0, MAX_CHAIN, MAX_CHAIN
+    # 인자가 조각 끝까지인 pull · rebase · merge · config 를 읽는 횟수와 stash 를 읽는 횟수 — 따로 센다(stash 가 옛 판의 여덟 번을 쓰지 않게)
+    skip_to, chain, tail_left = 0, MAX_CHAIN, [MAX_CHAIN, MAX_CHAIN]
     for g, w in enumerate(words):
         if spans[g][0] < skip_to or not GIT_WORD.search(w):
             continue
@@ -813,9 +907,11 @@ def _scan_git(seg: str):
         if sure:                          # 그 뒤는 조각 끝까지 이 명령의 인자다
             # pull · rebase · merge · config 는 autostash 를 보려고 하위 명령으로 읽는다. 그 인자가 조각 끝까지면 옛 판(이 낱말을
             # 하위 명령으로 보지 않던 때)처럼 뒤의 git 낱말을 계속 찾는다 — 그 뒤의 git add · commit 을 놓치지 않게.
-            # 그렇게 인자를 읽는 것은 여덟 번까지(느려지지 않게) — 그 뒤로는 옛 판처럼 하위 명령으로 보지 않고 지나간다
-            tail = SUB.match(words[k]).group(1).lower() not in SUB_NAMES
-            if tail and not tail_left:
+            # 그렇게 인자를 읽는 것은 여덟 번까지(느려지지 않게) — 그 뒤로는 옛 판처럼 하위 명령으로 보지 않고 지나간다.
+            # stash 도 그렇게 읽는다(add · stage · commit 이 아니다 — git stash list git add -A 는 옛 판처럼 막는다)
+            name = SUB.match(words[k]).group(1).lower()
+            tail, own = name not in SUB_NAMES, name == "stash"
+            if tail and not tail_left[own]:
                 continue
             why, end = _args_take_all(seg, spans, words, k)
             if why:
@@ -823,7 +919,7 @@ def _scan_git(seg: str):
             if end is None:
                 if not tail:
                     return None           # add · stage · commit — 이 조각은 여기서 끝
-                tail_left -= 1
+                tail_left[own] -= 1
                 continue
             if not chain:
                 return None
@@ -832,12 +928,14 @@ def _scan_git(seg: str):
         if unsure_left:                   # 확실하지 않다 — 뒤쪽의 하위 명령 낱말(둘까지)을 그 명령으로 보고 훑는다
             unsure_left -= 1
             if subs is None:
-                # add · stage · commit 낱말과 pull · rebase · merge · config 낱말은 창을 따로 둔다 — 뒤의 것이 옛 판의 창(둘)을 채우지 않게
-                subs = ([], [])
+                # add · stage · commit 낱말 · pull · rebase · merge · config 낱말 · stash 낱말은 창을 따로 둔다 — 뒤의 것이 옛 판의
+                # 창(둘)을 채우지 않게(git $G stash 를 본다 · stash@{0} 은 SUB 가 아니다)
+                subs = ([], [], [])
                 for j, x in enumerate(words):
                     m = SUB.match(x)
                     if m:
-                        subs[m.group(1).lower() not in SUB_NAMES].append(j)
+                        name = m.group(1).lower()
+                        subs[0 if name in SUB_NAMES else 2 if name == "stash" else 1].append(j)
                 # 뒤쪽의 -c · --config-env 도 git 의 설정으로 본다(git $X -c rebase.autoStash=true pull) — 낱말이 있는 조각에서만 센다
                 # (접힌 따옴표 글이 있으면 그 낱말이 접혀 안 보일 수 있다 — git $X -c rebase."autostash= 1" pull)
                 sets = [j for j in range(len(words)) if _stash_setting(words, j)] if STASH_TEXT.search(seg) or TEXT in seg else []
@@ -1024,7 +1122,10 @@ def _fold(inner: str) -> str:
     key = CONFIG_HEAD.match(inner)
     if key:
         return key.group() + ("_autostash" if STASH_TEXT.search(inner, key.end()) else "_")
-    return TEXT
+    # 변수 · 치환으로 시작하는 글("$(git diff --name-only)" · "`…`")은 그 표시를 앞에 남긴다 — 비어 펼쳐질 수 있다(파워셸 5.1 은
+    # 빈 인자를 버려 git stash push -- "$(…)" 가 push -- 가 된다 · _stash_takes_all). 그 밖의 자리에서는 여전히 낱말 하나다
+    # (TEXT 를 품으니 _stash_setting 이 「낱말 가운데서 열린 따옴표」로 읽는 것도 그대로다)
+    return "$" + TEXT if inner[:1] in "$`" else TEXT
 
 
 def _mask_heredocs(cmd: str) -> str:

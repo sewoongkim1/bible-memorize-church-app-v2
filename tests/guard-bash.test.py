@@ -64,7 +64,7 @@
 2026-12-26(autostash): 친구 결정으로 autostash 를 막는다 — 공유 체크아웃에서 남이 담아 둔 고침을 치웠다 되돌린다(색인을
   살리지 않아 apply --cached 로 고른 헝크가 흐트러지고, 되돌리다 충돌하면 남의 고침이 stash 에 남는다). [autostash] 표 —
   AS-1 pull · rebase · merge 의 --autostash(줄인 꼴 · 뒤에 적은 것) · AS-2 -c · --config-env · AS-3 git config 로 켜는 꼴 ·
-  AS-4 글자 · AS-5 범위 밖(git stash). 「git 이 받는다 · 거절」은 git 2.52 를 스크래치 저장소에서 돌려 잰 것이다(pull · merge 는
+  AS-4 글자 · AS-5 범위 밖(git stash — → 12-26 경로 없는 것은 막음 · [stash]). 「git 이 받는다 · 거절」은 git 2.52 를 스크래치 저장소에서 돌려 잰 것이다(pull · merge 는
   --au 부터, rebase 는 --autost 부터 받는다 · -c 키만 적으면 켬 · 빈 값은 끔 · pull.autoStash 키도 있다).
   못 보는 것(환경 변수로 넣는 설정 · .git/config 를 손으로 · --edit · 별칭 · include.path)과 확실하지 않아 막는 것은 [한계] 에.
 2026-12-26(autostash 검토 뒤): 검토자가 진짜 git 2.52 로 짚은 구멍 셋을 [autostash] 에 못 박았다 — ① git config 는 첫 위치
@@ -73,7 +73,7 @@
   ③ 키=값 전체를 따옴표로 싸고 빈칸(-c "rebase.autostash= 1" — git 은 정수 앞 빈칸을 건너뛴다). ③ 은 접는 글의 앞머리
   설정 키= 를 남겨 고쳤고(_fold), 키=값 꼴의 커밋 글 · 경로 줄(AS-4)로 add · commit 판정이 그대로임을 보인다. 한 줄 안의 별칭
   (-c "alias.up=… --autostash")도 막는다. --default 는 값을 받는다(--default yes --get 키 yes 는 읽기 — 지나감 줄).
-  못 보는 것(절 이름 바꾸기 · git clone -c · 키 뒤에 붙여 쓴 따옴표 별칭 · 넘긴 글자 · 변수 · 경로 없는 git stash)과 확실하지
+  못 보는 것(절 이름 바꾸기 · git clone -c · 키 뒤에 붙여 쓴 따옴표 별칭 · 넘긴 글자 · 변수 · 경로 없는 git stash — → 12-26 막음)과 확실하지
   않아 막는 것(-c 값 자리의 빈 따옴표 · 따옴표 안 빈칸 뒤의 0 · 별칭의 --no-autostash)은 [한계] 에. WHY_AUTOSTASH 에
   「경로 없는 git stash 도 같다」를 넣고 다른 말을 줄여 길이(261)는 그대로다.
 2026-12-26(autostash 둘째 검토 뒤): 다시 깨 보기 · 옛 훅(0ef71ca0)과 견주기에서 나온 것을 [autostash 둘째 검토 뒤] 표(AUTOSTASH2)에
@@ -98,6 +98,16 @@
 2026-12-26(마지막 견주기 뒤): 9fd6f0af 를 옛 훅 · 지난 훅과 견주어 짚은 것을 [한계] 에 적었다 — 낱말 가운데를 싼 --e"x" ·
   rebase 를 감춘 줄의 --ex(4a1aaebd 는 막았다) · rebase 줄이 아닌 git push · ls-remote 의 --ex · --exe(git 이 --exec 로 받는다)는
   지나감, 온전한 --exec(rebase 가 없어도)와 rebase 줄의 묶은 -ex(set -ex)는 막음. 코드는 바꾸지 않았다.
+2026-12-26(경로 없는 git stash · 친구 결정): 공유 체크아웃에서 남이 담아 둔 고침까지 치우고 색인 없이 되돌리니(autostash 와
+  같은 해) 막는다 — [stash] 표(STASH). ST-1 맨 git stash · 옵션으로 시작하는 꼴 · push 는 -- 뒤에 경로가 없으면 막고 ·
+  ST-2 -S · --staged 는 경로가 있어도 막는다(2.52 로 잼: 경로를 무시하고 담긴 것을 모두 stash 에 넣어 남의 파일을 MM 으로) ·
+  ST-3 save 는 늘 · ST-4 -- 뒤 경로가 전부 · 빼기 경로뿐 · 변수 · 치환뿐(비어 펼쳐지면 push --) · ST-5 확실하지 않아 막는 것
+  (-m -- a.md · push a.md · --pathspec-from-file — 해가 없다) · ST-6 길(git 과 stash 사이 옵션 · git $G · 셸에 넘긴 글 · 따옴표 ·
+  줄 잇기 · 덩이 · 주석 · 조각). 지나가는 것 — ST-7 list · show · pop · apply · drop · clear · branch · create · store · ST-8 경로를
+  준 push · ST-9 git 이 거절하는 꼴(git stash a.md · li) · stash@{0} · ST-10 글자. 예전 [한계] 하나(경로 없는 git stash 지나감)와
+  AS-5 의 맨 stash 줄은 막음으로 옮겼다. 목록(refs/stash)은 worktree 끼리 함께 쓴다(2.52 로 잼) — 번호 없는 pop · drop · clear 는
+  막지 않고, 못 보는 것(별칭 · 글로브 · 변수로 만든 하위 명령 · xargs)과 확실하지 않아 막는 것(git $G 뒤의 낱말 stash 등)은
+  [한계] 에. 셸 읽기 틈 일곱은 2026-12-26 친구 결정으로 고치지 않고 적어만 둔다.
 """
 import contextlib
 import importlib.util
@@ -1251,8 +1261,7 @@ LIMITS = [
      "git config rebase.autostash ''", BLOCK),
     ("AS [한계] pull · rebase · merge · config 뒤로는 같은 조각의 git 을 찾는다 · add · commit 뒤로는 아니다(둘 다 셸에서 명령이 아니다)",
      "git add a.js git pull --autostash", PASS),
-    ("AS [한계] 경로 없는 git stash(공유 체크아웃에서는 autostash 와 같은 해 — 친구가 정할 일이라 막지 않는다)",
-     "git stash; git pull --rebase; git stash pop", PASS),
+    # (예전 줄 「경로 없는 git stash — 친구가 정할 일이라 막지 않는다」는 12-26 막음 — [stash] 의 ST-1 로 옮겼다)
     # autostash 셋째 검토 뒤(2026-12-26) — 확실하지 않아 막는 것
     ("AS [한계] 맞붙은 빈 따옴표 값 ''\"\"(진짜는 빈 값 — 파워셸 5.1 은 인자를 버려 읽기 · 빈 글 자리 하나로 두어 켜는 값으로 읽는다)",
      "git config rebase.autostash ''\"\"", BLOCK),
@@ -1296,6 +1305,21 @@ LIMITS = [
     ("AS [한계] 따옴표 없는 역빗금 윈도 경로의 cmd.exe(bash 방식은 넘긴 글자를 벗겨 실행기로 보지 않는다 — bash 도 경로를 망가뜨려 rc 127)",
      'C:\\Windows\\System32\\cmd.exe /c "git add -A"', (PASS, BLOCK)),
     ("AS [한계] 따옴표 없는 역빗금 경로 가운데 sh(cd: No such file)", 'cd C:\\tools\\sh && echo "git add -A"', (PASS, BLOCK)),
+    # 경로 없는 git stash(2026-12-26) — 못 보는 것 · 확실하지 않아 막는 것 · 막지 않는 것(머리말 「못 보는 것」의 git stash 줄)
+    ("ST [한계] 별칭 -c alias.st=stash(별칭은 못 본다 — 진짜는 맨 stash)", "git -c alias.st=stash st", PASS),
+    ("ST [한계] git config alias.st stash 뒤의 git st", "git config alias.st stash; git st -u", PASS),
+    ("ST [한계] 글로브 '*.md'(2.52 로 잼: 맞는 것을 남의 것까지 치운다)", "git stash push -- '*.md'", PASS),
+    ("ST [한계] ':(glob)**'(2.52 로 잼: 전부를 치운다)", "git stash push -- ':(glob)**'", PASS),
+    ("ST [한계] 변수로 만든 하위 명령", "S=stash; git $S", PASS),
+    ("ST [한계] xargs 로 넘긴 하위 명령", "echo stash | xargs git", PASS),
+    ("ST [한계] git $변수 뒤의 낱말 stash(하위 명령을 모르면 뒤쪽 stash 를 그 명령으로 읽는다 — 진짜는 경로)",
+     "git $G log -- stash", BLOCK),
+    ('ST [한계] 변수로 시작하는 경로 "$DIR/a.md"(비지 않는데 변수로 읽는다)', 'git stash push -- "$DIR/a.md"', BLOCK),
+    ("ST [한계] 낱말 하나를 싼 꺾쇠 <경로>(돌려 쓰기로 읽어 경로가 없다 — 셸에서는 문법 오류라 해가 없다)",
+     "git stash push -- <경로>", BLOCK),
+    ("ST [한계] 번호 없는 pop · drop(목록은 worktree 끼리 함께 쓴다 — 2.52 로 잼 · 남이 넣은 맨 위 것을 집을 수 있다 · 막지는 않는다)",
+     "git stash pop; git stash drop", PASS),
+    ("ST [한계] clear(남이 넣은 것까지 지운다 · 막지는 않는다)", "git stash clear", PASS),
 ]
 
 # autostash(2026-12-26) — 공유 체크아웃에서 남이 담아 둔 고침을 치웠다 되돌린다(색인을 살리지 않는다).
@@ -1461,9 +1485,9 @@ AUTOSTASH = [
     ("AS-4 grep", "grep -rn autostash docs/", PASS),
     ("AS-4 git grep", "git grep -n -i -- --autostash", PASS),
     ("AS-4 도움말", "git pull --help; git help config", PASS),
-    # 5. 범위 밖 — git stash 자체는 막지 않는다
+    # 5. git stash — 예전 머리말 「범위 밖 — git stash 자체는 막지 않는다」 → 12-26 경로 없는 것은 막는다(경로를 준 push 는 지나간다 · [stash])
     ("AS-5 git stash push -- 내 경로", "git stash push -- a.js", PASS),
-    ("AS-5 git stash · -u · pop", "git stash; git stash -u; git stash pop", PASS),
+    ("AS-5 git stash · -u · pop(12-26 막음 — [stash])", "git stash; git stash -u; git stash pop", BLOCK),
 ]
 
 # autostash 둘째 검토 뒤(2026-12-26) — 다시 깨 보기 · 옛 훅(0ef71ca0)과 견주기에서 나온 것. 「5.1 로 잼」은 Windows PowerShell 5.1
@@ -1669,6 +1693,133 @@ AUTOSTASH3 = [
     ("AS-16 따옴표로 싼 실행기 경로 cmd.exe", '"C:\\Windows\\System32\\cmd.exe" /c "git add -A"', BLOCK),
 ]
 
+# 경로 없는 git stash(2026-12-26 친구 결정) — 공유 체크아웃에서 남이 담아 둔 고침까지 치우고 색인 없이 되돌린다(autostash 와 같은 해).
+# 줄 이름의 「2.52 로 잼」은 git 2.52 를 스크래치 저장소에서 돌려 잰 것이다(내 고침 a.md · 남이 담아 둔 b.md · y.md · 남의 담지 않은
+# 고침 z.md · 추적 안 하는 c.md · d.md). 「파워셸 5.1 은 빈 인자를 버린다」는 훅 머리말의 5.1 로 잰 것이다(git "" version 이 돈다 —
+# 그래서 git stash '' 는 맨 git stash 가 된다 · Git Bash 는 빈 인자로 넘겨 git 이 거절한다).
+STASH = [
+    # 1. 맨 git stash · 옵션으로 시작하는 꼴 · push — -- 뒤에 경로가 하나 이상 없으면 막는다
+    ("ST-1 맨 git stash(2.52 로 잼: a · b · z 를 다 치운다)", "git stash", BLOCK),
+    ("ST-1 -u(2.52 로 잼: 추적 안 하는 c 까지)", "git stash -u", BLOCK),
+    ("ST-1 -k(2.52 로 잼: 남이 담아 둔 b 는 색인에 남기되 stash 에도 든다)", "git stash -k", BLOCK),
+    ("ST-1 -m tmp(2.52 로 잼)", "git stash -m tmp", BLOCK),
+    ("ST-1 -p(경로 없음)", "git stash -p", BLOCK),
+    ("ST-1 -q", "git stash -q", BLOCK),
+    ("ST-1 push(2.52 로 잼)", "git stash push", BLOCK),
+    ("ST-1 push -m tmp", "git stash push -m tmp", BLOCK),
+    ("ST-1 push --m x(2.52 로 잼: 줄인 --message)", "git stash push --m x", BLOCK),
+    ("ST-1 push --message=x", "git stash push --message=x", BLOCK),
+    ("ST-1 push -m x --(-- 뒤에 경로가 없다)", "git stash push -m x --", BLOCK),
+    ("ST-1 git stash -u --", "git stash -u --", BLOCK),
+    ("ST-1 맨 stash 로 치우고 받기(예전 [한계] — 친구가 정할 일이라 지나보냈다 · 12-26 막음)",
+     "git stash; git pull --rebase; git stash pop", BLOCK),
+    # 2. -S · --staged — 경로가 있어도 막는다(2.52 로 잼: 경로를 무시하고 담긴 것 a · b · y 를 다 넣어 남의 파일을 MM 으로)
+    ("ST-2 push --staged(2.52 로 잼: 담긴 것을 모두 치운다)", "git stash push --staged", BLOCK),
+    ("ST-2 push --staged -- a.md(2.52 로 잼: 경로를 무시한다)", "git stash push --staged -- a.md", BLOCK),
+    ("ST-2 push -S -- b.md(2.52 로 잼: 같다)", "git stash push -S -- b.md", BLOCK),
+    ("ST-2 묶음 안의 S — -kS", "git stash push -kS -- a.md", BLOCK),
+    ("ST-2 묶음 안의 S — -Sm x", "git stash push -Sm x -- a.md", BLOCK),
+    ("ST-2 줄인 --st(stash 의 긴 옵션 가운데 s 로 시작하는 것은 --staged 뿐)", "git stash push --st -- a.md", BLOCK),
+    ("ST-2 push 없이 --staged -- a.md", "git stash --staged -- a.md", BLOCK),
+    ("ST-2 짝: -mS 의 S 는 글", "git stash push -mS -- a.md", PASS),
+    ("ST-2 짝: -- 뒤의 -S 는 옵션이 아니다", "git stash push -- -S", PASS),
+    # 3. save — 늘 막는다(경로를 받지 않는다 — 뒤의 낱말은 글이다)
+    ("ST-3 save(2.52 로 잼)", "git stash save", BLOCK),
+    ("ST-3 save -- a.md(2.52 로 잼: 「-- a.md」가 글이 된다)", "git stash save -- a.md", BLOCK),
+    ("ST-3 save a.md(2.52 로 잼: 글)", "git stash save a.md", BLOCK),
+    ("ST-3 save -u wip", "git stash save -u wip", BLOCK),
+    # 4. -- 뒤 경로가 전부 · 빼기 경로뿐 · 변수 · 치환뿐 — 막는다(비어 펼쳐지면 push -- 다)
+    ("ST-4 push -- .(2.52 로 잼: 전부)", "git stash push -- .", BLOCK),
+    ("ST-4 push -- :/(2.52 로 잼: 전부)", "git stash push -- :/", BLOCK),
+    ("ST-4 push -- *", "git stash push -- *", BLOCK),
+    ("ST-4 경로 하나 + .", "git stash push -- a.md .", BLOCK),
+    ("ST-4 빼기 경로뿐 ':!docs'(2.52 로 잼: ':!a.md' 는 a 만 남기고 b · z 를 치운다)", "git stash push -- ':!docs'", BLOCK),
+    ("ST-4 빼기 경로뿐 — 빈칸 든 ':!my file.md'", "git stash push -- ':!my file.md'", BLOCK),
+    ("ST-4 변수뿐 $FILES", "git stash push -- $FILES", BLOCK),
+    ('ST-4 따옴표로 싼 변수 "$F"', 'git stash push -- "$F"', BLOCK),
+    ("ST-4 치환뿐 $(…)", "git stash push -- $(git diff --name-only)", BLOCK),
+    ('ST-4 따옴표로 싼 치환 "$(…)"(파워셸 5.1 은 빈 인자를 버린다 · bash 는 빈 글이면 git 이 거절 — 2.52 로 잼)',
+     'git stash push -- "$(git diff --name-only)"', BLOCK),
+    ("ST-4 백틱 치환뿐", "git stash push -- `git diff --name-only`", BLOCK),
+    ("ST-4 파워셸 @(…) 뿐", "git stash push -- @(git diff --name-only)", BLOCK),
+    ("ST-4 빼기 경로 + 변수(비면 빼기 경로뿐)", "git stash push -- ':!docs' $X", BLOCK),
+    ("ST-4 첫 인자가 변수 $MODE(빈 값이면 맨 git stash)", "git stash $MODE", BLOCK),
+    ("ST-4 첫 인자가 치환", "git stash $(echo push)", BLOCK),
+    # 5. 확실하지 않아 막는 것 — 해가 없다(막는 글이 고칠 꼴 git stash push -- <경로> 를 알려 준다)
+    ("ST-5 push -m -- a.md(2.52 로 잼: -m 이 -- 를 글로 먹고 a.md 만 치운다 — -- 를 찾을 때 -m 의 값은 건너뛴다)",
+     "git stash push -m -- a.md", BLOCK),
+    ("ST-5 push a.md(2.52 로 잼: -- 없이도 그 파일만 — 권고 꼴은 -- <경로>)", "git stash push a.md", BLOCK),
+    ("ST-5 --pathspec-from-file=list.txt(2.52 로 잼: 파일 안 경로로 한정 — 경로가 안 보인다)",
+     "git stash push --pathspec-from-file=list.txt", BLOCK),
+    ("ST-5 줄인 --pathspec-fr=(2.52 로 잼: git 이 받는다)", "git stash push --pathspec-fr=list.txt", BLOCK),
+    # 6. 길 — git 과 stash 사이의 옵션 · 확실하지 않은 길 · 셸에 넘긴 글 · 따옴표 · 줄 잇기 · 덩이 · 주석 · 조각 · 돌려 쓰기
+    ("ST-6 git -C ../wt stash", "git -C ../wt stash", BLOCK),
+    ("ST-6 git -c core.quotepath=false stash -u", "git -c core.quotepath=false stash -u", BLOCK),
+    ("ST-6 git --no-pager stash", "git --no-pager stash", BLOCK),
+    ("ST-6 확실하지 않은 길 git $G stash", "git $G stash", BLOCK),
+    ("ST-6 셸에 넘긴 글 bash -c 'git stash'", "bash -c 'git stash'", BLOCK),
+    ("ST-6 따옴표로 싼 git.exe", '& "C:\\Program Files\\Git\\cmd\\git.exe" stash', BLOCK),
+    ('ST-6 낱말에 붙은 빈 따옴표 git ""stash', 'git ""stash', BLOCK),
+    ('ST-6 홀로 선 빈 따옴표 git stash ""(파워셸 5.1 은 빈 인자를 버려 맨 stash · bash 는 git 이 거절 — 2.52 로 잼)',
+     'git stash ""', BLOCK),
+    ("ST-6 줄 잇기 뒤의 -u", "git stash \\\n-u", BLOCK),
+    ("ST-6 한 줄 덩이 else 의 맨 stash", "if (Test-Path a) { git stash list } else { git stash }", BLOCK),
+    ("ST-6 주석 뒤는 경로가 아니다", "git stash # push -- a.md", BLOCK),
+    ("ST-6 ; 뒤", "git stash list; git stash", BLOCK),
+    ("ST-6 && 사이", "git fetch && git stash && git pull --rebase", BLOCK),
+    ("ST-6 돌려 쓰기만 붙은 맨 stash", "git stash 2>&1", BLOCK),
+    ("ST-6 > 파일", "git stash > out.txt", BLOCK),
+    ("ST-6 -- 뒤가 돌려 쓰기뿐", "git stash push -- 2>/dev/null", BLOCK),
+    ("ST-6 stash 인자 뒤의 git 낱말(옛 판처럼 뒤의 git add 를 본다)", "git stash list git add -A", BLOCK),
+    # 7. 치우지 않는 하위 명령 — 지나간다(pop · apply 는 경로를 준 push 의 짝이다)
+    ("ST-7 list", "git stash list", PASS),
+    ("ST-7 list --stat", "git stash list --stat", PASS),
+    ("ST-7 show -p stash@{0}", "git stash show -p stash@{0}", PASS),
+    ("ST-7 pop(2.52 로 잼: 경로를 준 push 뒤 — a.md 가 돌아오고 남이 담아 둔 b.md 는 그대로)", "git stash pop", PASS),
+    ("ST-7 pop stash@{1}", "git stash pop stash@{1}", PASS),
+    ("ST-7 apply --index", "git stash apply --index", PASS),
+    ("ST-7 drop stash@{0}", "git stash drop stash@{0}", PASS),
+    ("ST-7 clear", "git stash clear", PASS),
+    ("ST-7 branch tmp", "git stash branch tmp", PASS),
+    ("ST-7 create(2.52 로 잼: 작업 트리 · refs 그대로)", "git stash create", PASS),
+    ("ST-7 store -m x abc123", "git stash store -m x abc123", PASS),
+    # 8. 경로를 준 push — 지나간다(2.52 로 잼: 남의 것은 그대로)
+    ("ST-8 push -- a.js(2.52 로 잼)", "git stash push -- a.js", PASS),
+    ("ST-8 git stash -- a.js(2.52 로 잼)", "git stash -- a.js", PASS),
+    ('ST-8 push -m "x y" -- a.js', 'git stash push -m "x y" -- a.js', PASS),
+    ("ST-8 push -u -- d.md(2.52 로 잼)", "git stash push -u -- d.md", PASS),
+    ("ST-8 push -a -- d.md(2.52 로 잼)", "git stash push -a -- d.md", PASS),
+    ("ST-8 push -k -q -- a.md", "git stash push -k -q -- a.md", PASS),
+    ("ST-8 -km x -- a.md(2.52 로 잼: 묶음 끝 m 의 값)", "git stash push -km x -- a.md", PASS),
+    ("ST-8 -kmx -- a.md(2.52 로 잼: 붙여 쓴 값)", "git stash push -kmx -- a.md", PASS),
+    ("ST-8 --mess x -- a.md(2.52 로 잼: 줄인 --message)", "git stash --mess x -- a.md", PASS),
+    ("ST-8 push -p -- a.md(2.52 로 잼: stdin 이 없으면 아무것도 안 한다)", "git stash push -p -- a.md", PASS),
+    ("ST-8 push -- a.md ':!b.md'(2.52 로 잼)", "git stash push -- a.md ':!b.md'", PASS),
+    ("ST-8 push -- docs/", "git stash push -- docs/", PASS),
+    ("ST-8 push -- :/a.md(2.52 로 잼)", "git stash push -- :/a.md", PASS),
+    ("ST-8 push -- 'a*'(2.52 로 잼: 맞는 a.md 만)", "git stash push -- 'a*'", PASS),
+    ('ST-8 빈칸 든 경로 "my file.md"', 'git stash push -- "my file.md"', PASS),
+    ("ST-8 경로 + 변수", "git stash push -- a.md $X", PASS),
+    ("ST-8 경로 뒤 돌려 쓰기", "git stash push -- a.md 2>&1", PASS),
+    ("ST-8 git -C ../wt stash push -- a.md", "git -C ../wt stash push -- a.md", PASS),
+    ("ST-8 내 것만 치우고 받기(권고 꼴)", "git stash push -- a.md && git pull --rebase && git stash pop", PASS),
+    ("ST-8 보기 글 <내 경로>(낱말 둘 — 셸에서는 문법 오류다)", "git stash push -- <내 경로>", PASS),
+    # 9. git 이 거절하는 꼴 — 지나간다(하위 명령 이름은 줄여 쓸 수 없다) · stash@{0} 은 하위 명령 낱말이 아니다
+    ("ST-9 git stash a.md(2.52 로 잼: git 이 거절 — 「unexpected token」)", "git stash a.md", PASS),
+    ("ST-9 git stash li(2.52 로 잼: git 이 거절)", "git stash li", PASS),
+    ("ST-9 git $G show stash@{0}(확실하지 않은 길에서도 stash@{0} 은 하위 명령이 아니다)", "git $G show stash@{0}", PASS),
+    # 10. 글자뿐 — 지나간다
+    ("ST-10 echo", 'echo "git stash 는 쓰지 않는다"', PASS),
+    ("ST-10 grep", 'grep -n "git stash" docs', PASS),
+    ("ST-10 커밋 글", 'git commit -m "docs: git stash 막음" -- a.md', PASS),
+    ("ST-10 git log --grep=stash", "git log --grep=stash", PASS),
+    ("ST-10 파일 이름 stash.md", "git add stash.md", PASS),
+    ("ST-10 git diff stash@{0} -- a.md", "git diff stash@{0} -- a.md", PASS),
+    ("ST-10 경로 이름 stash", "git log -- stash", PASS),
+    ("ST-10 git reflog show stash", "git reflog show stash", PASS),
+    ("ST-10 주석", "git status  # git stash 는 쓰지 않는다", PASS),
+]
+
 # (명령, 까닭 글 이름) — 어느 까닭으로 막는가
 KINDS = [
     ("git add -A", "WHY_ADD"), ("git stage -A", "WHY_ADD"), ("git add .", "WHY_ADD"), ("git $X add -A", "WHY_ADD"),
@@ -1677,10 +1828,11 @@ KINDS = [
     ("git add -A && supabase functions deploy api", "WHY_DEPLOY"), ("bash -c 'git commit -a'", "WHY_COMMIT"),
     ("git pull --autostash", "WHY_AUTOSTASH"), ("git -c rebase.autostash pull --rebase", "WHY_AUTOSTASH"),
     ("git config --global rebase.autostash true", "WHY_AUTOSTASH"), ("git $X pull --autostash", "WHY_AUTOSTASH"),
+    ("git stash", "WHY_STASH"), ("git stash push --staged -- a.md", "WHY_STASH"), ("git $X stash", "WHY_STASH"),
 ]
 # 까닭 글은 짧게 — 2026-12-25 에 한 줄(TEXT_HINT)과 커밋 두 갈래를 더하기 전 길이(178 · 135 · 152)의 1.5배 안.
-# WHY_AUTOSTASH 는 처음(2026-12-26) 길이 그대로(검토 뒤 「경로 없는 git stash 도」를 넣으며 다른 말을 줄였다)
-WHY_MAX = {"WHY_DEPLOY": 267, "WHY_ADD": 202, "WHY_COMMIT": 228, "WHY_AUTOSTASH": 261}
+# WHY_AUTOSTASH 는 처음(2026-12-26) 길이 그대로(검토 뒤 「경로 없는 git stash 도」를 넣으며 다른 말을 줄였다) · WHY_STASH 는 260자 안(2026-12-26)
+WHY_MAX = {"WHY_DEPLOY": 267, "WHY_ADD": 202, "WHY_COMMIT": 228, "WHY_AUTOSTASH": 261, "WHY_STASH": 260}
 
 # 초 — 판정 한 번에 드는 시간(프로세스 띄우는 시간은 빼고). 넉넉히 둔다 — 잡으려는 것은 되짚기 · 되풀이 훑기가 터진
 # 훅(줄 하나에 수 초~수십 초 · 끝나지 않기도 한다)이지 조금 느려진 판이 아니다. 가장 느린 줄(파워셸 · 20만 자 heredoc
@@ -1886,6 +2038,7 @@ MAIN = [
     ("commit -a → WHY_COMMIT", payload("git commit -a"), "막음:WHY_COMMIT"),
     ("배포 → WHY_DEPLOY", payload("supabase functions deploy api"), "막음:WHY_DEPLOY"),
     ("autostash → WHY_AUTOSTASH", payload("git pull --rebase --autostash"), "막음:WHY_AUTOSTASH"),
+    ("경로 없는 stash → WHY_STASH", payload("git stash"), "막음:WHY_STASH"),
     ("경로를 적은 add → 통과", payload("git add -- app.js"), PASS),
     ("도구 이름 PowerShell → 파워셸 방식", payload(PS_ROW, "PowerShell"), "막음:WHY_ADD"),
     ("도구 이름 Bash → bash 방식", payload(PS_ROW, "Bash"), PASS),
@@ -2061,6 +2214,10 @@ print("[autostash 셋째 검토 뒤] 빈 따옴표만으로 된 낱말 · 주석
 for name, cmd, want in AUTOSTASH3:
     check_row(name, cmd, want)
 
+print("[stash] 경로 없는 git stash · --staged · save 는 막고, 경로를 준 push · 치우지 않는 하위 명령 · 글자는 지나간다")
+for name, cmd, want in STASH:
+    check_row(name, cmd, want)
+
 print("[한계] 머리말에 적은 한계 그대로(판정이 바뀌면 머리말도 고친다)")
 for name, cmd, want in LIMITS:
     check_row(name, cmd, want)
@@ -2091,6 +2248,9 @@ check("WHY_DEPLOY 에 배포 가드", "python tools/deploy-fn.py" in guard.WHY_D
 check("WHY_AUTOSTASH 에 까닭과 할 일(남이 담아 둔 고침 · 경로 없는 git stash 도 같다 · 친구에게 · 스킬 release 0 · 내 경로만 치우기)",
       [w for w in ("남이 담아 둔", "경로 없는 git stash", "친구에게", "release 0", "git stash push -- <내 경로>")
        if w not in getattr(guard, "WHY_AUTOSTASH", "")], [])
+check("WHY_STASH 에 까닭과 할 일(남이 담아 둔 고침 · 내 경로만 치우기 · --staged 는 경로가 있어도)",
+      [w for w in ("남이 담아 둔", "git stash push -- <내 경로>", "--staged")
+       if w not in getattr(guard, "WHY_STASH", "")], [])
 
 print("[main] 표준 입력을 읽어 판정하고, 못 읽으면 막지 않는다")
 for name, stdin, want in MAIN:
