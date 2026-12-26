@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026-10-12 · 놓친 표기 더함 2026-12-25 · 검토 · 검증 · 두 번째 검증 · 실제 세션 · 끝 검증 뒤 고침 2026-12-25 · autostash 2026-12-26 · 그 검토 뒤 고침 2026-12-26).
+r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026-10-12 · 놓친 표기 더함 2026-12-25 · 검토 · 검증 · 두 번째 검증 · 실제 세션 · 끝 검증 뒤 고침 2026-12-25 · autostash 2026-12-26 · 그 검토 뒤 고침 2026-12-26 · 둘째 검토 뒤 고침 2026-12-26).
 
 1. `supabase functions deploy` 를 직접 부르지 않는다 → `python tools/deploy-fn.py <함수> --dev|--prod`(배포 가드).
    직접 부르면 작업 트리를 통째로 올려, 남의 커밋 안 된 코드가 실리거나 낡은 체크아웃이면 남의 액션이 조용히 빠진다.
@@ -57,9 +57,15 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
    - 명령 줄 설정 — git 과 하위 명령 사이의 `-c <키>[=<값>]`(키만 적으면 켠다) · `--config-env=<키>=<변수>` ·
      `--config-env <키>=<변수>`(변수 값은 모르니 키만 보고 막는다). 키는 rebase.autoStash · merge.autoStash · pull.autoStash
      (git help --config · 대소문자 무관). 끄는 값(false · no · off · 0 · 빈 값 · `$false`)은 지나가고, 그 밖의 값(변수 · 치환 ·
-     빈칸이 든 따옴표 글)은 켜는 것으로 읽는다 — 키=값 전체를 따옴표로 싸도 키는 남긴다(`-c "rebase.autostash= 1"` — git 은 정수
-     앞 빈칸을 건너뛰어 켠다 · 2.52 로 잼). 그래서 확실하지 않아 막는 것이 있다 — `-c rebase.autostash=""` ·
-     `-c "rebase.autostash= 0"` · `git config rebase.autostash ""` 는 진짜는 끄는 값인데 막힌다. 한 줄 안의 별칭
+     빈칸이 든 따옴표 글 · 끝이 백틱인 값 — 파워셸 ``=` 1`` 은 빈칸을 넘겨 뒤 낱말과 잇는다 · 5.1 로 잼)은 켜는 것으로 읽는다 —
+     키=값 전체를 따옴표로 싸도 키는 남기고(`-c "rebase.autostash= 1"` — git 은 정수 앞 빈칸을 건너뛰어 켠다 · 2.52 로 잼),
+     따옴표가 낱말 가운데서 열려도 접힌 글 앞까지가 autostash 키의 앞부분이면 켜는 것으로 본다(`-c rebase."autostash= 1"` ·
+     `rebase.autostash"= 1"` · `pull.'autostash= 1'` — 2.52 로 잼 · 접힌 글이 `이름=` 으로 시작하면 그 이름은 키로 남긴다:
+     `rebase."instructionFormat=%s %an"` 은 지나간다). 그래서 확실하지 않아 막는 것이 있다 — `-c "rebase.autostash= 0"` ·
+     `git config rebase.autostash ""`(파워셸 5.1 은 홀로 선 빈 따옴표 인자를 버려 읽기가 된다) · `git config <다른 키>
+     <autostash 키 이름> <켜는 값>`(`git config core.x rebase.autostash yes` · `--replace-all alias.ra rebase.autostash true` —
+     2.52 는 core.x · alias.ra 에 그 이름을 적는다) 은 진짜는 켜지 않는데 막힌다. git 이 받지 않는 꼴(`-c rebase."a b"` ·
+     `-c "rebase.autostash"" 1"` — invalid key)도 막힌다(해가 없다). 한 줄 안의 별칭
      (`-c "alias.up=pull --rebase --autostash" up` · `'alias.up=!git pull …'`)은 값에 autostash 낱말이 있으면 막는다
      (`--no-autostash` 여도 — 단순하게). 붙여 쓴 `-crebase.autoStash=true` 는 git 이 모르는 옵션이다(지나간다).
    - 오래 남는 설정 — `git config [--local|--global|--system|--worktree|-f 파일] <키> <켜는 값>` · `git config set …` ·
@@ -72,6 +78,13 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      끄는 값은 지나간다.
    - git 과 하위 명령 사이를 풀지 못하면(`git $변수 …`) 뒤쪽의 pull · rebase · merge · config 와 `-c` · `--config-env` 를 보고 막는다
      — 그래서 `git $G grep -c rebase.autostash`(셈) 도 막힌다. `git grep -c <키>` 처럼 하위 명령이 분명하면 그 `-c` 는 설정이 아니다.
+   - pull · rebase · merge · config 를 하위 명령으로 읽어도, 그 인자가 조각 끝까지면 뒤의 git 낱말을 계속 찾는다(`git pull --rebase
+     git add -A` · 파워셸의 `git pull<CR>git add -A` — 이 낱말들을 하위 명령으로 보지 않던 판처럼 막는다. add · commit 뒤로는
+     찾지 않는다 — 아래 「못 보는 것」의 「느려지지 않게」 끝).
+   - 낱말에 붙은 빈 따옴표는 지우고 읽는다 — bash · 파워셸이 그렇게 넘긴다(5.1 로 잼: `--autostash""` · `""--autostash` ·
+     `--auto''stash` · `-""c` · `""pull` · `git config rebase.auto""stash true` · `git ""add -A` · `git add ''-A`). 앞이나 뒤에
+     낱말 글자가 붙으면 붙은 것이다(빈칸 · `; & | < > ( ) { }` 는 아니다). 홀로 선 `""` 는 빈 글 자리로 둔다(`-m "" -a` 의
+     `-a` 가 값 자리로 밀리지 않게) — 그래서 `-c rebase.autostash=""` 는 빈 값(끔)으로 지나간다(2.52: 끔).
    - git stash 자체는 막지 않는다(`git stash push -- <내 경로>` 는 쓰라는 꼴이다 · 경로 없는 git stash 는 아래 「못 보는 것」).
 
 글자일 뿐인 것은 막지 않는다 — `echo "git add -A 는 쓰지 않는다"` · `grep "git add -A" docs/` · 커밋 글에 적은 규칙 이름
@@ -80,7 +93,8 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
 줄 맨 앞이나 빈칸 뒤 `#` 부터 줄 끝까지).
 ⚠️ 그 대신 **확실하지 않으면 예전처럼 글자만 보고 막는다**(진짜 명령을 놓치는 것보다 낫다). 그래서 아래는 글자여도 막힌다:
    - 같은 명령 줄에 글을 명령으로 돌리는 것이 있을 때(bash·sh·eval·cmd·powershell·ssh·xargs·--exec … —
-     경로 가운데 낱말이 그 이름이어도: `cd docs/sh` · `-- cmd/a.md`). 따옴표로 싼 실행 파일
+     경로 가운데 낱말이 그 이름이어도: `cd docs/sh` · `-- cmd/a.md`). `git rebase -x "…"` 도 그렇다 — 줄에 낱말 rebase 와
+     짧은 옵션 `-x`(묶은 `-ix` · 붙여 쓴 `-x"…"` 도)가 함께 있으면(`git rebase main && tar -xf a.tar` 줄도). 따옴표로 싼 실행 파일
      (`"C:\Program Files\Git\bin\bash.exe" -c "…"` · `'bash'` — 따옴표 글 전체가 그 이름이나 그 경로일 때만. 커밋 글 안의
      낱말 bash 는 아니다) · `$SHELL` · `$env:ComSpec` 도 같다 — `echo $SHELL` 이 있는 줄도 그렇게 읽는다.
      이때는 커밋 글(heredoc · here-string)을 가린 것과 안 가린 것을 둘 다 훑는다(글 뒤에 붙은 `-a` · `.` 을 놓치지 않게).
@@ -131,7 +145,10 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
    줄 끝 역빗금은 파워셸에서 줄 잇기가 아니다(bash 도 역빗금이 짝수 개면 아니다) — 이어 읽어 막을 것이 안 보이면 잇지 않고
    한 번 더 읽는다(`git commit -m "x" -- docs\` 다음 줄의 `git commit -a -m "y"` 를 파워셸 도구에서 막는다 · Bash 도구에서는
    이어진 한 명령이라 지나간다). 그래서 줄 끝이 역빗금인 여러 줄 따옴표 글도 다음 줄의 git 글자로 막힌다(위 「글자여도」의
-   여러 줄 따옴표 글과 같다). 그 밖의 읽기(주석 · 커밋 글)는 두 도구가 같다.
+   여러 줄 따옴표 글과 같다). 따옴표 밖의 따로 쓴 CR(뒤에 LF 가 없는 \r)은 파워셸 방식에서 줄바꿈으로 읽는다 — 5.1 은 거기서
+   문장과 주석을 끝내고, 백틱 + CR 은 줄 잇기다(5.1 로 잼: `git commit -m x -- a.js<CR>git add -A` · `git status # x<CR>git add -A`
+   는 파워셸 도구에서 막는다). 한 줄 안 따옴표 글 안의 CR 은 글자다. bash 방식은 끊지 않는다 — CR 은 낱말의 일부다(`-m x<CR> -a`
+   의 `-a` 는 같은 명령의 옵션이다). 그 밖의 읽기(주석 · 커밋 글)는 두 도구가 같다.
 ⚠️ 못 보는 것:
    - 파일에 적어 두고 돌리는 스크립트 · 별칭(alias — `git ci -a`) · `python -c`/`node -e` 안에서 부르는 git.
    - autostash 를 켜는 다른 길 — 환경 변수로 넣는 설정(`GIT_CONFIG_PARAMETERS` · `GIT_CONFIG_COUNT` · `GIT_CONFIG_KEY_<n>` ·
@@ -152,12 +169,12 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      드물게 적은 빼기 경로뿐 — 역빗금으로 빈칸을 넘긴 `:^my\ file.txt` · 따옴표를 이어 붙인 `':!'my\ file.txt` ·
      역빗금으로 넘긴 `:\!docs`.
    - 드문 커밋 글 · 옵션 — 돌려 쓰기 글자만으로 된 커밋 글(`-m ">" -a` · `-m "<" -a` — 뒤의 `-a` 를 돌려 쓰는 곳으로 읽는다) ·
-     역빗금으로 넘긴 `&`(`-m R\&D -a`) · 빈 따옴표에 붙인 옵션(`git add ''-A`) · Bash 도구에 적은 파워셸 here-string 커밋 글
+     역빗금으로 넘긴 `&`(`-m R\&D -a`) · Bash 도구에 적은 파워셸 here-string 커밋 글
      (`-m @'…'@` — 그 안의 줄이 bash 에서는 명령이다) · 괄호 식 커밋 글 안의 `|`
      (`git commit -m (Get-Content m.txt | ForEach-Object { $_ }) ':!docs'` — 조각이 `|` 에서 끊겨 뒤의 빼기 경로뿐을 못 본다).
    - 큰따옴표 글 안의 **백틱** 치환 속에 큰따옴표가 또 있는 꼴(``echo "`git add "a b" -A`"`` — `$( )` 꼴은 본다).
    - 드문 실행기에 넘긴 따옴표 글 안의 명령 — `script -c "…"` · `npx -c "…"` · `tmux send-keys "…"` ·
-     `git rebase -x "…"`(`--exec` 는 본다) · `source <(echo "…")`.
+     `source <(echo "…")`(`git rebase --exec` · `-x` 는 본다).
    - 파워셸 배열 인자 — `& git @('add','-A')` · `Start-Process git -ArgumentList "add","-A"`.
    - 앞에 짝 없는 큰따옴표가 있는 줄 — `echo 5" ; git commit -m "제목⏎본문" -a` 는 뒤의 따옴표 짝이 어긋나 글 뒤의 `-a` 를 놓친다.
    - 낱말에 붙여 쓴 여러 줄 작은따옴표 글(`python -c'⏎…⏎' && git commit -m 'msg' -a`) — 접지 않고 줄마다만 읽는다.
@@ -174,9 +191,11 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
    - 느려지지 않게 묶어 둔 것 — supabase 와 functions · deploy 사이의 옵션은 12개까지(옵션의 값이 꼭 functions ·
      deploy 라는 낱말이면 값으로 읽지 않는다 — `supabase --workdir functions functions deploy` 를 놓친다),
      한 조각에서 「확실하지 않은」 git 은 넷까지(다섯째부터는 확실한 것만 본다), 그 git 하나마다 뒤쪽의
-     add · stage · commit 낱말은 둘까지, 끊은 자리 뒤의 git 을 이어 보는 것은 여덟 번까지(한 줄 덩이 열째의 git 부터는
-     못 본다). 큰따옴표 글 안의 겹친 치환(위 2 의 끝 줄)은 한 번 읽을 때 앞에서부터 32개,
-     따로 읽는 글자는 모두 16,000자, 치환 하나는 4,000자까지 — 통째 표기가 그 뒤에 있으면 놓친다.
+     add · stage · commit 낱말은 둘까지(pull · rebase · merge · config 낱말도 따로 둘까지), 끊은 자리 뒤의 git 을 이어 보는 것은
+     여덟 번까지(한 줄 덩이 열째의 git 부터는 못 본다), 한 조각에서 인자가 조각 끝까지인 pull · rebase · merge · config 를 읽는
+     것도 여덟 번까지(아홉째부터는 그 autostash 를 못 본다 — 그 뒤의 git add · commit 은 본다). 큰따옴표 글 안의 겹친
+     치환(위 2 의 끝 줄)은 한 번 읽을 때 앞에서부터 32개, 따로 읽는 글자는 모두 16,000자, 치환 하나는 4,000자까지 —
+     통째 표기가 그 뒤에 있으면 놓친다.
 
 어떤 입력에도 금방 끝나야 한다(훅이 서면 일이 선다) — 정규식은 한 가지로만 읽히게 쓰고, 되풀이는 수를 묶거나
 파이썬에서 한 번씩만 훑는다. tests/guard-bash.test.py 의 [속도] 가 못 박는다(점 · 따옴표 · 옵션 · 괄호 · 「supabase@」 수천 개 · 10만 자 heredoc ·
@@ -335,8 +354,9 @@ CONFIG_READS = ("--get", "--unset")       # 키 · 값틀을 받는 읽기 · �
 # 적는 것은 set 뿐이다(rename-section 은 머리말 「못 보는 것」)
 CONFIG_SUBS = frozenset(("list", "get", "set", "unset", "rename-section", "remove-section", "edit"))
 # 접는 따옴표 글의 앞머리가 설정 키= 이면 그것은 남긴다(-c "rebase.autostash= 1" — _fold). 글자 · 숫자 · - 와 점만 —
-# 셸에 뜻이 있는 글자가 접힌 글 밖으로 나오지 않게. 점으로 나뉜 마디라 되짚기가 커지지 않는다
-CONFIG_HEAD = re.compile(r"[A-Za-z][A-Za-z0-9-]*(?:\.[A-Za-z0-9-]+)+=")
+# 셸에 뜻이 있는 글자가 접힌 글 밖으로 나오지 않게. 점으로 나뉜 마디라 되짚기가 커지지 않는다. 점 없는 이름= 도 남긴다 —
+# 따옴표가 키 가운데서 열린 꼴(rebase."instructionFormat=%s %an" · rebase."autostash= 1")의 키 나머지다
+CONFIG_HEAD = re.compile(r"[A-Za-z][A-Za-z0-9-]*(?:\.[A-Za-z0-9-]+)*=")
 
 # ── 글과 명령 가르기 ────────────────────────────────────────────────────────────────────
 LINE_JOIN = re.compile(r"[\\`]\r?\n")                     # 줄 잇기(bash 역빗금 · 파워셸 백틱)
@@ -377,6 +397,10 @@ RUNS_TEXT = re.compile(
     r"(?<![\w.-])(?:(?:git-)?bash|sh|zsh|dash|ksh|csh|tcsh|fish|eval|cmd|powershell|pwsh|iex|invoke-expression"
     r"|invoke-command|icm|ssh|wsl|su|sudo|xargs|watch|foreach)(?:\.exe)?(?![\w.-])|--?exec\b"
     r"|\$(?:env:)?\{?(?:SHELL|ComSpec)\b\}?|%COMSPEC%", re.I)
+REBASE_X = re.compile(r"(?<![\w.-])-[A-Za-z]*x(?![\w.-])")   # git rebase -x <명령> · 묶은 -ix — 낱말 rebase 가 함께 있을 때만 본다
+REBASE_WORD = re.compile(r"(?<![\w.-])rebase(?![\w.-])", re.I)
+WORD_EDGE = frozenset(";&|<>(){}")        # 빈칸과 함께 낱말을 끊는 글자 — 그 옆의 빈 따옴표는 홀로 선 것이다(_requote)
+BARE_CR = re.compile(r"\r(?!\n)")         # 따로 쓴 CR — 파워셸은 거기서 문장을 끝낸다(_cr_breaks)
 RUNNER = " eval "                         # 따옴표 글이 통째로 그런 것의 이름일 때 그 자리에 남기는 표시(_runner_or_text)
 ESCAPED_DQ = {False: '\\"', True: '`"'}   # 큰따옴표 글 안의 넘긴 큰따옴표 — 그 글을 넘겨받은 셸에게는 그냥 큰따옴표다
 RISKY_IN_QUOTES = re.compile(r"[;&|`]|\$\(")
@@ -600,11 +624,16 @@ def _stash_setting(words, i: int) -> bool:
         value, plain = words[i + 1], w == "-c"
     else:
         return False
+    if TEXT in value:                     # 따옴표가 낱말 가운데서 열렸다(rebase."autostash= 1" — 접힌 글은 "_" 로 남는다)
+        pre = _clean(value.split(TEXT, 1)[0]).lower()
+        if pre and any(k.startswith(pre) or pre.startswith(k + "=") for k in STASH_KEYS):
+            return True                   # 그 앞까지가 autostash 키의 앞부분이다 — 값은 모른다(막는 쪽으로)
     key, eq, val = _clean(value).partition("=")
     key = key.lower()
     if key.startswith("alias."):
         return bool(STASH_TEXT.search(val))
-    return key in STASH_KEYS and (not plain or not eq or _stash_on(val))
+    # 값 끝의 백틱은 파워셸에서 다음 글자(빈칸)를 넘겨 뒤 낱말과 잇는다(rebase.autostash=` 1 — 5.1 로 잼) — 값을 모르니 켠다
+    return key in STASH_KEYS and (not plain or not eq or value.endswith("`") or _stash_on(val))
 
 
 # 하위 명령마다 인자를 읽는 법과 막는 까닭
@@ -716,7 +745,7 @@ def _scan_git(seg: str):
     spans = [m.span() for m in WORD.finditer(seg)]
     words = [seg[a:b] for a, b in spans]
     memo, subs, sets, tried, unsure_left = {}, None, None, set(), MAX_UNSURE
-    skip_to, chain = 0, MAX_CHAIN
+    skip_to, chain, tail_left = 0, MAX_CHAIN, MAX_CHAIN
     for g, w in enumerate(words):
         if spans[g][0] < skip_to or not GIT_WORD.search(w):
             continue
@@ -726,27 +755,47 @@ def _scan_git(seg: str):
         k, sure = hit
         if sure == STASH:
             return WHY_AUTOSTASH
-        if sure:                          # 그 뒤는 조각 끝까지 이 명령의 인자다 — 이 조각은 여기서 끝
+        if sure:                          # 그 뒤는 조각 끝까지 이 명령의 인자다
+            # pull · rebase · merge · config 는 autostash 를 보려고 하위 명령으로 읽는다. 그 인자가 조각 끝까지면 옛 판(이 낱말을
+            # 하위 명령으로 보지 않던 때)처럼 뒤의 git 낱말을 계속 찾는다 — 그 뒤의 git add · commit 을 놓치지 않게.
+            # 그렇게 인자를 읽는 것은 여덟 번까지(느려지지 않게) — 그 뒤로는 옛 판처럼 하위 명령으로 보지 않고 지나간다
+            tail = SUB.match(words[k]).group(1).lower() not in SUB_NAMES
+            if tail and not tail_left:
+                continue
             why, end = _args_take_all(seg, spans, words, k)
-            if why or end is None or not chain:
+            if why:
                 return why
+            if end is None:
+                if not tail:
+                    return None           # add · stage · commit — 이 조각은 여기서 끝
+                tail_left -= 1
+                continue
+            if not chain:
+                return None
             skip_to, chain = end, chain - 1
             continue
-        if unsure_left:                   # 확실하지 않다 — 뒤쪽의 add · stage · commit 낱말(둘까지)을 그 명령으로 보고 훑는다
+        if unsure_left:                   # 확실하지 않다 — 뒤쪽의 하위 명령 낱말(둘까지)을 그 명령으로 보고 훑는다
             unsure_left -= 1
             if subs is None:
-                subs = [j for j, x in enumerate(words) if SUB.match(x)]
+                # add · stage · commit 낱말과 pull · rebase · merge · config 낱말은 창을 따로 둔다 — 뒤의 것이 옛 판의 창(둘)을 채우지 않게
+                subs = ([], [])
+                for j, x in enumerate(words):
+                    m = SUB.match(x)
+                    if m:
+                        subs[m.group(1).lower() not in SUB_NAMES].append(j)
                 # 뒤쪽의 -c · --config-env 도 git 의 설정으로 본다(git $X -c rebase.autoStash=true pull) — 낱말이 있는 조각에서만 센다
-                sets = [j for j in range(len(words)) if _stash_setting(words, j)] if STASH_TEXT.search(seg) else []
+                # (접힌 따옴표 글이 있으면 그 낱말이 접혀 안 보일 수 있다 — git $X -c rebase."autostash= 1" pull)
+                sets = [j for j in range(len(words)) if _stash_setting(words, j)] if STASH_TEXT.search(seg) or TEXT in seg else []
             if sets and sets[-1] > k:
                 return WHY_AUTOSTASH
-            p = bisect_right(subs, k)
-            for j in subs[p:p + 2]:
-                if j not in tried:
-                    tried.add(j)
-                    why = _args_take_all(seg, spans, words, j)[0]
-                    if why:
-                        return why
+            for found in subs:
+                p = bisect_right(found, k)
+                for j in found[p:p + 2]:
+                    if j not in tried:
+                        tried.add(j)
+                        why = _args_take_all(seg, spans, words, j)[0]
+                        if why:
+                            return why
     return None
 
 
@@ -805,14 +854,37 @@ def _quoted(text: str, ps: bool):
                     yield k.span()
 
 
-def _requote(text: str, fn, ps: bool) -> str:
-    """따옴표 글마다 fn(안의 글) 이 돌려준 것으로 바꾼다."""
+def _word_edge(ch: str) -> bool:
+    return ch.isspace() or ch in WORD_EDGE
+
+
+def _requote(text: str, fn, ps: bool, glue: bool = False) -> str:
+    """따옴표 글마다 fn(안의 글) 이 돌려준 것으로 바꾼다. glue — 낱말에 붙은 빈 따옴표("" · '')는 지운다(bash · 파워셸 모두
+    지운다: --autostash"" · ""pull · -""c · git add ''-A · -c 키="" — 5.1 로 잼). 앞이나 뒤에 낱말 글자가 붙어 있으면 붙은 것이다.
+    홀로 선 빈 따옴표는 fn 이 읽는다(빈 글 자리 — -m "" -a 의 -a 가 값 자리로 밀리지 않게 · 파워셸 5.1 은 그 인자를 버린다)."""
     out, last = [], 0
     for a, b in _quoted(text, ps):
         out.append(text[last:a])
-        out.append(fn(text[a + 1:b - 1]))
+        inner = text[a + 1:b - 1]
+        if not (glue and not inner and ((a and not _word_edge(text[a - 1])) or (b < len(text) and not _word_edge(text[b])))):
+            out.append(fn(inner))
         last = b
     out.append(text[last:])
+    return "".join(out)
+
+
+def _cr_breaks(text: str) -> str:
+    """파워셸은 따옴표 밖의 따로 쓴 CR(뒤에 LF 가 없는 \\r)에서 문장을 끝낸다 — 주석도 거기서 끝나고 백틱 + CR 은 줄 잇기다
+    (5.1 로 잼). 그 CR 을 줄바꿈으로 바꾼 사본. 한 줄 안 따옴표 글(_quoted) 안의 CR 은 글자라 그대로 둔다(5.1 로 잼 — 글 길이
+    그대로). CRLF 는 그대로다. bash 는 CR 에서 끊지 않는다 — 낱말의 일부다(-m x<CR> -a 의 -a 는 같은 명령의 옵션)."""
+    if not BARE_CR.search(text):
+        return text
+    out, last = [], 0
+    for a, b in _quoted(text, True):
+        out.append(BARE_CR.sub("\n", text[last:a]))
+        out.append(text[a:b])
+        last = b
+    out.append(BARE_CR.sub("\n", text[last:]))
     return "".join(out)
 
 
@@ -1025,6 +1097,8 @@ def verdict(cmd: str, ps: bool = False):
 
 def _judge(cmd: str, ps: bool, depth: int, strict: bool = False):
     """한 가지 방식으로 읽은 판정. ps — 큰따옴표 글의 넘김 글자를 백틱으로 읽는가(아니면 역빗금)."""
+    if ps:
+        cmd = _cr_breaks(cmd)             # ⓪ 파워셸 — 따옴표 밖의 따로 쓴 CR 은 줄바꿈이다(주석 걷기 · 줄 잇기 · 조각 가르기 모두)
     # ① 커밋 글(heredoc · here-string)을 가린다 — 줄 잇기보다 먼저(글의 끝 줄이 백틱 · 역빗금으로 끝나도 끝 표지를 찾게)
     masked = _mask_here(_mask_heredocs(cmd), HERESTRING_OPEN, "'@")
     # ② 주석을 걷는다 — 맨 바깥에서만(따옴표 안의 글은 어느 셸이 읽을지 모른다: cmd /c "echo #x & …")
@@ -1036,7 +1110,9 @@ def _judge(cmd: str, ps: bool, depth: int, strict: bool = False):
         plain, masked = LINE_JOIN_STRICT[ps].sub(join, cmd), LINE_JOIN_STRICT[ps].sub(join, masked)
     else:
         plain, masked = LINE_JOIN.sub(" ", cmd), LINE_JOIN.sub(" ", masked)
-    runs_text = bool(RUNS_TEXT.search(_requote(masked, _runner_or_text, ps)))
+    runners = _requote(masked, _runner_or_text, ps)
+    # git rebase 의 짧은 -x 도 --exec 처럼 글을 명령으로 돌린다 — 줄에 낱말 rebase 와 -x(묶은 -ix 도)가 함께 있으면
+    runs_text = bool(RUNS_TEXT.search(runners) or (REBASE_X.search(runners) and REBASE_WORD.search(runners)))
     # ④ 훑는다 — 글을 명령으로 돌리는 것이 없으면 커밋 글을 가린 것만, 있으면 안 가린 것도(가린 것을 빼지는 않는다 —
     #    안 가린 글의 따옴표가 줄마다 짝이 어긋나면 글 뒤에 붙은 -a · . 을 삼킨다). 그대로 한 번씩, 여러 줄 따옴표 글을
     #    접은 사본(커밋 글만 · 모두)으로 한 번씩 더
@@ -1046,7 +1122,7 @@ def _judge(cmd: str, ps: bool, depth: int, strict: bool = False):
             if t not in texts:
                 texts.append(t)
     for t in texts:
-        why = _scan(_requote(t, _skeleton, ps), ps)
+        why = _scan(_requote(t, _skeleton, ps, True), ps)
         if why:
             return why
     if depth >= 3:

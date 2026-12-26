@@ -76,6 +76,13 @@
   못 보는 것(절 이름 바꾸기 · git clone -c · 키 뒤에 붙여 쓴 따옴표 별칭 · 넘긴 글자 · 변수 · 경로 없는 git stash)과 확실하지
   않아 막는 것(-c 값 자리의 빈 따옴표 · 따옴표 안 빈칸 뒤의 0 · 별칭의 --no-autostash)은 [한계] 에. WHY_AUTOSTASH 에
   「경로 없는 git stash 도 같다」를 넣고 다른 말을 줄여 길이(261)는 그대로다.
+2026-12-26(autostash 둘째 검토 뒤): 다시 깨 보기 · 옛 훅(0ef71ca0)과 견주기에서 나온 것을 [autostash 둘째 검토 뒤] 표(AUTOSTASH2)에
+  못 박았다 — AS-6 약해진 곳 되돌리기(pull · rebase · merge · config 를 하위 명령으로 읽으며 그 인자 뒤 같은 조각의 git 을 못 보던 것 ·
+  파워셸 5.1 은 따옴표 밖의 따로 쓴 CR 에서 문장과 주석을 끝낸다 — 전부터 있던 틈 `-- a.js<CR>git add -A` 도 · 풀지 못한 git 의 창) ·
+  AS-7 낱말 가운데서 열린 따옴표(-c rebase."autostash= 1") · AS-8 낱말에 붙은 빈 따옴표(--autostash"" · git ""add -A) · AS-9 값 끝의
+  백틱(파워셸 =` 1) · AS-10 git rebase -x. 예전 [한계] 셋(git add ''-A 지나감 · -c rebase.autostash="" 막음 · rebase -x 지나감)은
+  진짜 git 쪽으로 바뀌어 AS-8 · AS-10 으로 옮겼고, 확실하지 않아 막는 것(<다른 키> <autostash 키 이름> <켜는 값> · 파워셸 5.1 이 버리는
+  홀로 선 빈 따옴표)과 add 뒤로는 git 을 찾지 않는 것은 [한계] 에 더했다.
 """
 import contextlib
 import importlib.util
@@ -1163,7 +1170,6 @@ LIMITS = [
     ("[한계] 드문 실행기 script -c", 'script -c "git add -A"', PASS),
     ("[한계] 드문 실행기 npx -c", 'npx -c "git add -A"', PASS),
     ("[한계] 드문 실행기 tmux send-keys", 'tmux send-keys "git add -A" Enter', PASS),
-    ("[한계] git rebase -x(--exec 는 본다)", 'git rebase -x "git add -A" HEAD~2', PASS),
     ("[한계] source <(…)", 'source <(echo "git add -A")', PASS),
     ("[한계] 옵션의 값이 꼭 functions 라는 낱말인 배포 줄", "supabase --workdir functions functions deploy api", PASS),
     ("[한계] 큰따옴표 글 안의 백틱 치환 속 큰따옴표($( ) 꼴은 본다)", 'echo "`git add "a b" -A`"', PASS),
@@ -1183,7 +1189,6 @@ LIMITS = [
     ('H1 · H3 [한계] 돌려 쓰기 글자만으로 된 커밋 글 -m ">" 뒤의 -a(뒤의 -a 를 돌려 쓰는 곳으로 읽는다 — H3 은 같은 명령의 파워셸 도구 쪽)', 'git commit -m ">" -a', PASS),
     ('H2 [한계] 돌려 쓰기 글자만으로 된 커밋 글 -m "<" 뒤의 -a', 'git commit -m "<" -a', PASS),
     ("H5 [한계] 역빗금으로 넘긴 & 가 든 커밋 글 뒤의 -a", "git commit -m R\\&D -a", PASS),
-    ("H6 [한계] 빈 따옴표에 붙인 옵션 ''-A", "git add ''-A", PASS),
     ("H7 [한계] 역빗금으로 빈칸을 넘긴 :^이름 뿐", "git add :^my\\ file.txt", PASS),
     ("H8 [한계] 따옴표를 이어 붙인 ':!'이름 뿐", "git add ':!'my\\ file.txt", PASS),
     ("H9 [한계] 역빗금으로 넘긴 :\\!이름 뿐", "git add :\\!docs", PASS),
@@ -1219,12 +1224,18 @@ LIMITS = [
      "git -c alias.up='!git pull --rebase --autostash' up", PASS),
     ("AS [한계] 넘긴 글자(bash 가 역빗금을 벗겨 --autostash 가 된다)", "git pull --rebase --auto\\stash", PASS),
     ("AS [한계] 변수로 만든 --autostash", "A=--autostash; git pull --rebase $A", PASS),
-    ("AS [한계] -c 값 자리의 빈 따옴표(진짜는 빈 값이라 끔 — 접힌 글은 켜는 것으로 읽는다)",
-     'git -c rebase.autostash="" pull --rebase', BLOCK),
     ("AS [한계] 따옴표 안 빈칸 뒤의 0(진짜는 끔 — 빈칸이 든 따옴표 값은 켜는 것으로 읽는다)",
      'git -c "rebase.autostash= 0" pull --rebase', BLOCK),
     ("AS [한계] 한 줄 별칭의 --no-autostash(진짜는 안 치운다 — 값에 autostash 낱말이 있으면 막는다)",
      'git -c "alias.up=pull --rebase --no-autostash" up', BLOCK),
+    # autostash 둘째 검토 뒤(2026-12-26) — 확실하지 않아 막는 것(git 2.52 로 잼: 둘 다 종료 0 · rebase.autostash 는 그대로)
+    ("AS [한계] <다른 키> <autostash 키 이름> <켜는 값>(값틀이 켜는 값처럼 보인다 — 진짜는 core.x 에 키 이름이 적힌다)",
+     "git config core.x rebase.autostash yes", BLOCK),
+    ("AS [한계] 같은 꼴 · --replace-all(진짜는 alias.ra 에 적힌다)", "git config --replace-all alias.ra rebase.autostash true", BLOCK),
+    ("AS [한계] 파워셸 5.1 은 홀로 선 빈 따옴표 인자를 버린다(진짜는 키만 남아 읽기 — 빈 글 자리는 켜는 값으로 읽는다)",
+     "git config rebase.autostash ''", BLOCK),
+    ("AS [한계] pull · rebase · merge · config 뒤로는 같은 조각의 git 을 찾는다 · add · commit 뒤로는 아니다(둘 다 셸에서 명령이 아니다)",
+     "git add a.js git pull --autostash", PASS),
     ("AS [한계] 경로 없는 git stash(공유 체크아웃에서는 autostash 와 같은 해 — 친구가 정할 일이라 막지 않는다)",
      "git stash; git pull --rebase; git stash pop", PASS),
 ]
@@ -1395,6 +1406,118 @@ AUTOSTASH = [
     # 5. 범위 밖 — git stash 자체는 막지 않는다
     ("AS-5 git stash push -- 내 경로", "git stash push -- a.js", PASS),
     ("AS-5 git stash · -u · pop", "git stash; git stash -u; git stash pop", PASS),
+]
+
+# autostash 둘째 검토 뒤(2026-12-26) — 다시 깨 보기 · 옛 훅(0ef71ca0)과 견주기에서 나온 것. 「5.1 로 잼」은 Windows PowerShell 5.1
+# (-EncodedCommand) · 「2.52 로 잼」은 git 2.52 를 스크래치 저장소에서 돌려 잰 것이다.
+AUTOSTASH2 = [
+    # 6. 약해진 곳 되돌리기 — pull · rebase · merge · config 를 하위 명령으로 읽게 되며 그 인자(조각 끝까지) 뒤의 git 을 못 보던 것.
+    #    옛 판처럼 뒤의 git 낱말을 계속 찾는다. 파워셸은 따옴표 밖의 따로 쓴 CR(뒤에 LF 가 없는 \r)에서 문장을 끝낸다(5.1 로 잼 ·
+    #    주석도 거기서 끝난다 · 백틱 + CR 은 줄 잇기). bash 에서 CR 은 낱말의 일부다(-m x<CR> -a 의 -a 는 같은 명령의 옵션)
+    ("AS-6 파워셸: git pull<CR>git add -A(옛 판 막음 · 5.1 로 잼 — 다 담긴다)", "git pull\rgit add -A", BLOCK),
+    ("AS-6 파워셸: git config --get 뒤 CR(스크래치 클론에서 다 담겼다)", "git config --get user.name\rgit add -A", BLOCK),
+    ("AS-6 파워셸: git pull --no-rebase origin main 뒤 CR", "git pull --no-rebase origin main\rgit add -A", BLOCK),
+    ("AS-6 파워셸: git rebase --continue 뒤 CR · commit -a", "git rebase --continue\rgit commit -a", BLOCK),
+    ("AS-6 파워셸: git merge --abort 뒤 CR · add .", "git merge --abort\rgit add .", BLOCK),
+    ("AS-6 파워셸: git config 키 false 뒤 CR", "git config rebase.autostash false\rgit add -A", BLOCK),
+    ("AS-6 파워셸: git pull origin main 뒤 CR · commit -am", "git pull origin main\rgit commit -am x", BLOCK),
+    ("AS-6 파워셸: CR 뒤의 -c 키(autostash)", "git pull\rgit -c rebase.autostash=true pull", BLOCK),
+    ("AS-6 파워셸: 경로를 적은 커밋 뒤 CR · add -A(전부터 있던 틈 — bash 에서는 CR 이 경로 낱말의 일부라 경로 오류)",
+     "git commit -m x -- a.js\rgit add -A", (PASS, BLOCK)),
+    ("AS-6 파워셸: 경로를 적은 add 뒤 CR · commit -a(전부터 있던 틈)", "git add a.js\rgit commit -a", (PASS, BLOCK)),
+    ("AS-6 파워셸: 주석은 CR 에서 끝난다(5.1 로 잼 — bash 에서는 줄 끝까지 주석)", "git status  # x\rgit add -A", (PASS, BLOCK)),
+    ("AS-6 파워셸: 넘긴 글 안의 CR", 'powershell -Command "git commit -m x -- a.js\rgit add -A"', (PASS, BLOCK)),
+    ("AS-6 백틱 + CR 은 줄 잇기(5.1 로 잼 — 한 명령의 -a)", "git commit -m x `\r-a", BLOCK),
+    ("AS-6 bash: CR 은 낱말의 일부(-a 는 같은 명령의 옵션 — 그래서 Bash 도구는 CR 에서 끊지 않는다)", "git commit -m x\r -a", BLOCK),
+    ("AS-6 CRLF 로 이은 줄(그대로)", "git pull\r\ngit add -A", BLOCK),
+    ("AS-6 CRLF 로 이은 경로 커밋 뒤의 status(그대로)", "git commit -m x -- a.js\r\ngit status\r\n", PASS),
+    ("AS-6 CR 뒤의 흔한 명령", "git pull\rgit status", PASS),
+    ("AS-6 CR 뒤 경로를 적은 커밋", "git add a.js\rgit commit -m x -- a.js", PASS),
+    ("AS-6 따옴표 안 CR 은 글자(5.1 로 잼 — 글 길이 그대로)", 'git commit -m "제목\r본문 git add -A 금지" -- a.js', PASS),
+    ("AS-6 작은따옴표 안 CR", "git commit -m 'x\rgit add -A' -- a.js", PASS),
+    # 한 조각 안 빈칸 이음 — bash 는 git 명령 하나로 넘기고 git 이 거절한다(해 없음). 옛 판처럼 막는다
+    ("AS-6 한 조각: pull --rebase 뒤의 git add -A", "git pull --rebase git add -A", BLOCK),
+    ("AS-6 한 조각: pull --no-autostash 뒤의 git add .", "git pull --no-autostash git add .", BLOCK),
+    ("AS-6 한 조각: rebase -c 뒤의 git add -u", "git -c core.editor=true rebase --continue git add -u", BLOCK),
+    ("AS-6 한 조각: merge --ff-only 뒤의 git stage -A", "git merge --ff-only origin/main git stage -A", BLOCK),
+    ("AS-6 한 조각: config alias 뒤의 git commit -am", "git config --global alias.st status git commit -am 'msg'", BLOCK),
+    ("AS-6 한 조각: config --get 뒤의 git -C . add -A", "git config --get rebase.autostash git -C . add -A", BLOCK),
+    ("AS-6 한 조각: merge 뒤의 git commit -a", "git merge git commit -a", BLOCK),
+    ("AS-6 한 조각: 돌려 쓰기 뒤", "git pull --rebase origin main 2>&1 git add .", BLOCK),
+    ("AS-6 한 조각: merge -m 글 뒤", "git merge --no-ff -m 'x' feat git add -A", BLOCK),
+    ("AS-6 줄 잇기로 한 명령", "git pull origin main \\\n git add -A", BLOCK),
+    ("AS-6 CR 자리에 VT", "git pull\x0bgit add -A", BLOCK),
+    ("AS-6 CR 자리에 FF", "git pull\x0cgit add -A", BLOCK),
+    ("AS-6 CR 자리에 TAB", "git pull\tgit add -A", BLOCK),
+    ("AS-6 CR 자리에 U+2028", "git pull\u2028git add -A", BLOCK),
+    ("AS-6 CR 자리에 NEL", "git pull\x85git add -A", BLOCK),
+    ("AS-6 한 조각: pull 여럿 뒤의 --autostash", "git pull git pull git pull --autostash", BLOCK),
+    ("AS-6 한 조각: 흔한 둘", "git pull --rebase git status", PASS),
+    # 풀지 못한 git(git $변수) — add · stage · commit 낱말의 창(둘까지)을 pull · rebase · merge · config 낱말이 채우지 않는다
+    ("AS-6 git $변수 merge rebase add -A", "git $OPTS merge rebase add -A", BLOCK),
+    ("AS-6 git $변수 config pull add -A", "git $OPTS config pull add -A", BLOCK),
+    ("AS-6 git $변수 pull rebase commit -a", "git $OPTS pull rebase commit -a", BLOCK),
+    ("AS-6 git $변수 log --grep pull --grep merge add -A", "git $OPTS log --grep pull --grep merge add -A", BLOCK),
+    ("AS-6 git $변수 pull rebase merge config --autostash", "git $OPTS log pull rebase merge config --autostash", BLOCK),
+    # 7. 낱말 가운데서 열린 따옴표 — -c 값 · --config-env 값의 접힌 글 앞까지가 autostash 키의 앞부분이면 켜는 것으로 본다
+    #    (2.52 로 잼: 앞 여덟 꼴 모두 Created autostash · 5.1 에서도 rebase."autostash= 1" 은 한 인자)
+    ('AS-7 rebase."autostash= 1"', 'git -c rebase."autostash= 1" pull --rebase', BLOCK),
+    ('AS-7 rebase.autostash"= 1"', 'git -c rebase.autostash"= 1" pull --rebase', BLOCK),
+    ('AS-7 rebase.auto"stash= 1"', 'git -c rebase.auto"stash= 1" rebase main', BLOCK),
+    ("AS-7 'rebase.'\"autostash= 1\"(파워셸 5.1 은 두 인자로 넘긴다 — 막아도 해가 없다)", "git -c 'rebase.'\"autostash= 1\" rebase main", BLOCK),
+    ('AS-7 rebase.autostash"= "1', 'git -c rebase.autostash"= "1 rebase main', BLOCK),
+    ('AS-7 merge."autostash= 1"', 'git -c merge."autostash= 1" merge main', BLOCK),
+    ("AS-7 pull.'autostash= 1'", "git -c pull.'autostash= 1' pull --rebase", BLOCK),
+    ('AS-7 다른 -c 뒤', 'git -c "core.editor=code --wait" -c rebase."autostash= 1" pull --rebase', BLOCK),
+    ("AS-7 bash -c 안", "bash -c 'git -c rebase.\"autostash= 1\" pull --rebase'", BLOCK),
+    ('AS-7 git $변수 뒤(접힌 조각에는 autostash 낱말이 없다)', 'git $G -c rebase."autostash= 1" pull --rebase', BLOCK),
+    ('AS-7 --config-env=키 가운데의 따옴표', 'git --config-env=rebase."autostash=A B" pull --rebase', BLOCK),
+    ('AS-7 키=값 뒤의 따옴표 값(2.52: 0 뒤 빈칸은 bad boolean — 막아도 해가 없다)', 'git -c rebase.autostash"=1 " pull --rebase', BLOCK),
+    ('AS-7 따옴표 둘로 낸 키(2.52: invalid key — 막아도 해가 없다)', 'git -c "rebase.autostash"" 1" pull --rebase', BLOCK),
+    ('AS-7 다른 키 가운데의 따옴표', 'git -c core."editor=code --wait" pull --rebase', PASS),
+    ('AS-7 rebase 절의 다른 키 가운데 따옴표(키 나머지 이름= 는 남긴다)', 'git -c rebase."instructionFormat=%s %an" rebase -i HEAD~3', PASS),
+    ('AS-7 키가 따옴표 안에서 끝나지 않는 꼴(2.52: invalid key — 막아도 해가 없다)', 'git -c rebase."a b" pull --rebase', BLOCK),
+    ('AS-7 다른 키 · 경로를 적은 커밋', 'git -c user.name"=Kim Se" commit -m x -- a.md', PASS),
+    ('AS-7 비슷한 키 rebase.autosquash', 'git -c rebase.autosquash"= 1" pull --rebase', PASS),
+    ('AS-7 키 이름이 더 긴 것', 'git -c rebase.autostashx"= 1" pull --rebase', PASS),
+    # 8. 낱말에 붙은 빈 따옴표 — bash · 파워셸 모두 지운다(5.1 로 잼: --autostash"" · ""--autostash · --auto''stash · -""c · ""pull).
+    #    홀로 선 빈 따옴표는 빈 글 자리로 둔다(bash 는 빈 인자 · 파워셸 5.1 은 버린다)
+    ('AS-8 --autostash""', 'git pull --rebase --autostash""', BLOCK),
+    ('AS-8 ""--autostash', 'git pull --rebase ""--autostash', BLOCK),
+    ("AS-8 --auto''stash", "git rebase --auto''stash main", BLOCK),
+    ("AS-8 --autostash''", "git merge --autostash'' main", BLOCK),
+    ('AS-8 -c rebase.autostash""', 'git -c rebase.autostash"" pull --rebase', BLOCK),
+    ("AS-8 -c rebase.autostash''", "git -c rebase.autostash'' pull --rebase", BLOCK),
+    ("AS-8 -c ''rebase.autostash=1", "git -c ''rebase.autostash=1 pull --rebase", BLOCK),
+    ("AS-8 -c \"rebase.autostash\"''", "git -c \"rebase.autostash\"'' pull --rebase", BLOCK),
+    ('AS-8 -""c', 'git -""c rebase.autostash=1 pull --rebase', BLOCK),
+    ('AS-8 ""pull', 'git ""pull --rebase --autostash', BLOCK),
+    ('AS-8 git config 키""', 'git config rebase.autostash"" true', BLOCK),
+    ('AS-8 git config 키 가운데 ""', 'git config rebase.auto""stash true', BLOCK),
+    ('AS-8 git config set ""키', 'git config set ""rebase.autostash true', BLOCK),
+    ('AS-8 --config-env 키""', 'git --config-env rebase.autostash""=V pull --rebase', BLOCK),
+    ('AS-8 git ""add -A(전부터 있던 틈)', 'git ""add -A', BLOCK),
+    ('AS-8 commit -""a(전부터 있던 틈)', 'git commit -""a -m x', BLOCK),
+    ("AS-8 git add ''-A(예전 [한계] H6 — 진짜는 git add -A)", "git add ''-A", BLOCK),
+    ('AS-8 -c 키="" 는 빈 값(예전 [한계] — 2.52: 끔)', 'git -c rebase.autostash="" pull --rebase', PASS),
+    ('AS-8 홀로 선 "" 는 빈 글 자리 — -m "" -a', 'git commit -m "" -a', BLOCK),
+    ('AS-8 -m "" + 경로', 'git commit -m "" -- a.js', PASS),
+    ("AS-8 -m ''-a 의 -a 는 커밋 글(진짜는 글 -a)", "git commit -m ''-a", PASS),
+    ('AS-8 붙은 "" 뒤 경로', 'git commit -m x"" -- a.js', PASS),
+    ('AS-8 pull --rebase ""', 'git pull --rebase ""', PASS),
+    ("AS-8 git add ''", "git add ''", PASS),
+    ('AS-8 echo ""--autostash', 'echo ""--autostash', PASS),
+    # 9. 값 끝의 백틱 — 파워셸에서 다음 글자(빈칸)를 넘겨 뒤 낱말과 잇는다(5.1 로 잼: rebase.autostash=` 1 은 한 인자 · Created autostash)
+    ("AS-9 파워셸 -c 키=` 1", "git -c rebase.autostash=` 1 pull --rebase", BLOCK),
+    ("AS-9 bash 의 빈 백틱 치환 =``(끔 — 막아도 해가 없다)", "git -c rebase.autostash=`` pull --rebase", BLOCK),
+    ("AS-9 끄는 값", "git -c rebase.autostash=0 pull --rebase", PASS),
+    # 10. git rebase 의 짧은 -x 도 --exec 처럼 글을 명령으로 돌린다(예전 [한계]) — 줄에 낱말 rebase 와 -x 가 함께 있으면
+    ('AS-10 git rebase -x "git add -A"(예전 [한계])', 'git rebase -x "git add -A" HEAD~3', BLOCK),
+    ("AS-10 git rebase -x 'git pull --autostash'", "git rebase -x 'git pull --autostash' HEAD~1", BLOCK),
+    ('AS-10 묶은 -ix', 'git rebase -ix "git commit -a" HEAD~2', BLOCK),
+    ('AS-10 붙여 쓴 -x"…"', 'git rebase -x"git add -A" HEAD~2', BLOCK),
+    ("AS-10 -x 'npm test'", "git rebase -x 'npm test' main", PASS),
+    ('AS-10 -x "npm run build"', 'git rebase -x "npm run build" HEAD~2', PASS),
 ]
 
 # (명령, 까닭 글 이름) — 어느 까닭으로 막는가
@@ -1771,6 +1894,10 @@ for name, cmd, want in VERIFY4:
 
 print("[autostash] pull · rebase · merge 의 --autostash · -c / git config 의 autostash 키 — 켜는 꼴만 막고 끄기 · 읽기 · 글자는 지나간다")
 for name, cmd, want in AUTOSTASH:
+    check_row(name, cmd, want)
+
+print("[autostash 둘째 검토 뒤] pull · rebase · merge · config 뒤의 git · 파워셸의 따로 쓴 CR · 낱말 가운데 따옴표 · 붙은 빈 따옴표 · 값 끝 백틱 · rebase -x")
+for name, cmd, want in AUTOSTASH2:
     check_row(name, cmd, want)
 
 print("[한계] 머리말에 적은 한계 그대로(판정이 바뀌면 머리말도 고친다)")
