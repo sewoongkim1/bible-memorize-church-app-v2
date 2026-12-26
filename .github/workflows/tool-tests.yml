@@ -2,6 +2,9 @@ name: 도구 시험 (가드 훅 · 규칙 검사)
 
 # Claude Code 가 셸 명령마다 부르는 가드 훅(.claude/hooks/guard-bash.py)과 preflight [규칙] 의 검사(tools/rules_check.py)를
 # 고친 판이 시험이 깨진 채 main 에 남지 않게 본다(2026-12-26 친구 결정 — 「Actions 에서만」).
+# main 으로 가는 PR 에도 돈다(2026-12-26 친구 결정) — 협업자 PR 이 합치기 전에 시험된다. 이 워크플로는 비밀을 쓰지 않고
+#    토큰도 읽기뿐이다(아래 permissions · fork 에서 온 PR 이면 GitHub 가 비밀도 붙이지 않는다) — PR 의 코드를 돌리니
+#    pull_request_target(비밀 · 쓰기 토큰이 붙는다)으로 바꾸지 말 것.
 # ⚠️ 배포는 막지 않는다 — deploy.yml 과 따로 돈다. 실패하면 이 실행만 빨갛고 사이트는 그대로 나간다.
 #    까닭: 시험에 속도를 재는 줄([속도] · 줄 하나 3초)이 있어 러너가 느린 날 헛실패가 날 수 있고,
 #    pre-push 의 preflight 는 이 시험을 부르지 않아(윈도에서 1분이 넘는다) 올리기 전에 잡히지 않는다 —
@@ -16,6 +19,8 @@ name: 도구 시험 (가드 훅 · 규칙 검사)
 
 on:
   push:
+    branches: [main]
+  pull_request:
     branches: [main]
   workflow_dispatch: {}
 

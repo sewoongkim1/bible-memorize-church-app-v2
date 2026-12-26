@@ -179,7 +179,7 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 두 가지(2026
 입력을 못 읽거나 판정하다 넘어져도 0 이다(훅 고장으로 일이 멈추지 않게 — 그때는 막지 못한다).
 표준 입력은 UTF-8 로 읽는다(윈도 파이썬이 파이프를 cp949 로 읽는 기본값에 기대지 않는다).
 시험: python tests/guard-bash.test.py (몇 초 — 훅을 고치면 꼭 돌린다.
-      main 에 올라가면 Actions 「도구 시험」(.github/workflows/tool-tests.yml)이 돌린다 — 배포는 막지 않고 그 실행만 빨개진다.
+      main 에 올라가거나 main 으로 PR 을 내면 Actions 「도구 시험」(.github/workflows/tool-tests.yml)이 돌린다 — 배포는 막지 않고 그 실행만 빨개진다.
       ⚠️ preflight · pre-push 는 이 시험을 부르지 않는다 — 올리기 전에는 손으로 돌린다.)
 """
 import json

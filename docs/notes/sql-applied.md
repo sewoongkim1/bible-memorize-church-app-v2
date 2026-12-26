@@ -62,6 +62,6 @@ python tools/status.py --dev    # 개발(화면 칸은 건너뜀 — 개발에�
 1. **화면** — 운영 `index.html` 의 `?v=` · 그 주소 `app.js` 의 `APP_BUILD` · 스플래시 판 번호를 origin/main 과 견준다(`docs/notes/dev-deploy.md` 「배포 확인」). 태그는 같은데 `APP_BUILD` 만 다르면 CDN 이 옛 app.js 를 내보내는 중이다.
 2. **함수** — 올라간 `api`·`mcp` 를 `supabase functions download <이름> --use-api`(Docker 없이)로 **저장소 밖 임시 폴더**에 받아, origin/main 의 `supabase/functions/<이름>/` + 상대 import 로 끌어오는 파일과 내용·파일 목록을 견준다. `api` 는 `case "…"` 액션을 파일 전체에서 모아 「운영에만」·「main 에만(아직 안 올라감)」을 찍는다(파일이 나뉘어도 된다). 받은 폴더는 끝나면 지운다.
 3. **문** — 공개 키로 `getConfig`(키 목록은 origin/main 의 `PUBLIC_CONFIG_KEYS`) + origin/main 의 `app.js`·`js/*.js` 의 상수 스위치(`const 이름_LIVE|_OPEN|_HIDE…|_GUIDE = true|false|{…: true|false}` 꼴 — 이름을 박지 않는다). 긴 값은 모양만(「목록 2개」·「{키 8개: …}」).
-4. **최근 Actions** — `gh run list --limit 4`(배포 · 도구 시험 · 모니터 · 보안 점검이 섞인다 — main 푸시 하나에 둘). origin/main 머리를 배포한 줄(배포 실행)에만 「← origin/main」. 실패는 어느 것이든 「다름」 — 도구 시험만 빨가면 배포와는 따로다.
+4. **최근 Actions** — `gh run list --branch main --limit 4`(배포 · 도구 시험 · 모니터 · 보안 점검이 섞인다 — main 푸시 하나에 둘 · PR 의 도구 시험은 뺀다). origin/main 머리를 배포한 줄(배포 실행)에만 「← origin/main」. 실패는 어느 것이든 「다름」 — 도구 시험만 빨가면 배포와는 따로다.
 
 ⚠️ 스위치를 새로 만들면 이 꼴(`_LIVE`·`_OPEN`·`_HIDE…`·`_OFF`·`_ON`·`_GUIDE`·`_VISIBLE`)을 따르면 저절로 잡힌다 — 줄 머리 `const`, 값은 true/false 또는 그것만 든 `{…}`.
