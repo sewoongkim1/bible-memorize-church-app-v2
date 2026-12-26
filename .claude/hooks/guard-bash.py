@@ -45,7 +45,7 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      **경로 없이** 커밋한다(경로를 주면 색인에 담아 둔 헝크가 아니라 파일 전체가 나간다). 색인에 남의 것이 있으면
      경로 없는 커밋이 그것까지 싣는다 — 그럴 때는 따로 낸 worktree 에서.
 3. autostash 와 경로 없는 git stash 를 쓰지 않는다 → 담긴 것 · 고친 것이 있어 pull --rebase 가 거절되면 멈추고 친구에게(스킬 release 0) ·
-   내 worktree 에 내 고침뿐이면 `git stash push -- <내 경로>` 로 내 것만 치운 뒤 받는다(막는 까닭 글 WHY_AUTOSTASH).
+   내 worktree 에 내 고침뿐이면 `git stash push -- <내 경로>` 로 내 것만 치운 뒤 받는다(막는 까닭 글 WHY_AUTOSTASH · 경로 없는 git stash 는 WHY_STASH).
    공유 체크아웃에서 autostash 는 남의 고침까지 치웠다 되돌린다 — 되돌릴 때 색인을 살리지 않아 `git apply --cached` 로
    고른 헝크가 흐트러지고, 되돌리다 충돌하면 남의 고침이 stash 에 남는다(2026-12-26 친구 결정 · 메인 폴더는
    branch.main.rebase true 라 맨 `git pull` 도 rebase 로 돈다 — rebase.autoStash 가 켜져 있으면 말없이 치운다).
@@ -102,14 +102,18 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
        그래서 해 없이 막히는 것이 있다 — `push -m -- a.md`(2.52: -m 이 `--` 를 글로 먹고 a.md 만 치운다) · `push a.md`(`--` 없는
        경로 — 2.52: 그 파일만) · `--pathspec-from-file`(줄인 `--pathspec-fr` 도 — 2.52: 파일 안 경로로 한정 · 경로가 안 보인다).
        막는 글이 고칠 꼴(`git stash push -- <경로>`)을 알려 준다.
-     · `--` 뒤 경로가 「전부」(`.` · `:/` · `*` … — add 와 같은 ALL_PATH) · 빼기 경로뿐 · 변수 · 치환뿐(`$X` · `$(…)` · `"$(…)"` ·
-       백틱 · 파워셸 `@(…)` — 비어 펼쳐지면 `push --` 가 되어 전부를 치운다 · 변수를 뺀 나머지가 빼기 경로뿐이어도)이면.
-       변수로 시작하는 낱말은 비지 않아도 막힌다(`"$DIR/a.md"`).
+     · `--` 뒤 경로가 「전부」(`.` · `:/` · `*` … — add 와 같은 ALL_PATH) · 빼기 경로뿐이거나, 변수 · 치환이 든 경로가 하나라도
+       있으면 — 어디에 들었든(`$X` · `./$F` · `:/$F` · `docs/$F` · `"./$F"` · `$(…)` · `"$(…)"` · 백틱 · 파워셸 `$null` · 낱말 첫머리의
+       `@(…)` · `@배열` — 비면 `push --` · `./` · `:/` · `docs/` 가 되어 그만큼을 치운다 · revA 가 진짜 셸로 잼 · 2026-12-26 리뷰 뒤).
+       경로는 글자로 — 비지 않는 변수(`"$DIR/a.md"`)도 막힌다(해가 없다). bash 방식에서 `@` 는 글자다(`@files` · 파워셸 방식도
+       가운데 든 `@` 는 글자 — `file@2x.png`). 빈 따옴표는 변수가 아니다 — bash 방식은 빈 인자를 그대로 넘긴다(`git stash '' -- a.js` ·
+       `git stash ""` 는 git 이 거절 · `-m '' -- a.md` 는 a.md 만). 파워셸 방식은 5.1 처럼 버린 사본으로도 읽는다(`push -- ''` 는
+       `push --` · `-m '' -- a.md` 는 `-m -- a.md` 라 해 없이 막힌다 — _judge).
      · `-S` · `--staged`(줄인 `--s` … · 묶음 안 m 앞의 S `-kS` · `-Sm x`) — 경로가 있어도(2.52 로 잼: `push --staged -- a.md` 는
        경로를 무시하고 담긴 것을 모두 stash 에 넣어, 작업 트리는 되돌리고 색인은 남겨 남의 파일을 `MM` 으로 흐트러뜨린다).
      · `save` — 늘(경로를 받지 않는다 — 2.52 로 잼: `save -- a.md` 의 「-- a.md」는 글이 되어 전부를 치운다). 첫 인자가
        변수 · 치환이면(`git stash $MODE` — 빈 값이면 맨 git stash 다).
-     지나간다 — list · show · pop · apply · drop · clear · branch · create · store(치우지 않는다 — pop · apply 는 경로를 준 push 의
+     지나간다 — list · show · pop · apply · drop · clear · branch · create · store · export · import(치우지 않는다 — export · import 는 2.52 로 잼 · pop · apply 는 경로를 준 push 의
      짝이다 · 2.52 로 잼: push -- a.md 뒤 pop 은 a.md 를 담지 않은 고침으로 되돌리고 남이 담아 둔 것은 그대로) · 그 밖의 낱말로
      시작하는 꼴(`git stash a.md` · `git stash li` — 2.52 로 잼: git 이 거절한다 · 하위 명령 이름은 줄여 쓸 수 없다) ·
      `push … -- <경로>` · `git stash … -- <경로>`(`-u` · `-a` · `-k` · `-q` · `-p` · `-m` 과 함께여도).
@@ -205,15 +209,23 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      새 꼴 `rename-section` — foo.autostash 가 rebase.autostash 가 되어 그 뒤 rebase 가 치운다 · 2.52 로 잼) ·
      `git clone -c rebase.autostash=true` · `--config`(새 클론에만 적히고 공유 체크아웃이 아니라 해가 적어 막지 않는다).
    - 공유 체크아웃에서 경로 없는 git stash(`git stash` · `git stash -u` · `git stash push -m tmp`)도 autostash 와 같은 해를 끼친다 —
-     남이 담아 둔 고침까지 치우고, pop 은 --index 없이 색인을 살리지 않으며, 충돌하면 남의 고침이 stash 에 남는다. 친구가 정할
-     일이라 막지 않는다 — 쓰지 않는다(내 것만 치울 때는 `git stash push -- <내 경로>` · 까닭 글 WHY_AUTOSTASH 에도 적었다).
-     → 2026-12-26 친구 결정으로 막는다(위 3 의 「경로 없는 git stash」 · WHY_STASH). 그 뒤로도 못 보는 것 — 별칭
+     남이 담아 둔 고침까지 치우고, pop 은 --index 없이 색인을 살리지 않으며, 충돌하면 남의 고침이 stash 에 남는다. 예전 판은 친구가
+     정할 일이라 막지 않았고, 2026-12-26 친구 결정으로 막는다(위 3 의 「경로 없는 git stash」 · WHY_STASH · 내 것만 치울 때는
+     `git stash push -- <내 경로>`). 그 뒤로도 못 보는 것 — 별칭
      (`git -c alias.st=stash st` · `git config alias.st stash` 뒤의 `git st`) · 글로브(`'*.md'` · `':(glob)**'` — 2.52 로 잼: 맞는 것을
      남의 것까지 · 전부를 치운다) · 펼침(변수로 만든 하위 명령 `S=stash; git $S` · xargs `echo stash | xargs git` · 셸 함수).
+     드문 경로 꼴(전부를 치우는데 못 본다 — revA 가 진짜 셸로 잼 · 2026-12-26 적어만 둔다) — `x/..` · `':.'` · `':(icase).'` ·
+     `':(top,icase)'` · 빼기만인 `':(attr:x,exclude)a.md'` · 파워셸의 이어 붙인 낱말 `'.'a.md`(5.1 은 `.` 과 `a.md` 로 넘긴다) ·
+     bash `{,}` · `~+` · 파워셸 `& (Get-Command git) stash` · `git (echo stash)`. `{,}` 밖은 add 도 같다(`git add x/..` … 도 지나간다).
+     `git add ./$F` 도 비면 전부를 담는 같은 틈이다 — add 는 친구가 정한 범위 밖이라 그대로 둔다(2026-12-26).
      막지 않는 것 — 목록(refs/stash)은 worktree 끼리 함께 쓴다(2.52 로 잼: 한 worktree 에서 넣은 것이 다른 worktree 의 list 에 보인다).
-     번호 없는 pop · drop 은 남이 넣은 맨 위 것을 집을 수 있으니 `git stash list` 로 내 번호를 보고 `stash@{n}` 으로, clear 는
-     쓰지 않는다(남의 것까지 지운다). `pop --index` 는 남이 담아 둔 것이 있으면 거절된다(2.52 로 잼 · stash 는 남는다).
-   - 셸 읽기 틈 일곱은 2026-12-26 친구 결정으로 고치지 않고 적어만 둔다.
+     번호 없는 pop · drop 은 남이 넣은 맨 위 것을 집을 수 있으니 `git stash list` 로 내 번호를 보고 `stash@{n}` 으로(파워셸에서는
+     `'stash@{n}'` 처럼 따옴표로 — 5.1 은 따옴표 없는 `{n}` 을 덩이로 읽어 깨뜨린다 · revA 로 잼), clear 는 쓰지 않는다(남의 것까지
+     지운다). `pop --index` 는 남이 담아 둔 것이 있으면 거절된다(2.52 로 잼 · stash 는 남는다). `branch` 는 지나가지만 공유 체크아웃의
+     가지를 바꾼다 — 적용이 실패해도(revA 가 2.52 로 잼: 남이 담아 둔 것 때문에 거절돼도 가지는 main 에서 새 가지로 바뀐 채 남는다) ·
+     공유 폴더에서는 쓰지 않는다.
+   - 셸 읽기 틈 일곱(파워셸 주석 첫머리 · 따옴표로 싼 rebase 옵션 · bash 의 `$'…'` · 그 밖의 넘긴 글자 `\:/` 꼴 · 넘긴 빈칸 ·
+     파워셸의 넘긴 큰따옴표 · rebase 를 감춘 줄과 `git push` · `ls-remote` 의 `--ex`)은 2026-12-26 친구 결정으로 고치지 않고 적어만 둔다.
    - 셸이 펼친 뒤에야 전부가 되는 것 — `git add */` · `git add .*` · `git add "$PWD"` · `git add $(pwd)` ·
      저장소 뿌리의 절대 경로 · `git add $(git diff --name-only)` · `git ls-files -m | xargs git add`. autostash 도 같다 — 펼침
      (백틱 치환 · `$'…'` · 중괄호 펼침 · 낱말 가운데 줄 잇기 · 변수 `A=--autostash; git pull $A` · xargs · 셸 함수)으로 만든
@@ -268,7 +280,7 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
 
 어떤 입력에도 금방 끝나야 한다(훅이 서면 일이 선다) — 정규식은 한 가지로만 읽히게 쓰고, 되풀이는 수를 묶거나
 파이썬에서 한 번씩만 훑는다. tests/guard-bash.test.py 의 [속도] 가 못 박는다(점 · 따옴표 · 옵션 · 괄호 · 「supabase@」 수천 개 · 10만 자 heredoc ·
-닫히지 않은 덩이 주석 `<#` 10만 개).
+닫히지 않은 덩이 주석 `<#` 10만 개 · stash 되풀이 20만 자).
 걸리는 시간은 명령 길이에 비례한다(제곱으로 늘지 않는다) — 20만 자면 1초 안팎이고(시험 줄은 0.5초쯤 · 가장 느린 꼴 1.2초쯤)
 100만 자면 그 다섯 배다(가장 느린 꼴 6초쯤). 그런 길이는 도구 부름 하나에 담기지 않으니 따로 끊지 않았다. 잰 값(2026-12-25 끝 검증 · 이 PC · 판정 함수만 잰 것):
    - [속도] 의 「20만 자」 줄 가운데 가장 느린 꼴(파워셸 도구 · heredoc 여는 꼴 7000개) — 끝 검증에서 고치기 전 판 0.38~0.77초,
@@ -337,7 +349,8 @@ WHY_AUTOSTASH = (
     + TEXT_HINT)
 WHY_STASH = (
     "경로 없는 git stash(맨 stash · -u · -m · push · save · -- . 같은 것)는 공유 체크아웃에서 남이 담아 둔 고침까지 치우고 "
-    "색인 없이 되돌립니다. 내 것만 치울 때는 git stash push -- <내 경로>(-S · --staged 는 경로를 무시해 늘 막습니다)."
+    "색인 없이 되돌립니다. 내 것만 치울 때는 git stash push -- <내 경로>(경로는 글자로 — 변수 · 치환은 막힘 · -S · --staged 는 "
+    "경로를 무시해 늘 막습니다)."
     + TEXT_HINT)
 
 # ── 배포 줄 ─────────────────────────────────────────────────────────────────────────────
@@ -406,12 +419,13 @@ ADD_ALL_LONG = ("--all", "--update", "--no-ignore-removal")
 COMMIT_VALUE_LONG = {"--message", "--file", "--author", "--date", "--reuse-message", "--reedit-message",
                      "--fixup", "--squash", "--template", "--cleanup", "--trailer", "--pathspec-from-file"}
 
-# git stash 의 하위 명령 가운데 치우지 않는 것(pop · apply 는 경로를 준 push 의 짝이다). git 은 하위 명령 이름을 줄여 받지 않는다
+# git stash 의 하위 명령 가운데 치우지 않는 것(pop · apply 는 경로를 준 push 의 짝이다 · 2.52 의 export · import 도 — 2.52 로 잼:
+# 작업 트리 · 색인 그대로). git 은 하위 명령 이름을 줄여 받지 않는다
 # (git stash li 는 거절 — 2.52 로 잼). push 의 긴 옵션은 겹치지 않는 앞부분만 적어도 받는다(--m = --message · --pathspec-fr =
 # --pathspec-from-file — 2.52 로 잼 · s 로 시작하는 긴 옵션은 --staged 뿐이다 — 2.52 의 git stash push -h). 겹치는 앞부분
 # (--pathspec-f — 2.52 로 잼: 거절 · --p 도 --patch 와 겹친다)은 막아도 해가 없다. -U · --unified · --inter-hunk-context 도 값을
 # 받지만 모른 채 둔다(값 자리의 -- 는 git 이 숫자가 아니라고 거절한다 — 2.52 로 잼: push -U -- a.md 는 rc 129 · 안 치움)
-STASH_KEEP = frozenset(("list", "show", "pop", "apply", "drop", "clear", "branch", "create", "store"))
+STASH_KEEP = frozenset(("list", "show", "pop", "apply", "drop", "clear", "branch", "create", "store", "export", "import"))
 STASH_STAGED = "--staged"
 STASH_FROM_FILE = "--pathspec-from-file"
 STASH_MESSAGE = "--message"
@@ -426,6 +440,9 @@ STASH_TEXT = re.compile(r"autostash", re.I)
 # 끄는 값(git 2.52 로 잼 — 빈 값도 끈다). $false 는 파워셸이 False 로, bash 가 (보통) 빈 값으로 넘긴다 — 어느 쪽이든 끈다.
 # 그 밖의 값(true · yes · on · 1 · 2 · 1k · 변수 · 치환 · 접힌 따옴표 글)은 켜는 것으로 읽는다(모르면 막는다)
 STASH_OFF = frozenset(("false", "no", "off", "0", "", "$false"))
+# 줄에 stash 낱말이 있을 수 있는가 — 따옴표 · 넘긴 글자가 사이에 끼어도(st\ash · s''tash · 'stash' · 파워셸 st`ash).
+# 없으면 접은 따옴표 글에 변수 표시를 남기지 않는다(_fold · _judge)
+STASH_LETTERS = re.compile(r"s[\\`'\"]*t[\\`'\"]*a[\\`'\"]*s[\\`'\"]*h", re.I)
 STASH = "autostash"       # _git_step 이 돌려주는 표시 — git 과 하위 명령 사이의 -c · --config-env 가 autostash 를 켠다
 # git config 의 값을 띄어 받는 옵션(git config -h · set -h · 2.52 — --value 는 새 꼴, --default 는 읽기) — 그 값은 건너뛴다
 # (--comment --get 키 값 은 설정이다 · 2.52 로 잼). 긴 것은 겹치지 않는 앞부분만 적어도 받는다(--co = --comment · set 의
@@ -662,23 +679,31 @@ def _commit_takes_all(tokens) -> bool:
     return _only_excludes(paths)
 
 
-def _maybe_empty(t: str) -> bool:
-    """변수 · 치환으로 시작하는 낱말인가 — 비어 펼쳐질 수 있다($X · $(…) · 접힌 "$(…)" — _fold · 백틱 · 파워셸 @(…) · @배열)."""
-    return t[:1] in "$`@"
+def _maybe_empty(t: str, ps: bool) -> bool:
+    """변수 · 치환으로 시작하는 낱말인가 — 비어 펼쳐질 수 있다($X · $(…) · 접힌 "$(…)" — _fold · 백틱 · 파워셸 방식에서는 @(…) ·
+    @배열도 — bash 의 @files 는 글자다)."""
+    return t[:1] in ("$", "`") or (ps and t[:1] == "@")
 
 
-def _stash_takes_all(tokens) -> bool:
+def _has_var(t: str, ps: bool) -> bool:
+    """변수 · 치환이 든 낱말인가 — 어디에 들었든(./$F · :/$F · docs/$F 는 비면 ./ · :/ · docs/ 다 · 접힌 "./$F b" 는 $"_" — _fold).
+    @ 는 파워셸 방식에서 낱말 첫머리일 때만 변수다(file@2x.png 는 글자)."""
+    return "$" in t or "`" in t or (ps and t[:1] == "@")
+
+
+def _stash_takes_all(tokens, ps: bool = False) -> bool:
     """git stash 의 인자가 경로 없이 치우는 꼴인가(2026-12-26 친구 결정 — 공유 체크아웃에서 남이 담아 둔 고침까지 치운다).
     맨 git stash · 옵션으로 시작하는 꼴 · push 는 -- 뒤에 경로가 하나 이상 있어야 지나간다. -- 를 찾을 때 값을 받는 옵션의 값은
     건너뛴다(-m 글 · 묶음 끝의 m · 붙여 쓴 -kmx · --message 와 줄인 --m … — 그래서 -m -- a.md 는 막힌다 · 해가 없다). -- 없는 경로
-    (push a.md)는 경로로 치지 않는다. 경로가 전부(ALL_PATH) · 빼기 경로뿐 · 변수 · 치환뿐(비면 push -- 다 — 변수를 뺀 나머지로 본다)이면
-    막는다. -S · --staged(줄인 --s … · 묶음 안 m 앞의 S)는 경로를 무시하니 늘, --pathspec-from-file(줄인 꼴도)은 경로가 안 보여 막는다.
-    save 는 경로를 받지 않으니 늘 막는다. 치우지 않는 하위 명령(STASH_KEEP)과 그 밖의 낱말(git 이 거절한다)은 지나간다."""
-    tokens = [t for t in tokens if t]     # 걷힌 } ) 와 빈 따옴표는 없는 것으로(파워셸 5.1 은 빈 인자를 버린다)
+    (push a.md)는 경로로 치지 않는다. 경로가 전부(ALL_PATH) · 빼기 경로뿐이거나 변수 · 치환이 든 경로가 하나라도 있으면(어디에
+    들었든 — ./$F 는 비면 ./ 다 · 경로는 글자로) 막는다. -S · --staged(줄인 --s … · 묶음 안 m 앞의 S)는 경로를 무시하니 늘, --pathspec-from-file(줄인 꼴도)은 경로가 안 보여 막는다.
+    save 는 경로를 받지 않으니 늘 막는다. 치우지 않는 하위 명령(STASH_KEEP — export · import 도)과 그 밖의 낱말(git 이 거절한다)은
+    지나간다. ps — 파워셸 방식으로 읽는가(@ 로 시작하는 낱말도 변수다 — @배열 · @(…) · bash 의 @files 는 글자)."""
+    tokens = [t for t in tokens if t]     # 걷힌 } ) 는 없는 것으로(빈 따옴표는 "_" 로 남는다 — 5.1 이 버리는 것은 _judge 의 버린 사본)
     if not tokens:
         return True                       # 맨 git stash
     head = tokens[0].lower()
-    if _maybe_empty(head) or head == "save":
+    if _maybe_empty(head, ps) or head == "save":
         return True                       # 첫 인자가 변수 · 치환이면 빈 값일 때 맨 git stash 다
     if head in STASH_KEEP or (head != "push" and head[:1] != "-"):
         return False
@@ -704,10 +729,9 @@ def _stash_takes_all(tokens) -> bool:
                     break
     if not paths:
         return True                       # -- 가 없거나 그 뒤에 경로가 없다
-    if any(p[:1] in ".*:" and ALL_PATH.match(p) for p in paths):
-        return True
-    sure = [p for p in paths if not _maybe_empty(p)]
-    return not sure or _only_excludes(sure)
+    if any(_has_var(p, ps) for p in paths):
+        return True                       # 변수 · 치환이 든 경로 — 비면 ./ · :/ · docs/ · push -- 가 된다(경로는 글자로)
+    return any(p[:1] in ".*:" and ALL_PATH.match(p) for p in paths) or _only_excludes(paths)
 
 
 def _stash_opt(tokens) -> bool:
@@ -862,15 +886,20 @@ def _git_sub(words, g: int, memo: dict):
     return res
 
 
-def _args_take_all(seg: str, spans, words, k: int):
-    """하위 명령 낱말(words[k]) 뒤 — 조각 끝까지 — 가 통째로 담는 표기면 막을 까닭, 아니면 None."""
+def _args_take_all(seg: str, spans, words, k: int, ps=False):
+    """하위 명령 낱말(words[k]) 뒤 — 조각 끝까지 — 가 통째로 담는 표기면 막을 까닭, 아니면 None. ps — stash 를 읽는 방식(_scan_git)."""
     m = SUB.match(words[k])
     start = spans[k][0] + m.end()
     args = seg[start:]
     cut = _own_end(seg[:spans[k][0]], args)
     if cut is not None:
         args = args[:cut]
-    takes, why = TAKES[m.group(1).lower()]
+    name = m.group(1).lower()
+    takes, why = TAKES[name]
+    if name == "stash":                   # stash 만 읽는 방식을 받는다(파워셸 방식이면 @ 도 변수)
+        if ps is None:                    # bash 방식으로 빈 인자를 버린 사본 — 보지 않는다(bash 는 빈 인자를 넘긴다 · _judge)
+            return None, (None if cut is None else start + cut)
+        takes = lambda tokens, f=takes: f(tokens, ps)  # noqa: E731
     # 돌려 쓰기가 있으면 그것을 걷은 인자로도 본다 — 걷지 않은 것도 그대로 본다(돌려 쓰기에 붙은 -A>/dev/null · 글자인 < >)
     cuts = [args]
     if "#" in args:
@@ -888,8 +917,9 @@ def _args_take_all(seg: str, spans, words, k: int):
     return None, (None if cut is None else start + cut)
 
 
-def _scan_git(seg: str):
-    """명령 조각 하나에서 통째로 담는 git add · stage · commit 과 autostash 를 켜는 git 을 찾는다."""
+def _scan_git(seg: str, ps=False):
+    """명령 조각 하나에서 통째로 담는 git add · stage · commit 과 autostash 를 켜는 git · 경로 없는 git stash 를 찾는다.
+    ps — stash 를 읽는 방식(파워셸 방식이면 @ 로 시작하는 낱말도 변수 · None 이면 stash 인자는 보지 않는다 — _scan)."""
     spans = [m.span() for m in WORD.finditer(seg)]
     words = [seg[a:b] for a, b in spans]
     memo, subs, sets, tried, unsure_left = {}, None, None, set(), MAX_UNSURE
@@ -913,7 +943,7 @@ def _scan_git(seg: str):
             tail, own = name not in SUB_NAMES, name == "stash"
             if tail and not tail_left[own]:
                 continue
-            why, end = _args_take_all(seg, spans, words, k)
+            why, end = _args_take_all(seg, spans, words, k, ps)
             if why:
                 return why
             if end is None:
@@ -946,7 +976,7 @@ def _scan_git(seg: str):
                 for j in found[p:p + 2]:
                     if j not in tried:
                         tried.add(j)
-                        why = _args_take_all(seg, spans, words, j)[0]
+                        why = _args_take_all(seg, spans, words, j, ps)[0]
                         if why:
                             return why
     return None
@@ -968,8 +998,9 @@ def _goes_on(seg: str, nxt: str, ps: bool) -> bool:
     return nxt == "{" or (len(seg) - len(seg.rstrip("\\"))) % 2 == 1
 
 
-def _scan(text: str, ps: bool = False):
-    """따옴표를 걷어 낸 명령 줄에서 막을 것을 찾는다. ps — 파워셸 방식으로 읽는가(낱말이 어디서 끝나는지가 다르다)."""
+def _scan(text: str, ps: bool = False, stash: bool = True):
+    """따옴표를 걷어 낸 명령 줄에서 막을 것을 찾는다. ps — 파워셸 방식으로 읽는가(낱말이 어디서 끝나는지가 다르다).
+    stash — git stash 의 인자를 보는가(bash 방식으로 빈 인자를 버린 사본은 보지 않는다 — _judge)."""
     if DEPLOY.search(text):
         return WHY_DEPLOY
     passes = [SEGMENT, SEGMENT_FINE] if FINE_AT.search(text) else [SEGMENT]
@@ -985,7 +1016,7 @@ def _scan(text: str, ps: bool = False):
                     nxt = text[m.end():m.end() + 1]
                     if nxt and nxt in "{}()" and _goes_on(seg, nxt, ps):
                         seg += "_"
-                why = _scan_git(seg)
+                why = _scan_git(seg, ps if stash else None)
                 if why:
                     return why
     return None
@@ -1097,7 +1128,7 @@ def _ps_spans(text: str):
             pos = b
 
 
-def _skeleton(inner: str) -> str:
+def _skeleton(inner: str, mark: bool = False) -> str:
     if QUOTED_GIT.search(inner):
         return "git"
     if QUOTED_SUPABASE.search(inner):
@@ -1106,10 +1137,10 @@ def _skeleton(inner: str) -> str:
         if FINE_AT.search(inner):         # 글자인 { } ( ) 가 들었다 — 큰따옴표로 싸 둔다(_scan 이 거기서 끊어도 글자임을 알게)
             return '"' + inner + '"'
         return inner                      # 낱말 하나 — 따옴표만 벗긴다(git add "." · '-A')
-    return _fold(inner)                   # 빈칸 · ; & | 백틱 · $( 가 든 글 — 낱말 하나로 접는다
+    return _fold(inner, mark)             # 빈칸 · ; & | 백틱 · $( 가 든 글 — 낱말 하나로 접는다
 
 
-def _fold(inner: str) -> str:
+def _fold(inner: str, mark: bool = False) -> str:
     """접는 따옴표 글 자리에 남길 낱말 하나. 앞머리가 빼기 경로 표시나 옵션 이름 · 설정 키= 이면 그것은 남긴다(그 뒤는 글이다) —
     git 에게 ':!a b.txt' 는 빼기 경로이고, "-am 글" 은 -a 와 -m " 글" 이며, "--git-dir=my repo/.git" 은 옵션이고,
     -c "rebase.autostash= 1" 은 그 키를 켠다(값 자리 _ 는 켜는 것으로 읽힌다). 키 뒤 글에 autostash 낱말이 있으면 그것도
@@ -1122,10 +1153,11 @@ def _fold(inner: str) -> str:
     key = CONFIG_HEAD.match(inner)
     if key:
         return key.group() + ("_autostash" if STASH_TEXT.search(inner, key.end()) else "_")
-    # 변수 · 치환으로 시작하는 글("$(git diff --name-only)" · "`…`")은 그 표시를 앞에 남긴다 — 비어 펼쳐질 수 있다(파워셸 5.1 은
-    # 빈 인자를 버려 git stash push -- "$(…)" 가 push -- 가 된다 · _stash_takes_all). 그 밖의 자리에서는 여전히 낱말 하나다
-    # (TEXT 를 품으니 _stash_setting 이 「낱말 가운데서 열린 따옴표」로 읽는 것도 그대로다)
-    return "$" + TEXT if inner[:1] in "$`" else TEXT
+    # mark 이면 변수 · 치환이 든 글("./$F b" · "$(git diff --name-only)" · "`…`" — 어디에 들었든)은 그 표시를 앞에 남긴다 — 비어
+    # 펼쳐질 수 있다(./$F 가 비면 ./ · 파워셸 5.1 은 빈 인자를 버려 push -- "$(…)" 가 push -- 다 · _stash_takes_all). 빈 글('' · "")은
+    # 변수가 아니다. mark 는 줄에 stash 낱말이 있을 때만이다(_judge — 그 밖의 줄은 옛 판과 같은 사본이 되어 겹친 사본을 뺀다).
+    # 표시가 있어도 낱말 하나다(TEXT 를 품으니 _stash_setting 이 「낱말 가운데서 열린 따옴표」로 읽는 것도 그대로다)
+    return "$" + TEXT if mark and ("$" in inner or "`" in inner) else TEXT
 
 
 def _mask_heredocs(cmd: str) -> str:
@@ -1185,7 +1217,7 @@ def _fold_msgs(s: str, ps: bool) -> str:
     return MSG_QUOTED[ps].sub(lambda m: m.group("opt") + TEXT if "\n" in m.group() else m.group(), s)
 
 
-def _fold_all(s: str, ps: bool) -> str:
+def _fold_all(s: str, ps: bool, mark: bool = False) -> str:
     """여러 줄에 걸친 따옴표 글을 모두(-m 뒤가 아니어도) 낱말 하나로 접은 사본 — 닫는 따옴표 뒤에 이어 적힌 것을 보려는 것이다
     (`python -c "⏎…⏎" && git commit -m "msg" -a`). 줄마다 읽으면 닫는 따옴표가 그 줄의 여는 따옴표가 되어 뒤의 명령을 삼킨다.
     따옴표는 글 처음부터 짝을 맞춘다. 한 줄짜리 글 · 닫히지 않은 큰따옴표는 그대로 두고, 낱말에 붙은 작은따옴표는
@@ -1197,7 +1229,7 @@ def _fold_all(s: str, ps: bool) -> str:
         g = m.group()
         if m.group("esc") or "\n" not in g or (g[0] == '"' and not m.group("close")):
             return g
-        return _fold(g[1:-1])
+        return _fold(g[1:-1], mark)
     return ANY_QUOTED[ps].sub(fold, s)
 
 
@@ -1342,17 +1374,21 @@ def _judge(cmd: str, ps: bool, depth: int, strict: bool = False, crs: bool = Tru
     # ④ 훑는다 — 글을 명령으로 돌리는 것이 없으면 커밋 글을 가린 것만, 있으면 안 가린 것도(가린 것을 빼지는 않는다 —
     #    안 가린 글의 따옴표가 줄마다 짝이 어긋나면 글 뒤에 붙은 -a · . 을 삼킨다). 그대로 한 번씩, 여러 줄 따옴표 글을
     #    접은 사본(커밋 글만 · 모두)으로 한 번씩 더
+    #    접은 글에 변수 표시를 남기는 것은 stash 낱말이 있는 줄만(_fold — 없으면 두 사본이 옛 판처럼 같아 한 번만 훑는다)
+    mark = bool(STASH_LETTERS.search(cmd))
+    skel = (lambda inner: _skeleton(inner, True)) if mark else _skeleton
     texts = []
     for s in ((plain, masked) if runs_text else (masked,)):
-        for t in (s, _fold_msgs(s, ps), _fold_all(s, ps)):
+        for t in (s, _fold_msgs(s, ps), _fold_all(s, ps, mark)):
             if t not in texts:
                 texts.append(t)
     for t in texts:
-        glued = _requote(t, _skeleton, ps, True)
+        glued = _requote(t, skel, ps, True)
         why = _scan(glued, ps)
-        if not why and ('""' in t or "''" in t):   # 홀로 선 빈 따옴표를 버린 사본도(git "" add -A — 파워셸 5.1 은 git add -A 가 돈다)
-            dropped = _requote(t, _skeleton, ps, True, True)
-            why = dropped != glued and _scan(dropped, ps)
+        if not why and ('""' in t or "''" in t):   # 홀로 선 빈 따옴표를 버린 사본도(git "" add -A — 파워셸 5.1 은 git add -A 가 돈다).
+            # bash 방식은 빈 인자를 넘기니 이 사본으로 stash 는 보지 않는다(git stash push -m '' -- a.md 는 a.md 만 — revA 로 잼)
+            dropped = _requote(t, skel, ps, True, True)
+            why = dropped != glued and _scan(dropped, ps, ps)
         if why:
             return why
     if depth >= 3:

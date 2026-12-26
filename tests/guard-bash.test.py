@@ -108,6 +108,15 @@
   AS-5 의 맨 stash 줄은 막음으로 옮겼다. 목록(refs/stash)은 worktree 끼리 함께 쓴다(2.52 로 잼) — 번호 없는 pop · drop · clear 는
   막지 않고, 못 보는 것(별칭 · 글로브 · 변수로 만든 하위 명령 · xargs)과 확실하지 않아 막는 것(git $G 뒤의 낱말 stash 등)은
   [한계] 에. 셸 읽기 틈 일곱은 2026-12-26 친구 결정으로 고치지 않고 적어만 둔다.
+2026-12-26(stash 리뷰 뒤): 세 리뷰(진짜 셸 · 옛 판 견주기 · 문서)가 짚은 것을 못 박았다 — ST-4 변수 · 치환이 든 경로는 어디에
+  들었든 막는다(./$F · :/$F · "./$F" · ./${F} · 파워셸 ./$null · .\\$($null) — revA 가 진짜 셸로 잼: 비면 전부를 치움 · a.md ./$F · docs/$F 도 ·
+  예전 ST-8 「경로 + 변수」는 막음으로 옮겼다 · 경로는 글자로). 지나가게 바로잡은 것 — 빈 따옴표는 변수가 아니다(git stash '' -- a.js) ·
+  bash 방식은 빈 인자를 버리지 않는다(-m '' -- a.md · git stash "" · push -- '' 는 Bash 도구에서 지나간다 — a.md 만 치우거나 git 이
+  거절한다 · 파워셸 도구는 5.1 이 버리니 그대로 막는다) · @ 는 파워셸 방식에서 낱말 첫머리일 때만 변수다(bash 의 @files ·
+  file@2x.png 는 글자). ST-7 에 export · import(2.52 로 잼: 치우지 않는다). [한계] 에 드문 경로 꼴(x/.. · ':.' · ':(icase).' ·
+  ':(top,icase)' · ':(attr:x,exclude)a.md' · 파워셸 '.'a.md · bash {,} · ~+ · & (Get-Command git) stash · git (echo stash))과
+  git add ./$F 를 적어만 두었다. [속도] 에 stash 되풀이 20만 자 둘(git stash list; · git stash push -- a.md;)과 heredoc 여는 꼴의
+  _scan 부름 수(bash 2 · 파워셸 4 — stash 낱말이 없는 줄은 접은 사본이 옛 판과 같아 겹친 사본을 뺀다 · 지난 판은 3 · 6)를 더했다.
 """
 import contextlib
 import importlib.util
@@ -1320,6 +1329,18 @@ LIMITS = [
     ("ST [한계] 번호 없는 pop · drop(목록은 worktree 끼리 함께 쓴다 — 2.52 로 잼 · 남이 넣은 맨 위 것을 집을 수 있다 · 막지는 않는다)",
      "git stash pop; git stash drop", PASS),
     ("ST [한계] clear(남이 넣은 것까지 지운다 · 막지는 않는다)", "git stash clear", PASS),
+    # stash 리뷰 뒤(2026-12-26) — 드문 경로 꼴(전부를 치우는데 못 본다 — revA 가 진짜 셸로 잼) · 「add 도 같다」는 git add 꼴도 지나감을 본 것
+    ("ST [한계] x/..(적어만 둠 · 12-26 — add 도 같다)", "git stash push -- x/..", PASS),
+    ("ST [한계] ':.'(적어만 둠 · 12-26 — add 도 같다)", "git stash push -- ':.'", PASS),
+    ("ST [한계] ':(icase).'(적어만 둠 · 12-26 — add 도 같다)", "git stash push -- ':(icase).'", PASS),
+    ("ST [한계] ':(top,icase)'(적어만 둠 · 12-26 — add 도 같다)", "git stash push -- ':(top,icase)'", PASS),
+    ("ST [한계] 빼기만인 ':(attr:x,exclude)a.md'(적어만 둠 · 12-26 — add 도 같다)", "git stash push -- ':(attr:x,exclude)a.md'", PASS),
+    ("ST [한계] 파워셸의 이어 붙인 낱말 '.'a.md(5.1 은 . 과 a.md 로 넘긴다 · 적어만 둠 · 12-26 — add 도 같다)", "git stash push -- '.'a.md", PASS),
+    ("ST [한계] bash {,}(빈 글 둘이 사라져 push -- · 적어만 둠 · 12-26 · 파워셸 방식은 { 에서 끊어 막는다)", "git stash push -- {,}", (PASS, BLOCK)),
+    ("ST [한계] bash ~+(현재 폴더 · 적어만 둠 · 12-26 — add 도 같다)", "git stash push -- ~+", PASS),
+    ("ST [한계] 파워셸 & (Get-Command git) stash(적어만 둠 · 12-26 — add 도 같다)", "& (Get-Command git) stash", PASS),
+    ("ST [한계] 파워셸 git (echo stash)(적어만 둠 · 12-26 — add 도 같다)", "git (echo stash)", PASS),
+    ("ST [한계] git add ./$F(비면 전부를 담는 같은 틈 — add 는 친구가 정한 범위 밖 · 적어만 둠 · 12-26)", "git add ./$F", PASS),
 ]
 
 # autostash(2026-12-26) — 공유 체크아웃에서 남이 담아 둔 고침을 치웠다 되돌린다(색인을 살리지 않는다).
@@ -1741,10 +1762,30 @@ STASH = [
     ('ST-4 따옴표로 싼 치환 "$(…)"(파워셸 5.1 은 빈 인자를 버린다 · bash 는 빈 글이면 git 이 거절 — 2.52 로 잼)',
      'git stash push -- "$(git diff --name-only)"', BLOCK),
     ("ST-4 백틱 치환뿐", "git stash push -- `git diff --name-only`", BLOCK),
-    ("ST-4 파워셸 @(…) 뿐", "git stash push -- @(git diff --name-only)", BLOCK),
+    ("ST-4 파워셸 @(…) 뿐(@ 는 파워셸 방식에서만 변수 — bash 는 문법 오류)", "git stash push -- @(git diff --name-only)", (PASS, BLOCK)),
     ("ST-4 빼기 경로 + 변수(비면 빼기 경로뿐)", "git stash push -- ':!docs' $X", BLOCK),
     ("ST-4 첫 인자가 변수 $MODE(빈 값이면 맨 git stash)", "git stash $MODE", BLOCK),
     ("ST-4 첫 인자가 치환", "git stash $(echo push)", BLOCK),
+    # 변수 · 치환이 든 경로는 어디에 들었든 막는다 — 경로는 글자로(2026-12-26 리뷰 뒤 · 비면 ./ · . · :/ · docs/ 가 된다)
+    ("ST-4 ./$F(revA 가 진짜 셸로 잼: 비면 전부를 치움)", "git stash push -- ./$F", BLOCK),
+    ("ST-4 .$F(revA 가 진짜 셸로 잼: 비면 전부를 치움)", "git stash push -- .$F", BLOCK),
+    ("ST-4 :/$F(revA 가 진짜 셸로 잼: 비면 전부를 치움)", "git stash push -- :/$F", BLOCK),
+    ('ST-4 "./$F"(revA 가 진짜 셸로 잼: 비면 전부를 치움)', 'git stash push -- "./$F"', BLOCK),
+    ("ST-4 ./${F}(revA 가 진짜 셸로 잼: 비면 전부를 치움)", "git stash push -- ./${F}", BLOCK),
+    ("ST-4 .${F:-}(revA 가 진짜 셸로 잼: 비면 전부를 치움)", "git stash push -- .${F:-}", BLOCK),
+    ("ST-4 파워셸 $f='' 뒤 ./$f(revA 가 진짜 셸로 잼: 비면 전부를 치움)", "$f=''; git stash push -- ./$f", BLOCK),
+    ("ST-4 파워셸 정의 안 된 ./$f(revA 가 진짜 셸로 잼: 비면 전부를 치움 — 오타 변수도 빈 값)", "git stash push -- ./$f", BLOCK),
+    ('ST-4 파워셸 ".\\$f"(revA 가 진짜 셸로 잼: 비면 전부를 치움)', 'git stash push -- ".\\$f"', BLOCK),
+    ("ST-4 파워셸 .$f(revA 가 진짜 셸로 잼: 비면 전부를 치움)", "git stash push -- .$f", BLOCK),
+    ("ST-4 파워셸 :/$f(revA 가 진짜 셸로 잼: 비면 전부를 치움)", "git stash push -- :/$f", BLOCK),
+    ("ST-4 파워셸 ./$null(revA 가 진짜 셸로 잼: 비면 전부를 치움)", "git stash push -- ./$null", BLOCK),
+    ("ST-4 파워셸 .\\$($null)(revA 가 진짜 셸로 잼: 비면 전부를 치움)", "git stash push -- .\\$($null)", BLOCK),
+    ("ST-4 파워셸 \"./$(Write-Output '')\"(revA 가 진짜 셸로 잼: 비면 전부를 치움)", "git stash push -- \"./$(Write-Output '')\"", BLOCK),
+    ("ST-4 경로 + 변수가 든 경로 a.md ./$F(하나라도 있으면 막음 — 경로는 글자로)", "git stash push -- a.md ./$F", BLOCK),
+    ("ST-4 docs/$F(비면 docs/ 전체)", "git stash push -- docs/$F", BLOCK),
+    ("ST-4 경로 + 변수 a.md $X(예전 ST-8 줄 — 12-26 리뷰 뒤 막음)", "git stash push -- a.md $X", BLOCK),
+    ("ST-4 push -- ''(파워셸 5.1 은 '' 를 버려 push -- · bash 는 git 이 거절 — 2.52 로 잼 · bash 방식은 빈 인자를 버리지 않는다)",
+     "git stash push -- ''", (PASS, BLOCK)),
     # 5. 확실하지 않아 막는 것 — 해가 없다(막는 글이 고칠 꼴 git stash push -- <경로> 를 알려 준다)
     ("ST-5 push -m -- a.md(2.52 로 잼: -m 이 -- 를 글로 먹고 a.md 만 치운다 — -- 를 찾을 때 -m 의 값은 건너뛴다)",
      "git stash push -m -- a.md", BLOCK),
@@ -1761,7 +1802,7 @@ STASH = [
     ("ST-6 따옴표로 싼 git.exe", '& "C:\\Program Files\\Git\\cmd\\git.exe" stash', BLOCK),
     ('ST-6 낱말에 붙은 빈 따옴표 git ""stash', 'git ""stash', BLOCK),
     ('ST-6 홀로 선 빈 따옴표 git stash ""(파워셸 5.1 은 빈 인자를 버려 맨 stash · bash 는 git 이 거절 — 2.52 로 잼)',
-     'git stash ""', BLOCK),
+     'git stash ""', (PASS, BLOCK)),
     ("ST-6 줄 잇기 뒤의 -u", "git stash \\\n-u", BLOCK),
     ("ST-6 한 줄 덩이 else 의 맨 stash", "if (Test-Path a) { git stash list } else { git stash }", BLOCK),
     ("ST-6 주석 뒤는 경로가 아니다", "git stash # push -- a.md", BLOCK),
@@ -1783,6 +1824,8 @@ STASH = [
     ("ST-7 branch tmp", "git stash branch tmp", PASS),
     ("ST-7 create(2.52 로 잼: 작업 트리 · refs 그대로)", "git stash create", PASS),
     ("ST-7 store -m x abc123", "git stash store -m x abc123", PASS),
+    ("ST-7 export --print(2.52 로 잼: 치우지 않는다)", "git stash export --print", PASS),
+    ("ST-7 import abc123(2.52 로 잼: 치우지 않는다)", "git stash import abc123", PASS),
     # 8. 경로를 준 push — 지나간다(2.52 로 잼: 남의 것은 그대로)
     ("ST-8 push -- a.js(2.52 로 잼)", "git stash push -- a.js", PASS),
     ("ST-8 git stash -- a.js(2.52 로 잼)", "git stash -- a.js", PASS),
@@ -1799,7 +1842,13 @@ STASH = [
     ("ST-8 push -- :/a.md(2.52 로 잼)", "git stash push -- :/a.md", PASS),
     ("ST-8 push -- 'a*'(2.52 로 잼: 맞는 a.md 만)", "git stash push -- 'a*'", PASS),
     ('ST-8 빈칸 든 경로 "my file.md"', 'git stash push -- "my file.md"', PASS),
-    ("ST-8 경로 + 변수", "git stash push -- a.md $X", PASS),
+    ("ST-8 빈 따옴표는 변수가 아니다 '' -- a.js(bash 는 git 이 빈 첫 인자로 거절 · 파워셸 5.1 은 버려 -- a.js 로 한정)",
+     "git stash '' -- a.js", PASS),
+    ("ST-8 bash 의 -m '' -- a.md(revA 로 잼: a.md 만 · 파워셸 5.1 은 '' 를 버려 -m 이 -- 를 먹는다 — 해 없이 막음)",
+     "git stash push -m '' -- a.md", (PASS, BLOCK)),
+    ('ST-8 bash 의 -m "" -- a.md(같다)', 'git stash push -m "" -- a.md', (PASS, BLOCK)),
+    ("ST-8 bash 의 @files 는 글자 그대로의 경로(파워셸은 @배열 — 비면 push --)", "git stash -- @files", (PASS, BLOCK)),
+    ("ST-8 가운데 든 @ 는 글자(file@2x.png)", "git stash push -- file@2x.png", PASS),
     ("ST-8 경로 뒤 돌려 쓰기", "git stash push -- a.md 2>&1", PASS),
     ("ST-8 git -C ../wt stash push -- a.md", "git -C ../wt stash push -- a.md", PASS),
     ("ST-8 내 것만 치우고 받기(권고 꼴)", "git stash push -- a.md && git pull --rebase && git stash pop", PASS),
@@ -1807,6 +1856,7 @@ STASH = [
     # 9. git 이 거절하는 꼴 — 지나간다(하위 명령 이름은 줄여 쓸 수 없다) · stash@{0} 은 하위 명령 낱말이 아니다
     ("ST-9 git stash a.md(2.52 로 잼: git 이 거절 — 「unexpected token」)", "git stash a.md", PASS),
     ("ST-9 git stash li(2.52 로 잼: git 이 거절)", "git stash li", PASS),
+    ("ST-9 bash 의 @args 는 그 밖의 낱말(git 이 거절 · 파워셸은 @배열 — 비면 맨 stash)", "git stash @args", (PASS, BLOCK)),
     ("ST-9 git $G show stash@{0}(확실하지 않은 길에서도 stash@{0} 은 하위 명령이 아니다)", "git $G show stash@{0}", PASS),
     # 10. 글자뿐 — 지나간다
     ("ST-10 echo", 'echo "git stash 는 쓰지 않는다"', PASS),
@@ -1966,6 +2016,9 @@ def big_cases():
         ("「# x<CR>」 5만 번", "# x\r" * 50000),
         ("「git status # don't<CR>'」 1만 번", "git status # don't\r'" * 10000),
         ("「<# '<CR> #> 」 2만 2천 번", "<# '\r #> " * 22000),
+        # stash 리뷰 뒤(2026-12-26) — stash 인자를 읽는 만큼 옛 판보다 느리다(revB 가 잼: 길이에 비례 · 20만 자 0.25초 안)
+        ("「git stash list; 」 12500번", "git stash list; " * 12500),
+        ("「git stash push -- a.md; 」 8333번", "git stash push -- a.md; " * 8333),
     ]
 
 
@@ -2248,8 +2301,8 @@ check("WHY_DEPLOY 에 배포 가드", "python tools/deploy-fn.py" in guard.WHY_D
 check("WHY_AUTOSTASH 에 까닭과 할 일(남이 담아 둔 고침 · 경로 없는 git stash 도 같다 · 친구에게 · 스킬 release 0 · 내 경로만 치우기)",
       [w for w in ("남이 담아 둔", "경로 없는 git stash", "친구에게", "release 0", "git stash push -- <내 경로>")
        if w not in getattr(guard, "WHY_AUTOSTASH", "")], [])
-check("WHY_STASH 에 까닭과 할 일(남이 담아 둔 고침 · 내 경로만 치우기 · --staged 는 경로가 있어도)",
-      [w for w in ("남이 담아 둔", "git stash push -- <내 경로>", "--staged")
+check("WHY_STASH 에 까닭과 할 일(남이 담아 둔 고침 · 내 경로만 치우기 · --staged 는 경로가 있어도 · 경로는 글자로)",
+      [w for w in ("남이 담아 둔", "git stash push -- <내 경로>", "--staged", "경로는 글자로")
        if w not in getattr(guard, "WHY_STASH", "")], [])
 
 print("[main] 표준 입력을 읽어 판정하고, 못 읽으면 막지 않는다")
@@ -2284,6 +2337,24 @@ for name, data, env, want in PROCESS:
     check(name, got, want)
 
 print("[속도] 어떤 입력도 판정 %g초 안(판정 함수를 직접 불러 잰다)" % SPEED_LIMIT)
+# heredoc 커밋 글 여는 꼴 — stash 낱말이 없는 줄은 접은 사본 둘(커밋 글만 · 모두)이 같아 겹친 것을 뺀다(_scan 을 bash 2번 · 파워셸
+# 4번 · 2026-12-26 리뷰 뒤 — 접은 글에 변수 표시를 늘 남기던 판은 3번 · 6번이라 20만 자 7000개 꼴이 1.3배 느렸다)
+_scans, _real_scan = [0], guard._scan
+
+
+def _count_scan(*args, **kw):
+    _scans[0] += 1
+    return _real_scan(*args, **kw)
+
+
+guard._scan = _count_scan
+try:
+    for _ps, _want in ((False, 2), (True, 4)):
+        _scans[0] = 0
+        guard.verdict("git commit -m \"$(cat <<'EOF'\n" * 50, _ps)
+        check("heredoc 여는 꼴 50개 — _scan %d번(%s)" % (_want, "파워셸" if _ps else "bash"), _scans[0], _want)
+finally:
+    guard._scan = _real_scan
 took = speed_run()
 for name, _, _ in speed_cases():
     if name in took:
