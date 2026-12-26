@@ -39,7 +39,7 @@
 - `bump.py` 는 `?v=` 캐시태그 · 스플래시 판 · `APP_BUILD` 를 함께 올린다(하나를 빠뜨리면 옛 파일이 브라우저에 남는다). 판 번호는 항상 **소수점 3자리**(`v3.000 → v3.001`).
 - **Edge Function:** 개발 먼저 · `tools/deploy-fn.py` 로만(Supabase CLI 로 직접 올리기 금지) — 스킬 `fn-deploy`(친구가 `/fn-deploy` 로 시작한다).
 - ⚠️ **SQL:** 개발 먼저 · 운영은 되돌릴 수 없다 — 스킬 `sql-migrate`(친구가 `/sql-migrate` 로 시작한다).
-- **운영에 닿는 걸음은 친구가 `/이름` 을 친 뒤에만(2026-12-25 친구 결정):** main 푸시(`/release`) · `--prod` 함수 배포(`/fn-deploy`) · 운영 DB 쓰기(`/sql-migrate`) · 스토어 제출(`/store-release`). 이 넷은 Claude 가 Skill 도구로 못 부른다.
+- **운영에 닿는 걸음은 친구가 `/이름` 을 친 뒤에만(2026-12-25 친구 결정):** main 푸시와 PR 머지(`/release` · 머지는 12-26) · `--prod` 함수 배포(`/fn-deploy`) · 운영 DB 쓰기(`/sql-migrate`) · 스토어 제출(`/store-release`). 이 넷은 Claude 가 Skill 도구로 못 부른다.
 - 「배포해 줘」라는 말이나 계획서·노트의 「스킬 `release`」 단계만으로는 하지 않는다 — 커밋 · 개발 배포 · 개발 SQL 까지 해 두고 멈춰 `/이름` 을 부탁한다.
 - 차례 글은 **일하는 폴더의** `.claude/skills/<이름>/SKILL.md` 를 파일로 읽는다 — 세션을 연 폴더가 뒤처져 있으면 그 사본과 `/이름` 으로 붙는 글은 낡은 글이다.
 - 친구가 말로 시키면 되는 것: 문서만 바꾼 푸시 · 운영 읽기 질의 · 급히 문 닫기(`app_config` 한 줄).
@@ -50,7 +50,7 @@
 - ⚠️ 여러 세션이 같은 저장소에서 일한다. `git add -A` 금지 · 남도 고치는 파일은 `git apply --cached` 로 내 헝크만 · 커밋 직전 `git diff --cached`.
 - ⚠️ **push 가 곧 배포** — 미완성 기능은 처음부터 노출 게이트(스킬 `gated-feature`). 함수 배포는 작업 트리를 올리므로 `git status` 먼저.
 - 배포 순서: 새 표·새 칸을 새 코드가 읽으면 **SQL 먼저**, 이미 쓰는 표에 행·값을 더해 옛 코드가 주워 가면 **코드 먼저**(세 경우의 표는 `.claude/skills/sql-migrate/SKILL.md` ⑦).
-- 협업자(`uichan8`)는 PR, 친구는 그대로 푸시. `bump.py` 는 PR 에 넣지 않는다. main 보호는 저장소 시크릿을 지키지 못한다.
+- 협업자(`uichan8`)는 PR, 친구는 그대로 푸시. Claude 의 PR 머지도 `/release` 차례에서. `bump.py` 는 PR 에 넣지 않는다. main 보호는 저장소 시크릿을 지키지 못한다.
 
 ## 보안 · 새어 나가는 길 (2026-08-25 · 원문 `docs/notes/security-check.md` 끝)
 ⚠️ 이 API는 **JWT가 없다**(`--no-verify-jwt`) — 클라이언트가 준 `user_id` 를 그대로 믿으므로 남의 `user_id` 하나면 그 사람 행세가 된다. 그래서 **`user_id` 는 어떤 응답에도, 어떤 표·뷰에도** 노출되면 안 된다.

@@ -46,7 +46,7 @@ bash tests/store-review-smoke.sh
 > ⛔ **여기부터는 운영에 닿는다 — 친구가 `/fn-deploy` 를 친 뒤에만.** 이 파일을 읽고 개발(①②)까지 왔으면 여기서 멈춰 보고하고 부탁한다 — 새 표·새 칸을 읽는 코드면 `/sql-migrate` 먼저 · main 에 아직 없으면 `/release` · 그다음 `/fn-deploy`(차례 표는 `docs/notes/dev-deploy.md` 「멈춘 뒤 부탁할 `/이름` 의 차례」 · 보고에는 폴더 · 가지 · 나가는 커밋 수를 함께 적는다).
 
 ## ③ main 에 넣는다
-main 에 아직 없으면 여기서 멈추고 친구에게 `/release` 를 부탁한다(main 푸시는 `/release` 로만 — 서버 코드만이면 그 차례의 ① bump 는 건너뛴다) → 끝나면 `git fetch origin` · `git merge origin/main` 뒤 ④로. 협업자 PR 이면 머지된 뒤 같은 걸음.
+main 에 아직 없으면 여기서 멈추고 친구에게 `/release` 를 부탁한다(main 푸시는 `/release` 로만 — 서버 코드만이면 그 차례의 ① bump 는 건너뛴다) → 끝나면 `git fetch origin` · `git merge origin/main` 뒤 ④로. 협업자 PR 이면 머지된 뒤 같은 걸음(Claude 가 머지할 때는 `/release` 차례에서 — 스킬 `release` 0).
 **왜:** 운영은 `origin/main` 과 내용이 **같을 때만** 통과한다 — 앞선 가지를 운영에 올리면 다음 사람이 main 으로 올리는 순간 내 것이 사라진다.
 
 ## ④ 운영에 올린다

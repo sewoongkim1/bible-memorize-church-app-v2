@@ -38,6 +38,7 @@ GitHub 은 **공개 저장소에 60일 동안 커밋이 없으면 예약 워크�
 1. (친구가) GitHub 저장소 → Actions → 「장애 모니터」·「보안 점검」 → **Enable workflow**(또는 `gh workflow enable monitor.yml` · `gh workflow enable security-check.yml`)
    — ⚠️ 커밋을 하나 올리는 것만으로는 **다시 켜지지 않는다.**
 2. 「장애 모니터」 → **Run workflow** 한 번 → 흔적이 새로 남아 다음 날부터 메일이 그친다.
+   — 1 · 2 를 Claude 가 맡을 때도(`gh workflow enable …` · `gh workflow run monitor.yml`) 하기 전에 친구에게 먼저 묻는다(2026-12-26 친구 결정 · `docs/notes/dev-deploy.md` 「넷에도 셋에도 들지 않는 운영 쓰기」).
 3. 상태가 `active` 인데도 멈췄으면: Actions 의 실행 기록 · 환경 시크릿 `MONITOR_KEY`(틀리면 `monitor` 가 unauthorized 로 끝나 흔적을 못 남긴다 · 비었으면 「건너뜀」).
 
 ### 운영에 내는 차례
