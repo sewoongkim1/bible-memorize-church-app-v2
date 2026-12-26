@@ -130,9 +130,9 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      시작하는 꼴(`git stash a.md` · `git stash li` — 2.52 로 잼: git 이 거절한다 · 하위 명령 이름은 줄여 쓸 수 없다) ·
      `push … -- <경로>` · `git stash … -- <경로>`(`-u` · `-a` · `-k` · `-q` · `-p` · `-m` 과 함께여도).
      pop · apply 는 stash 에 함께 든 남이 담아 둔 고침(색인 스냅숏)도 다시 얹는다 — 그사이 남이 같은 줄을 고쳐 담았으면 남의
-     파일에 충돌 표시 · UU 가 남고 stash 는 남는다, 남이 담은 것을 도로 뺐으면 거절된다(2026-12-26 스크래치 저장소에서 2.52 로 잼).
+     파일에 충돌 표시 · UU 가 남고 내 것도 담긴 채 · stash 도 남는다, 남이 담은 것을 도로 뺐으면 거절된다(2026-12-26 스크래치 저장소에서 2.52 로 잼).
      내 것만 되돌리려면 `git restore --source='stash@{n}' --worktree -- <내 경로>` 뒤 `git stash drop 'stash@{n}'`(둘 다 지나간다 ·
-     같이 잼). 막지는 않는다(친구가 정한 「pop · apply 지나감」 그대로).
+     같이 잼). 막지는 않는다(2026-12-26 정한 꼴 그대로 — 막을지는 백로그 「가드 훅 · 경로 조건 규칙」 줄 ⑤).
      stash 도 pull · rebase · merge · config 처럼 인자가 조각 끝까지면 뒤의 git 낱말을 계속 찾는다(`git stash list git add -A` 는
      막는다). `stash@{0}` · `stash.md` 는 하위 명령 낱말이 아니다. git 과 하위 명령 사이를 풀지 못하면(`git $G stash`) 뒤쪽의 낱말
      stash 를 그 명령으로 보고 막는다 — 그래서 `git $G log -- stash` 도 막힌다(확실하지 않아 막는 것).
