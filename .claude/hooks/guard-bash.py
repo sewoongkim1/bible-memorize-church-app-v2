@@ -8,7 +8,9 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      따옴표로 싼 실행 파일 경로(`& "C:/…/supabase.exe" functions deploy`)도 본다.
 2. 통째로 담는 git 명령을 쓰지 않는다 → 고친 파일 경로를 하나씩.
    - `git add`(= `git stage`) 의 `-A` · `--all` · `-u` · `--update`(줄여 쓴 `--al` · `--upd` 도) ·
-     경로 자리의 `.` · `..` · `*` · `:/` · `:(top)`
+     경로 자리의 `.` · `..` · `*` · `:/` · `:(top)` · `--pathspec-from-file`(줄인 `--pathspec-fr` 도 — 목록 파일 · 표준 입력의 경로를
+     모두 담는다: `git diff --name-only | git add --pathspec-from-file=-` 는 `-u` 와 같다 · 2.52 로 잼 · 2026-12-27 친구 결정 · 더 짧은
+     `--pathspec-f` 까지는 `--pathspec-file-nul` 과 겹쳐 git 이 거절하니 막아도 해가 없다)
    - `git add` · `git stage` 의 경로에 변수 · 치환이 든 꼴(2026-12-27 친구 결정 — 아래 3 의 stash 와 같은 규칙) — 어디에 들었든
      (`./$F` · `.$F` · `:/$F` · `docs/$F` · `"./$F"` · `$(pwd)` · `"$(pwd)"` · `"$PWD"` · `$(git diff --name-only)` · 백틱 ·
      bash `$'-A'` · `$"-A"` · 파워셸 `$_` · `$args` · `$null` · 낱말 첫머리의 `@(…)` · `@배열` · 괄호 식 `(pwd)` ·
@@ -38,9 +40,16 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      `` `a;`git add `pwd` `` · heredoc 본문의 외톨이 백틱 · 따옴표 든 주석 · 끊은 뒤 ``git`` `` 에 붙은 낱말 · 파워셸 백틱 벗기기와 겹친
      ``git add `.(pwd)`` — 2.52 · 5.1 로 잼). 그래서 끊기와 파워셸 백틱 벗기기를 걷었다. git 뒤에서 여는 백틱(``git `echo add` -A``)은 치환이다.
      낱말 가운데의 괄호(글의 「담기(변수 없음)」)는 접기만 한다. 따옴표 글 안의 치환(`"$(pwd)"`)은 줄에 add · stage · stash 낱말이
-     있을 때만 표시를 남겨 본다(ADD_LETTERS — 그 표시의 `$` 는 `-c rebase."x $Y"` 의 앞머리를 읽을 때 뗀다 · 떼기 전 판은 add 낱말이
-     든 줄의 그 꼴을 놓쳤다).
-   - `git commit` 의 `-a`(`-am`) · `--all` · 경로 자리의 `.`
+     있을 때 표시를 남겨 본다(ADD_LETTERS — 그 표시의 `$` 는 `-c rebase."x $Y"` 의 앞머리를 읽을 때 뗀다 · 떼기 전 판은 add 낱말이
+     든 줄의 그 꼴을 놓쳤다). commit 낱말이 든 줄은 커밋 글(-m · --message 뒤의 따옴표 글) 밖의 따옴표 글에 변수 · 치환이 있을
+     때만 남긴다(COMMIT_LETTERS · _commit_quote_var — 커밋 글뿐인 heredoc 줄은 옛 판처럼 사본이 겹쳐 한 번만 훑는다).
+   - `git commit` 의 `-a`(`-am`) · `--all` · 경로 자리의 `.` · 경로에 변수 · 치환이 든 꼴(2026-12-27 친구 결정 — 위 add 와 같은
+     규칙: `git commit -m x -- ./$F` 는 F 가 비면 담지 않은 고침까지 추적 파일을 모두 커밋한다 · 2.52 로 잼 · `"$(pwd)"` · 파워셸
+     괄호 식 · `@` · `--%` 뒤 `%F%` · 옵션 이름 자리의 `--$X` 도 · 경로는 글자로 — `"$DIR/a.md"` 도 해 없이 막힌다). 커밋 글 ·
+     옵션 값(`-m "$MSG"` · heredoc 커밋 글의 `$` · `-F "$TMP/msg"` · `--author=` · `--date` · `--trailer` · `--fixup` · `-C` · `-S` 키)과
+     `git -C "$W"` · 돌려 쓰기 대상의 변수는 경로가 아니다. 해 없이 막히는 드문 꼴 — 파워셸에서 줄마다 읽은 사본의 여러 줄 커밋 글
+     백틱(`-m "제목 `"인용`"⏎본문"` — `-m @'…'@` · `-F <파일>` 은 지나간다) · 경로 자리에 놓인 here-string(`git commit -F - @'…'@`
+     — 5.1 은 그것을 경로로 넘겨 git 도 「pathspec … did not match」 로 멈춘다 · 표준 입력이면 `@'…'@ | git commit -F -`).
    - 빼기 경로만 준 꼴(`git add ':!docs'` · `git commit -m x -- ':!docs'`) — 그 나머지 전부를 담는다.
      빈칸 · `;` 이 든 것도 본다(`git add ':!my file.txt'`). 그런 따옴표 글은 낱말 하나로 접어 읽는데, 앞머리의 빼기 경로 표시와
      옵션 이름은 남긴다 — 한 낱말로 싼 옵션도 그래서 보인다: `git commit "-am 글"` 은 git 에게 `-a` 와 `-m " 글"` 이고,
@@ -292,7 +301,8 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
    - 셸 읽기 틈 일곱(파워셸 주석 첫머리 · 따옴표로 싼 rebase 옵션 · bash 의 `$'…'` · 그 밖의 넘긴 글자 `\:/` 꼴 · 넘긴 빈칸 ·
      파워셸의 넘긴 큰따옴표 · rebase 를 감춘 줄과 `git push` · `ls-remote` 의 `--ex`)은 2026-12-26 친구 결정으로 고치지 않고 적어만 둔다.
      그 가운데 add · stage 쪽의 `$'…'` · 파워셸 백틱으로 넘긴 글자(``git add `.`` · ``git add `:/`` · ``git add `"-A`"``)는 `$` · 백틱이
-     든 경로라 2026-12-27 부터 함께 막힌다(commit · rebase · stash 쪽과 bash 역빗금 꼴 `git add \.` 은 그대로).
+     든 경로라 2026-12-27 부터 함께 막힌다(같은 날부터 commit 경로 자리의 `$'-a'` · ``git commit -m x `-a`` 도 — rebase · stash 쪽과
+     bash 역빗금 꼴 `git add \.` 은 그대로).
    - 셸이 펼친 뒤에야 전부가 되는 것 — `git add */` · `git add .*` · `?*` · `[!.]*` · 저장소 뿌리의 절대 경로 ·
      `git ls-files -m | xargs git add`(`git add "$PWD"` · `$(pwd)` · `$(git diff --name-only)` · 파워셸 괄호 식 `(pwd)` 는
      2026-12-27 부터 막는다 — 위 2 · 낱말 가운데의 괄호 식 `docs/(pwd)` 는 글의 괄호와 가리지 못해 지나간다 — 파워셸에서는 거기서
@@ -301,13 +311,11 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      `--autostash` 와 키는 못 본다(따옴표 밖의 넘긴 글자는 글자 · 숫자 · `-` 만 벗겨 읽는다 — `--auto\stash` · ``--auto`stash`` 는
      보고, `-c rebase\.autostash=1` · `-c rebase.autostash\=1` 은 못 본다).
    - bash 의 `$'…'` · `$"…"` 로 쓴 낱말 — autostash 만이 아니라 commit · 하위 명령도(`git commit -m x $'-a'` · `git $'add' -A` ·
-     `git -c $'rebase.autostash=1' rebase main` — add · stage 의 `git add $'-A'` · `$'\055A'` · `$"-A"` 는 `$` 가 든 경로라
-     2026-12-27 부터 막힌다).
-   - add · stage 의 `--pathspec-from-file`(표준 입력 · 목록 파일로 경로를 받는다 — `git diff --name-only | git add
-     --pathspec-from-file=-` 는 `-u` 와 같다 · stash 쪽은 막는다 · 2026-12-27 검증이 찾음 · 막을지는 친구가 정한다 — 띄어 쓴 값
-     `--pathspec-from-file "$LIST"` 는 값이 경로 자리로 읽혀 막히고 붙여 쓴 `="$LIST"` 는 지나간다)과 commit 경로 자리의 변수
-     (`git commit -m x -- ./$F` — 비면 `-- ./` 가 되어 담지 않은 고침까지 추적 파일을 모두 · 담아 둔 새 파일도 커밋한다 · 담지
-     않은 새 파일만 빠진다 · 같은 날 스크래치 저장소에서 2.52 로 잼 · 친구가 정한다).
+     `git -c $'rebase.autostash=1' rebase main` — add · stage 의 `git add $'-A'` · `$'\055A'` · `$"-A"` 와 commit 의
+     `git commit -m x $'-a'` 는 `$` 가 든 경로라 2026-12-27 부터 막힌다).
+   - commit 의 `--pathspec-from-file`(`git commit -m x --pathspec-from-file=list.txt` — 목록의 파일을 모두 커밋한다 · 2026-12-27
+     스크래치 저장소에서 2.52 로 잼 · 시험 [한계] 끝). add · stage 의 것과 commit 경로 자리의 변수는 같은 날 친구 결정으로 막는다
+     (위 2 — 둘 다 2026-12-27 다섯 갈래 검증이 찾았다). 막을지는 친구가 정한다.
    - 2026-12-27 둘째 검증(여덟 갈래)이 찾은 옛 틈 — bash 의 치환 · 펼침으로 만든 git 낱말(`$(which git) add -A` · `${GIT:-git}
      add -A` · `` `which git` add -A `` — 파워셸 `& (Get-Command git)` 과 같은 갈래) · git 과 하위 명령 사이 옵션 값의 치환 안에
      든 `|` · `;` · `&&` · `||`(`git -C $(git rev-parse --show-toplevel | tr -d '\r') add -A` — 조각이 그 안에서 끊겨 add · commit
@@ -448,12 +456,12 @@ WHY_DEPLOY = (
     + TEXT_HINT)
 WHY_ADD = (
     "git add 는 고친 파일 경로를 글자로 적습니다(git add -- <파일> · 폴더는 git -C <폴더> add -- <파일>). "
-    "-A · --all · -u · . · * · :/ 로 통째로 담거나 경로 · 옵션에 변수 · 치환($F · $(…) · 파워셸 (…) — 비지 않아도)을 넣으면, "
-    "여러 세션이 한 체크아웃을 써서 남의 미완성 작업도 나갑니다(푸시 = 배포)."
+    "-A · -u · . · :/ · --pathspec-from-file 로 통째로 담거나 경로 · 옵션에 변수 · 치환($F · $(…) · 파워셸 (…) — 비지 않아도)을 "
+    "넣으면 여러 세션의 미완성 작업도 나갑니다(푸시 = 배포)."
     + TEXT_HINT)
 WHY_COMMIT = (
-    "git commit -a(-am) · --all · 경로 자리의 . 은 남의 작업까지 담습니다. 나만 고친 파일은 -- <파일> 로, "
-    "남도 고치는 파일은 git apply --cached 로 헝크만 담고 git diff --cached 로 내 것만인지 본 뒤 경로 없이 "
+    "git commit -a(-am) · --all · 경로 자리의 . · 변수 · 치환($F · $(…))은 남의 작업까지 담습니다. 나만 고친 파일은 "
+    "-- <파일>(글자로) 로, 남도 고치는 파일은 git apply --cached 로 헝크만 담고 git diff --cached 로 내 것만인지 본 뒤 경로 없이 "
     "커밋(경로를 주면 파일 전체가 나감)."
     + TEXT_HINT)
 WHY_AUTOSTASH = (
@@ -545,7 +553,7 @@ COMMIT_VALUE_LONG = {"--message", "--file", "--author", "--date", "--reuse-messa
 # 받지만 모른 채 둔다(값 자리의 -- 는 git 이 숫자가 아니라고 거절한다 — 2.52 로 잼: push -U -- a.md 는 rc 129 · 안 치움)
 STASH_KEEP = frozenset(("list", "show", "pop", "apply", "drop", "clear", "branch", "create", "store", "export", "import"))
 STASH_STAGED = "--staged"
-STASH_FROM_FILE = "--pathspec-from-file"
+FROM_FILE = "--pathspec-from-file"   # stash push · add · stage 가 받는다(목록 파일 · 표준 입력의 경로 — 무엇을 담는지 안 보인다)
 STASH_MESSAGE = "--message"
 
 # ── autostash ─────────────────────────────────────────────────────────────────────────
@@ -564,6 +572,10 @@ STASH_LETTERS = re.compile(r"s[\\`'\"]*t[\\`'\"]*a[\\`'\"]*s[\\`'\"]*h", re.I)
 # 줄에 add · stage 낱말이 있을 수 있는가(사이에 낀 따옴표 · 넘긴 글자도) — 있으면 접은 따옴표 글에도 변수 표시를 남긴다
 # (git add "$(pwd)" · "./$(basename "$f")" — 2026-12-27 · _fold · _judge)
 ADD_LETTERS = re.compile(r"a[\\`'\"]*d[\\`'\"]*d|s[\\`'\"]*t[\\`'\"]*a[\\`'\"]*g[\\`'\"]*e", re.I)
+# commit 낱말 — 있으면 커밋 글 밖의 따옴표 글에 변수 · 치환이 들 때만 표시를 남긴다(git commit -m x -- "$(pwd)" · 2026-12-27
+# 친구 결정 · _commit_quote_var — 커밋 글뿐인 heredoc 줄은 옛 판처럼 사본이 겹쳐 한 번만 훑는다: 늘 남기면 Bash 도구의
+# pwsh … heredoc 여는 꼴 20만 자가 두 배쯤 느려졌다)
+COMMIT_LETTERS = re.compile(r"c[\\`'\"]*o[\\`'\"]*m[\\`'\"]*m[\\`'\"]*i[\\`'\"]*t", re.I)
 STASH = "autostash"       # _git_step 이 돌려주는 표시 — git 과 하위 명령 사이의 -c · --config-env 가 autostash 를 켠다
 # git config 의 값을 띄어 받는 옵션(git config -h · set -h · 2.52 — --value 는 새 꼴, --default 는 읽기) — 그 값은 건너뛴다
 # (--comment --get 키 값 은 설정이다 · 2.52 로 잼). 긴 것은 겹치지 않는 앞부분만 적어도 받는다(--co = --comment · set 의
@@ -796,7 +808,9 @@ def _add_takes_all(tokens, ps: bool = False, var: bool = True) -> bool:
     """git add · stage 의 인자가 통째로 담는 꼴인가 — -A · --all · -u · --update(줄인 꼴 · 묶음도) · 「전부」 경로(ALL_PATH) ·
     빼기 경로뿐 · 변수 · 치환이 든 경로(2026-12-27 친구 결정 — _stash_takes_all 과 같은 규칙: 어디에 들었든 · 비면 ./ · :/ ·
     docs/ 가 되고 $(git diff --name-only) 는 -u 와 같다 · 경로는 글자로). 옵션 이름 자리의 변수도(--$X 는 --all 일 수 있다 —
-    값 자리 --chmod=$M 은 아니다 · 2026-12-27 검증 R2). ps — 파워셸 방식으로 읽는가(@ 로 시작하는 낱말도 변수 · --% 뒤의 %F% ·
+    값 자리 --chmod=$M 은 아니다 · 2026-12-27 검증 R2). --pathspec-from-file(줄인 꼴도 — 2.52 는 --pathspec-fr 부터 받고 더 짧은
+    꼴은 --pathspec-file-nul 과 겹쳐 거절한다)은 목록 파일 · 표준 입력의 경로를 모두 담는다(= -u 일 수 있다 · 2026-12-27 친구
+    결정). ps — 파워셸 방식으로 읽는가(@ 로 시작하는 낱말도 변수 · --% 뒤의 %F% ·
     None 은 bash 방식). var — 경로의 변수 · 치환을 보는가(돌려 쓰기를 걷지 않은 사본만 보지 않는다 · 주석이 있을지 모르는
     사본도 본다 — _args_take_all · AV-14)."""
     if ps and var and _stop_parsing_var(tokens):
@@ -810,6 +824,9 @@ def _add_takes_all(tokens, ps: bool = False, var: bool = True) -> bool:
                 return True
             if len(t) > 2 and any(f.startswith(t) for f in ADD_ALL_LONG):
                 return True
+            name = t.partition("=")[0].rstrip("_")    # 접어 싼 "--pathspec-from-file=my list.txt" 는 --pathspec-from-file_ 로 온다(_fold)
+            if len(name) > 2 and FROM_FILE.startswith(name):
+                return True               # 목록 파일 · 표준 입력으로 받는 경로 — 무엇을 담는지 안 보인다(2026-12-27 친구 결정)
         elif opts and SHORT_OPTS.fullmatch(t):
             if "A" in t or "u" in t:      # 묶어 쓴 것도(-Av · -nu) — git add 의 짧은 옵션은 값을 받지 않는다
                 return True
@@ -822,7 +839,14 @@ def _add_takes_all(tokens, ps: bool = False, var: bool = True) -> bool:
     return _only_excludes(paths)
 
 
-def _commit_takes_all(tokens) -> bool:
+def _commit_takes_all(tokens, ps: bool = False, var: bool = True) -> bool:
+    """git commit 의 인자가 남의 것까지 담는 꼴인가 — -a(-am) · --all · 「전부」 경로(ALL_PATH) · 빼기 경로뿐 · 변수 · 치환이 든 경로
+    (2026-12-27 친구 결정 — add 와 같은 규칙: git commit -m x -- ./$F 는 F 가 비면 담지 않은 고침까지 추적 파일을 모두 커밋한다 ·
+    2.52 로 잼 · 경로는 글자로) · 옵션 이름 자리의 변수(--$X 는 --all 일 수 있다 · -$X 는 경로로 읽혀 막힌다). 값을 받는 옵션의
+    값(커밋 글 -m · -F 파일 · --author · --date · --trailer · -C …)은 경로가 아니라 건너뛴다 — 커밋 글의 $ 는 지나간다. ps · var 은
+    _add_takes_all 과 같다. --pathspec-from-file 은 값만 건너뛴다(목록의 파일을 모두 커밋하지만 친구가 정할 일 — 머리말 「못 보는 것」)."""
+    if ps and var and _stop_parsing_var(tokens):
+        return True
     opts, skip, paths = True, False, []
     for t in tokens:
         if skip:                          # 앞 옵션의 값(커밋 글 등)
@@ -832,6 +856,8 @@ def _commit_takes_all(tokens) -> bool:
         elif opts and t.startswith("--"):
             if t == "--all":              # 줄여 쓴 --al 은 --allow-empty 와 겹쳐 git 이 받지 않는다
                 return True
+            if var and _has_var(t.partition("=")[0], ps):
+                return True               # 옵션 이름 자리의 변수(--$X 는 --all 일 수 있다 · 2026-12-27)
             # 값을 띄어 받는 긴 옵션 — 줄여 쓴 것도(--mess "글"). 값이 -a 로 시작하는 글이어도 옵션으로 읽지 않게
             skip = any(f.startswith(t) for f in COMMIT_VALUE_LONG)
         elif opts and SHORT_OPT.match(t):
@@ -847,6 +873,8 @@ def _commit_takes_all(tokens) -> bool:
             return True
         elif t:
             paths.append(t)
+    if var and any(_has_var(p, ps) for p in paths):
+        return True                       # 변수 · 치환이 든 경로 — 비면 ./ 가 되어 추적 파일을 모두 커밋한다(경로는 글자로 · 2026-12-27)
     return _only_excludes(paths)
 
 
@@ -908,7 +936,7 @@ def _stash_takes_all(tokens, ps: bool = False, var: bool = True) -> bool:
             name, eq, _ = t.partition("=")
             if var and _has_var(name, ps):
                 return True               # 옵션 이름 자리의 변수(--$X 는 --staged 일 수 있다 — 2026-12-27 검증 R2)
-            if len(name) > 2 and (STASH_STAGED.startswith(name) or STASH_FROM_FILE.startswith(name)):
+            if len(name) > 2 and (STASH_STAGED.startswith(name) or FROM_FILE.startswith(name)):
                 return True
             skip = not eq and len(name) > 2 and STASH_MESSAGE.startswith(name)
         elif t[:1] == "-":
@@ -1092,7 +1120,7 @@ def _args_take_all(seg: str, spans, words, k: int, ps=False):
         args = args[:cut]
     takes, why = TAKES[name]
     stash = name == "stash"
-    reads = stash or name in ("add", "stage")   # 읽는 방식(ps — 파워셸 방식이면 @ 도 변수)과 변수 검사를 받는 것(add · stage 는 2026-12-27)
+    reads = stash or name in SUB_NAMES   # 읽는 방식(ps — 파워셸 방식이면 @ 도 변수)과 변수 검사를 받는 것(add · stage · commit 은 2026-12-27)
     if stash and ps is None:              # bash 방식으로 빈 인자를 버린 사본 — 보지 않는다(bash 는 빈 인자를 넘긴다 · _judge)
         return None, (None if cut is None else start + cut)
     # 돌려 쓰기가 있으면 그것을 걷은 인자로도 본다 — 걷지 않은 것도 그대로 본다(돌려 쓰기에 붙은 -A>/dev/null · 글자인 < >).
@@ -1429,6 +1457,13 @@ def _fold_msgs(s: str, ps: bool) -> str:
     return MSG_QUOTED[ps].sub(lambda m: m.group("opt") + TEXT if "\n" in m.group() else m.group(), s)
 
 
+def _commit_quote_var(cmd: str, ps: bool) -> bool:
+    """커밋 글(-m · --message 뒤의 따옴표 글 — MSG_QUOTED)이 아닌 따옴표 글에 변수 · 치환($ · 백틱)이 있는가 —
+    git commit -m x -- "$(pwd)" · "./$F b" 는 접은 글에 표시를 남겨야 경로의 변수로 읽힌다(2026-12-27). 커밋 글의 $ 는 경로가 아니다."""
+    rest = MSG_QUOTED[bool(ps)].sub(lambda m: m.group("opt") + TEXT, cmd)
+    return any("$" in rest[a:b] or "`" in rest[a:b] for a, b in _quoted(rest, bool(ps)))
+
+
 def _fold_all(s: str, ps: bool, mark: bool = False) -> str:
     """여러 줄에 걸친 따옴표 글을 모두(-m 뒤가 아니어도) 낱말 하나로 접은 사본 — 닫는 따옴표 뒤에 이어 적힌 것을 보려는 것이다
     (`python -c "⏎…⏎" && git commit -m "msg" -a`). 줄마다 읽으면 닫는 따옴표가 그 줄의 여는 따옴표가 되어 뒤의 명령을 삼킨다.
@@ -1622,8 +1657,10 @@ def _judge_once(cmd: str, ps: bool, depth: int, strict: bool = False, crs: bool 
     # ④ 훑는다 — 글을 명령으로 돌리는 것이 없으면 커밋 글을 가린 것만, 있으면 안 가린 것도(가린 것을 빼지는 않는다 —
     #    안 가린 글의 따옴표가 줄마다 짝이 어긋나면 글 뒤에 붙은 -a · . 을 삼킨다). 그대로 한 번씩, 여러 줄 따옴표 글을
     #    접은 사본(커밋 글만 · 모두)으로 한 번씩 더
-    #    접은 글에 변수 표시를 남기는 것은 stash · add · stage 낱말이 있는 줄만(_fold — 없으면 두 사본이 옛 판처럼 같아 한 번만 훑는다)
-    mark = bool(STASH_LETTERS.search(cmd) or ADD_LETTERS.search(cmd))
+    #    접은 글에 변수 표시를 남기는 것은 stash · add · stage 낱말이 있는 줄과, commit 낱말이 있고 커밋 글 밖의 따옴표 글에 변수가
+    #    든 줄만(_fold · _commit_quote_var — 없으면 두 사본이 옛 판처럼 같아 한 번만 훑는다)
+    mark = bool(STASH_LETTERS.search(cmd) or ADD_LETTERS.search(cmd)
+                or (COMMIT_LETTERS.search(cmd) and _commit_quote_var(cmd, ps)))
     skel = (lambda inner: _skeleton(inner, True)) if mark else _skeleton
     texts = []
     for s in ((plain, masked) if runs_text else (masked,)):

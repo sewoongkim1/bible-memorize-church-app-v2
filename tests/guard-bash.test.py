@@ -176,6 +176,13 @@
   빈칸이 든 %A B% 도 막는다). 인자에서 닫힌 덩이 주석을 걷은 사본을 되살렸다(명령 전체의 사본은 앞 글의 따옴표 안 '<#' 와 짝을
   지어 git 낱말째 걷는다 — echo '<#'; git add a.md <# x #> ./$F · 옛 판부터의 틈). 같은 줄 덩이 주석 안의 괄호 · here-string 글의
   빈칸 뒤 괄호는 해 없이 막히는 줄로 못 박았다.
+2026-12-27(commit 경로 자리의 변수 · 치환과 add · stage 의 --pathspec-from-file · 친구 결정 「두 가지 다 막아 주세요」) — AV-18:
+  git commit -m x -- ./$F 는 F 가 비면 추적 파일을 모두 커밋하고, git add --pathspec-from-file=list 는 목록의 경로를 모두 담는다
+  (2.52 로 잼 · 줄인 --pathspec-fr 부터 받고 더 짧은 꼴은 겹쳐 거절 — 막아도 해가 없다). commit 도 add 와 같은 변수 검사를 받는다
+  (경로 · 옵션 이름 자리 --$X · 파워셸 괄호 식 · @ · --% 뒤 %F% · 따옴표 글 안의 치환은 줄에 commit 낱말이 있으면 표시를 남긴다) —
+  커밋 글 · 옵션 값(-m · -F · --author · --date · --trailer · --fixup · -C · -S 키)과 git -C · 돌려 쓰기 대상의 변수는 경로가 아니다.
+  예전 줄 AS [한계] 틈3 의 commit $'-a' · V3-2 의 한 낱말로 싼 "--pathspec-from-file=…" 는 막음으로 옮겼다. commit 의
+  --pathspec-from-file(목록의 파일을 모두 커밋 — 2.52 로 잼)은 친구가 정할 일이라 [한계] 끝에 지나감으로 적었다.
 """
 import contextlib
 import importlib.util
@@ -530,7 +537,11 @@ POWERSHELL = [
     ("H6 백틱으로 넘긴 따옴표가 든 글 뒤의 진짜 명령", 'Write-Host "a `" b"; git add -A', BLOCK),
     ("H6 파워셸 도구에 bash 습관대로 쓴 \\\" — 여러 줄 커밋 글 뒤의 -a(두 방식으로 다 읽는다)",
      'git commit -m "say \\"hi\\"\nbody" -a', BLOCK),
-    ("H6 백틱으로 넘긴 따옴표가 든 여러 줄 커밋 글 + 경로", 'git commit -m "제목 `"인용`"\n본문" -- a.js', PASS),
+    # 파워셸은 줄마다 읽은 사본에서 닫히지 않은 커밋 글 뒤의 `"인용 을 경로로 읽어, 12-27 부터 백틱이 든 commit 경로라 해 없이 막는다
+    # (커밋 글을 접은 사본은 지나간다 · 파워셸의 여러 줄 커밋 글은 -m @'…'@ · -F <파일> 로 — 그 꼴은 지나간다)
+    ("H6 백틱으로 넘긴 따옴표가 든 여러 줄 커밋 글 + 경로(파워셸은 해 없이 막힘 · 12-27)", 'git commit -m "제목 `"인용`"\n본문" -- a.js',
+     (PASS, BLOCK)),
+    ("H6 파워셸 here-string 여러 줄 커밋 글의 `\" + 경로", "git commit -m @'\n제목 `\"인용`\"\n본문\n'@ -- a.js", PASS),
 ]
 
 # ── H10 — 묶은 옵션(-qm) · 표지에 - 가 든 heredoc 커밋 글도 글이다 ──────────────────────────────────────
@@ -1022,7 +1033,8 @@ VERIFY3 = [
     ("V3-2 한 낱말로 싼 --message=글뿐(색인에 담아 둔 것만)", 'git commit "--message=fix it"', PASS),
     ("V3-2 commit -- 뒤의 - 로 시작하는 빈칸 든 파일 이름", 'git commit -m x -- "-a file.txt"', PASS),
     ("V3-2 add -- 뒤의 - 로 시작하는 빈칸 든 파일 이름", 'git add -- "-A file.txt"', PASS),
-    ("V3-2 한 낱말로 싼 --pathspec-from-file=값", 'git add "--pathspec-from-file=my list.txt"', PASS),
+    ("V3-2 한 낱말로 싼 --pathspec-from-file=값(12-27 막음 — 목록의 경로를 모두 담는다 · AV-18)",
+     'git add "--pathspec-from-file=my list.txt"', BLOCK),
     ("V3-2 echo 의 글", 'echo "-am msg"; git commit -m x -- a.js', PASS),
     ("V3-2 다른 명령의 -m 값", 'git stash push -m "-a b" -- a.js', PASS),
     # V3-3 빼기 경로뿐인 명령에 돌려 쓰기가 붙은 꼴 — 돌려 쓰는 곳(2 · 파일 이름)은 경로 인자가 아니다
@@ -1355,7 +1367,7 @@ LIMITS = [
     ("AS [한계] 온전한 --exec 는 rebase 가 없어도 본다 — git push", 'git push --exec "git add -A" . HEAD:refs/heads/tmp', BLOCK),
     ("AS [한계] rebase 줄의 묶은 -ex(set -ex 의 -ex 를 -x 로 읽는다 — 진짜는 글자)", "set -ex; git rebase main; echo 'git add -A'", BLOCK),
     # (예전 줄 「AS [한계] 틈3 bash 의 $'-A'」 · 「$'\\055A'」 는 12-27 막음 — $ 가 든 경로다 · [add 경로 변수] 의 AV-3 으로 옮겼다)
-    ("AS [한계] 틈3 bash 의 commit $'-a'", "git commit -m x $'-a'", PASS),
+    ("AS 틈3 bash 의 commit $'-a'(예전 [한계] — 12-27 막음: $ 가 든 경로다 · AV-18)", "git commit -m x $'-a'", BLOCK),
     ("AS [한계] 틈3 bash 의 하위 명령 $'add'", "git $'add' -A", PASS),
     ("AS [한계] 틈3 bash 의 -c $'rebase.autostash=1'", "git -c $'rebase.autostash=1' rebase main", PASS),
     # (예전 줄 「AS [한계] 틈3 bash 의 $"-A"」 는 12-27 막음 — [add 경로 변수] 의 AV-3 으로 옮겼다)
@@ -1451,6 +1463,8 @@ LIMITS = [
     ("[한계] 앞 글의 '<#' 뒤 줄을 넘는 덩이 주석의 ./$F(셋째 검증 PS-GAP1 · 12-27)", "echo '<#'; git add a.md <# x\n#> ./$F", PASS),
     # cmd 에 넘긴 글의 %F% — cmd 가 펼치는데 실행기 글을 cmd 방식으로 읽지 않는다(옛 판부터 · 2.52 로 잼: F=. 이면 전부를 담는다)
     ("[한계] cmd /c 에 넘긴 글의 %F%(셋째 검증 · 12-27)", 'F=. cmd /c "git add %F%"', PASS),
+    # commit 의 --pathspec-from-file — 목록의 파일을 모두 커밋한다(2.52 로 잼) · add · stage 쪽은 12-27 막음(AV-18) · 친구가 정한다
+    ("[한계] commit 의 --pathspec-from-file(12-27)", "git commit -m x --pathspec-from-file=list.txt", PASS),
 ]
 
 # autostash(2026-12-26) — 공유 체크아웃에서 남이 담아 둔 고침을 치웠다 되돌린다(색인을 살리지 않는다).
@@ -1800,7 +1814,8 @@ AUTOSTASH3 = [
     ("AS-15 commit -m x \\-a", "git commit -m x \\-a", BLOCK),
     ("AS-15 git ad\\d -A", "git ad\\d -A", BLOCK),
     ("AS-15 파워셸: git add `-A(bash 에서는 닫히지 않은 백틱 치환 — 문법 오류라 아무것도 돌지 않는다 · 12-27 부터 백틱이 든 경로라 bash 방식으로도 막는다)", "git add `-A", BLOCK),
-    ("AS-15 파워셸: commit -m x `-a", "git commit -m x `-a", (PASS, BLOCK)),
+    ("AS-15 파워셸: commit -m x `-a(bash 에서는 닫히지 않은 백틱 치환 — 문법 오류 · 12-27 부터 백틱이 든 commit 경로라 bash 방식으로도 막는다)",
+     "git commit -m x `-a", BLOCK),
     ("AS-15 파워셸: git a`dd -A", "git a`dd -A", (PASS, BLOCK)),
     ("AS-15 --auto\\stash(예전 [한계] — bash 가 역빗금을 벗겨 --autostash 가 된다)", "git pull --rebase --auto\\stash", BLOCK),
     ("AS-15 역빗금 둘 + -A 는 글자 \\-A(bash)", "git add \\\\-A", PASS),
@@ -2334,12 +2349,73 @@ ADDVAR = [
      "git add -- a.md <# (a.md) #>", (PASS, BLOCK)),
     ("AV-16 막음(해 없음): here-string 글의 빈칸 뒤 괄호(셋째 검증 FB-2 · 파워셸 방식은 글 줄도 명령으로 읽는다)",
      "@'\n- git add 는 (변수 없이)\n'@ | Set-Content a.md", (PASS, BLOCK)),
+    # AV-18 commit 경로 자리의 변수 · 치환 · add · stage 의 --pathspec-from-file(12-27 친구 결정 「두 가지 다 막아 주세요」).
+    # 2.52 로 잼: F 가 비면 git commit -m x -- ./$F 는 추적 파일을 모두 커밋하고, git add --pathspec-from-file=list 는 목록의 경로를
+    # 모두 담는다(줄인 --pathspec-fr 부터 받고 --p … --pathspec-f 는 --pathspec-file-nul 과 겹쳐 거절 — 막아도 해가 없다).
+    # 커밋 글 · 옵션 값 · git -C · 돌려 쓰기 대상의 변수는 경로가 아니다
+    ("AV-18 commit -- 뒤 ./$F(비면 추적 파일을 모두 커밋)", "git commit -m x -- ./$F", BLOCK),
+    ("AV-18 commit -- 없는 ./$F", "git commit -m x ./$F", BLOCK),
+    ('AV-18 commit 큰따옴표로 싼 "$F"', 'git commit -m x -- "$F"', BLOCK),
+    ("AV-18 commit docs/$F", "git commit -m x -- docs/$F", BLOCK),
+    ("AV-18 commit $(git diff --name-only)", "git commit -m x -- $(git diff --name-only)", BLOCK),
+    ('AV-18 commit 따옴표로 싼 "$(pwd)"', 'git commit -m x -- "$(pwd)"', BLOCK),
+    ("AV-18 commit 백틱 치환", "git commit -m x -- `pwd`", BLOCK),
+    ("AV-18 commit 옵션 이름 자리의 --$X(--all 일 수 있다)", "git commit -m x --$X", BLOCK),
+    ("AV-18 commit 짧은 옵션 자리의 -$X(-a 일 수 있다)", "git commit -m x -$X", BLOCK),
+    ("AV-18 commit heredoc 커밋 글 뒤 ./$F", "git commit -m \"$(cat <<'EOF'\n고침\nEOF\n)\" -- ./$F", BLOCK),
+    ("AV-18 commit -qm 뒤 ./$F", "git commit -qm x -- ./$F", BLOCK),
+    ("AV-18 commit -F 파일 뒤 ./$F", "git commit -F msg.txt -- ./$F", BLOCK),
+    ("AV-18 git -C 폴더 commit 뒤 ./$F", 'git -C "$W" commit -m x -- ./$F', BLOCK),
+    ("AV-18 commit ./$F 뒤의 2>/dev/null(걷은 사본에 ./$F 가 남는다)", "git commit -m x -- ./$F 2>/dev/null", BLOCK),
+    ("AV-18 commit 덩이 안의 $args", "& { git commit -m x -- $args }", BLOCK),
+    ("AV-18 파워셸 commit 괄호 식 (pwd)", "git commit -m x -- (pwd)", (PASS, BLOCK)),
+    ("AV-18 파워셸 commit @배열", "git commit -m x -- @files", (PASS, BLOCK)),
+    ("AV-18 파워셸 commit --% 뒤 %F%", "git commit -m x --% -- %F%", (PASS, BLOCK)),
+    ("AV-18 막음(해 없음): commit 경로의 비지 않는 변수(경로는 글자로 — add 와 같다)", 'git commit -m x -- "$DIR/a.md"', BLOCK),
+    ("AV-18 지나감: 커밋 글의 변수", 'git commit -m "$MSG" -- a.md', PASS),
+    ("AV-18 지나감: heredoc 커밋 글의 $ · 규칙 이름", "git commit -m \"$(cat <<'EOF'\n$HOME 고침 · git add ./$F 막음\nEOF\n)\" -- a.md", PASS),
+    ("AV-18 지나감: --message= 커밋 글의 변수", 'git commit --message="$MSG" -- a.md', PASS),
+    ("AV-18 지나감: -F 변수 파일", 'git commit -F "$TMP/msg.txt" -- a.md', PASS),
+    ("AV-18 지나감: --author= 값의 변수", 'git commit -m x --author="$A" -- a.md', PASS),
+    ("AV-18 지나감: --date 띄어 쓴 값의 변수", 'git commit -m x --date "$D" -- a.md', PASS),
+    ("AV-18 지나감: --trailer 값의 변수", 'git commit -m x --trailer "Co-authored-by: $N" -- a.md', PASS),
+    ("AV-18 지나감: --fixup 값의 변수", 'git commit --fixup "$SHA"', PASS),
+    ("AV-18 지나감: -C 값의 변수", 'git commit -C "$REV" -- a.md', PASS),
+    ("AV-18 지나감: -S 에 붙인 키 변수", 'git commit -S"$KEY" -m x -- a.md', PASS),
+    ("AV-18 지나감: git -C 값의 변수", 'git -C "$W" commit -m x -- a.md', PASS),
+    ("AV-18 지나감: 돌려 쓰기 대상의 변수", 'git commit -m x -- a.md > "$LOG" 2>&1', PASS),
+    ("AV-18 지나감: 파워셸 2>$null", "git commit -m x -- a.md 2>$null", PASS),
+    ("AV-18 지나감: 파워셸 괄호 식 커밋 글", "git commit -m (Get-Content msg.txt) -- a.md", PASS),
+    ("AV-18 지나감: 파워셸 here-string 커밋 글의 $", "git commit -m @'\n$x 고침\n'@ -- a.md", PASS),
+    ("AV-18 지나감: 파워셸 here-string 을 표준 입력으로", "@'\n고침\n'@ | git commit -q -F - -- a.md", PASS),
+    ("AV-18 지나감: 파워셸 -F 변수 파일", "git commit -q -F $msgFile -- a.md", PASS),
+    ("AV-18 지나감: 파워셸 -m 변수 · 식", 'git commit -m "$($title)" -- a.md', PASS),
+    ('AV-18 지나감: 빈칸 든 글자 경로', 'git -C "$WT" commit -q -F "$MSG" -- "a b.md"', PASS),
+    ("AV-18 지나감: --amend --no-edit", "git commit --amend --no-edit", PASS),
+    ("AV-18 막음: 배열 펼침 경로", 'git commit -m x -- "${FILES[@]}"', BLOCK),
+    ("AV-18 막음: 파일 목록 치환", "git commit -m x -- $(cat files.txt)", BLOCK),
+    # 세션 기록(다른 저장소)의 한 줄 — 파워셸은 -F - 뒤의 here-string 을 경로 인자로 넘긴다(git 은 「pathspec … did not match」 로
+    # 멈추고 아무것도 커밋하지 않는다 — 12-27 스크래치에서 5.1 · 2.52 로 잼). @ 로 시작하는 경로라 해 없이 막힌다
+    ("AV-18 막음(해 없음): 파워셸 -F - 뒤 경로 자리의 here-string(git 도 멈춘다)", "git commit -q -F - @'\ndocs: 글\n'@", (PASS, BLOCK)),
+    ("AV-18 add --pathspec-from-file=파일(목록의 경로를 모두 담는다)", "git add --pathspec-from-file=list.txt", BLOCK),
+    ("AV-18 add --pathspec-from-file 띄어 쓴 값", "git add --pathspec-from-file list.txt", BLOCK),
+    ("AV-18 표준 입력으로 받는 --pathspec-from-file=-(-u 와 같다)", "git diff --name-only | git add --pathspec-from-file=-", BLOCK),
+    ("AV-18 줄인 --pathspec-fr=(2.52 가 받는다)", "git add --pathspec-fr=list.txt", BLOCK),
+    ("AV-18 겹치는 --pathspec-f=(2.52 는 거절 — 막아도 해가 없다)", "git add --pathspec-f=list.txt", BLOCK),
+    ("AV-18 stage --pathspec-from-file", "git stage --pathspec-from-file=list.txt", BLOCK),
+    ("AV-18 --pathspec-file-nul 과 함께", "git add --pathspec-from-file=list.txt --pathspec-file-nul", BLOCK),
+    ('AV-18 붙여 쓴 따옴표 값 ="$LIST"', 'git add --pathspec-from-file="$LIST"', BLOCK),
+    ("AV-18 돌려 쓰기 뒤", "git add --pathspec-from-file=list.txt 2>$null", BLOCK),
+    ("AV-18 지나감: --pathspec-file-nul 만(git 이 거절한다)", "git add --pathspec-file-nul -- a.md", PASS),
+    ("AV-18 지나감: --patch 뒤 경로", "git add --patch -- a.md", PASS),
+    ("AV-18 지나감: -- 뒤 --pathspec-from-file 이름의 파일", "git add -- --pathspec-from-file", PASS),
 ]
 
 # (명령, 까닭 글 이름) — 어느 까닭으로 막는가
 KINDS = [
     ("git add -A", "WHY_ADD"), ("git stage -A", "WHY_ADD"), ("git add .", "WHY_ADD"), ("git $X add -A", "WHY_ADD"),
-    ("git add ./$F", "WHY_ADD"), ("git stage $(pwd)", "WHY_ADD"),
+    ("git add ./$F", "WHY_ADD"), ("git stage $(pwd)", "WHY_ADD"), ("git add --pathspec-from-file=-", "WHY_ADD"),
+    ("git commit -m x -- ./$F", "WHY_COMMIT"),
     ("git commit -a", "WHY_COMMIT"), ("git commit -m x -- .", "WHY_COMMIT"), ("GIT COMMIT -a", "WHY_COMMIT"),
     ("git $X commit -a", "WHY_COMMIT"), ("supabase functions deploy api", "WHY_DEPLOY"),
     ("git add -A && supabase functions deploy api", "WHY_DEPLOY"), ("bash -c 'git commit -a'", "WHY_COMMIT"),
@@ -2350,7 +2426,8 @@ KINDS = [
 # 까닭 글은 짧게 — 2026-12-25 에 한 줄(TEXT_HINT)과 커밋 두 갈래를 더하기 전 길이(178 · 135 · 152)의 1.5배 안.
 # WHY_AUTOSTASH 는 처음(2026-12-26) 길이 그대로(검토 뒤 「경로 없는 git stash 도」를 넣으며 다른 말을 줄였다) · WHY_STASH 는 260자 안(2026-12-26)
 # WHY_ADD 는 경로의 변수 · 치환과 푸는 길(-C · 비지 않아도 막는다)을 더해 267자 안(2026-12-27 — 다른 까닭 글 228~267자 안 · 검증 D3)
-WHY_MAX = {"WHY_DEPLOY": 267, "WHY_ADD": 267, "WHY_COMMIT": 228, "WHY_AUTOSTASH": 261, "WHY_STASH": 260}
+# WHY_COMMIT 는 경로의 변수 · 치환을 더해 252자 안 · WHY_ADD 는 --pathspec-from-file 을 더하고 말을 줄여 267자 안 그대로(2026-12-27)
+WHY_MAX = {"WHY_DEPLOY": 267, "WHY_ADD": 267, "WHY_COMMIT": 252, "WHY_AUTOSTASH": 261, "WHY_STASH": 260}
 
 # 초 — 판정 한 번에 드는 시간(프로세스 띄우는 시간은 빼고). 넉넉히 둔다 — 잡으려는 것은 되짚기 · 되풀이 훑기가 터진
 # 훅(줄 하나에 수 초~수십 초 · 끝나지 않기도 한다)이지 조금 느려진 판이 아니다. 가장 느린 줄(파워셸 · 20만 자 heredoc
