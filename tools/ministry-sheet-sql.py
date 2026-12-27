@@ -20,7 +20,11 @@
   · 셀 안의 줄바꿈은 <br> (하는 일 칸은 HTML 을 받는다 — 새가족부 설명이 이미 그렇다)
   · sort_order = 시트 줄 차례(0부터)
   · ⚠️ 만든 SQL 은 반복해 돌려도 안전하다 — 신청(ministry_orders)은 건드리지 않고, 신청이 걸린 팀은 지우지 않는다
-사용법: python tools/ministry-sheet-sql.py [엑셀경로]
+⚠️ 2026-11-22 부터 쓰지 않는다(친구 결정) — 2027 목록의 원본은 이제 교회 어드민 「🗂️ 사역팀 정보」다
+   (팀 이름 · 신청직/임명직 · 설명을 어드민에서 고친다). 이 도구는 팀을 **이름**으로 맞추므로, 어드민에서
+   이름을 바꾼 뒤 돌리면 옛 이름 팀이 새로 생기고 바꾼 팀은 (신청이 없으면) 지워지며, 임명직 · 차례도 시트로 되돌아간다.
+   그래서 --force 없이는 멈춘다. 꼭 돌려야 하면 먼저 운영 DB 목록을 시트에 옮겨 맞춘 뒤 --force 로.
+사용법: python tools/ministry-sheet-sql.py [엑셀경로] --force
 """
 import datetime
 import glob
@@ -36,7 +40,11 @@ ROOT = os.path.join(HERE, '..')
 YEAR = 2027
 OUT = os.path.join(ROOT, 'supabase', 'ministry_catalog_2027_sheet.sql')
 SHEET = '사역소개(앱)'
-src = sys.argv[1] if len(sys.argv) > 1 else (glob.glob(os.path.join(ROOT, '자료', '사역신청', '2027년사역신청*.xlsx')) or [''])[0]
+if '--force' not in sys.argv[1:]:
+    sys.exit('멈춤: 2026-11-22 부터 2027 사역 목록의 원본은 교회 어드민이다. 이 도구를 돌리면 어드민에서 고친 '
+             '팀 이름 · 임명직 · 차례가 시트 값으로 되돌아간다. 맨 위 설명을 읽고, 꼭 필요하면 --force 를 붙인다.')
+ARGS = [a for a in sys.argv[1:] if a != '--force']
+src = ARGS[0] if ARGS else (glob.glob(os.path.join(ROOT, '자료', '사역신청', '2027년사역신청*.xlsx')) or [''])[0]
 if not src or not os.path.exists(src):
     sys.exit('엑셀을 찾지 못했다: 자료/사역신청/2027년사역신청*.xlsx')
 
