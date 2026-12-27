@@ -98,8 +98,9 @@
     // 새해 스플래시(2026-12-22 친구 「스플래시도 변경 · 두 판 다 · 2027 표어와 말씀」 — 시안 ② 빛 · ③ 크림)
     // 올해 표어 · 말씀 — 이 한 곳(2026-12-27 친구가 2027 것을 전달). 기기의 날짜가 from 이상이면 평소 스플래시 · 맨 위 띠(아래 motto-top) · 로그인 화면 · 공유 제목(app.js)이 저절로 이것으로 바뀐다.
     //   그 전에는 화면에 적힌 2026 표어 그대로. 미리 보기: ?motto=2027(이번에 연 화면만 · 기억하지 않는다).
+    //   topStem = 맨 위 띠의 줄기 밑선(친구 2026-12-27 「한 해 내내」 — 이 표어와 함께 간다). false 면 마크가 왼쪽인 옛 띠.
     //   날짜로 안 바뀌는 자리(해마다 손으로): 위 <title> · description · manifest.json · install/index.html · admin.html
-    window.YEAR_MOTTO = { from: "2027-01-01", year: "2027", motto: "예수님의 제자로 자라는 교회", verse: "오직 사랑 안에서 참된 것을 하여\n범사에 그에게까지 자랄지라\n그는 머리니 곧 그리스도라", ref: "에베소서 4:15", refLong: "에베소서 4장 15절",
+    window.YEAR_MOTTO = { from: "2027-01-01", year: "2027", topStem: true, motto: "예수님의 제자로 자라는 교회", verse: "오직 사랑 안에서 참된 것을 하여\n범사에 그에게까지 자랄지라\n그는 머리니 곧 그리스도라", ref: "에베소서 4:15", refLong: "에베소서 4장 15절",
       mottoNarrow: "예수님의\n제자로\n자라는 교회", verseNarrow: "오직 사랑 안에서\n참된 것을 하여\n범사에 그에게까지\n자랄지라\n그는 머리니\n곧 그리스도라" };   // Narrow = 줄기 판(좁은 칸)의 줄바꿈 — 글자는 위와 같아야 한다(시험이 본다)
     //   새해 스플래시의 표어 · 말씀은 위 YEAR_MOTTO 를 그대로 쓴다. from~until(기기의 날짜) 밖이면 평소 스플래시로 저절로 돌아간다.
     //   끄기: on 을 false 로 → python tools/bump.py → 푸시. 판은 look: "c" 줄기(기본 · 2026-12-27 친구가 시안 넷 중 고름) · "a" 빛(남색) · "b" 크림. 이 기기만 미리 보기: ?splash=c · a · b · off(끄기) — 기간 앞에서도 보이고 until 뒤에는 안 보인다.
@@ -157,6 +158,8 @@
   <!-- 맨 위 띠 — 로고(교회 이름 글씨 없이) + 구호 한 줄 · 남색 띠에 흰 글씨(2026-10-14 친구 샘플 ③ · 전에는 흰 상자 안 네 줄) -->
   <div class="page-header">
     <div class="logo-wrap">
+      <!-- 줄기 밑선 — .page-header 에 mt-stem 이 붙었을 때만 보인다(2027 한 해 · 아래 motto-top). 오른쪽 끝이 마크 밑에 닿고 왼쪽은 넓은 화면까지 이어진다. -->
+      <svg class="top-stem" width="1600" height="24" aria-hidden="true"><path class="top-stem-line" d="M0 19C100 23 300 15 408 19S700 23 815 19 1149 15 1223 19C1297 23 1357 15 1427 19S1539 23 1559 21C1573 19.5 1580 18 1580 11"/><path class="top-stem-leaf" d="M1503 20.5c1.7 -6 6 -8.5 11.9 -8.5c0 5.1 -4.2 8.5 -11.9 8.5zM1526 21.5c1.9 -6.6 6.6 -9.5 13.3 -9.5c0 5.7 -4.8 9.5 -13.3 9.5zM1549 21.5c1.7 -6 6 -8.5 11.9 -8.5c0 5.1 -4.2 8.5 -11.9 8.5z"/></svg>
       <img src="img/logo-mark.png" alt="고척교회" width="108" height="132" />
       <div class="logo-tagline">
         <span class="tagline-main">오직 성경, 말씀이 답이다!</span>
@@ -164,7 +167,7 @@
     </div>
   </div>
 
-  <script>/* motto-top:begin */ try { if (window.MOTTO_NOW) document.querySelector(".tagline-main").textContent = window.MOTTO_NOW.motto; } catch (e) {} /* motto-top:end */</script>
+  <script>/* motto-top:begin */ try { if (window.MOTTO_NOW) { document.querySelector(".tagline-main").textContent = window.MOTTO_NOW.motto; if (window.MOTTO_NOW.topStem) document.querySelector(".page-header").classList.add("mt-stem"); } } catch (e) {} /* motto-top:end */</script>
 
   <main id="app">
     <p style="text-align:center;padding:40px">불러오는 중...</p>

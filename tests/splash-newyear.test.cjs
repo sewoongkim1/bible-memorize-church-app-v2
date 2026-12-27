@@ -120,13 +120,13 @@ test('CSS — 두 판 규칙은 #splash.ny-a / .ny-b 아래에만 걸린다(클�
 
 // 올해 표어 · 말씀(YEAR_MOTTO · 2026-12-27) — 날짜 문
 function mottoWorld(date, search = '') {
-  const el = { '.splash-title': { textContent: '옛 표어' }, '.splash-sub': { textContent: '옛 말씀', style: {} } }, top = { textContent: '옛 표어' };
+  const el = { '.splash-title': { textContent: '옛 표어' }, '.splash-sub': { textContent: '옛 말씀', style: {} } }, top = { textContent: '옛 표어' }, head = new Set();
   const [Y, M, D] = date.split('-').map(Number);
   class FakeDate extends Date { constructor(...a) { super(...(a.length ? a : [Y, M - 1, D, 0, 0, 5])); } }
   const ctx = vm.createContext({ window: {}, Date: FakeDate, location: { search },
-    document: { getElementById: () => ({ querySelector: (q) => el[q] }), querySelector: (q) => (q === '.tagline-main' ? top : null) } });
+    document: { getElementById: () => ({ querySelector: (q) => el[q] }), querySelector: (q) => (q === '.tagline-main' ? top : q === '.page-header' ? { classList: head } : null) } });
   for (const code of [CONFIG, between('/* motto-run:begin */', '/* motto-run:end */'), between('/* motto-top:begin */', '/* motto-top:end */')]) vm.runInContext(code, ctx);
-  return { now: ctx.window.MOTTO_NOW, y: ctx.window.YEAR_MOTTO, ny: ctx.window.NEWYEAR_COPY, title: el['.splash-title'].textContent, sub: el['.splash-sub'].textContent, top: top.textContent };
+  return { now: ctx.window.MOTTO_NOW, y: ctx.window.YEAR_MOTTO, ny: ctx.window.NEWYEAR_COPY, title: el['.splash-title'].textContent, sub: el['.splash-sub'].textContent, top: top.textContent, stem: head.has('mt-stem') };
 }
 
 test('YEAR_MOTTO — from 전날까지는 옛 표어, 당일부터 스플래시 · 맨 위 띠가 함께 바뀐다(until 뒤에도)', () => {
@@ -153,4 +153,10 @@ test('줄기 판(ny-c) — 좁은 줄바꿈은 글자가 원문과 같다 · 옛
   assert.deepEqual(world({ date: '2026-12-28', search: '?splash=c' }).cls, ['ny-c', 'ny-has-verse']);
   assert.equal(world({ search: '?splash=a' }).kids['.ny-verse'].textContent, y.verse, '다른 판은 원래 줄바꿈');
   assert.ok(!RUN.includes('splash-ny:v1"'), 'v1 표식을 읽지 않는다');
+});
+
+test('맨 위 띠 줄기 밑선(mt-stem) — 표어와 같은 날 붙고 한 해 내내 간다 · 그 전에는 안 붙는다', () => {
+  assert.equal(mottoWorld('2026-12-31').stem, false);
+  for (const d of ['2027-01-01', '2027-03-01', '2027-12-31']) assert.equal(mottoWorld(d).stem, true, d);
+  assert.match(CSS, /\n\.top-stem \{ display: none; \}/, '클래스가 없으면 안 보인다');
 });
