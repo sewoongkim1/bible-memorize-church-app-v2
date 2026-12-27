@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<!-- 사역신청(성도 앱) 선택 화면 개편 시안 — 지금 / ① / ② 비교 시트 (2026-10-25). 「지금」 칸은 실제 style.css 와 실제 마크업을 그대로 쓴다. -->
+<link rel="stylesheet" href="../../../style.css">
+<style>
+  html, body { margin: 0; background: #ececec; font-family: "Noto Sans KR", "Malgun Gothic", sans-serif; }
+  .sheet { display: flex; gap: 26px; padding: 0 0 26px; width: 1290px; }
+  .col { width: 414px; }
+  .cap { height: 56px; display: flex; align-items: center; font-size: 22px; font-weight: 800; color: #222; padding-left: 4px; }
+  .phone { background: #fdf8ef; height: 1040px; padding: 14px 14px 0; box-sizing: border-box; position: relative; overflow: hidden; }
+  /* ── 지금: 앱 그대로 — 실제 CSS 가 그린다 ── */
+  .now .min-screen { padding: 0; }
+  .now .min-acts { position: absolute; left: 50%; bottom: 10px; width: calc(100% - 40px); }
+  /* ── 시안 공통 ── */
+  .p1, .p2 { --navy: #1a3a6b; --gold: #c8a84b; --ink: #1b2333; --mut: #6b7684; --line: #e5dfd4; color: var(--ink); }
+  .p1 h2, .p2 h2 { margin: 6px 4px 2px; font-size: 25px; font-weight: 800; color: var(--navy); }
+  .p1 .verse, .p2 .verse { margin: 0 4px 12px; font-size: 13px; color: var(--mut); }
+  .who { display: flex; justify-content: space-between; align-items: center; margin: 0 4px 12px; font-size: 14px; color: #3d4756; }
+  .who button { border: 1px solid #d9d1c0; background: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 700; color: var(--navy); }
+  /* 단계 막대 — 고른 수를 눈에 */
+  .meter { display: flex; align-items: center; gap: 10px; background: #fff; border: 1.5px solid var(--line); border-radius: 14px; padding: 11px 14px; margin-bottom: 12px; }
+  .meter b { font-size: 15px; color: var(--navy); }
+  .dots { display: flex; gap: 7px; margin-left: auto; }
+  .dots i { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #d9d1c0; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 13px; font-weight: 800; color: transparent; }
+  .dots i.on { background: var(--gold); border-color: var(--gold); color: #fff; }
+  .search { display: flex; align-items: center; gap: 8px; background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; color: #9aa3af; font-size: 15px; }
+  .search small { margin-left: auto; font-size: 12px; color: var(--navy); font-weight: 700; }
+  /* ① 짜임 그대로(부서 접기) */
+  .acc { background: #fff; border: 1.5px solid var(--line); border-radius: 14px; margin-bottom: 10px; overflow: hidden; }
+  .acc.open { border-color: var(--navy); }
+  .acc-h { display: flex; justify-content: space-between; align-items: center; padding: 15px 16px; font-size: 17px; font-weight: 800; color: var(--navy); }
+  .acc.open .acc-h { background: var(--navy); color: #fff; }
+  .acc-h span:last-child { font-size: 13px; font-weight: 600; opacity: .85; }
+  .acc-got { margin-left: 8px; font-size: 12px; font-weight: 800; background: var(--gold); color: #fff; border-radius: 999px; padding: 2px 9px; }
+  .acc-b { padding: 10px; display: flex; flex-direction: column; gap: 9px; }
+  .t { position: relative; display: flex; align-items: center; gap: 10px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; padding: 12px 14px 12px 16px; }
+  .t .nm { font-size: 16px; font-weight: 700; }
+  .t .meta { font-size: 13px; color: var(--mut); margin-top: 2px; }
+  .t .info { flex: 1; min-width: 0; }
+  .t .ck { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #d9d1c0; flex: none; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; }
+  .t .more { font-size: 13px; font-weight: 700; color: var(--navy); flex: none; }
+  .t.on { background: #fff0c8; border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+  .t.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: var(--gold); border-radius: 12px 0 0 12px; }
+  .t.on .nm { font-weight: 800; color: #4a3600; }
+  .t.on .ck { background: var(--gold); border-color: var(--gold); }
+  .tag { display: inline-block; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 1px 8px; margin-left: 6px; vertical-align: 2px; }
+  .tag.sun { background: #eaf0f9; color: var(--navy); }
+  .tag.ap { background: #eceff3; color: #6b7684; }
+  .bar { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); padding: 12px 14px 18px; display: flex; gap: 10px; align-items: center; box-shadow: 0 -6px 18px rgba(0,0,0,.06); }
+  .bar .sum { flex: 1; min-width: 0; font-size: 13px; color: var(--mut); line-height: 1.35; }
+  .bar .sum b { display: block; color: var(--ink); font-size: 15px; }
+  .bar .go { flex: none; background: var(--navy); color: #fff; border-radius: 14px; padding: 15px 22px; font-size: 16px; font-weight: 800; }
+  .bar .go.dis { background: #c9ced8; }
+  /* ② 부서 칩 + 한 줄 목록 + 내 선택 트레이 */
+  .chips { display: flex; gap: 8px; overflow: hidden; margin: 0 -14px 12px; padding: 2px 14px; }
+  .chip { flex: none; background: #fff; border: 1.5px solid var(--line); border-radius: 999px; padding: 9px 15px; font-size: 14px; font-weight: 700; color: #3d4756; white-space: nowrap; }
+  .chip.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .chip em { font-style: normal; margin-left: 6px; background: var(--gold); color: #fff; border-radius: 999px; padding: 1px 7px; font-size: 12px; }
+  .tray { background: #fff7de; border: 1.5px solid var(--gold); border-radius: 14px; padding: 10px 12px; margin-bottom: 12px; }
+  .tray h4 { margin: 0 0 7px; font-size: 13px; color: #7a5a12; }
+  .tray .pill { display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1.5px solid var(--gold); border-radius: 999px; padding: 6px 8px 6px 12px; margin: 0 6px 6px 0; font-size: 14px; font-weight: 800; color: #4a3600; }
+  .tray .pill s { text-decoration: none; width: 20px; height: 20px; border-radius: 50%; background: #f0e2b4; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
+  .list2 { background: #fff; border: 1.5px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .l2 { display: flex; align-items: center; gap: 12px; padding: 13px 14px; border-top: 1px solid var(--line); position: relative; }
+  .l2:first-child { border-top: 0; }
+  .l2 .nm { font-size: 16px; font-weight: 700; }
+  .l2 .meta { font-size: 13px; color: var(--mut); margin-top: 2px; }
+  .l2 .info { flex: 1; min-width: 0; }
+  .l2 .ck { width: 28px; height: 28px; border-radius: 8px; border: 2px solid #d9d1c0; flex: none; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; }
+  .l2 .ch { color: #9aa3af; font-size: 20px; }
+  .l2.on { background: #fff0c8; }
+  .l2.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: var(--gold); }
+  .l2.on .nm { font-weight: 800; color: #4a3600; }
+  .l2.on .ck { background: var(--gold); border-color: var(--gold); }
+  .grp { padding: 8px 14px; background: #f6f2ea; font-size: 13px; font-weight: 800; color: var(--navy); border-top: 1px solid var(--line); }
+  .grp small { font-weight: 600; color: #8a6a1e; margin-left: 8px; }
+</style></head>
+<body>
+<div class="sheet">
+
+<!-- ───────── 지금 (실제 화면 그대로) ───────── -->
+<div class="col now"><div class="cap">지금</div>
+<div class="phone" style="padding:0">
+<div id="app" class="min-screen" style="padding:14px 16px 120px">
+  <div class="min-intro"><h2 class="rank-title">사역 신청서</h2>
+    <p class="min-sub min-verse">“각각 은사를 받은 대로 … 선한 청지기 같이 서로 봉사하라” <span class="min-ref">벧전 4:10</span></p></div>
+  <div class="min-who-row"><span class="min-who">👤 교구 · 기쁨 · 김성도</span><button class="min-policy-btn">📌 신청안내</button></div>
+  <div class="min-browse-h"><span><b>사역 찾아보기</b><small>부서를 눌러 사역을 살펴보세요</small></span><div class="min-count has">선택 <b>2</b> / 3</div></div>
+  <details class="min-filter"><summary class="min-filter-h"><span class="min-filter-ico">⌕</span><span class="min-filter-copy"><b>조건으로 빠르게 찾기</b><small>이름·요일·시간으로 사역을 좁혀 보세요</small></span><span class="min-filter-arr"></span></summary></details>
+  <div class="min-acc-wrap">
+    <div class="min-acc open"><button class="min-acc-h"><span>교회봉사부 <span class="min-got">1개 선택</span></span><span class="min-n">5팀 ▴</span></button>
+      <div class="min-acc-b"><div class="min-grp-b none">
+        <div class="min-row"><button class="min-team"><span class="min-info"><span class="min-nm">오병이어 1팀</span><span class="min-meta">수시로</span></span><span class="min-chk"></span></button><button class="min-more">보기 ›</button></div>
+        <div class="min-row on"><button class="min-team"><span class="min-info"><span class="min-nm">오병이어 2팀</span><span class="min-meta">수시로</span></span><span class="min-chk">✓</span></button><button class="min-more">보기 ›</button></div>
+        <div class="min-row"><button class="min-team"><span class="min-info"><span class="min-nm">카페운영</span><span class="min-meta">필요시</span></span><span class="min-chk"></span></button><button class="min-more">보기 ›</button></div>
+        <div class="min-row"><button class="min-team"><span class="min-info"><span class="min-nm">상례</span><span class="min-meta">장례시</span></span><span class="min-chk"></span></button><button class="min-more">보기 ›</button></div>
+      </div></div></div>
+    <div class="min-acc"><button class="min-acc-h"><span>문화스포츠부</span><span class="min-n">6팀 ▾</span></button></div>
+    <div class="min-acc"><button class="min-acc-h"><span>방송전산부 <span class="min-got">1개 선택</span></span><span class="min-n">4팀 ▾</span></button></div>
+    <div class="min-acc"><button class="min-acc-h"><span>새가족부</span><span class="min-n">4팀 ▾</span></button></div>
+  </div>
+</div>
+<div class="min-acts"><button class="min-cta">신청하기</button><button class="min-ghost">나가기</button></div>
+</div></div>
+
+<!-- ───────── ① 짜임 그대로 · 고른 것이 늘 보이게 ───────── -->
+<div class="col"><div class="cap">① 짜임 그대로 · 고른 것이 늘 보이게</div>
+<div class="phone p1">
+  <h2>사역 신청서</h2>
+  <p class="verse">“각각 은사를 받은 대로 … 서로 봉사하라” 벧전 4:10</p>
+  <div class="who"><span>👤 교구 · 기쁨 · 김성도</span><button>신청안내</button></div>
+  <div class="meter"><b>3개까지 고를 수 있어요</b><span class="dots"><i class="on">✓</i><i class="on">✓</i><i></i></span></div>
+  <div class="search">⌕ 사역 이름 · 요일로 찾기 <small>조건 ▾</small></div>
+  <div class="acc open"><div class="acc-h"><span>교회봉사부<span class="acc-got">1</span></span><span>5팀 ▴</span></div>
+    <div class="acc-b">
+      <div class="t"><div class="info"><div class="nm">오병이어 1팀</div><div class="meta">수시로</div></div><span class="more">보기 ›</span><span class="ck"></span></div>
+      <div class="t on"><div class="info"><div class="nm">오병이어 2팀</div><div class="meta">수시로</div></div><span class="more">보기 ›</span><span class="ck">✓</span></div>
+      <div class="t"><div class="info"><div class="nm">카페운영</div><div class="meta">필요시</div></div><span class="more">보기 ›</span><span class="ck"></span></div>
+      <div class="t"><div class="info"><div class="nm">상례</div><div class="meta">장례시</div></div><span class="more">보기 ›</span><span class="ck"></span></div>
+    </div></div>
+  <div class="acc"><div class="acc-h"><span>문화스포츠부</span><span>6팀 ▾</span></div></div>
+  <div class="acc"><div class="acc-h"><span>방송전산부<span class="acc-got">1</span></span><span>4팀 ▾</span></div></div>
+  <div class="bar"><div class="sum"><b>2개 골랐어요</b>오병이어 2팀 · 방송실운영</div><div class="go">신청하기</div></div>
+</div></div>
+
+<!-- ───────── ② 부서 칩 + 한 줄 목록 + 내 선택 상자 ───────── -->
+<div class="col"><div class="cap">② 부서 칩 · 한 줄 목록 · 내 선택 상자</div>
+<div class="phone p2">
+  <h2>사역 신청서</h2>
+  <p class="verse">“각각 은사를 받은 대로 … 서로 봉사하라” 벧전 4:10</p>
+  <div class="tray"><h4>내가 고른 사역 2 / 3</h4><span class="pill">오병이어 2팀<s>✕</s></span><span class="pill">방송실운영<s>✕</s></span></div>
+  <div class="chips"><span class="chip on">교회봉사부<em>1</em></span><span class="chip">문화스포츠부</span><span class="chip">방송전산부<em>1</em></span><span class="chip">새가족부</span><span class="chip">선교부</span></div>
+  <div class="list2">
+    <div class="l2"><div class="info"><div class="nm">오병이어 1팀</div><div class="meta">수시로</div></div><span class="ck"></span></div>
+    <div class="l2 on"><div class="info"><div class="nm">오병이어 2팀</div><div class="meta">수시로</div></div><span class="ck">✓</span></div>
+    <div class="l2"><div class="info"><div class="nm">카페운영</div><div class="meta">필요시</div></div><span class="ck"></span></div>
+    <div class="l2"><div class="info"><div class="nm">상례</div><div class="meta">장례시</div></div><span class="ck"></span></div>
+    <div class="l2"><div class="info"><div class="nm">새하늘찬양대</div><div class="meta">장례시</div></div><span class="ck"></span></div>
+  </div>
+  <div class="search" style="margin-top:12px">⌕ 이름 · 요일로 찾기 <small>조건 ▾</small></div>
+  <div class="bar"><div class="sum"><b>2개 골랐어요</b>한 번 더 고를 수 있어요</div><div class="go">신청하기</div></div>
+</div></div>
+
+</div></body></html>

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<!-- 사역관리(교회 어드민 · 담당자 폰 화면) 개편 시안 — 지금 / ① / ② 비교 시트 (2026-10-25). 이름·숫자는 모두 예시. 「지금」은 registry.js 의 「사역 신청」 메뉴 구성 그대로. -->
+<style>
+  :root { --navy: #1a3a6b; --gold: #c8a84b; --ink: #1b2333; --mut: #6b778c; --line: #e3e7ee; --bg: #f4f6fa; --ok: #1f8a4c; --warn: #b5651d; --bad: #c0392b; }
+  html, body { margin: 0; background: #ececec; font-family: "Noto Sans KR", "Malgun Gothic", sans-serif; color: var(--ink); }
+  .sheet { display: flex; gap: 26px; width: 1290px; padding-bottom: 26px; }
+  .col { width: 414px; }
+  .cap { height: 56px; display: flex; align-items: center; font-size: 22px; font-weight: 800; padding-left: 4px; }
+  .phone { background: var(--bg); height: 1180px; box-sizing: border-box; padding: 0; position: relative; overflow: hidden; }
+  .top { background: var(--navy); color: #fff; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; font-weight: 800; font-size: 17px; }
+  .top small { font-weight: 600; opacity: .8; font-size: 13px; }
+  .body { padding: 14px; }
+  .note { font-size: 12.5px; color: var(--mut); margin: 4px 2px 10px; }
+  /* 지금 — 메뉴 목록 */
+  .gh { margin: 14px 2px 6px; font-size: 13px; font-weight: 800; color: var(--navy); }
+  .mi { display: flex; gap: 12px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; margin-bottom: 8px; }
+  .mi .ic { width: 38px; height: 38px; border-radius: 10px; background: #eaf0f9; display: flex; align-items: center; justify-content: center; font-size: 19px; flex: none; }
+  .mi b { display: block; font-size: 15.5px; }
+  .mi span { font-size: 12.5px; color: var(--mut); line-height: 1.3; display: block; }
+  .mi .ch { margin-left: auto; color: #9aa3af; font-size: 20px; }
+  /* ① 허브 */
+  .todo { background: #fff; border: 1.5px solid var(--gold); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+  .todo h3 { margin: 0 0 10px; font-size: 16px; color: #7a5a12; }
+  .tr { display: flex; align-items: center; gap: 10px; padding: 11px 4px; border-top: 1px solid #f0e8d4; }
+  .tr:first-of-type { border-top: 0; }
+  .tr .n { min-width: 44px; height: 44px; border-radius: 12px; background: #fff0c8; color: #4a3600; font-size: 20px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  .tr .n.zero { background: #eef1f5; color: #9aa3af; }
+  .tr b { font-size: 15.5px; display: block; }
+  .tr span { font-size: 12.5px; color: var(--mut); }
+  .tr .go { margin-left: auto; background: var(--navy); color: #fff; border-radius: 10px; padding: 11px 15px; font-weight: 800; font-size: 14px; }
+  .tr .go.dis { background: #c9ced8; }
+  .flow { display: flex; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px 6px; margin-bottom: 12px; }
+  .fs { flex: 1; text-align: center; font-size: 12.5px; color: #8b95a7; position: relative; }
+  .fs i { display: flex; margin: 0 auto 5px; width: 28px; height: 28px; border-radius: 50%; background: #e3e7ee; color: #fff; align-items: center; justify-content: center; font-style: normal; font-weight: 800; font-size: 13px; }
+  .fs.done i { background: var(--ok); }
+  .fs.now i { background: var(--navy); box-shadow: 0 0 0 4px rgba(26,58,107,.18); }
+  .fs.now { color: var(--navy); font-weight: 800; }
+  .tile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .tile { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 13px; min-height: 76px; }
+  .tile .ic { font-size: 20px; }
+  .tile b { display: block; font-size: 15px; margin-top: 4px; }
+  .tile span { font-size: 12px; color: var(--mut); line-height: 1.3; display: block; margin-top: 2px; }
+  .tile .badge { float: right; background: var(--gold); color: #fff; border-radius: 999px; font-size: 12px; font-weight: 800; padding: 2px 9px; }
+  .sec { margin: 14px 2px 8px; font-size: 13px; font-weight: 800; color: var(--mut); }
+  /* ② 신청 현황 */
+  .tabs { display: flex; gap: 6px; background: #e8ecf3; border-radius: 14px; padding: 5px; margin-bottom: 10px; }
+  .tabs div { flex: 1; text-align: center; padding: 9px 2px; border-radius: 10px; font-size: 13.5px; font-weight: 700; color: #5b6678; }
+  .tabs div b { display: block; font-size: 18px; color: var(--ink); }
+  .tabs div.on { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.12); color: var(--navy); }
+  .tabs div.on b { color: var(--navy); }
+  .srch { display: flex; gap: 8px; margin-bottom: 10px; }
+  .srch .in { flex: 1; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; color: #9aa3af; font-size: 15px; }
+  .srch .f { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-weight: 700; color: var(--navy); font-size: 14px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 10px; }
+  .card.sel { border-color: var(--navy); box-shadow: 0 0 0 2px rgba(26,58,107,.25); }
+  .card .hd { display: flex; align-items: center; gap: 10px; }
+  .card .hd .cb { width: 24px; height: 24px; border-radius: 7px; border: 2px solid #c3cad6; flex: none; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 14px; }
+  .card.sel .cb { background: var(--navy); border-color: var(--navy); }
+  .card .nm { font-size: 17px; font-weight: 800; }
+  .card .sub { font-size: 13px; color: var(--mut); }
+  .card .tel { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--navy); background: #eaf0f9; border-radius: 999px; padding: 6px 11px; }
+  .teams { display: flex; flex-direction: column; gap: 7px; margin-top: 11px; }
+  .tm { display: flex; align-items: center; gap: 8px; background: #f7f9fc; border-radius: 11px; padding: 9px 10px; }
+  .tm .t { font-weight: 700; font-size: 14.5px; }
+  .tm .c { font-size: 12px; color: var(--mut); }
+  .st { margin-left: auto; font-size: 12px; font-weight: 800; border-radius: 999px; padding: 4px 10px; flex: none; }
+  .st.a { background: #e8eefb; color: #2b4f9e; }
+  .st.b { background: #fff0c8; color: #7a5a12; }
+  .st.c { background: #dff3e6; color: var(--ok); }
+  .dup { font-size: 12px; font-weight: 800; color: var(--warn); background: #fdecd8; border-radius: 999px; padding: 3px 9px; }
+  .act { display: flex; gap: 8px; margin-top: 12px; }
+  .act div { flex: 1; text-align: center; padding: 13px 0; border-radius: 12px; font-weight: 800; font-size: 15px; }
+  .act .p { background: var(--navy); color: #fff; }
+  .act .g { background: #eef3fb; color: var(--navy); border: 1px solid #a9c3e8; }
+  .act .d { flex: none; width: 52px; background: #fdeceb; color: var(--bad); border: 1px solid #e7b3ad; }
+  .bulk { position: absolute; left: 12px; right: 12px; bottom: 12px; background: var(--navy); color: #fff; border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; box-shadow: 0 8px 24px rgba(26,58,107,.35); }
+  .bulk b { font-size: 15px; }
+  .bulk span { font-size: 12.5px; opacity: .85; display: block; }
+  .bulk .b { margin-left: auto; background: #fff; color: var(--navy); border-radius: 11px; padding: 11px 16px; font-weight: 800; font-size: 14px; }
+</style></head>
+<body><div class="sheet">
+
+<!-- ───────── 지금: 「사역 신청」 메뉴 일곱 ───────── -->
+<div class="col"><div class="cap">지금 · 메뉴가 일곱 갈래</div>
+<div class="phone">
+  <div class="top"><span>사역 신청</span><small>← 메뉴</small></div>
+  <div class="body">
+    <div class="note">왼쪽 메뉴의 「사역 신청」 묶음에 이렇게 일곱이 나란히 있어요.</div>
+    <div class="mi"><div class="ic">📋</div><div><b>신청 현황</b><span>접수·임명·취소 · 같은 번호 확인 · 삭제</span></div><div class="ch">›</div></div>
+    <div class="mi"><div class="ic">🗂️</div><div><b>사역팀 정보</b><span>팀 설명 · 언제 · 담당 · 지금 섬기는 분 · 차례</span></div><div class="ch">›</div></div>
+    <div class="mi"><div class="ic">📋</div><div><b>종이 명단 올리기</b><span>엑셀·붙여넣기로 한꺼번에 · 알림은 가지 않아요</span></div><div class="ch">›</div></div>
+    <div class="mi"><div class="ic">🎉</div><div><b>임명현황</b><span>임명된 분을 부서·교구·사람별로 · 내려받기</span></div><div class="ch">›</div></div>
+    <div class="mi"><div class="ic">📜</div><div><b>사역 이력</b><span>지난 해 사역 임명 명단 올리기 · 교적 잇기 · 못 맞춘 줄 고치기</span></div><div class="ch">›</div></div>
+    <div class="mi"><div class="ic">📮</div><div><b>정정 신청</b><span>앱에서 온 사역 이력 정정 신청 보기·처리</span></div><div class="ch">›</div></div>
+    <div class="mi"><div class="ic">📊</div><div><b>사역 통계</b><span>해마다 봉사자·자리 · 계속·처음·쉼 · 계열별 · 나이·직분 · 엑셀</span></div><div class="ch">›</div></div>
+    <div class="note" style="margin-top:14px;line-height:1.5">⚠️ 메뉴 목록에는 <b>처리할 일이 몇 건인지</b>와 <b>지금이 어느 단계인지</b>(준비·모집·처리·마감)가 보이지 않습니다 · 「신청 현황」이라는 같은 이름이 교육 신청에도 있습니다.</div>
+  </div>
+</div></div>
+
+<!-- ───────── ① 할 일 허브 ───────── -->
+<div class="col"><div class="cap">① 할 일부터 보이는 허브</div>
+<div class="phone">
+  <div class="top"><span>사역 신청 2027</span><small>← 메뉴</small></div>
+  <div class="body">
+    <div class="flow">
+      <div class="fs done"><i>✓</i>준비</div>
+      <div class="fs now"><i>2</i>모집<br><small>12/13~12/27</small></div>
+      <div class="fs"><i>3</i>접수·임명</div>
+      <div class="fs"><i>4</i>마감</div>
+    </div>
+    <div class="todo"><h3>오늘 처리할 일</h3>
+      <div class="tr"><div class="n">12</div><div><b>접수 기다리는 신청</b><span>가장 오래된 것 3일 전</span></div><div class="go">처리</div></div>
+      <div class="tr"><div class="n">3</div><div><b>같은 번호 · 중복 확인</b><span>한 분이 두 번 낸 것 같아요</span></div><div class="go">확인</div></div>
+      <div class="tr"><div class="n">2</div><div><b>정정 신청</b><span>앱에서 온 이력 정정</span></div><div class="go">답하기</div></div>
+      <div class="tr"><div class="n zero">0</div><div><b>못 맞춘 이력 줄</b><span>교적과 잇기</span></div><div class="go dis">없음</div></div>
+    </div>
+    <div class="sec">자주 쓰는 곳</div>
+    <div class="tile-grid">
+      <div class="tile"><span class="badge">12</span><div class="ic">📋</div><b>신청 현황</b><span>접수·임명·취소</span></div>
+      <div class="tile"><div class="ic">🎉</div><b>임명현황</b><span>부서·교구·사람별</span></div>
+      <div class="tile"><div class="ic">🗂️</div><b>사역팀 정보</b><span>설명·언제·차례</span></div>
+      <div class="tile"><div class="ic">📋</div><b>종이 명단</b><span>한꺼번에 올리기</span></div>
+    </div>
+    <div class="sec">이력 · 통계</div>
+    <div class="tile-grid">
+      <div class="tile"><div class="ic">📜</div><b>사역 이력</b><span>지난 해 명단 · 교적 잇기</span></div>
+      <div class="tile"><span class="badge">2</span><div class="ic">📮</div><b>정정 신청</b><span>앱에서 온 요청</span></div>
+      <div class="tile"><div class="ic">📊</div><b>사역 통계</b><span>해마다 봉사자</span></div>
+      <div class="tile" style="background:#f0f2f6;border-style:dashed"><div class="ic">🧪</div><b>시험 참여자</b><span>기간 전 먼저 쓰는 분</span></div>
+    </div>
+  </div>
+</div></div>
+
+<!-- ───────── ② 신청 현황 개편 ───────── -->
+<div class="col"><div class="cap">② 신청 현황 · 상태 탭 + 사람 카드</div>
+<div class="phone">
+  <div class="top"><span>신청 현황</span><small>← 사역 신청</small></div>
+  <div class="body">
+    <div class="tabs"><div class="on"><b>12</b>신청</div><div><b>40</b>접수</div><div><b>31</b>임명</div><div><b>5</b>취소</div></div>
+    <div class="srch"><div class="in">⌕ 이름 · 부서 · 팀 · 번호</div><div class="f">조건 ▾</div></div>
+    <div class="card sel">
+      <div class="hd"><div class="cb">✓</div><div><div class="nm">김성도 <span class="dup">⚠ 중복 2</span></div><div class="sub">기쁨 교구 · 안수집사 · 신청 10/21</div></div><div class="tel">☎ 1234</div></div>
+      <div class="teams">
+        <div class="tm"><div><div class="t">오병이어 2팀</div><div class="c">교회봉사부</div></div><span class="st a">신청</span></div>
+        <div class="tm"><div><div class="t">방송실운영</div><div class="c">방송전산부</div></div><span class="st a">신청</span></div>
+        <div class="tm"><div><div class="t">시온 찬양대</div><div class="c">찬양부</div></div><span class="st b">접수</span></div>
+      </div>
+      <div class="act"><div class="p">전부 접수</div><div class="g">고르기</div><div class="d">취소</div></div>
+    </div>
+    <div class="card">
+      <div class="hd"><div class="cb"></div><div><div class="nm">이은혜</div><div class="sub">소망 교구 · 집사 · 신청 10/22</div></div><div class="tel">☎ 5678</div></div>
+      <div class="teams">
+        <div class="tm"><div><div class="t">새가족영접</div><div class="c">새가족부</div></div><span class="st a">신청</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="hd"><div class="cb"></div><div><div class="nm">박믿음</div><div class="sub">사랑 교구 · 권사 · 신청 10/23</div></div><div class="tel">☎ 9012</div></div>
+      <div class="teams">
+        <div class="tm"><div><div class="t">중보기도</div><div class="c">전도부</div></div><span class="st a">신청</span></div>
+        <div class="tm"><div><div class="t">카페운영</div><div class="c">교회봉사부</div></div><span class="st a">신청</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="bulk"><div><b>1명 골랐어요</b><span>3개 사역을 한 번에</span></div><div class="b">접수</div><div class="b" style="background:#fff0c8;color:#4a3600">임명</div></div>
+</div></div>
+
+</div></body></html>
