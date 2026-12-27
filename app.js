@@ -10444,7 +10444,7 @@ const SHARE_TITLE = "[고척교회]  " + ((window.MOTTO_NOW && window.MOTTO_NOW.
 //   shareLink(아래 · Web Share API + 복사 폴백)를 그대로 쓴다. 문구는 미리 써 둔 안내 + 링크.
 // ⚠️ url 에 ?from=autumn 을 붙인다 — 카카오톡은 주소마다 카드(OG)를 캐시해 둬서, 전에 공유된
 //    gocheok.onlybible.kr/ 는 옛 카드가 뜰 수 있다. 쿼리만 달라도 카톡이 새 카드(가을 포스터)를 새로 읽어 온다
-//    (앱은 모르는 ?from 을 무시한다). 이벤트가 끝나면 OG 를 되돌린다(index.html · og-cover.png).
+//    (앱은 모르는 ?from 을 무시한다). 이벤트가 끝나 2026-12-27 OG 를 2027 표어 카드(og-2027.png)로 바꿨다.
 //    2026-11-06 「8주 중 4주」로 바꾸며 ?from=autumn4 · og-autumn-4w.png — 옛 주소(?from=autumn)의 카드는 「5주」로 캐시돼 있다.
 const EVENT_SHARE_TEXT =
   "🍂 가을 말씀암송 동행 (10/11~12/5)\n" +
