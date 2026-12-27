@@ -183,6 +183,10 @@
   커밋 글 · 옵션 값(-m · -F · --author · --date · --trailer · --fixup · -C · -S 키)과 git -C · 돌려 쓰기 대상의 변수는 경로가 아니다.
   예전 줄 AS [한계] 틈3 의 commit $'-a' · V3-2 의 한 낱말로 싼 "--pathspec-from-file=…" 는 막음으로 옮겼다. commit 의
   --pathspec-from-file(목록의 파일을 모두 커밋 — 2.52 로 잼)은 친구가 정할 일이라 [한계] 끝에 지나감으로 적었다.
+2026-12-27(commit 의 --pathspec-from-file · 친구 결정 「네」) — AV-19: git commit -m x --pathspec-from-file=list.txt 도 목록의
+  파일을 모두 커밋한다(2.52 로 잼 · 줄인 --pathspec-fr 부터 받고 더 짧은 --pa … --pathspec-f 는 --patch · --pathspec-file-nul 과
+  겹쳐 거절 — 막아도 해가 없다 · --no-pathspec-from-file 은 목록을 쓰지 않아 지나간다). [한계] 끝의 그 줄을 막음으로 옮기고,
+  값 옵션 목록(COMMIT_VALUE_OPTS — 값이 점이어도 지나간다)에서 뺐다.
 """
 import contextlib
 import importlib.util
@@ -562,8 +566,9 @@ MESSAGES = [
 RULE_MSG = 'git commit -m "docs: git add -A 금지" -- '      # 규칙 이름이 든 한 줄 커밋 글 + 경로 자리
 RUNNERS = ("bash git-bash sh zsh dash ksh csh tcsh fish eval cmd powershell pwsh iex invoke-expression invoke-command icm "
            "ssh wsl su sudo xargs watch foreach").split()
+# --pathspec-from-file 도 값을 받지만 2026-12-27 부터 막는다(목록의 파일을 모두 커밋한다 — AV-19)
 COMMIT_VALUE_OPTS = ("--message --file --author --date --reuse-message --reedit-message --fixup --squash --template "
-                     "--cleanup --trailer --pathspec-from-file").split()
+                     "--cleanup --trailer").split()
 GIT_VALUE_OPTS = "--git-dir --work-tree --namespace --config-env --attr-source --super-prefix".split()
 
 BRANCH = [
@@ -1463,8 +1468,6 @@ LIMITS = [
     ("[한계] 앞 글의 '<#' 뒤 줄을 넘는 덩이 주석의 ./$F(셋째 검증 PS-GAP1 · 12-27)", "echo '<#'; git add a.md <# x\n#> ./$F", PASS),
     # cmd 에 넘긴 글의 %F% — cmd 가 펼치는데 실행기 글을 cmd 방식으로 읽지 않는다(옛 판부터 · 2.52 로 잼: F=. 이면 전부를 담는다)
     ("[한계] cmd /c 에 넘긴 글의 %F%(셋째 검증 · 12-27)", 'F=. cmd /c "git add %F%"', PASS),
-    # commit 의 --pathspec-from-file — 목록의 파일을 모두 커밋한다(2.52 로 잼) · add · stage 쪽은 12-27 막음(AV-18) · 친구가 정한다
-    ("[한계] commit 의 --pathspec-from-file(12-27)", "git commit -m x --pathspec-from-file=list.txt", PASS),
 ]
 
 # autostash(2026-12-26) — 공유 체크아웃에서 남이 담아 둔 고침을 치웠다 되돌린다(색인을 살리지 않는다).
@@ -2409,13 +2412,35 @@ ADDVAR = [
     ("AV-18 지나감: --pathspec-file-nul 만(git 이 거절한다)", "git add --pathspec-file-nul -- a.md", PASS),
     ("AV-18 지나감: --patch 뒤 경로", "git add --patch -- a.md", PASS),
     ("AV-18 지나감: -- 뒤 --pathspec-from-file 이름의 파일", "git add -- --pathspec-from-file", PASS),
+    # AV-19 commit 의 --pathspec-from-file(12-27 친구 결정 「네」) — 2.52 로 잼: --pathspec-fr= · 온 이름 · 띄어 쓴 값 · 표준 입력
+    # =- 은 목록의 파일을 모두 커밋한다. 더 짧은 --pa … --pathspec-f 는 --patch · --pathspec-file-nul 과 겹쳐 거절(rc 129 — 막아도
+    # 해가 없다) · --no-pathspec-from-file 은 목록을 쓰지 않는다(준 경로 c.md 만 커밋)
+    ("AV-19 commit --pathspec-from-file=파일(목록의 파일을 모두 커밋한다)", "git commit -m x --pathspec-from-file=list.txt", BLOCK),
+    ("AV-19 commit --pathspec-from-file 띄어 쓴 값", "git commit -m x --pathspec-from-file list.txt", BLOCK),
+    ("AV-19 표준 입력으로 받는 =-", "git diff --name-only | git commit -m x --pathspec-from-file=-", BLOCK),
+    ("AV-19 줄인 --pathspec-fr=(2.52 가 받는다)", "git commit -qm x --pathspec-fr=list.txt", BLOCK),
+    ("AV-19 겹치는 --pa=(2.52 는 거절 — 막아도 해가 없다)", "git commit -m x --pa=list.txt", BLOCK),
+    ('AV-19 한 낱말로 싼 "--pathspec-from-file=…"', 'git commit -m x "--pathspec-from-file=my list.txt"', BLOCK),
+    ("AV-19 홑따옴표로 싼 것", "git commit -m x '--pathspec-from-file=list.txt'", BLOCK),
+    ("AV-19 --pathspec-file-nul 과 함께", "git commit -m x --pathspec-from-file=list.txt --pathspec-file-nul", BLOCK),
+    ("AV-19 커밋 글 파일 -F 와 함께", "git commit -F msg.txt --pathspec-from-file=list.txt", BLOCK),
+    ("AV-19 git -C 뒤", 'git -C "$W" commit -m x --pathspec-from-file=list.txt', BLOCK),
+    ("AV-19 heredoc 커밋 글 뒤", "git commit -m \"$(cat <<'EOF'\n고침\nEOF\n)\" --pathspec-from-file=list.txt", BLOCK),
+    ("AV-19 값이 점(예전 COMMIT_VALUE_OPTS 줄)", "git commit --pathspec-from-file . -m x -- a.js", BLOCK),
+    ("AV-19 지나감: --no-pathspec-from-file(목록을 쓰지 않는다)", "git commit -m x --no-pathspec-from-file -- c.md", PASS),
+    ("AV-19 지나감: -- 뒤 --pathspec-from-file 이름의 파일", "git commit -m x -- --pathspec-from-file", PASS),
+    ("AV-19 지나감: 커밋 글의 --pathspec-from-file", 'git commit -m "가드 훅: --pathspec-from-file 도 막는다" -- a.md', PASS),
+    ("AV-19 지나감: -m 값 자리의 --pathspec-from-file=-", "git commit -m --pathspec-from-file=- -- a.md", PASS),
+    ("AV-19 지나감: --pathspec-file-nul 만(git 이 거절한다)", "git commit -m x --pathspec-file-nul -- a.md", PASS),
+    ("AV-19 지나감: --patch 뒤 경로", "git commit --patch -m x -- a.md", PASS),
+    ("AV-19 지나감: --porcelain 뒤 경로", "git commit --porcelain -m x -- a.md", PASS),
 ]
 
 # (명령, 까닭 글 이름) — 어느 까닭으로 막는가
 KINDS = [
     ("git add -A", "WHY_ADD"), ("git stage -A", "WHY_ADD"), ("git add .", "WHY_ADD"), ("git $X add -A", "WHY_ADD"),
     ("git add ./$F", "WHY_ADD"), ("git stage $(pwd)", "WHY_ADD"), ("git add --pathspec-from-file=-", "WHY_ADD"),
-    ("git commit -m x -- ./$F", "WHY_COMMIT"),
+    ("git commit -m x -- ./$F", "WHY_COMMIT"), ("git commit -m x --pathspec-from-file=list.txt", "WHY_COMMIT"),
     ("git commit -a", "WHY_COMMIT"), ("git commit -m x -- .", "WHY_COMMIT"), ("GIT COMMIT -a", "WHY_COMMIT"),
     ("git $X commit -a", "WHY_COMMIT"), ("supabase functions deploy api", "WHY_DEPLOY"),
     ("git add -A && supabase functions deploy api", "WHY_DEPLOY"), ("bash -c 'git commit -a'", "WHY_COMMIT"),
@@ -2427,7 +2452,8 @@ KINDS = [
 # WHY_AUTOSTASH 는 처음(2026-12-26) 길이 그대로(검토 뒤 「경로 없는 git stash 도」를 넣으며 다른 말을 줄였다) · WHY_STASH 는 260자 안(2026-12-26)
 # WHY_ADD 는 경로의 변수 · 치환과 푸는 길(-C · 비지 않아도 막는다)을 더해 267자 안(2026-12-27 — 다른 까닭 글 228~267자 안 · 검증 D3)
 # WHY_COMMIT 는 경로의 변수 · 치환을 더해 252자 안 · WHY_ADD 는 --pathspec-from-file 을 더하고 말을 줄여 267자 안 그대로(2026-12-27)
-WHY_MAX = {"WHY_DEPLOY": 267, "WHY_ADD": 267, "WHY_COMMIT": 252, "WHY_AUTOSTASH": 261, "WHY_STASH": 260}
+# WHY_COMMIT 는 같은 날 --pathspec-from-file 을 더해 275자 안(AV-19 — 다른 말을 줄이면 푸는 길이 흐려진다)
+WHY_MAX = {"WHY_DEPLOY": 267, "WHY_ADD": 267, "WHY_COMMIT": 275, "WHY_AUTOSTASH": 261, "WHY_STASH": 260}
 
 # 초 — 판정 한 번에 드는 시간(프로세스 띄우는 시간은 빼고). 넉넉히 둔다 — 잡으려는 것은 되짚기 · 되풀이 훑기가 터진
 # 훅(줄 하나에 수 초~수십 초 · 끝나지 않기도 한다)이지 조금 느려진 판이 아니다. 가장 느린 줄(파워셸 · 20만 자 heredoc

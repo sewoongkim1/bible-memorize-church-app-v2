@@ -43,7 +43,10 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
      있을 때 표시를 남겨 본다(ADD_LETTERS — 그 표시의 `$` 는 `-c rebase."x $Y"` 의 앞머리를 읽을 때 뗀다 · 떼기 전 판은 add 낱말이
      든 줄의 그 꼴을 놓쳤다). commit 낱말이 든 줄은 커밋 글(-m · --message 뒤의 따옴표 글) 밖의 따옴표 글에 변수 · 치환이 있을
      때만 남긴다(COMMIT_LETTERS · _commit_quote_var — 커밋 글뿐인 heredoc 줄은 옛 판처럼 사본이 겹쳐 한 번만 훑는다).
-   - `git commit` 의 `-a`(`-am`) · `--all` · 경로 자리의 `.` · 경로에 변수 · 치환이 든 꼴(2026-12-27 친구 결정 — 위 add 와 같은
+   - `git commit` 의 `-a`(`-am`) · `--all` · `--pathspec-from-file`(줄인 `--pathspec-fr` 도 — 목록 파일 · 표준 입력의 파일을 모두
+     커밋한다 · 2.52 로 잼 · 2026-12-27 친구 결정 · 더 짧은 `--pa` … `--pathspec-f` 는 `--patch` · `--pathspec-file-nul` 과 겹쳐
+     git 이 거절하니 막아도 해가 없다 · `--no-pathspec-from-file` 은 지나간다) ·
+     경로 자리의 `.` · 경로에 변수 · 치환이 든 꼴(2026-12-27 친구 결정 — 위 add 와 같은
      규칙: `git commit -m x -- ./$F` 는 F 가 비면 담지 않은 고침까지 추적 파일을 모두 커밋한다 · 2.52 로 잼 · `"$(pwd)"` · 파워셸
      괄호 식 · `@` · `--%` 뒤 `%F%` · 옵션 이름 자리의 `--$X` 도 · 경로는 글자로 — `"$DIR/a.md"` 도 해 없이 막힌다). 커밋 글 ·
      옵션 값(`-m "$MSG"` · heredoc 커밋 글의 `$` · `-F "$TMP/msg"` · `--author=` · `--date` · `--trailer` · `--fixup` · `-C` · `-S` 키)과
@@ -313,9 +316,6 @@ r"""Claude Code PreToolUse 훅 — 사람이 잊어도 막히는 세 가지(2026
    - bash 의 `$'…'` · `$"…"` 로 쓴 낱말 — autostash 만이 아니라 commit · 하위 명령도(`git commit -m x $'-a'` · `git $'add' -A` ·
      `git -c $'rebase.autostash=1' rebase main` — add · stage 의 `git add $'-A'` · `$'\055A'` · `$"-A"` 와 commit 의
      `git commit -m x $'-a'` 는 `$` 가 든 경로라 2026-12-27 부터 막힌다).
-   - commit 의 `--pathspec-from-file`(`git commit -m x --pathspec-from-file=list.txt` — 목록의 파일을 모두 커밋한다 · 2026-12-27
-     스크래치 저장소에서 2.52 로 잼 · 시험 [한계] 끝). add · stage 의 것과 commit 경로 자리의 변수는 같은 날 친구 결정으로 막는다
-     (위 2 — 둘 다 2026-12-27 다섯 갈래 검증이 찾았다). 막을지는 친구가 정한다.
    - 2026-12-27 둘째 검증(여덟 갈래)이 찾은 옛 틈 — bash 의 치환 · 펼침으로 만든 git 낱말(`$(which git) add -A` · `${GIT:-git}
      add -A` · `` `which git` add -A `` — 파워셸 `& (Get-Command git)` 과 같은 갈래) · git 과 하위 명령 사이 옵션 값의 치환 안에
      든 `|` · `;` · `&&` · `||`(`git -C $(git rev-parse --show-toplevel | tr -d '\r') add -A` — 조각이 그 안에서 끊겨 add · commit
@@ -460,7 +460,7 @@ WHY_ADD = (
     "넣으면 여러 세션의 미완성 작업도 나갑니다(푸시 = 배포)."
     + TEXT_HINT)
 WHY_COMMIT = (
-    "git commit -a(-am) · --all · 경로 자리의 . · 변수 · 치환($F · $(…))은 남의 작업까지 담습니다. 나만 고친 파일은 "
+    "git commit -a(-am) · --all · --pathspec-from-file · 경로 자리의 . · 변수 · 치환($F · $(…))은 남의 작업까지 담습니다. 나만 고친 파일은 "
     "-- <파일>(글자로) 로, 남도 고치는 파일은 git apply --cached 로 헝크만 담고 git diff --cached 로 내 것만인지 본 뒤 경로 없이 "
     "커밋(경로를 주면 파일 전체가 나감)."
     + TEXT_HINT)
@@ -542,8 +542,9 @@ EXCLUDE_PATH = re.compile(r":(?:/?[!^]|\((?:\w+,)*exclude\b)", re.I)
 # git add 의 긴 옵션은 겹치지 않는 앞머리만 적어도 받는다(--al · --upd · --no-ignore-rem)
 ADD_ALL_LONG = ("--all", "--update", "--no-ignore-removal")
 
+# --pathspec-from-file 도 값을 받지만 _commit_takes_all 이 먼저 막는다(2026-12-27 친구 결정 — 목록의 파일을 모두 커밋한다)
 COMMIT_VALUE_LONG = {"--message", "--file", "--author", "--date", "--reuse-message", "--reedit-message",
-                     "--fixup", "--squash", "--template", "--cleanup", "--trailer", "--pathspec-from-file"}
+                     "--fixup", "--squash", "--template", "--cleanup", "--trailer"}
 
 # git stash 의 하위 명령 가운데 치우지 않는 것(pop · apply 는 경로를 준 push 의 짝이다 · 2.52 의 export · import 도 — 2.52 로 잼:
 # 작업 트리 · 색인 그대로). git 은 하위 명령 이름을 줄여 받지 않는다
@@ -553,7 +554,7 @@ COMMIT_VALUE_LONG = {"--message", "--file", "--author", "--date", "--reuse-messa
 # 받지만 모른 채 둔다(값 자리의 -- 는 git 이 숫자가 아니라고 거절한다 — 2.52 로 잼: push -U -- a.md 는 rc 129 · 안 치움)
 STASH_KEEP = frozenset(("list", "show", "pop", "apply", "drop", "clear", "branch", "create", "store", "export", "import"))
 STASH_STAGED = "--staged"
-FROM_FILE = "--pathspec-from-file"   # stash push · add · stage 가 받는다(목록 파일 · 표준 입력의 경로 — 무엇을 담는지 안 보인다)
+FROM_FILE = "--pathspec-from-file"   # stash push · add · stage · commit 이 받는다(목록 파일 · 표준 입력의 경로 — 무엇을 담는지 안 보인다)
 STASH_MESSAGE = "--message"
 
 # ── autostash ─────────────────────────────────────────────────────────────────────────
@@ -844,7 +845,9 @@ def _commit_takes_all(tokens, ps: bool = False, var: bool = True) -> bool:
     (2026-12-27 친구 결정 — add 와 같은 규칙: git commit -m x -- ./$F 는 F 가 비면 담지 않은 고침까지 추적 파일을 모두 커밋한다 ·
     2.52 로 잼 · 경로는 글자로) · 옵션 이름 자리의 변수(--$X 는 --all 일 수 있다 · -$X 는 경로로 읽혀 막힌다). 값을 받는 옵션의
     값(커밋 글 -m · -F 파일 · --author · --date · --trailer · -C …)은 경로가 아니라 건너뛴다 — 커밋 글의 $ 는 지나간다. ps · var 은
-    _add_takes_all 과 같다. --pathspec-from-file 은 값만 건너뛴다(목록의 파일을 모두 커밋하지만 친구가 정할 일 — 머리말 「못 보는 것」)."""
+    _add_takes_all 과 같다. --pathspec-from-file(줄인 꼴도 — 2.52 는 --pathspec-fr 부터 받고 더 짧은 꼴은 --patch ·
+    --pathspec-file-nul 과 겹쳐 거절한다)은 목록 파일 · 표준 입력의 파일을 모두 커밋한다(2026-12-27 친구 결정 — add 와 같다 ·
+    --no-pathspec-from-file 은 목록을 쓰지 않으니 지나간다)."""
     if ps and var and _stop_parsing_var(tokens):
         return True
     opts, skip, paths = True, False, []
@@ -858,6 +861,9 @@ def _commit_takes_all(tokens, ps: bool = False, var: bool = True) -> bool:
                 return True
             if var and _has_var(t.partition("=")[0], ps):
                 return True               # 옵션 이름 자리의 변수(--$X 는 --all 일 수 있다 · 2026-12-27)
+            name = t.partition("=")[0].rstrip("_")    # 접어 싼 "--pathspec-from-file=my list.txt" 는 --pathspec-from-file_ 로 온다(_fold)
+            if len(name) > 2 and FROM_FILE.startswith(name):
+                return True               # 목록 파일 · 표준 입력의 파일을 모두 커밋한다(2.52 로 잼 · 2026-12-27 친구 결정)
             # 값을 띄어 받는 긴 옵션 — 줄여 쓴 것도(--mess "글"). 값이 -a 로 시작하는 글이어도 옵션으로 읽지 않게
             skip = any(f.startswith(t) for f in COMMIT_VALUE_LONG)
         elif opts and SHORT_OPT.match(t):
