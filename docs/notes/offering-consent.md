@@ -9,7 +9,7 @@
 - 표·함수: `supabase/offering_consent.sql`(명단 `offering_consent_roster` · 기록 `offering_consent_records` · `oc_key` · `oc_roster_find` · `oc_roster_find_many` · `oc_roster_list`) — 모두 서비스 키만(공개 키는 42501).
 - api: `supabase/functions/api/offering-consent.ts` — 성도님 액션 `ocVisible` · `ocStatus` · `ocSubmit` · `ocCancel`.
 - 화면: 첫 화면 **「새 소식」 맨 위**(`HA_NEWS` 첫 줄 · v3.777 — 처음엔 「교회 생활」 끝) `open-offering-consent` · 지연 파일 `js/offering-consent.js` — 내기 전엔 동의서, 낸 뒤·다시 들어올 때는 「동의 확인」(동의 일시 = 서버 `record.at` 의 KST · 「동의한 곳 : 앱/종이」 · 종이는 「선거관리위원회 확인 : 날짜」만).
-- 받는 기간: `app_config` `offeringConsent` = `{open, close}`(KST · 양 끝 포함) — 교회 어드민에서만 바꾼다.
+- 받는 기간: `app_config` `offeringConsent` = `{open, close}`(KST · 양 끝 포함) — 교회 어드민에서만 바꾼다. 지금 값 2026-12-15 ~ 2027-01-03(2026-12-27 친구 요청으로 마감 12-27 → 01-03 · 크롬 연결이 없어 SQL 로 · 감사 기록 `oc.period`). 화면의 날짜와 동의서 단추가 이 값을 따른다.
 - 담당자 화면: 교회 어드민 「선거 → 📝 헌금내역조회동의서」(역할 `election` · 상태 칸 「동의한 곳」 앱·종이·아직 · 종이 일괄 등록 · 엑셀로 받기 · 「기록 모두 지우기」 `ocWipe` 는 총괄만) — 그 저장소 `docs/notes/consent.md`.
 - 개인정보 안내 네 곳: 공개 방침 1·3·4·5항 · `renderPrivacyInfo`(수집 항목 · 이용 목적) · `renderHelp` 🔒 · 교회 어드민 `privacy.html` 6절·12절 — 시험 `tests/offering-consent-privacy.test.cjs`(preflight) · 교회 어드민 `tests/consent-privacy.test.mjs`.
 - 시험: `tests/oc-sql.test.cjs` · `tests/oc-api.test.cjs` · `tests/offering-consent-front.test.cjs`(모두 preflight) · 스모크 `tests/oc-smoke.sh`(개발 기본 · 44개 · 4분쯤 · `OC_ENV=prod` 는 없는 계정으로 읽기만 5개).
