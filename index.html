@@ -17,8 +17,8 @@
       } catch (e) {}
     })();
   </script>
-  <title>성경말씀 암송 | 오직 성경, 말씀이 답이다!</title>
-  <meta name="description" content="주의 말씀은 내 발에 등이요 내 길에 빛이니이다" />
+  <title>성경말씀 암송 | 예수님의 제자로 자라는 교회</title>
+  <meta name="description" content="오직 사랑 안에서 참된 것을 하여 범사에 그에게까지 자랄지라 그는 머리니 곧 그리스도라" />
 
   <link rel="icon" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
@@ -48,7 +48,7 @@
 
   <meta property="og:type" content="website" />
   <!-- ⏰ 가을 말씀암송 동행 기간(~2026-12-05) 카드. 끝나면 아래 셋을 원래대로 되돌린다:
-       title "성경말씀 암송 | 오직 성경, 말씀이 답이다!" · description "주의 말씀은…빛이니이다" · image og-cover.png
+       title "성경말씀 암송 | 예수님의 제자로 자라는 교회" · description "오직 사랑 안에서…그리스도라"(2027 표어 · 말씀) · image og-cover.png
        2026-11-06 「8주 중 4주」 — 그림 og-autumn-4w.png(자료/marketing/autumn-2026/poster_4w.py og_card · 날짜 띠 없음) · 공유 주소 ?from=autumn4 -->
   <meta property="og:title" content="가을 말씀암송 동행 · 고척교회 성경말씀 암송" />
   <meta property="og:description" content="하루 3번·한 주 3일 암송하면 도장이 채워져요. 8주 중 4주 함께하시면 소정의 선물! 10/11~12/5" />
@@ -90,10 +90,29 @@
   <script>
     /* ny-config:begin */
     // 새해 스플래시(2026-12-22 친구 「스플래시도 변경 · 두 판 다 · 2027 표어와 말씀」 — 시안 ② 빛 · ③ 크림)
-    //   ⚠️ motto · verse · ref 는 임시 문구 — 친구가 2027 표어와 말씀을 알려 주면 이 줄만 바꾼다. from~until(기기의 날짜) 밖이면 옛 스플래시로 저절로 돌아간다.
+    // 올해 표어 · 말씀 — 이 한 곳(2026-12-27 친구가 2027 것을 전달). 기기의 날짜가 from 이상이면 평소 스플래시 · 맨 위 띠(아래 motto-top) · 로그인 화면 · 공유 제목(app.js)이 저절로 이것으로 바뀐다.
+    //   그 전에는 화면에 적힌 2026 표어 그대로. 미리 보기: ?motto=2027(이번에 연 화면만 · 기억하지 않는다).
+    //   날짜로 안 바뀌는 자리(해마다 손으로): 위 <title> · description · manifest.json · install/index.html · admin.html
+    window.YEAR_MOTTO = { from: "2027-01-01", year: "2027", motto: "예수님의 제자로 자라는 교회", verse: "오직 사랑 안에서 참된 것을 하여\n범사에 그에게까지 자랄지라\n그는 머리니 곧 그리스도라", ref: "에베소서 4:15", refLong: "에베소서 4장 15절" };
+    //   새해 스플래시의 표어 · 말씀은 위 YEAR_MOTTO 를 그대로 쓴다. from~until(기기의 날짜) 밖이면 평소 스플래시로 저절로 돌아간다.
     //   끄기: on 을 false 로 → python tools/bump.py → 푸시. 이 기기만 미리 보기: ?splash=a(② 빛 · 기본) · ?splash=b(③ 크림) · ?splash=off(끄기) — 기간 앞에서도 보이고 until 뒤에는 안 보인다.
-    window.NEWYEAR_COPY = { on: true, from: "2027-01-01", until: "2027-02-28", year: "2027", motto: "새해에도 말씀과 함께", verse: "주의 말씀은 내 발에 등이요\n내 길에 빛이니이다", ref: "시편 119:105" };
+    window.NEWYEAR_COPY = { on: true, from: "2027-01-01", until: "2027-02-28", year: window.YEAR_MOTTO.year, motto: window.YEAR_MOTTO.motto, verse: window.YEAR_MOTTO.verse, ref: window.YEAR_MOTTO.ref };
     /* ny-config:end */
+    /* motto-run:begin */
+    (function () {
+      try {
+        var y = window.YEAR_MOTTO, d = new Date(), p2 = function (n) { return (n < 10 ? "0" : "") + n; };
+        var ymd = d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
+        var see = /[?&]motto=(\d{4})(?:&|$)/.exec(location.search);
+        if (ymd < y.from && !(see && see[1] === y.year)) return;
+        window.MOTTO_NOW = y;   // app.js(로그인 화면 · 공유 제목)와 맨 위 띠가 읽는다 — 없으면 옛 표어
+        var s = document.getElementById("splash");
+        var t = s.querySelector(".splash-title"), v = s.querySelector(".splash-sub");
+        t.textContent = y.motto;
+        v.style.whiteSpace = "pre-line"; v.textContent = y.verse;
+      } catch (e) {}
+    })();
+    /* motto-run:end */
     /* ny-run:begin */
     (function () {
       try {
@@ -136,6 +155,8 @@
       </div>
     </div>
   </div>
+
+  <script>/* motto-top:begin */ try { if (window.MOTTO_NOW) document.querySelector(".tagline-main").textContent = window.MOTTO_NOW.motto; } catch (e) {} /* motto-top:end */</script>
 
   <main id="app">
     <p style="text-align:center;padding:40px">불러오는 중...</p>

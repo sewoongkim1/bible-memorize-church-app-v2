@@ -1,7 +1,7 @@
 {
   "name": "성경암송",
   "short_name": "성경암송",
-  "description": "오직 성경, 말씀이 답이다! — 고척교회 제자양육부 신앙운동팀",
+  "description": "예수님의 제자로 자라는 교회 — 고척교회 제자양육부 신앙운동팀",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#1a3a6b",

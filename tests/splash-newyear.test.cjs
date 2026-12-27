@@ -117,3 +117,32 @@ test('CSS — 두 판 규칙은 #splash.ny-a / .ny-b 아래에만 걸린다(클�
   assert.match(blk, /prefers-reduced-motion/, '움직임 줄이기(reduced-motion) 규칙');
   assert.match(blk, /@keyframes nyGlow/);
 });
+
+// 올해 표어 · 말씀(YEAR_MOTTO · 2026-12-27) — 날짜 문
+function mottoWorld(date, search = '') {
+  const el = { '.splash-title': { textContent: '옛 표어' }, '.splash-sub': { textContent: '옛 말씀', style: {} } }, top = { textContent: '옛 표어' };
+  const [Y, M, D] = date.split('-').map(Number);
+  class FakeDate extends Date { constructor(...a) { super(...(a.length ? a : [Y, M - 1, D, 0, 0, 5])); } }
+  const ctx = vm.createContext({ window: {}, Date: FakeDate, location: { search },
+    document: { getElementById: () => ({ querySelector: (q) => el[q] }), querySelector: (q) => (q === '.tagline-main' ? top : null) } });
+  for (const code of [CONFIG, between('/* motto-run:begin */', '/* motto-run:end */'), between('/* motto-top:begin */', '/* motto-top:end */')]) vm.runInContext(code, ctx);
+  return { now: ctx.window.MOTTO_NOW, y: ctx.window.YEAR_MOTTO, ny: ctx.window.NEWYEAR_COPY, title: el['.splash-title'].textContent, sub: el['.splash-sub'].textContent, top: top.textContent };
+}
+
+test('YEAR_MOTTO — from 전날까지는 옛 표어, 당일부터 스플래시 · 맨 위 띠가 함께 바뀐다(until 뒤에도)', () => {
+  const a = mottoWorld('2026-12-31');
+  assert.deepEqual([a.now, a.title, a.sub, a.top], [undefined, '옛 표어', '옛 말씀', '옛 표어']);
+  for (const d of ['2027-01-01', '2027-03-01']) {
+    const b = mottoWorld(d);
+    assert.deepEqual([b.title, b.sub, b.top], [b.y.motto, b.y.verse, b.y.motto], d);
+  }
+  assert.ok(mottoWorld('2026-12-28', '?motto=2027').now, '미리 보기');
+  assert.equal(mottoWorld('2026-12-28', '?motto=2026').now, undefined);
+});
+
+test('YEAR_MOTTO — 새해 스플래시와 같은 문구 · 같은 날 · app.js 도 여기서 읽는다', () => {
+  const { y, ny } = mottoWorld('2027-01-01');
+  for (const k of ['from', 'year', 'motto', 'verse', 'ref']) assert.equal(ny[k], y[k], k);
+  const APP = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  assert.match(APP, /const SHARE_TITLE = .*window\.MOTTO_NOW/); assert.match(APP, /const mn = window\.MOTTO_NOW;/);
+});

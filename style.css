@@ -2776,15 +2776,15 @@ body.native-app-hide-ref .word-input { scroll-margin-top: 90px; }
 #splash.ny-a .ny-motto, #splash.ny-b .ny-motto { order: 3; }
 #splash.ny-a .ny-verse, #splash.ny-b .ny-verse { order: 4; }
 #splash.ny-a .ny-ref, #splash.ny-b .ny-ref { order: 5; }
-#splash.ny-a .splash-title, #splash.ny-b .splash-title { order: 6; margin-top: 26px; font-size: .88rem; opacity: .78; }
+#splash.ny-a .splash-title, #splash.ny-b .splash-title { display: none; }   /* 새해 판은 .ny-motto 가 표어다 — 두 번 나오지 않게(2026-12-27) */
 #splash.ny-a .splash-sub, #splash.ny-b .splash-sub { order: 7; }
-#splash.ny-a .splash-ver, #splash.ny-b .splash-ver { order: 8; }
+#splash.ny-a .splash-ver, #splash.ny-b .splash-ver { order: 8; margin-top: 24px; }
 #splash.ny-a .splash-denom, #splash.ny-b .splash-denom { order: 9; margin-top: 26px; }
 #splash.ny-has-verse .splash-sub { display: none; }
 .ny-year { font-family: "Nanum Myeongjo", serif; font-weight: 800; letter-spacing: 4px; line-height: 1; }
 #splash.ny-a .ny-year { margin-bottom: 14px; font-size: 2.7rem; color: #e8cd78; text-shadow: 0 2px 14px rgba(0, 0, 0, .3); }
 #splash.ny-b .ny-year { margin-bottom: 22px; font-size: 4.4rem; color: #c8a84b; }
-.ny-motto { font-family: "Nanum Myeongjo", serif; font-weight: 800; font-size: 1.28rem; line-height: 1.4; padding: 0 12px; margin-bottom: 12px; word-break: keep-all; }
+.ny-motto { font-family: "Nanum Myeongjo", serif; font-weight: 800; font-size: 1.28rem; line-height: 1.4; padding: 0 12px; margin-bottom: 12px; word-break: keep-all; text-wrap: balance; }
 .ny-verse { font-size: .98rem; line-height: 1.7; max-width: 300px; white-space: pre-line; word-break: keep-all; }
 .ny-ref { margin-top: 8px; font-size: .84rem; font-weight: 700; letter-spacing: .5px; }
 #splash.ny-a .ny-motto { color: #fff; }
@@ -2793,7 +2793,6 @@ body.native-app-hide-ref .word-input { scroll-margin-top: 90px; }
 #splash.ny-b .ny-motto { color: #1a3a6b; }
 #splash.ny-b .ny-verse { color: #3d4b68; }
 #splash.ny-b .ny-ref { color: #a88a2e; }
-#splash.ny-b .splash-title { color: #1a3a6b; }
 #splash.ny-b .splash-ver { color: rgba(26, 58, 107, .5); }
 /* 들어올 때 차례로 떠오름 */
 #splash.ny-a .ny-year, #splash.ny-b .ny-year, #splash.ny-a .ny-motto, #splash.ny-b .ny-motto, #splash.ny-a .ny-verse, #splash.ny-b .ny-verse, #splash.ny-a .ny-ref, #splash.ny-b .ny-ref { animation: nyUp .8s ease both; }

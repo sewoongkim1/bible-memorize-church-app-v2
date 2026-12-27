@@ -3444,14 +3444,16 @@ function applyLoginA() {
   scr.classList.add("lg-a");
   // 맨 위 — 제목 「성경말씀 암송하기」는 빼고 **올해 표어 말씀 한 줄만**(친구 2026-10-14 「말씀만 시편 119편 105절로 · 올해 표어라서」).
   //   맨 위 띠가 이미 무엇인지 말하고(로고 · 오직 성경, 말씀이 답이다!), 설정 → 로그인 정보변경에서도 같은 화면이 열린다.
-  //   ⚠️ 표어가 바뀌는 해에는 이 줄을 고친다(전에는 시 119:11 「내가 주의 말씀을 내 마음에 두었나이다」 — 옛 꼴 템플릿에는 그대로 있다).
+  //   2027 표어 말씀은 index.html YEAR_MOTTO 한 곳에서 온다(그 날짜부터 window.MOTTO_NOW 가 있다 · 2026-12-27). 아래 시편은 그 전까지의 2026 말씀(더 옛것은 전에는 시 119:11 「내가 주의 말씀을 내 마음에 두었나이다」 — 옛 꼴 템플릿에는 그대로 있다).
   const head = document.querySelector("#app .entry-header");
   if (head) {
     head.classList.add("lg-a");
     const mt = head.querySelector(".entry-main-title");
     if (mt) mt.hidden = true;
     const st = head.querySelector(".entry-sub-title");
-    if (st) st.innerHTML = `주의 말씀은 내 발에 등이요<br>내 길에 빛이니이다<span class="lga-ref">시편 119편 105절</span>`;   // 두 줄(옛 맨 위 띠와 같다 · 한 줄이면 320px 큰 글씨에서 잘렸다)
+    const mn = window.MOTTO_NOW;
+    if (st && mn) st.innerHTML = `${mn.verse.replace(/\n/g, "<br>")}<span class="lga-ref">${mn.refLong}</span>`;
+    else if (st) st.innerHTML = `주의 말씀은 내 발에 등이요<br>내 길에 빛이니이다<span class="lga-ref">시편 119편 105절</span>`;   // 두 줄(옛 맨 위 띠와 같다 · 한 줄이면 320px 큰 글씨에서 잘렸다)
   }
   const help = document.getElementById("login-help");
   if (help) { setStripEmoji(help); help.insertAdjacentHTML("afterbegin", haSvg("help", "lga-ic")); }
@@ -10384,7 +10386,7 @@ function renderCompleteNav(verse, celebrate) {
 // 공유하기 — Web Share API(모바일) 우선, 미지원 시 URL 복사
 // ------------------------------------------------------------
 const SHARE_HOME = "https://gocheok.onlybible.kr/";
-const SHARE_TITLE = "[고척교회]  오직 성경, 말씀이 답이다!";
+const SHARE_TITLE = "[고척교회]  " + ((window.MOTTO_NOW && window.MOTTO_NOW.motto) || "오직 성경, 말씀이 답이다!");   // 올해 표어 — index.html YEAR_MOTTO
 
 // 📢 목장에 알리기 — 가을 말씀암송 동행을 목장 단톡방에 바로 보내는 공유(2026-10-10 친구).
 //   shareLink(아래 · Web Share API + 복사 폴백)를 그대로 쓴다. 문구는 미리 써 둔 안내 + 링크.
