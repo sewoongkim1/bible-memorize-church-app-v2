@@ -1,5 +1,7 @@
 # 🧑‍🤝‍🧑 성경 인물 찾기 (2026-12-22)
 
+> ⚠️ 2026-12-28 친구: 첫 화면 단추를 🧪 시험 참여자에게도 숨겼다(앱 `peopleVisible` 에서 시험 참여자 갈래를 뺌 · 다시 보이려면 `PEOPLE_LIVE` 또는 그 갈래 · 미리보기 ?people=1 은 그대로). 아래의 「시험 참여자에게 보인다」는 그 전 이야기다.
+
 > **언제 읽나:** `js/bible-people.js` · `files/bible-people.json` · `tools/people-data-gen.py` · 문 `PEOPLE_LIVE` 를 손댈 때.
 
 ## 한 줄

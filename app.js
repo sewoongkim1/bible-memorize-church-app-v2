@@ -676,7 +676,8 @@ function getPeoplePreview() {
     return true;
   } catch (e) { return false; }
 }
-function peopleVisible() { return _peoplePreview || PEOPLE_LIVE || ministryTesterCached(); }
+// 2026-12-28 친구: 시험 참여자에게만 보이던 첫 화면 단추(봉사 당번 · 릴레이 성경쓰기 · 인물 찾기)를 모두 숨겼다 — 시험 참여자 갈래를 뺐다.
+function peopleVisible() { return _peoplePreview || PEOPLE_LIVE; }
 function getNaviPreview() {   // ?navi=1 — 그 칸만 지운다(다른 칸 ?v= 등은 그대로 · readHomePreviewParam 과 같은 꼴)
   try {
     const url = new URL(location.href);
@@ -777,8 +778,7 @@ function refreshRelayOpen() {   // 값은 "on" · "test" 만 담는다(스킬 ga
   }).catch(() => {});   // 못 받으면 캐시를 그대로 둔다(통신이 잠깐 끊긴 것을 「닫힘」으로 바꾸지 않는다)
 }
 function relayVisible() {
-  const v = relayCached();
-  return v === "on" || (v === "test" && ministryTesterCached());
+  return relayCached() === "on";   // "test" 도 닫힘(2026-12-28 친구 — 시험 참여자에게도 첫 화면 단추를 두지 않는다)
 }
 
 // 📿 나의 기도제목 2027(2026-12-21 · 설계 docs/superpowers/specs/2026-12-21-prayer-topics-2027-design.md) — app_config('prayerTopicsOpen'):
@@ -1100,7 +1100,7 @@ function dutyVisible() {
   //   단추를 두지 않는다. 동기화가 끝나면 enterAfterLogin 이 첫 화면을 다시 그려 단추가 나타난다(검토 반영 2026-10-06).
   const u = loadUser();
   if (!u || !u.user_id) return false;
-  return dutyOpenCached() || ministryTesterCached();
+  return dutyOpenCached();   // 시험 참여자 갈래는 2026-12-28 뺐다(친구)
 }
 
 // ── 오늘의 찬양: 하루 한 곡 ────────────────────────────────────────

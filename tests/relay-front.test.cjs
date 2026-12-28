@@ -90,10 +90,10 @@ function gateCtx(stored, tester, home) {
   return { ctx, ls };
 }
 
-test('② 문 — "on" 모두 · "test" 🧪 시험 참여자만 · 그 밖(빈 값 · 없음 · 문자열 "true" · 모르는 값 · 막힌 저장소)은 닫힘', () => {
+test('② 문 — "on" 모두 · "test"(2026-12-28 부터 시험 참여자도 닫힘) · 그 밖(빈 값 · 없음 · 문자열 "true" · 모르는 값 · 막힌 저장소)은 닫힘', () => {
   const vis = (stored, tester) => gateCtx(stored, tester).ctx.relayVisible();
   assert.equal(vis('on', false), true);
-  assert.equal(vis('test', true), true);
+  assert.equal(vis('test', true), false, '시험 참여자에게도 안 보인다');
   assert.equal(vis('test', false), false, '시험 참여자가 아니면 닫힘');
   for (const v of [undefined, '', 'true', 'ON', 'open', '1']) assert.equal(vis(v, true), false, String(v) + ' — 닫힘이어야');
   const { ctx } = gateCtx('on', true);
