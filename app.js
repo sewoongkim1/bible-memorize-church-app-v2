@@ -1382,7 +1382,7 @@ const HA_GROUPS = [
   { title: "매일 기도-묵상", ids: ["open-pray-topics", "open-sermon-chat", "open-meditation"] },
   { title: "내 기록", ids: ["open-event-list", "open-album", "open-ranking"] },
   { title: "교회 생활", ids: ["open-ministry-history", "open-edu", "open-duty"] },   // 📝 헌금내역조회동의서는 2026-12-11 「새 소식」 맨 위로(HA_NEWS · 친구)
-  { title: "함께", ids: ["open-cards", "open-prayer", "open-pilsa", "open-relay", "open-people"] },   // 💌 축복기도 말씀카드는 2026-12-22 「새 소식」에서 이 묶음 맨 앞으로(친구 「축복기도 말씀카드 메뉴이동 새소식에서 → 함께, 첫메뉴로」 · 2026-11-10 에는 「새 소식」 맨 위였다 · 문 cardMoreVisible — 닫혀 있으면 줄째 없다) · 💬 게시판은 2026-12-05 「새 소식」 사역신청 현황 아래로(HA_NEWS · 친구) · ✍️ 릴레이 성경쓰기는 끝에(2026-12-02 · 문 relayVisible — 닫혀 있으면 줄째 없다)
+  { title: "함께", ids: ["open-board", "open-cards", "open-prayer", "open-pilsa", "open-relay", "open-people"] },   // 💌 축복기도 말씀카드는 2026-12-22 「새 소식」에서 이 묶음 맨 앞으로(친구 「축복기도 말씀카드 메뉴이동 새소식에서 → 함께, 첫메뉴로」 · 2026-11-10 에는 「새 소식」 맨 위였다 · 문 cardMoreVisible — 닫혀 있으면 줄째 없다) · 💬 게시판은 2026-12-05 「새 소식」 사역신청 현황 아래로(HA_NEWS · 친구) · ✍️ 릴레이 성경쓰기는 끝에(2026-12-02 · 문 relayVisible — 닫혀 있으면 줄째 없다)
   // 📚 암송 과정 — 「함께」 바로 아래(친구 2026-10-29 · 10-13 에는 「함께」 위였다) · 외우는 것 넷을 이 차례로(쉴만한 물가·내 안에 거하는 말씀·퀴즈는 「함께」에서 옮김).
   //   단추마다 문이 따로라(psalmVisible · passagesVisible · naviVisible) 닫힌 단추는 줄째 빠진다 · 설명서의 자리 말(MANUAL)도 이 묶음을 가리킨다.
   { title: "암송 과정", ids: ["open-psalm", "open-passages", "open-navi", "open-quiz"] },
@@ -1392,11 +1392,11 @@ const HA_GROUPS = [
 //   🎓 수험생 카드는 따로 단추 없이 💌 판 맨 위 카드 고르기에서 고른다(12/11 까지 맨 앞 · cardSuneungOn). 단추가 하나도 없으면 묶음째 없다(applyHomeA 가 단추 없는 묶음을 건너뛴다).
 //   (2026-11-06~12 한 주간 💬 게시판을 맨 위에 두던 날짜 장치는 2026-12-05 걷었다 — 게시판이 늘 「새 소식」에 있다)
 // 🤝 2027년 사역신청(2026-11-29 친구 「교회 생활 → 새 소식 맨 위로」) — 단추는 하나(문 ministryVisible 그대로 · 기간 밖엔 줄째 없다 · NEW 배지도 따라간다)
-// 💬 문의·응원·기도(2026-12-05 친구 「응원·기도·공감 → 문의·응원·기도로 바꿔 2027년 사역신청 현황 아래로」 · 정정 공지 #72 답글을 받는 곳) — 단추는 하나(「새글 N」 배지도 따라간다)
+// 💬 문의·응원·기도(2026-12-05 친구 「응원·기도·공감 → 문의·응원·기도로 바꿔 2027년 사역신청 현황 아래로」 · 2026-12-28 친구 「함께」 제일 앞으로 · 정정 공지 #72 답글을 받는 곳) — 단추는 하나(「새글 N」 배지도 따라간다)
 // (📿 나의 기도노트는 2026-12-22 잠깐 「새 소식」 맨 위에 있었다 — 같은 날 「매일 기도-묵상」 맨 앞으로 옮겼다: HA_GROUPS 첫 묶음)
 // 📝 헌금내역조회동의서(2026-12-11 친구 「첫화면 헌금내역조회동의서를 새소식 제일 위로」) — 단추는 하나(문 ocVisibleCached — 명단에 든 분 · 받는 기간에만 · 아니면 줄째 없다)
 // 📋 헌금내역조회동의서 현황(2026-12-12) — 동의서 바로 아래(문 ocViewCached — 선거관리위원회가 정한 볼 분만 · 아니면 줄째 없다)
-const HA_NEWS = ["open-offering-consent", "open-oc-view", "open-ministry", "open-ministry-view", "open-board"];
+const HA_NEWS = ["open-offering-consent", "open-oc-view", "open-ministry", "open-ministry-view"];
 function haGroupsFor() {
   return [{ title: "새 소식", ids: HA_NEWS }].concat(HA_GROUPS);
 }
@@ -4594,10 +4594,10 @@ function renderSummary() {
     ${naviVisible() ? `<div class="grp-title">암송 과정</div>
     <button class="summary-help" id="open-navi">📚 주제별 성경암송${newBadge("navi")}</button>` : ""}
     <div class="grp-title">함께</div>
+    <button class="summary-help" id="open-board">💬 문의·응원·기도</button>
     ${/* 💌 축복기도 말씀카드(2026-11-07 · 11-10 친구 — 🎓 수험생 응원기도카드 자리로 옮기고 🎓 단추는 걷음) — 문(cardMoreVisible · 🧪 시험 참여자 먼저) 안에만.
           판은 js/pray-share.js openCardPick(맨 위에서 카드 고르기 · 🎓 수험생은 12/11 까지 맨 앞). A안은 「함께」 맨 앞으로 옮겨 담는다(HA_GROUPS) */""}
     ${cardMoreVisible() ? `<button class="summary-help" id="open-cards">💌 축복기도 말씀카드${newBadge("cards")}</button>` : ""}
-    <button class="summary-help" id="open-board">💬 문의·응원·기도</button>
     ${/* 2026-09-25 순서 바꿈(친구 요청) — 가정 축복 기도문이 쉴만한 물가보다 위. */""}
     <button class="summary-help" id="open-prayer">🙏 가정 축복 기도문${newBadge("prayer")}</button>
     ${psalmVisible() ? `<button class="summary-help" id="open-psalm">🐑 쉴만한 물가${newBadge("psalm")}</button>` : ""}
@@ -11702,9 +11702,7 @@ const MANUAL = [
     lead: "궁금한 점을 묻고 서로 격려하는 자리예요.",
     art: '<div class="mn-row"><span class="mn-chip">👍</span><span class="mn-chip">🙏</span><span class="mn-chip">❤️</span></div>',
     steps: [
-      HOME_LAYOUT === "a"   // 2026-12-05 A안은 「새 소식」(HA_NEWS) · 옛 첫 화면은 「함께」 덩이 그대로
-        ? "첫 화면 <b>「새 소식」</b>에서 <b>💬 문의·응원·기도</b>를 누르세요."
-        : "첫 화면 <b>「함께」</b>에서 <b>💬 문의·응원·기도</b>를 누르세요.",
+      "첫 화면 <b>「함께」</b>에서 <b>💬 문의·응원·기도</b>를 누르세요.",
       BOARD_LAYOUT === "a"   // 게시판 A안(2026-10-14) — 쓰기 칸 · 답글 칸이 접혀 있다
         ? "맨 위 <b>글 쓰기</b>를 누르면 글을 남길 수 있고, 글 아래 <b>답글 달기</b>로 답글을 달 수 있어요. <b>사진</b>도 4장까지 올릴 수 있어요."
         : "글을 남기거나 남의 글에 답글을 달 수 있어요. <b>사진</b>도 4장까지 올릴 수 있어요.",
