@@ -278,6 +278,8 @@ function openMinistry() {
     else appAlert("사역 신청 화면을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.");
   });
 }
+// 2026-12-28 친구: 첫 화면 「25~26년 사역확인」 단추를 뺐다(모두에게). 화면 코드는 그대로 — true 로 되돌리면 다시 보인다.
+const MH_BUTTON = false;
 function openMinistryHistory() {
   withLazyJs("ministry", () => {
     if (typeof renderMinistryHistory === "function") { mhLoaded = false; renderMinistryHistory(); }
@@ -4573,7 +4575,8 @@ function renderSummary() {
           2026-10-07 친구 요청 — 「교회」 → 「교회 생활」 · 「봉사 당번」 → 「봉사 당번 신청」(당번 화면 제목도 같은 이름). */""}
     ${ministryVisible() || eduVisible() || dutyVisible() || ocVisibleCached() || ocViewCached() ? `<div class="grp-title">교회 생활</div>` : ""}
     ${ministryVisible() ? `<button class="summary-help" id="open-ministry">🤝 ${ministryYear()}년 사역신청${newBadge("ministry")}</button>
-    <button class="summary-help" id="open-ministry-history">🗂️ 25~26년 사역확인</button>` : ""}
+    ` : ""}
+    ${ministryVisible() && MH_BUTTON ? '<button class="summary-help" id="open-ministry-history">🗂️ 25~26년 사역확인</button>' : ""}
     ${ministryViewVisible() ? `<button class="summary-help" id="open-ministry-view">🤝 2027년 사역신청 현황</button>` : ""}
     ${/* newBadge("edu") — FEAT_SINCE.edu 는 개시일에 적는다(없으면 NEW 가 안 뜬다)
           2026-10-12 친구 — 이름 「교육 신청」 → 「교육·강좌 신청」(이 이름은 이 단추 한 곳뿐 · 교육 화면 제목은 「🎓 교육」) */""}

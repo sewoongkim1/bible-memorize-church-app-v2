@@ -1,5 +1,7 @@
 # 사역현황 · 사역 이력 확인 · 정정 신청 (2026-10-01)
 
+> ⚠️ 2026-12-28 친구: 첫 화면 「25~26년 사역확인」 단추를 모두에게서 뺐다(`app.js` `MH_BUTTON = false` — true 로 되돌리면 다시 보인다). 화면·서버는 그대로다.
+
 > **언제 읽나:** 첫 화면 「사역현황」 묶음 · `renderMinistryHistory` · `api` `ministryHistory*` · 교회 어드민 `internalMyHistory`·`internalHistoryRequest`·`ministry_history_requests` 를 손볼 때
 > 설계 `docs/superpowers/specs/2026-10-01-ministry-history-check-design.md` · 계획 `docs/superpowers/plans/2026-10-01-ministry-history-check.md`
 > 📁 **2026-10-12 부터 화면 코드(`renderMinistryHistory`·`MH_*`·순수 묶음)는 `js/ministry.js`**(사역신청과 한 파일 · 필요할 때 받는다 · `docs/notes/lazy-load.md`). 문 `ministryVisible()` 은 `app.js` 에 그대로다 — 아래 「`app.js` `MH_*`」는 그 파일로 읽을 것. `tests/ministry-history.test.cjs` 는 두 파일을 함께 읽는다.
