@@ -1183,7 +1183,7 @@ function homeGridFromReached() {   // 새해 스플래시(index.html ny-run)와 
 }
 function homeGridOn() {
   try { const v = localStorage.getItem(HOME_GRID_KEY); if (v === "1") return true; if (v === "0") return false; } catch (e) {}
-  return HOME_GRID || homeGridFromReached();
+  return HOME_GRID || homeGridFromReached() || !!(typeof window !== "undefined" && window.newYearEarly && window.newYearEarly());   // 새가족부는 먼저(index.html)
 }
 function readHomePreviewParam() {
   try {

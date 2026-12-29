@@ -27,7 +27,7 @@ test('스위치 — HOME_GRID 스위치 · 날짜 문(HOME_GRID_FROM)이 있고 
   assert.match(APP, /^const HOME_GRID_FROM = "(\d{4}-\d{2}-\d{2})?";/m, 'HOME_GRID_FROM 날짜 문이 없다(YYYY-MM-DD 또는 빈 값)');
   const f = slice('function homeGridOn() {', '\n}\n');
   assert.match(f, /HOME_GRID_KEY/);
-  assert.match(f, /return HOME_GRID \|\| homeGridFromReached\(\);/, '표식이 없으면 스위치 · 날짜를 따른다');
+  assert.match(f, /return HOME_GRID \|\| homeGridFromReached\(\) \|\| /, '표식이 없으면 스위치 · 날짜(그리고 새가족부 먼저 열기)를 따른다');
   const r = slice('function readHomePreviewParam() {', '\n}\n');
   assert.match(r, /h === "grid" \|\| h === "list"/, '?home=grid · ?home=list 를 받는다');
 });
@@ -430,4 +430,10 @@ test('CSS — 격자 다듬기 덩이: 모든 규칙이 .ha-grid.ha-solid 아래
   assert.match(blk, /html\[data-fs="xl"\] \.home-a\.ha-grid\.ha-solid \.ha-group\.ha-half \.ha-card \{ grid-template-columns: repeat\(2, /, '글씨 아주 크게 — 반쪽 묶음 안은 2칸(12/22 덩이의 xl 3칸 줄을 누른다)');
   assert.ok(!/grid-column: 1 \/ -1; \}[\s\S]*grid-column: 1 \/ -1; \}/.test(blk), '나란히 놓기를 되돌리는 줄(.ha-half 를 한 줄 다 쓰게)은 이제 없다 — 묶음 기본 줄 하나뿐');
   assert.ok(!/html\[data-fs="xl"\] \.home-a\.ha-grid\.ha-solid \.ha-card \{/.test(blk), '큰 글씨 3칸은 12/22 덩이의 줄이 맡는다 — 이 덩이에서 다시 정하지 않는다');
+});
+
+test('새가족부 먼저 열기 — homeGridOn 은 이 기기 표식 다음에 newYearEarly 를 본다(?home=list 가 이긴다)', () => {
+  const f = slice('function homeGridOn() {', '\n}\n');
+  assert.match(f, /window\.newYearEarly && window\.newYearEarly\(\)/);
+  assert.ok(f.indexOf('v === "0"') < f.indexOf('newYearEarly'));
 });

@@ -160,3 +160,27 @@ test('맨 위 띠 줄기 밑선(mt-stem) — 표어와 같은 날 붙고 한 해
   for (const d of ['2027-01-01', '2027-03-01', '2027-12-31']) assert.equal(mottoWorld(d).stem, true, d);
   assert.match(CSS, /\n\.top-stem \{ display: none; \}/, '클래스가 없으면 안 보인다');
 });
+
+// 새가족부 먼저 열기(2026-12-30 친구) — 환영카드 메뉴 권한이 있는 기기는 새해 전에도 새 첫 화면 · 스플래시 · 표어
+function early(ls, date = '2026-12-30') {
+  const kids = {}, cls = new Set(), el = { '.splash-title': { textContent: '옛 표어' }, '.splash-sub': { textContent: '옛 말씀', style: {} } };
+  for (const k of ['.ny-year', '.ny-motto', '.ny-verse', '.ny-ref']) kids[k] = { textContent: '', hidden: true };
+  const splash = { get className() { return [...cls].join(' '); }, set className(v) { cls.clear(); String(v).split(/\s+/).filter(Boolean).forEach((c) => cls.add(c)); },
+    querySelector: (s) => kids[s] || el[s] || null };
+  const [Y, M, D] = date.split('-').map(Number);
+  class FakeDate extends Date { constructor(...a) { super(...(a.length ? a : [Y, M - 1, D, 12, 0, 0])); } }
+  const ctx = vm.createContext({ window: {}, Date: FakeDate, location: { search: '' }, document: { getElementById: () => splash },
+    localStorage: { getItem: (k) => (k in ls ? ls[k] : null), setItem() {} } });
+  for (const code of [CONFIG, between('/* motto-run:begin */', '/* motto-run:end */'), RUN]) vm.runInContext(code, ctx);
+  return { early: ctx.window.newYearEarly(), cls: [...cls].sort(), motto: !!ctx.window.MOTTO_NOW };
+}
+const who = (keys, uid = 'u1') => ({ 'memorize-user': JSON.stringify({ name: '시험', user_id: 'u1' }), 'menu-list': JSON.stringify({ uid, keys }) });
+
+test('새가족부 먼저 열기 — welcome 권한이 있으면 새해 전에도 스플래시 · 표어가 새것', () => {
+  assert.deepEqual(early(who(['welcome'])), { early: true, cls: ['ny-c', 'ny-has-verse'], motto: true });
+});
+test('새가족부 먼저 열기 — 권한이 없거나 · 남의 기록이거나 · 기록이 없으면 그대로', () => {
+  for (const ls of [who(['other']), who(['welcome'], 'u2'), {}, { 'memorize-user': 'x', 'menu-list': 'y' }]) {
+    assert.deepEqual(early(ls), { early: false, cls: [], motto: false });
+  }
+});

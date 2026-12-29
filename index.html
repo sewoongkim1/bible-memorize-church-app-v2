@@ -105,6 +105,14 @@
     //   새해 스플래시의 표어 · 말씀은 위 YEAR_MOTTO 를 그대로 쓴다. from~until(기기의 날짜) 밖이면 평소 스플래시로 저절로 돌아간다.
     //   끄기: on 을 false 로 → python tools/bump.py → 푸시. 판은 look: "c" 줄기(기본 · 2026-12-27 친구가 시안 넷 중 고름) · "a" 빛(남색) · "b" 크림. 이 기기만 미리 보기: ?splash=c · a · b · off(끄기) — 기간 앞에서도 보이고 until 뒤에는 안 보인다.
     window.NEWYEAR_COPY = { on: true, look: "c", from: "2027-01-01", until: "2027-02-28", year: window.YEAR_MOTTO.year, motto: window.YEAR_MOTTO.motto, verse: window.YEAR_MOTTO.verse, ref: window.YEAR_MOTTO.ref };
+    // 새가족부 먼저 열기(2026-12-30 친구) — 환영카드 메뉴 권한(menu-list 의 welcome)이 있는 기기는 새해 전에도 새 첫 화면 · 스플래시 · 표어를 본다.
+    //   app.js homeGridOn 도 이것을 부른다. 권한을 막 받은 기기는 스플래시 · 표어가 다음에 열 때부터. 1월 1일부터는 있으나 마나다.
+    window.newYearEarly = function () {
+      try {
+        var u = JSON.parse(localStorage.getItem("memorize-user") || "null"), m = JSON.parse(localStorage.getItem("menu-list") || "null");
+        return !!(u && u.name && m && m.uid === u.user_id && m.keys.indexOf("welcome") >= 0);
+      } catch (e) { return false; }
+    };
     /* ny-config:end */
     /* motto-run:begin */
     (function () {
@@ -112,7 +120,7 @@
         var y = window.YEAR_MOTTO, d = new Date(), p2 = function (n) { return (n < 10 ? "0" : "") + n; };
         var ymd = d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
         var see = /[?&]motto=(\d{4})(?:&|$)/.exec(location.search);
-        if (ymd < y.from && !(see && see[1] === y.year)) return;
+        if (ymd < y.from && !(see && see[1] === y.year) && !(window.newYearEarly && window.newYearEarly())) return;
         window.MOTTO_NOW = y;   // app.js(로그인 화면 · 공유 제목)와 맨 위 띠가 읽는다 — 없으면 옛 표어
         var s = document.getElementById("splash");
         var t = s.querySelector(".splash-title"), v = s.querySelector(".splash-sub");
@@ -134,7 +142,7 @@
         else { try { pick = localStorage.getItem("splash-ny:v2") || ""; } catch (e) {} }
         if (pick !== "a" && pick !== "b" && pick !== "c" && pick !== "off") pick = "";   // v1 표식(줄기 판이 없던 때의 미리 보기)은 버린다
         if (pick === "off") return;
-        if (!pick && ymd < c.from) return;
+        if (!pick && ymd < c.from && !(window.newYearEarly && window.newYearEarly())) return;
         s.className += (s.className ? " " : "") + "ny-" + (pick || c.look);
         var stem = (pick || c.look) === "c", y = window.YEAR_MOTTO;
         var set = function (sel, txt) { var el = s.querySelector(sel); if (!el) return; el.textContent = txt || ""; el.hidden = !txt; };
