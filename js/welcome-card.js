@@ -42,39 +42,49 @@ function wcFilter(people, q, unassigned) {
     return [p.name, p.helper].concat(p.guides || []).some(function (n) { return String(n || '').replace(/\s+/g, '').indexOf(key) >= 0; });
   });
 }
-function wcCardHtml(p, i) {
+// 카드 전체를 누르면 환영카드로 — 안에 「미배정」 단추가 들어가므로 카드는 div 이고 이름이 자판으로 누르는 단추다.
+function wcCardHtml(p, i, canAssign) {
   function line(label, value) { return '<span class="wc-line"><span>' + label + '</span>' + value + '</span>'; }
-  return '<button type="button" class="wc-card" data-i="' + i + '">' +
-    '<span class="wc-card-head"><b>' + wcEsc(p.name) + '</b><small>' + wcDayLabel(p.regDate) + ' 등록</small></span>' +
-    line('섬김이', p.helper ? wcEsc(p.helper) : '<em>미배정</em>') +
+  var badge = p.helper ? '' : canAssign
+    ? '<button type="button" class="wc-badge" aria-expanded="false" aria-label="' + wcEsc(p.name) + ' 섬김이 배정">미배정</button>'
+    : '<em class="wc-badge">미배정</em>';
+  return '<div class="wc-card" data-i="' + i + '">' +
+    '<span class="wc-card-head"><button type="button" class="wc-name">' + wcEsc(p.name) + '</button>' + badge +
+    '<small>' + wcDayLabel(p.regDate) + ' 등록</small></span>' +
+    (p.helper ? line('섬김이', wcEsc(p.helper)) : '') +
     line('인도자', wcEsc((p.guides || []).join(', ') || '없음')) +
     (p.sentOn ? '<span class="wc-sent">' + wcDayLabel(p.sentOn) + ' 보냄 · ' + wcEsc(p.sentBy) + '</span>' : '') +
-    '</button>';
+    '</div>';
 }
 function wcShowCards() {
   var box = document.getElementById('wc-list'); if (!box) return;
   var found = wcFilter(wcState.people, wcFind.q, wcFind.unassigned);
   document.getElementById('wc-count').textContent = found.length + '명';
   box.innerHTML = found.map(function (p, i) {
-    return wcCardHtml(p, i) + (!p.helper && wcState.helpers.length ? wcAssignHtml(i) : '');
+    var can = !p.helper && wcState.helpers.length > 0;
+    return wcCardHtml(p, i, can) + (can ? wcAssignHtml(i) : '');
   }).join('') || '<p>조건에 맞는 새가족이 없어요.</p>';
   box.querySelectorAll('.wc-card').forEach(function (b) {
     b.addEventListener('click', function () { renderWelcomeCard(found[Number(b.dataset.i)]); });
   });
-  box.querySelectorAll('.wc-assign').forEach(function (wrap) { wcBindAssign(wrap, found[Number(wrap.dataset.i)]); });
+  box.querySelectorAll('.wc-assign').forEach(function (wrap) {
+    wcBindAssign(wrap, box.querySelector('.wc-card[data-i="' + wrap.dataset.i + '"] .wc-badge'), found[Number(wrap.dataset.i)]);
+  });
 }
-// 미배정 줄 아래 — 누르면 섬김이를 고르는 칸이 열린다(본인이 명단에 있으면 미리 골라 둔다).
+// 이름 옆 「미배정」을 누르면 카드 아래에 섬김이를 고르는 칸이 열린다(본인이 명단에 있으면 미리 골라 둔다).
 function wcAssignHtml(i) {
-  return '<div class="wc-assign" data-i="' + i + '"><button type="button" class="summary-help wc-open">섬김이 배정</button>' +
-    '<div class="wc-pick" hidden><select aria-label="섬김이">' + (wcState.me ? '' : '<option value="">섬김이를 고르세요</option>') +
+  return '<div class="wc-assign" data-i="' + i + '" hidden><div class="wc-pick"><select aria-label="섬김이">' + (wcState.me ? '' : '<option value="">섬김이를 고르세요</option>') +
     wcState.helpers.map(function (h) {
       return '<option value="' + wcEsc(h.id) + '"' + (h.id === wcState.me ? ' selected' : '') + '>' + wcEsc(h.name) + (h.id === wcState.me ? ' (나)' : '') + '</option>';
     }).join('') + '</select><button type="button" class="summary-help wc-do">배정하기</button></div></div>';
 }
-function wcBindAssign(wrap, p) {
-  var open = wrap.querySelector('.wc-open'), pick = wrap.querySelector('.wc-pick'),
-    sel = wrap.querySelector('select'), go = wrap.querySelector('.wc-do');
-  open.addEventListener('click', function () { open.hidden = true; pick.hidden = false; sel.focus(); });
+function wcBindAssign(wrap, open, p) {
+  var sel = wrap.querySelector('select'), go = wrap.querySelector('.wc-do');
+  open.addEventListener('click', function (e) {
+    e.stopPropagation();   // 카드 누름(환영카드 만들기)으로 번지지 않게
+    wrap.hidden = !wrap.hidden; open.setAttribute('aria-expanded', String(!wrap.hidden));
+    if (!wrap.hidden) sel.focus();
+  });
   go.addEventListener('click', function () {
     var u = loadUser(); if (!sel.value || !u) return;
     go.disabled = true;

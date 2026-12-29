@@ -9546,13 +9546,16 @@ html[data-fs="xl"] .km-nudge .km-nudge-tx { flex-basis: calc(100% - 80px); }
 .wc-count { font-size: .85rem; font-weight: 700; margin: 4px 0 8px; }
 .wc-card { display: block; width: 100%; box-sizing: border-box; text-align: left; font: inherit; line-height: 1.6; padding: 12px 14px; margin-bottom: 10px; border: 1.5px solid #c9d1e3; border-radius: 12px; background: #fff; color: #222; cursor: pointer; }
 .wc-card:active { border-color: #b9634a; }
-.wc-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
-.wc-card-head b { font-size: 1.1rem; }
+.wc-card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.wc-card-head small { margin-left: auto; }
+.wc-name { font: inherit; font-size: 1.1rem; font-weight: 800; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.wc-badge { flex: none; font: inherit; font-size: .85rem; font-weight: 800; font-style: normal; line-height: 1.4; padding: 6px 14px; border-radius: 999px; border: 1.5px solid #a8482c; background: #fdeee8; color: #a8482c; }
+button.wc-badge { cursor: pointer; }
+.wc-badge[aria-expanded="true"] { background: #a8482c; color: #fff; }
 .wc-line { display: block; font-size: .95rem; }
 .wc-line > span { display: inline-block; width: 4.2em; opacity: .7; }
-.wc-line em { font-style: normal; font-weight: 800; color: #a8482c; }
 .wc-assign { margin: -4px 0 14px; }
-.wc-assign [hidden] { display: none; }
+.wc-assign[hidden] { display: none; }
 .wc-assign button { margin: 0; }
 .wc-pick { display: flex; gap: 8px; }
 .wc-pick select { flex: 1; min-width: 0; padding: 10px 12px; font: inherit; border: 1.5px solid #c9d1e3; border-radius: 10px; background: #fff; color: #222; }
@@ -9560,7 +9563,8 @@ html[data-fs="xl"] .km-nudge .km-nudge-tx { flex-basis: calc(100% - 80px); }
 .dark .wc-pick select { background: #232a3a; color: #e6ebf5; border-color: #3a4a68; }
 .wc-sent { display: block; margin-top: 4px; font-size: .85rem; opacity: .75; }
 .dark .wc-card { background: #232a3a; color: #e6ebf5; border-color: #3a4a68; }
-.dark .wc-line em { color: #f2a58c; }
+.dark .wc-badge { background: #3a2a2c; color: #f2a58c; border-color: #f2a58c; }
+.dark .wc-badge[aria-expanded="true"] { background: #f2a58c; color: #232a3a; }
 .wc-field { display: block; font-size: .9rem; font-weight: 700; margin-bottom: 10px; }
 .wc-field[hidden] { display: none; }
 .wc-field input, .wc-field select { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 10px 12px; font: inherit; font-size: 1rem; border: 1.5px solid #c9d1e3; border-radius: 10px; background: #fff; color: #222; }
