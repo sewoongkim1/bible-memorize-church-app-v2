@@ -9700,3 +9700,14 @@ button.wc-badge { cursor: pointer; }
 .wc-range .wc-pick { padding-left: 8px; padding-right: 8px; font-size: .95rem; white-space: nowrap; }
 .dark .wc-act.wc-make { background: #dbe4fb; color: #141b2c; }
 .dark .wc-sub .wc-act.wc-make { background: transparent; border-color: #dbe4fb; color: #dbe4fb; }
+
+/* 환영카드 앞면(.wcw) — 머리는 이름 · 성별 나이 예배, 아래는 이름표를 줄 맞춘 표(2026-12-30 친구 「조잡하다」) */
+.wcw-meta { margin-left: auto; font-size: .86rem; font-weight: 400; opacity: .8; }
+.wcw-info { margin: 0 0 2px; }
+.wcw-info > div { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+.wcw-info dt { flex: none; width: 3.6em; font-size: .83rem; opacity: .55; }
+.wcw-info dd { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; font-size: .98rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.wcw-info .wc-sent { margin: 0; }
+.wcw .wc-acts { gap: 6px; padding: 10px 0 12px; }
+.wcw .wc-act { min-height: 44px; }
+

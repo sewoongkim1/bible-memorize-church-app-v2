@@ -149,18 +149,21 @@ function wcCardHtml(p, i, canAssign) {
   var badge = p.helper || !target ? '' : canAssign
     ? '<button type="button" class="wc-badge" aria-haspopup="dialog" aria-label="' + wcEsc(p.name) + ' 섬김이 배정">미배정 <span aria-hidden="true">›</span></button>'
     : '<em class="wc-badge">미배정</em>';
-  var meta = [head || p.relation === '본인' ? '' : p.relation, p.gender, wcAge(p.birth, wcToday()), p.service].filter(Boolean).join(' · ');
+  var meta = [p.gender, wcAge(p.birth, wcToday()), p.service].filter(Boolean).join(' · ');
   var guideInfo = p.guideInfo || (p.guides || []).map(function (n) { return { name: n }; });
   var num = wcDigits(p.phone) || wcDigits(p.tel), mobile = wcDigits(p.phone);
   var change = p.helper && target && canAssign && !p.locked
     ? '<button type="button" class="wc-change" aria-haspopup="dialog" aria-label="' + wcEsc(p.name) + ' 섬김이 바꾸기">바꾸기</button>' : '';
-  // 머리 오른쪽 — 섬김이 이름과 바꾸기(없으면 「미배정」 표). 섬김이를 두지 않는 가족은 비운다
-  var hand = p.helper ? '<span class="wc-hand"><i>섬김이</i>' + wcEsc(p.helper) + change + '</span>' : badge;
-  return '<article class="wc-card' + (head ? ' wc-sub' : '') + '" data-i="' + i + '">' + wcCardTop(p, head, wcKin(p), hand) +
-    (meta ? '<p class="wc-meta">' + wcEsc(meta) + (num ? ' · ' + wcEsc(p.phone || p.tel) : '') + '</p>' : (num ? '<p class="wc-meta">' + wcEsc(p.phone || p.tel) + '</p>' : '')) +
-    '<p class="wc-who"><span><i>인도자</i>' + wcEsc(guideInfo.map(function (g) { return g.name; }).join(', ') || '스스로') + '</span></p>' +
-    '<p class="wc-reg">' + wcDayLabel(p.regDate) + ' 등록</p>' +
-    (p.sentOn ? '<p class="wc-sent">✓ ' + wcDayLabel(p.sentOn) + ' 환영카드 보냄 · ' + wcEsc(p.sentBy) + '</p>' : '') +
+  function row(label, html) { return '<div><dt>' + label + '</dt><dd>' + html + '</dd></div>'; }
+  // 앞면 표 — 섬김이(두지 않는 가족은 줄이 없다) · 인도자 · 전화 · 등록
+  var info = (p.helper ? row('섬김이', '<b>' + wcEsc(p.helper) + '</b>' + change) : badge ? row('섬김이', badge) : '') +
+    row('인도자', wcEsc(guideInfo.map(function (g) { return g.name; }).join(', ') || '스스로')) +
+    (num ? row('전화', wcEsc(p.phone || p.tel)) : '') +
+    row('등록', wcDayLabel(p.regDate)) +
+    (p.sentOn ? row('보냄', '<span class="wc-sent">✓ ' + wcDayLabel(p.sentOn) + ' · ' + wcEsc(p.sentBy) + '</span>') : '');
+  return '<article class="wc-card wcw' + (head ? ' wc-sub' : '') + '" data-i="' + i + '">' +
+    wcCardTop(p, head, wcKin(p), meta ? '<span class="wcw-meta">' + wcEsc(meta) + '</span>' : '') +
+    '<dl class="wcw-info">' + info + '</dl>' +
     '<div class="wc-acts">' + wcAct('call', num ? 'tel:' + num : '', '전화') + wcAct('sms', mobile ? 'sms:' + mobile : '', '문자') +
     '<button type="button" class="wc-act wc-make">' + wcIcon('card') + '환영카드</button></div>' +
     wcMoreHtml(p) + '</article>';
