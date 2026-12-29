@@ -128,7 +128,8 @@ function wcHeadName(p) {
 function wcCardTop(p, headName, kin, side, regDate) {
   var tag = headName ? headName + ' 님의 ' + (p.relation || '가족') : kin;
   var name = '<b class="wc-name">' + wcEsc(p.name) + '</b>';
-  var date = '<span class="wc-date">' + wcDayLabel(regDate) + ' 등록</span>';
+  // regDate 를 안 주면 머리에 날짜를 두지 않는다(환영카드는 인도자 아래줄에 적는다)
+  var date = regDate ? '<span class="wc-date">' + wcDayLabel(regDate) + ' 등록</span>' : '';
   // 덧붙일 말이 없으면 한 줄(이름 · 날짜 · 표) — 날짜만 있는 둘째 줄이 생겨 머리가 커지지 않게
   if (!tag) return '<header class="wc-card-head wc-one">' + name + date + side + '</header>';
   return '<header class="wc-card-head">' + name + side + '<p class="wc-line"><span class="wc-kin">' + wcEsc(tag) + '</span>' + date + '</p></header>';
@@ -146,10 +147,12 @@ function wcCardHtml(p, i, canAssign) {
   var num = wcDigits(p.phone) || wcDigits(p.tel), mobile = wcDigits(p.phone);
   var change = p.helper && target && canAssign && !p.locked
     ? '<button type="button" class="wc-change" aria-haspopup="dialog" aria-label="' + wcEsc(p.name) + ' 섬김이 바꾸기">바꾸기</button>' : '';
-  return '<article class="wc-card' + (head ? ' wc-sub' : '') + '" data-i="' + i + '">' + wcCardTop(p, head, wcKin(p), badge, p.regDate) +
+  // 머리 오른쪽 — 섬김이 이름과 바꾸기(없으면 「미배정」 표). 섬김이를 두지 않는 가족은 비운다
+  var hand = p.helper ? '<span class="wc-hand"><i>섬김이</i>' + wcEsc(p.helper) + change + '</span>' : badge;
+  return '<article class="wc-card' + (head ? ' wc-sub' : '') + '" data-i="' + i + '">' + wcCardTop(p, head, wcKin(p), hand) +
     (meta ? '<p class="wc-meta">' + wcEsc(meta) + (num ? ' · ' + wcEsc(p.phone || p.tel) : '') + '</p>' : (num ? '<p class="wc-meta">' + wcEsc(p.phone || p.tel) + '</p>' : '')) +
-    '<p class="wc-who">' + (p.helper || target ? '<span><i>섬김이</i>' + (p.helper ? wcEsc(p.helper) : '아직 없음') + change + '</span>' : '') + '<span><i>인도자</i>' +
-    wcEsc(guideInfo.map(function (g) { return g.name; }).join(', ') || '없음') + '</span></p>' +
+    '<p class="wc-who"><span><i>인도자</i>' + wcEsc(guideInfo.map(function (g) { return g.name; }).join(', ') || '스스로') + '</span></p>' +
+    '<p class="wc-reg">' + wcDayLabel(p.regDate) + ' 등록</p>' +
     (p.sentOn ? '<p class="wc-sent">✓ ' + wcDayLabel(p.sentOn) + ' 환영카드 보냄 · ' + wcEsc(p.sentBy) + '</p>' : '') +
     '<div class="wc-acts">' + wcAct('call', num ? 'tel:' + num : '', '전화') + wcAct('sms', mobile ? 'sms:' + mobile : '', '문자') +
     '<button type="button" class="wc-act wc-make">' + wcIcon('card') + '환영카드</button></div>' +
