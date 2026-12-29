@@ -1,4 +1,26 @@
 {
+  "permissions": {
+    "ask": [
+      "Bash(git push *)",
+      "PowerShell(git push *)",
+      "Bash(git -C * push)",
+      "Bash(git -C * push *)",
+      "PowerShell(git -C * push)",
+      "PowerShell(git -C * push *)",
+      "Bash(gh pr merge *)",
+      "PowerShell(gh pr merge *)",
+      "Bash(python tools/deploy-fn.py * --prod)",
+      "Bash(python tools/deploy-fn.py * --prod *)",
+      "Bash(python tools/deploy-fn.py --prod *)",
+      "PowerShell(python tools/deploy-fn.py * --prod)",
+      "PowerShell(python tools/deploy-fn.py * --prod *)",
+      "PowerShell(python tools/deploy-fn.py --prod *)",
+      "Bash(supabase db *)",
+      "Bash(supabase * db *)",
+      "PowerShell(supabase db *)",
+      "PowerShell(supabase * db *)"
+    ]
+  },
   "hooks": {
     "PreToolUse": [
       {
