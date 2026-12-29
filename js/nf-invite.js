@@ -1,17 +1,23 @@
 // 새가족 등록식(2026-12-29 · 설계 docs/superpowers/specs/2026-12-29-newfamily-invite-card-design.md) — 지연 파일.
 //   지금 「통합교육」 상태인 분께 통합교육 안내 · 환영식 초대 카드를 보낸다.
 //   틀(wcShell · wcImg · wcFonts · wcPickDay)은 js/welcome-card.js 것을 쓴다.
-//   카드 모양은 종류마다 셋(2026-12-29 친구) — 첫 번째가 처음 값. 원본 자료/newfamily/welcome/초청장-모음.png · 초청장-짝.png ⚠️ 새가족 목록은 기기에 저장하지 않는다.
+//   카드 모양은 종류마다 셋(2026-12-29 친구) — 첫 번째가 처음 값.
+//   ⚠️ 같은 분이 한 주 간격으로 둘 다 받으니 통합교육(밝은 바탕)과 환영식(진한 바탕 · 열매)은 모양을 함께 쓰지 않는다(친구). ⚠️ 새가족 목록은 기기에 저장하지 않는다.
 // art: [잎, 높이, 가운데x, 가운데y, 돌리는 각, 좌우 뒤집기]
 var NI_STYLES = {
   ivory: { label: '아이보리 잎', paper: ['#fffdf8', '#f7f0e2'], ink: '#1f1d18', title: '#24402e', gold: '#8c6a2c', sub: '#544933', frame: 'double',
     art: [[2, 480, 40, 110, 138, false], [3, 370, 190, -6, 108, true], [2, 500, 1030, 1350, -42, false], [3, 390, 900, 1500, -72, true]] },
   arch: { label: '살구 꽃', paper: ['#fbe9e1', '#f6dcd3'], inner: '#fffaf5', ink: '#2f1d19', title: '#80382a', gold: '#97703a', sub: '#62443a', frame: 'arch',
     art: [[7, 700, 56, 1170, 12, false], [4, 470, 20, 1330, -18, false], [7, 700, 1024, 1170, -12, true], [4, 470, 1060, 1330, 18, true]] },
-  feast: { label: '석류', paper: ['#fffaf4', '#fffaf4'], inner: '#fffaf4', ink: '#2e181c', title: '#7c1f34', gold: '#9c7330', sub: '#5e3d39', frame: 'arch',
-    art: [[12, 540, 90, 1310, -8, false], [8, 580, 16, 1240, 10, false], [12, 470, 1010, 1340, 10, true], [8, 540, 1070, 1250, -10, true]] },
   green: { label: '진초록', paper: ['#40564a', '#34473d'], inner: '#fbf8ef', ink: '#1f221d', title: '#24402e', gold: '#8c6a2c', sub: '#4f4a37', frame: 'card',
-    art: [[8, 540, 26, 1270, 14, false], [9, 480, 1040, 1290, -16, true], [8, 400, 1034, 170, 208, false], [9, 320, 48, 160, 150, false]] }
+    art: [[8, 540, 26, 1270, 14, false], [9, 480, 1040, 1290, -16, true], [8, 400, 1034, 170, 208, false], [9, 320, 48, 160, 150, false]] },
+  // 여기부터 환영식
+  wine: { label: '연보라 석류', paper: ['#d9cbe0', '#bda8c8'], inner: '#fffaf6', ink: '#261c2b', title: '#5b2f66', gold: '#9c7a36', sub: '#54415a', frame: 'arch',
+    art: [[12, 560, 60, 1290, -8, false], [10, 400, 40, 170, 20, false], [12, 500, 1026, 1320, 10, true], [10, 400, 1040, 170, -20, true]] },
+  navy: { label: '남빛 포도', paper: ['#2a4272', '#152140'], inner: '#fbf9f3', ink: '#171d2e', title: '#1f3160', gold: '#b08c3e', sub: '#3f4660', frame: 'round',
+    art: [[10, 460, 40, 150, 25, false], [10, 460, 1040, 150, -25, true], [10, 420, 60, 1350, -20, false], [10, 420, 1020, 1350, 20, true]] },
+  gold: { label: '금빛 밀', paper: ['#ecd08a', '#c99a3e'], inner: '#fffbf0', ink: '#2b2210', title: '#6e4a0c', gold: '#a0761e', sub: '#5d4c28', frame: 'cut',
+    art: [[11, 500, 30, 1290, -6, false], [6, 560, 1050, 1270, 10, false], [11, 360, 1052, 130, -30, true], [6, 420, 36, 190, -30, false]] }
 };
 var NI_KINDS = {
   class: { label: '통합교육 카드', head: ['INVITATION', '초대합니다'], title: '새가족 통합교육', time: '2부 또는 3부 예배 후', place: '4층 새가족실', hint: '예: 2부 또는 3부 예배 후',
@@ -21,7 +27,7 @@ var NI_KINDS = {
   ceremony: { label: '환영식 카드', head: ['WELCOME', '축하합니다'], title: '새가족 환영식', time: '10시 40분', place: '본당 2층 로비 새가족 데스크', hint: '예: 10시 40분',
     message: '새가족 교육을 모두 마치신 것을\n축하드립니다.\n한 가족이 된 기쁨을 함께 나누는 자리에\n소중한 마음으로 초대합니다.',
     verse: ['“하나님의 권속이라”', '에베소서 2장 19절'],
-    styles: ['feast', 'arch', 'green'] }
+    styles: ['wine', 'navy', 'gold'] }
 };
 var niState = { people: [], seq: 0, blob: null };
 // helper 가 null 이면 아직 내 이름을 넣기 전
@@ -103,7 +109,21 @@ function niDraw(cv, v) {
     c.fillStyle = bg; c.fillRect(0, 0, NI_W, NI_H);
     function line(w, color) { c.strokeStyle = color; c.lineWidth = w; c.stroke(); }
     function arch(i) { c.beginPath(); c.moveTo(i, NI_H - i); c.lineTo(i, 540); c.arc(540, 540, 540 - i, Math.PI, 0); c.lineTo(NI_W - i, NI_H - i); c.closePath(); }
-    if (st.frame === 'arch') {
+    // 둥근 모서리(round) · 모서리를 딴(cut) 창
+    function win(i, k, round) {
+      var x = i, y = i, r = NI_W - i, b = NI_H - i;
+      c.beginPath(); c.moveTo(x + k, y); c.lineTo(r - k, y);
+      if (round) c.quadraticCurveTo(r, y, r, y + k); else c.lineTo(r, y + k);
+      c.lineTo(r, b - k); if (round) c.quadraticCurveTo(r, b, r - k, b); else c.lineTo(r - k, b);
+      c.lineTo(x + k, b); if (round) c.quadraticCurveTo(x, b, x, b - k); else c.lineTo(x, b - k);
+      c.lineTo(x, y + k); if (round) c.quadraticCurveTo(x, y, x + k, y); else c.lineTo(x + k, y);
+      c.closePath();
+    }
+    if (st.frame === 'round' || st.frame === 'cut') {
+      var round = st.frame === 'round';
+      win(52, round ? 130 : 100, round); c.fillStyle = st.inner; c.fill(); line(3, st.gold);
+      win(66, round ? 118 : 94, round); line(1.5, st.gold);
+    } else if (st.frame === 'arch') {
       arch(64); c.fillStyle = st.inner; c.fill(); line(3, st.gold);
       arch(80); line(1, st.gold);
     } else if (st.frame === 'card') {
