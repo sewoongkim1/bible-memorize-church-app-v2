@@ -9,10 +9,13 @@ create table if not exists public.nf_app_checks (
   learning_on date,
   done_on     date,
   class_on    date,
+  registered_on date,   -- 등록완료
   updated_by  text not null,
   updated_at  timestamptz not null default now(),
   constraint nf_app_checks_one_state check (learning_on is null or done_on is null)
 );
+-- 먼저 만든 표(개발)에도 칸을 더한다
+alter table public.nf_app_checks add column if not exists registered_on date;
 alter table public.nf_app_checks enable row level security;
 revoke all on public.nf_app_checks from public, anon, authenticated;
 grant all on public.nf_app_checks to service_role;

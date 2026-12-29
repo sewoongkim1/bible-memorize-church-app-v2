@@ -64,7 +64,7 @@ test('목록 — 최근 1년 가족 전원(멈춘 분 빼고) · 내 이름 · �
   const f = J(r).families[0];
   assert.deepEqual(Object.keys(f).sort(), ['guides', 'people', 'regDate']);
   assert.deepEqual(f.guides, ['아인도']);
-  assert.deepEqual(Object.keys(f.people[0]).sort(), ['classOn', 'doneOn', 'helper', 'id', 'learningOn', 'name', 'relation']);
+  assert.deepEqual(Object.keys(f.people[0]).sort(), ['classOn', 'doneOn', 'helper', 'id', 'learningOn', 'name', 'registeredOn', 'relation']);
   assert.equal(f.people[0].helper, '마섬김');
   assert.equal(JSON.stringify(r).includes('card_id'), false);
 });
@@ -72,10 +72,10 @@ test('목록 — 최근 1년 가족 전원(멈춘 분 빼고) · 내 이름 · �
 test('체크 — 진행중과 완료는 하나만 · 통합교육은 따로 · 날은 한국 날 · 이름을 남긴다', async () => {
   const s = mk();
   const set = (field, on) => F.nfCheckAction('nfCheckSet', { person_id: P2, field, on }, s.deps);
-  assert.deepEqual(J(await set('learning', true)), { ok: true, learningOn: '2026-12-30', doneOn: '', classOn: '' });
+  assert.deepEqual(J(await set('learning', true)), { ok: true, learningOn: '2026-12-30', doneOn: '', classOn: '', registeredOn: '' });
   await set('class', true);
-  assert.deepEqual(J(await set('done', true)), { ok: true, learningOn: '', doneOn: '2026-12-30', classOn: '2026-12-30' });
-  assert.deepEqual(J(await set('done', false)), { ok: true, learningOn: '', doneOn: '', classOn: '2026-12-30' });
+  assert.deepEqual(J(await set('done', true)), { ok: true, learningOn: '', doneOn: '2026-12-30', classOn: '2026-12-30', registeredOn: '' });
+  assert.deepEqual(J(await set('done', false)), { ok: true, learningOn: '', doneOn: '', classOn: '2026-12-30', registeredOn: '' });
   assert.equal(s.t.nf_app_checks.length, 1);
   assert.equal(s.t.nf_app_checks[0].updated_by, '마섬김');
 });
@@ -94,7 +94,7 @@ test('목록 밖의 분(멈춤 · 1년 넘음) · 모르는 칸은 못 쓴다', 
 test('조회 — 섬김이 · 이름(새가족·인도자) · 상태', () => {
   const C = fs.readFileSync(path.join(__dirname, '..', 'js', 'nf-check.js'), 'utf8');
   const G = vm.runInContext(C + '\n;({ nfFilter })', vm.createContext({}));
-  const who = (name, helper, extra) => Object.assign({ name, helper, learningOn: '', doneOn: '', classOn: '' }, extra || {});
+  const who = (name, helper, extra) => Object.assign({ name, helper, learningOn: '', doneOn: '', classOn: '', registeredOn: '' }, extra || {});
   const fam = [
     { guides: ['아인도'], people: [who('가새로', '마섬김', { doneOn: 'd' }), who('가아이', '')] },
     { guides: [], people: [who('다새로', '바섬김', { learningOn: 'd', classOn: 'd' })] },
@@ -107,5 +107,8 @@ test('조회 — 섬김이 · 이름(새가족·인도자) · 상태', () => {
   assert.deepEqual(got({ state: 'done' }), [['가새로']]);
   assert.deepEqual(got({ state: 'class' }), [['다새로']]);
   assert.deepEqual(got({ state: 'none' }), [['가아이']]);
+  fam[0].people[1].registeredOn = 'd';
+  assert.deepEqual(got({ state: 'registered' }), [['가아이']]);
+  assert.deepEqual(got({ state: 'none' }), []);
   assert.deepEqual(got({ helper: '바섬김', state: 'done' }), []);
 });

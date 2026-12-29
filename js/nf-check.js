@@ -1,7 +1,7 @@
 // 새가족 교육현황(2026-12-29 · 설계 docs/superpowers/specs/2026-12-29-newfamily-edu-check-design.md) — 지연 파일.
 //   틀(wcShell · wcEsc · wcDayLabel)은 js/welcome-card.js 것을 쓴다. ⚠️ 새가족 목록은 기기에 저장하지 않는다.
-var NF_CHECKS = [['learning', 'learningOn', '교육진행중'], ['done', 'doneOn', '교육완료'], ['class', 'classOn', '통합교육신청']];
-var NF_STATES = [['', '전체'], ['none', '체크 없음'], ['learning', '교육진행중'], ['done', '교육완료'], ['class', '통합교육신청']];
+var NF_CHECKS = [['learning', 'learningOn', '교육진행중'], ['done', 'doneOn', '교육완료'], ['class', 'classOn', '통합교육신청'], ['registered', 'registeredOn', '등록완료']];
+var NF_STATES = [['', '전체'], ['none', '체크 없음'], ['learning', '교육진행중'], ['done', '교육완료'], ['class', '통합교육신청'], ['registered', '등록완료']];
 // 조회 조건 — 화면을 다시 열어도 남는다(기기에는 저장하지 않는다). helper 가 null 이면 아직 내 이름을 넣기 전.
 var nfFind = { helper: null, name: '', state: '' };
 var nfState = { families: [], seq: 0 };
@@ -12,7 +12,7 @@ function nfFilter(families, find) {
   var h = key(find.helper), n = key(find.name);
   function inState(p) {
     if (!find.state) return true;
-    if (find.state === 'none') return !p.learningOn && !p.doneOn && !p.classOn;
+    if (find.state === 'none') return NF_CHECKS.every(function (c) { return !p[c[1]]; });
     return !!p[find.state + 'On'];
   }
   return families.filter(function (f) {
