@@ -8,7 +8,7 @@ var NI_KINDS = {
     message: '그동안 새가족 교육을 받으시느라\n수고 많으셨습니다.\n마지막 통합교육의 자리에\n기쁜 마음으로 초대합니다.',
     verse: ['“그를 아는 지식에서 자라 가라”', '베드로후서 3장 18절'],
     style: { paper: ['#fffdf8', '#f7f0e2'], ink: '#1f1d18', title: '#24402e', gold: '#8c6a2c', sub: '#544933', frame: 'double',
-      art: [[2, 520, 76, 150, 138, false], [3, 400, 216, 16, 108, true], [2, 500, 1030, 1350, -42, false], [3, 390, 900, 1500, -72, true]] } },
+      art: [[2, 480, 40, 110, 138, false], [3, 370, 190, -6, 108, true], [2, 500, 1030, 1350, -42, false], [3, 390, 900, 1500, -72, true]] } },
   ceremony: { label: '환영식 카드', head: ['WELCOME', '축하합니다'], title: '새가족 환영식', time: '10시 40분', place: '본당 2층 로비 새가족 데스크', hint: '예: 10시 40분',
     message: '새가족 교육을 모두 마치신 것을\n축하드립니다.\n한 가족이 된 기쁨을 함께 나누는 자리에\n소중한 마음으로 초대합니다.',
     verse: ['“하나님의 권속이라”', '에베소서 2장 19절'],
@@ -133,16 +133,16 @@ function niDraw(cv, v) {
     };
     while ((lines = wrap()).length > 4 && size > 34) size -= 2;
     lines = lines.slice(0, 5);
-    var gap = lines.length > 4 ? 56 : 68;
-    lines.forEach(function (l, i) { text(l, 626 + i * gap, size, st.ink); });
-    c.beginPath(); c.moveTo(170, 882); c.lineTo(910, 882); c.moveTo(170, 1190); c.lineTo(910, 1190); line(3, st.gold);
-    text(v.day, 946, 72, st.title, true);
-    text(v.time || '○시 ○분', 1024, 60, st.ink, true);
-    text('장소', 1094, 40, st.sub, true);
-    text(v.place || '○○○○○', 1150, 60, st.ink, true);
-    text(kind.verse[0], 1242, 40, st.sub);
-    text(kind.verse[1], 1290, 30, st.sub);
-    var mh = 90, th = 47, mw = logo.width * mh / 487, tw = logo.width * th / 99, lx = 540 - (mw + 14 + tw) / 2, ly = 1330;
+    var gap = lines.length > 4 ? 62 : 80;
+    lines.forEach(function (l, i) { text(l, 632 + i * gap, size, st.ink); });
+    c.beginPath(); c.moveTo(170, 912); c.lineTo(910, 912); c.moveTo(170, 1202); c.lineTo(910, 1202); line(3, st.gold);
+    // 날짜 · 시간 · 장소는 값만(이름표 없음) · 시간과 장소는 같은 크기
+    text(v.day, 972, 72, st.title, true);
+    text(v.time || '○시 ○분', 1064, 58, st.ink, true);
+    text(v.place || '○○○○○', 1150, 58, st.ink, true);
+    text(kind.verse[0], 1252, 40, st.sub);
+    text(kind.verse[1], 1298, 30, st.sub);
+    var mh = 90, th = 47, mw = logo.width * mh / 487, tw = logo.width * th / 99, lx = 540 - (mw + 14 + tw) / 2, ly = 1334;
     c.drawImage(logo, 0, 0, logo.width, 487, lx, ly, mw, mh);
     c.drawImage(logo, 0, 506, logo.width, 99, lx + mw + 14, ly + (mh - th) / 2, tw, th);
     return new Promise(function (ok, no) { cv.toBlob(function (b) { if (b) ok(b); else no(new Error('blob')); }, 'image/png'); });
