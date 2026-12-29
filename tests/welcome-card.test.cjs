@@ -177,14 +177,19 @@ test('화면 — 다음 주일 · 날짜 말', () => {
   assert.equal(ctx.wcMonthAgo('2026-12-29'), '2026-11-29');
   assert.equal(ctx.wcMonthAgo('2027-03-31'), '2027-02-28');
   const list = [{ name: '가새로', helper: '', guides: ['아인도'] }, { name: '나새로', helper: '마섬김', guides: [] }];
-  const names = (q, un) => J(ctx.wcFilter(list, q, un)).map((p) => p.name);
-  assert.deepEqual(names('아인', false), ['가새로']);
-  assert.deepEqual(names('마섬', false), ['나새로']);
-  assert.deepEqual(names('', true), ['가새로']);
-  assert.deepEqual(names('나새', true), []);
+  // 조회 조건 — 섬김이 칸과 「새가족 · 인도자 이름」 칸(교육현황과 같다)
+  const by = (from) => (helper, name, unassigned) => J(ctx.wcFilter(from, { helper, name, unassigned })).map((p) => p.name);
+  const names = by(list);
+  assert.deepEqual(names('', '아인', false), ['가새로']);
+  assert.deepEqual(names('마섬', '', false), ['나새로']);
+  assert.deepEqual(names('', '마섬', false), []);          // 섬김이 이름은 이름 칸에서 찾지 않는다
+  assert.deepEqual(names('마 섬 김', '나새', false), ['나새로']);
+  assert.deepEqual(names('', '', true), ['가새로']);
+  assert.deepEqual(names('마섬김', '', true), ['가새로']);   // 미배정만 — 섬김이 칸은 보지 않는다
+  assert.deepEqual(names('', '나새', true), []);
   const fam = [{ name: '가새로', helper: '마섬김', target: true, family: [{ name: '가아이' }] }, { name: '가아이', helper: '', target: false, familyHelpers: ['마섬김'], family: [{ name: '가새로' }] }];
-  const got = (q, un) => J(ctx.wcFilter(fam, q, un)).map((p) => p.name);
-  assert.deepEqual(got('마섬김', false), ['가새로', '가아이']);
-  assert.deepEqual(got('가아이', false), ['가새로', '가아이']);
-  assert.deepEqual(got('', true), []);
+  const got = by(fam);
+  assert.deepEqual(got('마섬김', '', false), ['가새로', '가아이']);
+  assert.deepEqual(got('', '가아이', false), ['가새로', '가아이']);
+  assert.deepEqual(got('', '', true), []);
 });

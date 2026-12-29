@@ -53,14 +53,17 @@ function wcSpanFrom(today, span) {
   for (var i = 0; i < Number(span); i++) d = wcMonthAgo(d);
   return d;
 }
-// 이름은 새가족 · 가족 · 섬김이 · 인도자 어느 쪽이든. unassigned 면 섬김이 없는 교육 대상만.
-function wcFilter(people, q, unassigned) {
-  var key = String(q || '').replace(/\s+/g, '');
+// 조회 조건(교육현황과 같다) — 이름 칸은 새가족 · 가족 · 인도자, 섬김이 칸은 섬김이(섬김이를 두지 않는 가족은 가족의 섬김이).
+//   unassigned 면 섬김이 없는 교육 대상만 — 그때 섬김이 칸은 보지 않는다(함께 걸면 늘 0명).
+function wcFilter(people, find) {
+  function key(s) { return String(s || '').replace(/\s+/g, ''); }
+  var h = find.unassigned ? '' : key(find.helper), n = key(find.name);
+  function has(list, k) { return list.some(function (x) { return key(x).indexOf(k) >= 0; }); }
   return people.filter(function (p) {
-    if (unassigned && (p.helper || p.target === false)) return false;
-    if (!key) return true;
+    if (find.unassigned && (p.helper || p.target === false)) return false;
+    if (h && !has([p.helper].concat(p.familyHelpers || []), h)) return false;
     var family = (p.family || []).map(function (m) { return m.name; });
-    return [p.name, p.helper].concat(p.guides || [], p.familyHelpers || [], family).some(function (n) { return String(n || '').replace(/\s+/g, '').indexOf(key) >= 0; });
+    return !n || has([p.name].concat(p.guides || [], family), n);
   });
 }
 var WC_BAPTIZED = { yes: '받음', no: '안 받음' };
@@ -154,7 +157,7 @@ function wcCardHtml(p, i, canAssign) {
 }
 function wcShowCards() {
   var box = document.getElementById('wc-list'); if (!box) return;
-  var found = wcFilter(wcState.people, wcFind.q, wcFind.unassigned);
+  var found = wcFilter(wcState.people, wcFind);
   document.getElementById('wc-count').textContent = '새가족 ' + found.length + '명';
   var groups = wcGroups(found, function (p) {
     return p.regDate + '|' + [p.name].concat((p.family || []).map(function (m) { return m.name; })).sort().join();
@@ -162,7 +165,7 @@ function wcShowCards() {
   found = [].concat.apply([], groups);   // 그린 차례 — data-i 가 이 차례를 가리킨다
   box.innerHTML = wcFamiliesHtml(groups, function (p, i) {
     return wcCardHtml(p, i, !p.locked && wcState.helpers.length > 0);
-  }) || '<p>조건에 맞는 새가족이 없어요.</p>';
+  }) || '<p>조건에 맞는 새가족이 없어요.' + (wcFind.helper && !wcFind.unassigned ? ' 섬김이 칸을 비우면 모두 보여요.' : '') + '</p>';
   box.querySelectorAll('.wc-make').forEach(function (b) {
     b.addEventListener('click', function () { renderWelcomeCard(found[Number(b.closest('.wc-card').dataset.i)]); });
   });
@@ -286,7 +289,8 @@ function wcLoad() {
 function renderWelcomeList() {
   if (!loadUser()) return renderEntryScreen();
   var today = wcToday();
-  if (!wcFind) wcFind = { from: wcMonthAgo(today), to: today, q: '', unassigned: false };
+  // 섬김이 칸의 처음 값은 로그인한 사람 이름
+  if (!wcFind) wcFind = { from: wcMonthAgo(today), to: today, helper: loadUser().name, name: '', unassigned: false };
   var min = new Date(Date.parse(today) - 365 * 86400000).toISOString().slice(0, 10);
   function date(id, label, value) {
     return '<button type="button" class="wc-pick" id="' + id + '" value="' + value + '" aria-haspopup="dialog" aria-label="' + label + ' ' + value + '">' +
@@ -299,7 +303,8 @@ function renderWelcomeList() {
   function setRange() { setDate('wc-from', '등록일 부터', wcFind.from); setDate('wc-to', '등록일 까지', wcFind.to); }
   wcShell('새가족 환영카드', renderSummary,
     '<section class="wc-panel wc-search" aria-label="조회 조건"><h3 class="wc-title">조회 조건</h3>' +
-    '<input id="wc-q" type="search" maxlength="20" placeholder="새가족 · 섬김이 · 인도자 이름" aria-label="이름 찾기" value="' + wcEsc(wcFind.q) + '">' +
+    '<label class="wc-field"><span>섬김이</span><input id="wc-helper" type="search" maxlength="20" placeholder="비우면 전체" value="' + wcEsc(wcFind.helper) + '"></label>' +
+    '<label class="wc-field wc-top"><span>새가족 · 인도자(전도자) 이름</span><input id="wc-name" type="search" maxlength="20" placeholder="이름 찾기" value="' + wcEsc(wcFind.name) + '"></label>' +
     '<div class="wc-chips" role="group" aria-label="등록 기간">' + WC_SPANS.map(function (n) {
       return '<button type="button" data-span="' + n[0] + '" aria-pressed="' + (wcFind.from === wcSpanFrom(today, n[0]) && wcFind.to === today) + '">' + n[1] + '</button>';
     }).join('') + '</div>' +
@@ -327,7 +332,9 @@ function renderWelcomeList() {
       setRange(); marks(); wcLoad();
     });
   });
-  el('wc-q').addEventListener('input', function () { wcFind.q = el('wc-q').value; if (el('wc-count').textContent) wcShowCards(); });
+  ['helper', 'name'].forEach(function (k) {
+    el('wc-' + k).addEventListener('input', function () { wcFind[k] = el('wc-' + k).value; if (el('wc-count').textContent) wcShowCards(); });
+  });
   el('wc-un').addEventListener('change', function () { wcFind.unassigned = el('wc-un').checked; if (el('wc-count').textContent) wcShowCards(); });
   wcLoad();
 }
