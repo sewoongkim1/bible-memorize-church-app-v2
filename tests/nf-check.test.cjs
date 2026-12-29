@@ -47,6 +47,8 @@ function mk({ me = '마섬김', guard } = {}) {
 }
 const names = (r) => J(r).families.map((f) => f.people.map((p) => p.name));
 
+const load = () => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'nf-check.js'), 'utf8') + '\n;({ nfFilter, nfStatus, nfLabel })', vm.createContext({}));
+
 test('권한이 없으면 읽기도 쓰기도 없다', async () => {
   const s = mk({ guard: async () => ({ ok: false, error: 'denied' }) });
   for (const a of ['nfCheckList', 'nfCheckSet']) {
@@ -55,46 +57,58 @@ test('권한이 없으면 읽기도 쓰기도 없다', async () => {
   assert.equal(s.t.nf_app_checks.length, 0);
 });
 
-test('목록 — 최근 1년 가족 전원(멈춘 분 빼고) · 내 이름 · 섬김이 · 인도자 · 번호는 안 나간다', async () => {
+test('목록 — 최근 1년 가족 전원(어드민에서 중단한 분 포함) · 내 이름 · 섬김이 · 인도자 · 번호는 안 나간다', async () => {
   const s = mk();
   s.t.nf_people.push(person('66666666-6666-4666-8666-666666666666', '옛새로', 'old', 1));
   const r = await F.nfCheckAction('nfCheckList', {}, s.deps);
-  assert.deepEqual(names(r), [['가새로', '가아이'], ['다새로', '라새로']]);
+  assert.deepEqual(names(r), [['가새로', '가아이', '나남편'], ['다새로', '라새로']]);
+  const stoppedOne = J(r).families[0].people[2];
+  assert.equal(stoppedOne.stoppedAdmin, true);
+  assert.equal(stoppedOne.parished, false);
+  assert.equal(stoppedOne.welcomed, false);
   assert.equal(J(r).me, '마섬김');
   const f = J(r).families[0];
   assert.deepEqual(Object.keys(f).sort(), ['guides', 'people', 'regDate']);
   assert.deepEqual(f.guides, ['아인도']);
-  assert.deepEqual(Object.keys(f.people[0]).sort(), ['classOn', 'doneOn', 'helper', 'id', 'learningOn', 'name', 'registeredOn', 'relation']);
+  assert.deepEqual(Object.keys(f.people[0]).sort(), ['classOn', 'doneOn', 'helper', 'id', 'learningOn', 'name', 'parished', 'registeredOn', 'relation', 'stoppedAdmin', 'stoppedOn', 'welcomed']);
   assert.equal(f.people[0].helper, '마섬김');
   assert.equal(JSON.stringify(r).includes('card_id'), false);
 });
 
-test('체크 — 진행중과 완료는 하나만 · 통합교육은 따로 · 날은 한국 날 · 이름을 남긴다', async () => {
+test('체크 — 교육중과 완료는 하나만 · 통합교육·교육중단은 따로 · 날은 한국 날 · 이름을 남긴다', async () => {
   const s = mk();
   const set = (field, on) => F.nfCheckAction('nfCheckSet', { person_id: P2, field, on }, s.deps);
-  assert.deepEqual(J(await set('learning', true)), { ok: true, learningOn: '2026-12-30', doneOn: '', classOn: '', registeredOn: '' });
+  assert.deepEqual(J(await set('learning', true)), { ok: true, learningOn: '2026-12-30', doneOn: '', classOn: '', registeredOn: '', stoppedOn: '' });
   await set('class', true);
-  assert.deepEqual(J(await set('done', true)), { ok: true, learningOn: '', doneOn: '2026-12-30', classOn: '2026-12-30', registeredOn: '' });
-  assert.deepEqual(J(await set('done', false)), { ok: true, learningOn: '', doneOn: '', classOn: '2026-12-30', registeredOn: '' });
+  assert.deepEqual(J(await set('done', true)), { ok: true, learningOn: '', doneOn: '2026-12-30', classOn: '2026-12-30', registeredOn: '', stoppedOn: '' });
+  assert.deepEqual(J(await set('done', false)), { ok: true, learningOn: '', doneOn: '', classOn: '2026-12-30', registeredOn: '', stoppedOn: '' });
+  assert.deepEqual(J(await set('stop', true)), { ok: true, learningOn: '', doneOn: '', classOn: '2026-12-30', registeredOn: '', stoppedOn: '2026-12-30' });
   assert.equal(s.t.nf_app_checks.length, 1);
   assert.equal(s.t.nf_app_checks[0].updated_by, '마섬김');
 });
 
-test('목록 밖의 분(멈춤 · 1년 넘음) · 모르는 칸은 못 쓴다', async () => {
+test('목록 밖의 분(1년 넘음) · 모르는 칸은 못 쓴다', async () => {
   const s = mk();
   const OLD = '66666666-6666-4666-8666-666666666666';
   s.t.nf_people.push(person(OLD, '옛새로', 'old', 1));
-  for (const b of [{ person_id: OLD, field: 'done', on: true }, { person_id: P3, field: 'done', on: true },
-    { person_id: P1, field: 'cert', on: true }, { person_id: P1, field: 'done', on: 'yes' }]) {
+  for (const b of [{ person_id: OLD, field: 'done', on: true },     { person_id: P1, field: 'cert', on: true }, { person_id: P1, field: 'done', on: 'yes' }]) {
     assert.deepEqual(J(await F.nfCheckAction('nfCheckSet', b, s.deps)), { ok: false, error: 'bad-op' });
   }
   assert.equal(s.t.nf_app_checks.length, 0);
 });
 
-test('조회 — 섬김이 · 이름(새가족·인도자) · 상태', () => {
-  const C = fs.readFileSync(path.join(__dirname, '..', 'js', 'nf-check.js'), 'utf8');
-  const G = vm.runInContext(C + '\n;({ nfFilter })', vm.createContext({}));
-  const who = (name, helper, extra) => Object.assign({ name, helper, learningOn: '', doneOn: '', classOn: '', registeredOn: '' }, extra || {});
+test('상태 — 교육전 → 교육중 → 통합교육 → 교육완료 → 교구배정 → 환영식 → 등록완료 · 교육중단', () => {
+  const G = load();
+  const p = (x) => Object.assign({ learningOn: '', doneOn: '', classOn: '', registeredOn: '', stoppedOn: '' }, x);
+  const steps = [[{}, '교육전'], [{ learningOn: 'd' }, '교육중'], [{ learningOn: 'd', classOn: 'd' }, '통합교육'], [{ classOn: 'd', doneOn: 'd' }, '교육완료'],
+    [{ doneOn: 'd', parished: true }, '교구배정'], [{ parished: true, welcomed: true }, '환영식'], [{ welcomed: true, registeredOn: 'd' }, '등록완료'],
+    [{ registeredOn: 'd', stoppedOn: 'd' }, '교육중단'], [{ learningOn: 'd', stoppedAdmin: true }, '교육중단']];
+  for (const [x, want] of steps) assert.equal(G.nfLabel(G.nfStatus(p(x))), want, JSON.stringify(x));
+});
+
+test('조회 — 섬김이 · 이름(새가족·인도자) · 지금 상태', () => {
+  const G = load();
+  const who = (name, helper, extra) => Object.assign({ name, helper, learningOn: '', doneOn: '', classOn: '', registeredOn: '', stoppedOn: '' }, extra || {});
   const fam = [
     { guides: ['아인도'], people: [who('가새로', '마섬김', { doneOn: 'd' }), who('가아이', '')] },
     { guides: [], people: [who('다새로', '바섬김', { learningOn: 'd', classOn: 'd' })] },
@@ -106,9 +120,9 @@ test('조회 — 섬김이 · 이름(새가족·인도자) · 상태', () => {
   assert.deepEqual(got({ name: '다새' }), [['다새로']]);
   assert.deepEqual(got({ state: 'done' }), [['가새로']]);
   assert.deepEqual(got({ state: 'class' }), [['다새로']]);
-  assert.deepEqual(got({ state: 'none' }), [['가아이']]);
-  fam[0].people[1].registeredOn = 'd';
-  assert.deepEqual(got({ state: 'registered' }), [['가아이']]);
-  assert.deepEqual(got({ state: 'none' }), []);
+  assert.deepEqual(got({ state: 'learning' }), []);              // 통합교육까지 간 분은 교육중이 아니다
+  assert.deepEqual(got({ state: 'before' }), [['가아이']]);
+  fam[0].people[1].stoppedOn = 'd';
+  assert.deepEqual(got({ state: 'stop' }), [['가아이']]);
   assert.deepEqual(got({ helper: '바섬김', state: 'done' }), []);
 });

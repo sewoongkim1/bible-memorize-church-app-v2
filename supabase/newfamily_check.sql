@@ -16,6 +16,7 @@ create table if not exists public.nf_app_checks (
 );
 -- 먼저 만든 표(개발)에도 칸을 더한다
 alter table public.nf_app_checks add column if not exists registered_on date;
+alter table public.nf_app_checks add column if not exists stopped_on date;   -- 교육중단
 alter table public.nf_app_checks enable row level security;
 revoke all on public.nf_app_checks from public, anon, authenticated;
 grant all on public.nf_app_checks to service_role;
