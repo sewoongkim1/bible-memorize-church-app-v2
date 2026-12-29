@@ -196,6 +196,7 @@ var LAZY_JS = {
   ministry: { src: "js/ministry.js", fn: "renderMinistry" },  // 🤝 사역신청 · 🗂️ 사역 이력 확인(2026-10-12 · 한 파일 · 신청 기간엔 모두에게 보이니 미리 받지 않고 확인 번호 문을 묻는 동안)
   navi: { src: "js/navi.js", fn: "renderNaviHome" },          // 📚 네비게이토 성경암송(2026-10-13 · 문 naviVisible 은 이 파일에 · 열면 모두에게 보이니 미리 받지 않고 누를 때)
   prayShare: { src: "js/pray-share.js", fn: "openPrayShare" },   // 📤 기도문 보내기(2026-11-04 · 기도문 화면의 단추를 누를 때 — js/prayer.js 안에서 부른다)
+  menuAccess: { src: "js/menu-access.js", fn: "openMenuGate" },   // 🔒 권한 메뉴(2026-12-29 · 누를 때만)
   scAgent: { src: "js/sc-agent.js", fn: "scAgentAsk" },     // 💬 내게 주시는 말씀 에이전트(2026-11-20 · 문 scAgentVisible 은 이 파일에 · 질문을 누를 때 받는다 — 미리 받지 않는다)
   ministryView: { src: "js/ministry-view.js", fn: "renderMinistryView" },   // 📋 2027년 사역신청 현황(2026-11-30 · 문 ministryViewVisible 은 app.js · 단추를 누를 때 받는다 — 문이 닫혔으면 받지 않는다)
   offeringConsent: { src: "js/offering-consent.js", fn: "openOfferingConsent" },   // 📝 헌금내역조회동의서(2026-12-11 · 문 ocVisibleCached 는 app.js · 명단에 든 소수만 보는 단추라 미리 받지 않고 확인 번호 문을 묻는 동안 받는다)
@@ -404,6 +405,7 @@ function routeAfterLoad() {
   refreshPtOpen();   // 📿 나의 기도제목 2027 문(app_config prayerTopicsOpen) — 다음에 첫 화면을 그릴 때 단추가 선다(refreshRelayOpen 바로 뒤 — tests/relay-front.test.cjs 가 붙어 있는 줄을 본다)
   refreshEduOpen();
   refreshDutyOpen();
+  refreshMenuList();
   refreshSongPublic();
   refreshCardSeasons();   // 💌 카드 기간(수험생 철 · 성탄 · 새해 — 교회 어드민) — 첫 화면 · 설명서 · 옛 판이 둔 값을 본다
   refreshMinistryPeriod();
@@ -1105,6 +1107,21 @@ function dutyVisible() {
   return dutyOpenCached();   // 시험 참여자 갈래는 2026-12-28 뺐다(친구)
 }
 
+// 🔒 메뉴 권한(2026-12-29) — 보일 메뉴는 서버가 정한다(menuList · 문 menuAccess · 시험 메뉴는 시험 참여자만). 모르면 숨긴다.
+function menuListCached() {
+  try { const u = loadUser(); const c = JSON.parse(localStorage.getItem("menu-list") || "null"); return c && u && c.uid === u.user_id ? c.keys : []; } catch (e) { return []; }
+}
+function refreshMenuList() {
+  const u = loadUser();
+  if (!u || !u.user_id || !window.api || !api.menuList) return;
+  const before = menuListCached().join();
+  api.menuList(u.user_id).then((d) => {
+    const keys = (d.menus || []).map((m) => m.key);
+    try { localStorage.setItem("menu-list", JSON.stringify({ uid: u.user_id, keys })); } catch (e) {}
+    if (keys.join() !== before && document.querySelector(".todo-go")) renderSummary();
+  }).catch(() => {});
+}
+
 // ── 오늘의 찬양: 하루 한 곡 ────────────────────────────────────────
 //   ⚠️ 「자료 자체가 게이트」가 성립하지 않는다 — songs 는 운영에 이미 1,700곡이 있어
 //      자료가 비는 순간이 없다. push 가 곧 배포인 저장소라 게이트 없이 푸시하면 그 순간
@@ -1381,7 +1398,7 @@ const HA_GROUPS = [
   //   옛 목록(A)과 새 격자는 이 묶음을 함께 쓴다 — 여기서 옮기면 지금 모두에게 보이는 첫 화면이 바뀐다.
   { title: "매일 기도-묵상", ids: ["open-pray-topics", "open-sermon-chat", "open-meditation"] },
   { title: "내 기록", ids: ["open-event-list", "open-ranking", "open-album"] },
-  { title: "교회 생활", ids: ["open-ministry-history", "open-edu", "open-duty"] },   // 📝 헌금내역조회동의서는 2026-12-11 「새 소식」 맨 위로(HA_NEWS · 친구)
+  { title: "교회 생활", ids: ["open-ministry-history", "open-edu", "open-duty", "open-menu-test"] },   // 📝 헌금내역조회동의서는 2026-12-11 「새 소식」 맨 위로(HA_NEWS · 친구)
   { title: "함께", ids: ["open-board", "open-cards", "open-prayer", "open-pilsa", "open-relay", "open-people"] },   // 💌 축복기도 말씀카드는 2026-12-22 「새 소식」에서 이 묶음 맨 앞으로(친구 「축복기도 말씀카드 메뉴이동 새소식에서 → 함께, 첫메뉴로」 · 2026-11-10 에는 「새 소식」 맨 위였다 · 문 cardMoreVisible — 닫혀 있으면 줄째 없다) · 💬 게시판은 2026-12-05 「새 소식」 사역신청 현황 아래로(HA_NEWS · 친구) · ✍️ 릴레이 성경쓰기는 끝에(2026-12-02 · 문 relayVisible — 닫혀 있으면 줄째 없다)
   // 📚 암송 과정 — 「함께」 바로 아래(친구 2026-10-29 · 10-13 에는 「함께」 위였다) · 외우는 것 넷을 이 차례로(쉴만한 물가·내 안에 거하는 말씀·퀴즈는 「함께」에서 옮김).
   //   단추마다 문이 따로라(psalmVisible · passagesVisible · naviVisible) 닫힌 단추는 줄째 빠진다 · 설명서의 자리 말(MANUAL)도 이 묶음을 가리킨다.
@@ -1402,7 +1419,7 @@ function haGroupsFor() {
 }
 const HA_ROW_ICON = {
   "open-sermon-chat": "message", "open-meditation": "leaf", "open-navi": "book", "open-event-list": "medal", "open-album": "album", "open-ranking": "trophy",
-  "open-ministry": "users", "open-ministry-view": "list", "open-ministry-history": "folder", "open-edu": "cap", "open-duty": "calendar",
+  "open-ministry": "users", "open-ministry-view": "list", "open-ministry-history": "folder", "open-edu": "cap", "open-duty": "calendar", "open-menu-test": "list",
   "open-board": "heart", "open-prayer": "house", "open-cards": "mail", "open-psalm": "drop", "open-passages": "scroll", "open-pilsa": "pen", "open-quiz": "target",
   "open-pray-topics": "bookmark",   // 📿 나의 기도제목 2027(2026-12-21) — 책갈피(HA_ICON.bookmark · 새 그림 경로 없음)
   "open-people": "book",   // 🧑‍🤝‍🧑 성경 인물 찾기(2026-12-22) — HA_ICON.book
@@ -1427,7 +1444,7 @@ const HA_SHORT = {
   "open-ministry": "사역신청", "open-ministry-view": "사역 현황", "open-board": "문의·응원·기도", "open-cards": "말씀카드",
   "open-sermon-chat": "내게 주시는 말씀", "open-meditation": "매일 묵상",
   "open-album": "말씀 앨범", "open-ranking": "도전 순위",
-  "open-ministry-history": "사역 확인", "open-edu": "교육 신청", "open-duty": "봉사 당번",
+  "open-ministry-history": "사역 확인", "open-edu": "교육 신청", "open-duty": "봉사 당번", "open-menu-test": "권한 시험",
   "open-prayer": "축복 기도문", "open-pilsa": "필사 노트", "open-relay": "릴레이 쓰기", "open-people": "인물 찾기",
   "open-psalm": "쉴만한 물가", "open-passages": "거하는 말씀", "open-navi": "주제별 암송", "open-quiz": "암송 퀴즈",
   "open-praise": "찬양", "open-sermon-archive": "설교", "open-youtube": "유튜브",
@@ -4583,6 +4600,7 @@ function renderSummary() {
     ${eduVisible() ? `<button class="summary-help" id="open-edu">🎓 교육·강좌 신청${newBadge("edu")}</button>` : ""}
     ${/* 🙋 봉사 당번(2026-10-06) — 문은 dutyVisible(dutyOpen 또는 시험 참여자). FEAT_SINCE.duty 는 개시일에 적는다(없으면 NEW 가 안 뜬다) */""}
     ${dutyVisible() ? `<button class="summary-help" id="open-duty">🙋 봉사 당번 신청${newBadge("duty")}</button>` : ""}
+    ${menuListCached().includes("test") ? '<button class="summary-help" id="open-menu-test">🔒 권한 시험</button>' : ""}
     ${/* 📝 헌금내역조회동의서(2026-12-11) — 문은 ocVisibleCached(서버가 명단·기간으로 판정 · 캐시 "1" 만 참). 지금 첫 화면(A안)은 HA_GROUPS 「교회 생활」 끝이 옮겨 담는다 */""}
     ${ocVisibleCached() ? '<button class="summary-help" id="open-offering-consent">📝 헌금내역조회동의서</button>' : ""}
     ${/* 📋 헌금내역조회동의서 현황(2026-12-12) — 문은 ocViewCached(선거관리위원회가 정한 볼 분 · 캐시 "1" 만 참). A안은 「새 소식」 동의서 바로 아래로 옮겨 담는다(HA_NEWS) */""}
@@ -4751,6 +4769,12 @@ function renderSummary() {
       }));
     });
     if (b) lazyJsSoon("duty"); }   // 단추가 보이면 미리 받아 둔다(한가할 때)
+  { const b = document.getElementById("open-menu-test"); if (b) b.addEventListener("click", () => {
+      withLazyJs("menuAccess", () => {
+        if (typeof openMenuGate === "function") openMenuGate("test", openTestMenu);
+        else appAlert("화면을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.");
+      });
+    }); }
   { const b = document.getElementById("open-offering-consent"); if (b) b.addEventListener("click", () => {   // 📝 헌금내역조회동의서(2026-12-11) — 교회 생활 확인 번호 문 · 미리 받지 않는다(명단에 든 소수만 보는 단추)
       loadLazyJs("offeringConsent").catch(() => {});   // 아직 못 받았으면 확인 번호 문을 묻는 동안 함께 받는다
       lifeEnter(() => withLazyJs("offeringConsent", () => {   // 확인 번호 문 → 화면 코드(지연)

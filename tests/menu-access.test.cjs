@@ -117,3 +117,33 @@ test('30일 지난 기기 줄은 다음 확인 때 지운다', async () => {
   await verify(s);
   assert.equal(s.t.app_menu_devices.length, 1);
 });
+
+test('콜백 — kakao/ 는 mn. state 를 menu.html 로 넘기기만 한다', async () => {
+  const gone = [];
+  const el = () => ({ classList: { add() {} } });
+  const ctx = vm.createContext({ window: {}, URLSearchParams, localStorage: { getItem: () => null },
+    location: { search: '?code=c&state=mn.x.y', pathname: '/kakao/', replace: (u) => gone.push(u) },
+    document: { documentElement: el(), addEventListener() {} }, fetch: () => { throw new Error('부르면 안 된다'); } });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'kakao', 'kakao.js'), 'utf8'), ctx);
+  await vm.runInContext('kmcbMain()', ctx);
+  assert.deepEqual(gone, ['menu.html?code=c&state=mn.x.y']);
+});
+
+test('콜백 — menu.js 는 nonce 를 실어 menuAuthFinish 를 부르고 토큰을 남긴다', async () => {
+  const store = { 'menu-nonce': NONCE }, sent = [], cleared = [], els = {};
+  const ctx = vm.createContext({
+    window: { SUPA: { URL: 'u', ANON: 'a' } }, URLSearchParams,
+    location: { search: '?code=c&state=mn.x.y', pathname: '/kakao/menu.html' }, history: { replaceState: (a, b, u) => cleared.push(u) },
+    localStorage: { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } },
+    document: { addEventListener() {}, getElementById: (i) => els[i] || (els[i] = { textContent: '', hidden: true }) },
+    fetch: async (u, o) => { sent.push(JSON.parse(o.body)); return { json: async () => ({ ok: true, token: 't'.repeat(64), menu: 'test' }) }; },
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'kakao', 'menu.js'), 'utf8'), ctx);
+  await vm.runInContext('mncbMain()', ctx);
+  assert.deepEqual(cleared, ['/kakao/menu.html'], '주소의 code 를 먼저 지운다');
+  assert.equal(sent[0].action, 'menuAuthFinish');
+  assert.equal(sent[0].nonce, NONCE);
+  assert.equal(store['menu-device'], 't'.repeat(64));
+  assert.equal(store['menu-nonce'], undefined);
+  assert.equal(els['mncb-back'].hidden, false);
+});

@@ -279,6 +279,12 @@ const api = {
   eduCert: (enrollment_id, user_id) => supaCall("eduCert", { enrollment_id, user_id }),
   eduVerify: (no) => supaCall("eduVerify", { no }),
   // 🙋 봉사 당번(2026-10-06) — 문이 닫혔으면 읽기는 {ok:true, open:false}, 쓰기는 not-open. 정원·겹침·잠금은 서버(SQL)가 정한다.
+  // 🔒 메뉴 권한(2026-12-29) — device(확인 번호)는 supaCall 이 저절로 싣는다. menu_device = 카카오 확인을 마친 기기.
+  menuList: (user_id) => supaCall("menuList", { user_id }),
+  menuAuthStart: (user_id, menu, nonce) => supaCall("menuAuthStart", { user_id, menu, nonce }),
+  menuState: (user_id, menu, menu_device) => supaCall("menuState", { user_id, menu, menu_device }),
+  menuRequest: (user_id, menu, menu_device) => supaCall("menuRequest", { user_id, menu, menu_device }),
+  menuTestData: (user_id, menu_device) => supaCall("menuTestData", { user_id, menu_device }),
   dutyList: (user_id) => supaCall("dutyList", { user_id }),
   dutyBoard: (id, user_id) => supaCall("dutyBoard", { id, user_id }),
   dutyApply: (slot_id, user_id, ack_locked) => supaCall("dutyApply", { slot_id, user_id, ack_locked: ack_locked === true }),

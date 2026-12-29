@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="referrer" content="no-referrer" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'" />
+<meta name="robots" content="noindex" />
+<title>카카오 확인 · 고척교회</title>
+<link rel="icon" href="../favicon.png" />
+<!-- 🔒 메뉴 권한(2026-12-29) — 카카오에서 돌아온 kakao/ 가 state 가 mn. 이면 여기로 넘긴다(카카오에 등록한 주소는 kakao/ 그대로). -->
+<script src="../js/config.js"></script>
+<script src="menu.js"></script>
+<style>
+body{margin:0;background:#fdf8f0;color:#1f2937;font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:520px;margin:0 auto;padding:56px 20px;text-align:center}
+h1{font-size:1.3rem;color:#1a3a6b;margin:0 0 24px}
+.msg{margin:0 0 28px;font-size:1.3rem;font-weight:700;line-height:1.6;word-break:keep-all}
+.back{display:block;min-height:56px;box-sizing:border-box;padding:16px;border-radius:14px;background:#1a3a6b;color:#fff;font-size:1.15rem;font-weight:800;text-decoration:none}
+[hidden]{display:none !important}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>🔒 카카오 확인</h1>
+  <p id="mncb-msg" class="msg" role="status" aria-live="polite">확인하고 있어요…</p>
+  <a id="mncb-back" class="back" href="/" hidden>앱 화면으로</a>
+  <noscript><p class="msg">이 화면은 자바스크립트가 켜져 있어야 해요.</p></noscript>
+</main>
+</body>
+</html>
