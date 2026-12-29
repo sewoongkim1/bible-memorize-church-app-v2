@@ -434,7 +434,7 @@ function renderWelcomeCard(p) {
     '<section class="wc-panel">' + field('wc-helper', '섬김이', me) + field('wc-place', '장소', '4층 새가족실') +
     pickField('wc-day', '날짜', day, wcDayLabel(day)) + pickField('wc-when', '때', '2부 예배 후', '2부 예배 후') +
     '<label class="wc-field" id="wc-time-wrap" hidden><span>직접 입력</span><input id="wc-time" type="text" maxlength="30"></label>' +
-    '<label class="wc-field wc-top"><span>메시지</span><textarea id="wc-msg" rows="3" maxlength="90">' + wcEsc(WC_MESSAGE) + '</textarea></label>' +
+    '<label class="wc-field wc-top"><span>메시지</span><textarea id="wc-msg" rows="4" maxlength="90">' + wcEsc(WC_MESSAGE) + '</textarea></label>' +
     '</section><div class="wc-themes" role="group" aria-label="카드 모양">' + Object.keys(WC_THEMES).map(function (k) {
       return '<button type="button" data-theme="' + k + '" aria-pressed="' + (k === theme) + '">' + WC_THEMES[k].label + '</button>';
     }).join('') + '</div>' +

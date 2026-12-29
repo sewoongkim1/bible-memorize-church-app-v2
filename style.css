@@ -9549,8 +9549,10 @@ html[data-fs="xl"] .km-nudge .km-nudge-tx { flex-basis: calc(100% - 80px); }
 .wc-field > span { flex: none; width: 4.2em; }
 .wc-field input, .wc-field textarea { flex: 1; min-width: 0; }
 .wc-field textarea { width: 100%; box-sizing: border-box; padding: 9px 12px; font: inherit; font-size: 1rem; font-weight: 400; line-height: 1.5; resize: vertical; border: 1.5px solid #d4d9e6; border-radius: 10px; background: #fff; color: #222; }
-.wc-top { align-items: flex-start; }
-.wc-top > span { padding-top: 11px; }
+/* 메시지는 라벨 아래 줄 전체를 쓴다 */
+.wc-field.wc-top { flex-direction: column; align-items: stretch; gap: 6px; }
+.wc-field.wc-top > span { width: auto; }
+.wc-field.wc-top textarea { flex: none; min-height: 108px; }
 .wc-field[hidden] { display: none; }
 .wc-pick { flex: 1; min-width: 0; min-height: 44px; padding: 9px 12px; font: inherit; font-size: 1rem; font-weight: 700; text-align: left; border: 1.5px solid #d4d9e6; border-radius: 10px; background: #fff; color: #222; cursor: pointer; }
 .wc-pick::after { content: "▾"; float: right; opacity: .55; }
