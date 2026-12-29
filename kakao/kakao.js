@@ -62,15 +62,6 @@ function kmcbMain() {
   var q = null;
   try { q = new URLSearchParams(location.search || ""); } catch (e) {}
   var code = (q && q.get("code")) || "", state = (q && q.get("state")) || "", error = (q && q.get("error")) || "";
-  if (state.indexOf("probe.") === 0) {   // 잠깐 쓰는 시험(2026-12-29 메뉴 권한 계획 Task 1) — 잰 뒤 지운다
-    if (location.search) { try { history.replaceState(null, "", location.pathname); } catch (e) {} }
-    var started = ""; try { started = localStorage.getItem("probe-nonce") || ""; } catch (e) {}
-    var h1 = document.querySelector("h1"); if (h1) h1.textContent = "카카오 돌아오기 시험";
-    var pm = document.getElementById("kmcb-msg"), pb = document.getElementById("kmcb-back");
-    pm.textContent = started === state.slice(6) ? "✅ 시작한 곳으로 돌아왔어요" : "❌ 다른 곳으로 돌아왔어요"; pm.hidden = false;
-    pb.textContent = "앱 화면으로"; pb.setAttribute("href", "/"); pb.hidden = false;
-    return Promise.resolve();
-  }
   if (state.indexOf("mn.") === 0) { location.replace("menu.html" + location.search); return Promise.resolve(); }   // 🔒 메뉴 권한 확인은 따로 된 페이지에서(이 파일은 기기에 토큰을 남기지 않는다)
   var late = error === "timeout";   //카카오 SDK 가 10분 동안 code 를 못 받았다(T22b) — 서버는 denied 를 주지만 거절이 아니다 · kmFinish 는 env(돌아가기 단추)를 받으려고 그대로 부른다
   if (location.search) { try { history.replaceState(null, "", location.pathname); } catch (e) {} }
