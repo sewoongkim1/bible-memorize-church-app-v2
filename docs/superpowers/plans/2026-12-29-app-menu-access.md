@@ -97,6 +97,8 @@ document.getElementById("go").addEventListener("click", function () {
   }
 ```
 
+아이폰 앱은 주소창이 없어 `app.js` `renderSettings` 끝에 **시험 참여자에게만 보이는 「🧪 카카오 돌아오기 시험」 링크**를 함께 둔다(2026-12-29 더함). Step 5 에서 `probe.*` · `kmcbMain` 갈래와 함께 지운다.
+
 - [ ] **Step 2: 기존 콜백 시험이 그대로 통과하는지**
 
 Run: `node --test tests/kakao-memo-callback.test.cjs` — Expected: `fail 0`
