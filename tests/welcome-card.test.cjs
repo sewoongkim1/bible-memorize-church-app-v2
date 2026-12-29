@@ -54,13 +54,14 @@ test('권한이 없으면 목록도 기록도 없다', async () => {
   assert.equal((s.t.nf_welcome_sends || []).length, 0);
 });
 
-test('목록 — 수료 대상 · 최근 92일 · 최근 것부터 · 정한 칸만', async () => {
+test('목록 — 가족 전원(대상 아닌 분 포함) · 최근 92일 · 최근 것부터 · 정한 칸만', async () => {
   const s = mk();
   Object.assign(s.t.nf_cards[1], { service: '2부', address: '시험로 1', note: '메모' });
   Object.assign(s.t.nf_people[0], { birth: '1980-01-02', gender: '여', church_person_id: 7 });
   const d = J(await F.wcAction('welcomeList', {}, s.deps));
-  assert.deepEqual(d.people.map((p) => p.id), [P2, P1]);
-  const [a, b] = d.people;
+  assert.deepEqual(d.people.map((p) => p.id), [P2, P3, P1]);
+  const [a, child, b] = d.people;
+  assert.deepEqual([child.target, child.helper, child.familyHelpers], [false, '마섬김', []]);
   assert.equal(a.helper, '마섬김'); assert.deepEqual(a.guides, ['아인도', '사인도']);
   assert.deepEqual(a.guideInfo[0], { name: '아인도', mok: '믿음-1', phone: '' });
   assert.equal(a.phone, '010-0000-0000');
@@ -75,7 +76,7 @@ test('목록 — 기간을 고를 수 있고 1년보다 먼 날은 열리지 않
   assert.deepEqual(await ids({ from: '2026-12-01', to: '2026-12-10' }), [P1]);
   assert.deepEqual(await ids({ from: '2026-08-01', to: '2026-08-31' }), [P4]);
   s.t.nf_cards[2].reg_date = '2025-01-01';
-  assert.deepEqual(await ids({ from: '2000-01-01' }), [P2, P1]);
+  assert.deepEqual(await ids({ from: '2000-01-01' }), [P2, P3, P1]);
 });
 
 test('보냄 — 이름은 서버가 정하고, 목록에 가장 최근 것이 보인다', async () => {
@@ -90,7 +91,8 @@ test('보냄 — 이름은 서버가 정하고, 목록에 가장 최근 것이 �
 test('보냄 — 목록에 없는 분은 받지 않는다', async () => {
   const s = mk();
   s.t.nf_cards[2].reg_date = '2025-01-01';   // 1년보다 먼 분
-  for (const id of [P3, P4, 'x', undefined]) {
+  s.t.nf_people.push(person('77777777-7777-4777-8777-777777777777', '멈춘분', 'c1', { stopped_at: '2026-12-28' }));
+  for (const id of ['77777777-7777-4777-8777-777777777777', P4, 'x', undefined]) {
     assert.equal((await F.wcAction('welcomeSent', { person_id: id }, s.deps)).error, 'bad-op');
   }
 });
@@ -165,4 +167,9 @@ test('화면 — 다음 주일 · 날짜 말', () => {
   assert.deepEqual(names('마섬', false), ['나새로']);
   assert.deepEqual(names('', true), ['가새로']);
   assert.deepEqual(names('나새', true), []);
+  const fam = [{ name: '가새로', helper: '마섬김', target: true, family: [{ name: '가아이' }] }, { name: '가아이', helper: '', target: false, familyHelpers: ['마섬김'], family: [{ name: '가새로' }] }];
+  const got = (q, un) => J(ctx.wcFilter(fam, q, un)).map((p) => p.name);
+  assert.deepEqual(got('마섬김', false), ['가새로', '가아이']);
+  assert.deepEqual(got('가아이', false), ['가새로', '가아이']);
+  assert.deepEqual(got('', true), []);
 });

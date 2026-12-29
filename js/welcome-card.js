@@ -53,13 +53,14 @@ function wcSpanFrom(today, span) {
   for (var i = 0; i < Number(span); i++) d = wcMonthAgo(d);
   return d;
 }
-// 이름은 새가족 · 섬김이 · 인도자 어느 쪽이든. unassigned 면 섬김이 없는 분만.
+// 이름은 새가족 · 가족 · 섬김이 · 인도자 어느 쪽이든. unassigned 면 섬김이 없는 교육 대상만.
 function wcFilter(people, q, unassigned) {
   var key = String(q || '').replace(/\s+/g, '');
   return people.filter(function (p) {
-    if (unassigned && p.helper) return false;
+    if (unassigned && (p.helper || p.target === false)) return false;
     if (!key) return true;
-    return [p.name, p.helper].concat(p.guides || []).some(function (n) { return String(n || '').replace(/\s+/g, '').indexOf(key) >= 0; });
+    var family = (p.family || []).map(function (m) { return m.name; });
+    return [p.name, p.helper].concat(p.guides || [], p.familyHelpers || [], family).some(function (n) { return String(n || '').replace(/\s+/g, '').indexOf(key) >= 0; });
   });
 }
 var WC_BAPTIZED = { yes: '받음', no: '안 받음' };
@@ -101,20 +102,22 @@ function wcMoreHtml(p) {
 }
 // 새가족 카드 — 앞면은 「누구 · 누가 맡나 · 바로 연락」, 나머지 칸은 「자세히」. 적힌 칸만 보인다.
 function wcCardHtml(p, i, canAssign) {
-  var badge = p.helper ? '' : canAssign
+  var target = p.target !== false;   // 수료 대상이 아닌 가족은 섬김이를 두지 않는다
+  var head = p.relation === '본인' ? null : (p.family || []).filter(function (m) { return m.relation === '본인'; })[0];
+  var badge = p.helper || !target ? '' : canAssign
     ? '<button type="button" class="wc-badge" aria-haspopup="dialog" aria-label="' + wcEsc(p.name) + ' 섬김이 배정">미배정 <span aria-hidden="true">›</span></button>'
     : '<em class="wc-badge">미배정</em>';
-  var meta = [p.gender, wcAge(p.birth, wcToday()), p.service].filter(Boolean).join(' · ');
+  var meta = [p.relation === '본인' ? '' : p.relation, p.gender, wcAge(p.birth, wcToday()), p.service].filter(Boolean).join(' · ');
   var guideInfo = p.guideInfo || (p.guides || []).map(function (n) { return { name: n }; });
   var num = wcDigits(p.phone) || wcDigits(p.tel), mobile = wcDigits(p.phone);
-  var change = p.helper && canAssign && !p.locked
+  var change = p.helper && target && canAssign && !p.locked
     ? '<button type="button" class="wc-change" aria-haspopup="dialog" aria-label="' + wcEsc(p.name) + ' 섬김이 바꾸기">바꾸기</button>' : '';
   return '<article class="wc-card" data-i="' + i + '">' +
     '<header class="wc-card-head"><b class="wc-name">' + wcEsc(p.name) + '</b>' + badge +
     '<span class="wc-date">' + wcDayLabel(p.regDate) + ' 등록</span></header>' +
     (meta ? '<p class="wc-meta">' + wcEsc(meta) + (num ? ' · ' + wcEsc(p.phone || p.tel) : '') + '</p>' : (num ? '<p class="wc-meta">' + wcEsc(p.phone || p.tel) + '</p>' : '')) +
-    '<p class="wc-who"><span><i>섬김이</i>' + (p.helper ? wcEsc(p.helper) : '아직 없음') + change + '</span><span><i>인도자</i>' +
-    wcEsc(guideInfo.map(function (g) { return g.name; }).join(', ') || '없음') + '</span></p>' +
+    '<p class="wc-who">' + (p.helper || target ? '<span><i>섬김이</i>' + (p.helper ? wcEsc(p.helper) : '아직 없음') + change + '</span>' : '') + '<span><i>인도자</i>' +
+    wcEsc(guideInfo.map(function (g) { return g.name; }).join(', ') || '없음') + '</span>' + (head ? '<span><i>대표</i>' + wcEsc(head.name) + '</span>' : '') + '</p>' +
     (p.sentOn ? '<p class="wc-sent">✓ ' + wcDayLabel(p.sentOn) + ' 환영카드 보냄 · ' + wcEsc(p.sentBy) + '</p>' : '') +
     '<div class="wc-acts">' + wcAct('call', num ? 'tel:' + num : '', '전화') + wcAct('sms', mobile ? 'sms:' + mobile : '', '문자') +
     '<button type="button" class="wc-act wc-make">' + wcIcon('card') + '환영카드</button></div>' +

@@ -19,7 +19,8 @@ async function wcInChunks(ids, fn) {
   for (let i = 0; i < ids.length; i += 200) out.push(...(await wcRows(fn(ids.slice(i, i + 200)))));
   return out;
 }
-// 목록에 드는 분들(화면과 「보냄」이 같은 잣대를 쓴다)
+// 목록에 드는 분들(화면과 「보냄」이 같은 잣대를 쓴다) — 가족 전원(수료 대상이 아닌 자녀 등 포함 · 2026-12-29 친구) · 중단한 분은 뺀다.
+//   섬김이 배정 · 바꾸기는 그중 수료 대상(target)만.
 async function wcPeople(deps, from, to) {
   const floor = wcKstDay(deps.now() - WC_MAX_DAYS * 86400000);
   const want = wcYmd(from) || wcKstDay(deps.now() - WC_DAYS * 86400000);
@@ -29,10 +30,11 @@ async function wcPeople(deps, from, to) {
   const regOf = new Map(cards.map((c) => [c.id, c.reg_date]));
   const cardOf = new Map(cards.map((c) => [c.id, c]));
   const people = await wcInChunks([...regOf.keys()], (part) =>
-    deps.db.from("nf_people").select("id,name,card_id,helper_id,relation,gender,birth,birth_lunar,phone,tel,baptized,report_sent_at").eq("target", true).is("stopped_at", null).in("card_id", part));
+    deps.db.from("nf_people").select("id,name,card_id,seq,target,helper_id,relation,gender,birth,birth_lunar,phone,tel,baptized,report_sent_at").is("stopped_at", null).in("card_id", part));
   return people.map((p) => ({ id: p.id, name: p.name, cardId: p.card_id, card: cardOf.get(p.card_id), row: p,
       regDate: regOf.get(p.card_id), helperId: p.helper_id }))
-    .sort((a, b) => (a.regDate < b.regDate ? 1 : a.regDate > b.regDate ? -1 : a.name.localeCompare(b.name, "ko")));
+    // 최근 것부터 · 한 가족은 붙여서 · 가족 안에서는 등록카드 차례
+    .sort((a, b) => (a.regDate < b.regDate ? 1 : a.regDate > b.regDate ? -1 : String(a.cardId).localeCompare(String(b.cardId)) || (a.row.seq || 0) - (b.row.seq || 0)));
 }
 
 // 권한 줄에서 읽는 보낸 분 · 배정한 분의 이름(화면이 보낸 이름은 믿지 않는다)
@@ -71,9 +73,13 @@ async function welcomeList(b, deps, who) {
     const same = mine ? pick.filter((h) => wcKey(h.name) === mine) : [];
     if (same.length === 1) me = same[0].id;
   }
+  // 섬김이를 두지 않는 가족은 섬김이 조회에서 가족의 섬김이를 따른다(교육현황과 같다)
+  const familyHelpers = (p) => p.row.target === true || p.helperId ? [] :
+    [...new Set(people.filter((m) => m.cardId === p.cardId).map((m) => helperOf.get(m.helperId)).filter(Boolean))];
   return { ok: true, helpers: pick, me, people: people.map((p) => {
     const s = last.get(p.id);
     return { id: p.id, name: p.name, regDate: p.regDate, helper: helperOf.get(p.helperId) || "", locked: !!p.row.report_sent_at,
+      target: p.row.target === true, familyHelpers: familyHelpers(p),
       guides: (guidesOf.get(p.cardId) || []).map((g) => g.name),
       guideInfo: (guidesOf.get(p.cardId) || []).map((g) => ({ name: g.name, mok: g.mok || "", phone: g.phone || "" })),
       relation: p.row.relation || "", gender: p.row.gender || "", birth: p.row.birth || "", birthLunar: p.row.birth_lunar === true,
@@ -100,7 +106,7 @@ async function welcomeSent(b, deps, who) {
 async function welcomeAssign(b, deps, who) {
   const id = typeof b.person_id === "string" && WC_UUID.test(b.person_id) ? b.person_id : "";
   const helperId = typeof b.helper_id === "string" && WC_UUID.test(b.helper_id) ? b.helper_id : "";
-  if (!id || !helperId || !(await wcPeople(deps, wcKstDay(deps.now() - WC_MAX_DAYS * 86400000))).some((p) => p.id === id)) {
+  if (!id || !helperId || !(await wcPeople(deps, wcKstDay(deps.now() - WC_MAX_DAYS * 86400000))).some((p) => p.id === id && p.row.target === true)) {
     return { ok: false, error: "bad-op" };
   }
   const h = await deps.db.from("nf_helpers").select("id,name,resting").eq("id", helperId).maybeSingle();
