@@ -9564,6 +9564,8 @@ html[data-fs="xl"] .km-nudge .km-nudge-tx { flex-basis: calc(100% - 80px); }
 .wc-check input { width: 20px; height: 20px; accent-color: var(--navy-dark); }
 .wc-count { font-size: .85rem; font-weight: 700; margin: 0 2px 8px; opacity: .7; }
 .wc-card { margin-bottom: 12px; padding: 14px 14px 0; border: 1px solid #e3e0d8; border-radius: 16px; background: #fff; color: #222; }
+.wc-chips.nfc-states { flex-wrap: wrap; }
+.wc-chips.nfc-states button { flex: 1 0 30%; }
 .nfc-people { list-style: none; margin: 0; padding: 0; }
 .nfc-person { padding: 10px 0 12px; border-top: 1px solid rgba(128,128,128,.22); }
 .nfc-person:first-child { border-top: 0; }
