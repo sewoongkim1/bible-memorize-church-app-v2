@@ -24,25 +24,80 @@ function wcShell(title, back, body) {
 }
 function openWelcome() { return openMenuGate('welcome', renderWelcomeList); }
 
-function renderWelcomeList() {
+// 조회 조건 — 카드 화면에 다녀와도 남는다(기기에는 저장하지 않는다)
+var wcFind = null;
+function wcMonthAgo(ymd) {
+  var d = new Date(ymd + 'T00:00:00Z'), day = d.getUTCDate();
+  d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1);
+  var last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(day, last));
+  return d.toISOString().slice(0, 10);
+}
+// 이름은 새가족 · 섬김이 · 인도자 어느 쪽이든. unassigned 면 섬김이 없는 분만.
+function wcFilter(people, q, unassigned) {
+  var key = String(q || '').replace(/\s+/g, '');
+  return people.filter(function (p) {
+    if (unassigned && p.helper) return false;
+    if (!key) return true;
+    return [p.name, p.helper].concat(p.guides || []).some(function (n) { return String(n || '').replace(/\s+/g, '').indexOf(key) >= 0; });
+  });
+}
+function wcCardHtml(p, i) {
+  function line(label, value) { return '<span class="wc-line"><span>' + label + '</span>' + value + '</span>'; }
+  return '<button type="button" class="wc-card" data-i="' + i + '">' +
+    '<span class="wc-card-head"><b>' + wcEsc(p.name) + '</b><small>' + wcDayLabel(p.regDate) + ' 등록</small></span>' +
+    line('섬김이', p.helper ? wcEsc(p.helper) : '<em>미배정</em>') +
+    line('인도자', wcEsc((p.guides || []).join(', ') || '없음')) +
+    (p.sentOn ? '<span class="wc-sent">' + wcDayLabel(p.sentOn) + ' 보냄 · ' + wcEsc(p.sentBy) + '</span>' : '') +
+    '</button>';
+}
+function wcShowCards() {
+  var box = document.getElementById('wc-list'); if (!box) return;
+  var found = wcFilter(wcState.people, wcFind.q, wcFind.unassigned);
+  document.getElementById('wc-count').textContent = found.length + '명';
+  box.innerHTML = found.map(function (p, i) { return wcCardHtml(p, i); }).join('') || '<p>조건에 맞는 새가족이 없어요.</p>';
+  box.querySelectorAll('.wc-card').forEach(function (b) {
+    b.addEventListener('click', function () { renderWelcomeCard(found[Number(b.dataset.i)]); });
+  });
+}
+function wcLoad() {
   var u = loadUser(); if (!u) return renderEntryScreen();
   var my = ++wcState.seq;
-  wcShell('새가족 환영카드', renderSummary, '<p>불러오는 중이에요…</p>');
-  api.welcomeList(u.user_id, menuDevice()).then(function (d) {
-    if (my !== wcState.seq || !document.querySelector('.wc-wrap')) return;
-    wcState.people = d.people || [];
-    var rows = wcState.people.map(function (p, i) {
-      return '<button type="button" class="summary-help wc-row" data-i="' + i + '"><b>' + wcEsc(p.name) + '</b> · ' + wcDayLabel(p.regDate) + ' 등록' +
-        '<br><small>섬김이 ' + wcEsc(p.helper || '아직 없음') + (p.sentOn ? ' · ' + wcDayLabel(p.sentOn) + ' 보냄(' + wcEsc(p.sentBy) + ')' : '') + '</small></button>';
-    }).join('');
-    wcShell('새가족 환영카드', renderSummary, rows || '<p>최근 석 달 안에 등록한 새가족이 없어요.</p>');
-    document.querySelectorAll('.wc-row').forEach(function (b) {
-      b.addEventListener('click', function () { renderWelcomeCard(wcState.people[Number(b.dataset.i)]); });
-    });
+  var box = document.getElementById('wc-list');
+  box.innerHTML = '<p>불러오는 중이에요…</p>'; document.getElementById('wc-count').textContent = '';
+  api.welcomeList(u.user_id, menuDevice(), wcFind.from, wcFind.to).then(function (d) {
+    if (my !== wcState.seq || !document.getElementById('wc-list')) return;
+    // 옛 서버는 기간을 모른다 — 화면에서도 한 번 거른다
+    wcState.people = (d.people || []).filter(function (p) { return p.regDate >= wcFind.from && p.regDate <= wcFind.to; });
+    wcShowCards();
   }, function () {
-    if (my !== wcState.seq || !document.querySelector('.wc-wrap')) return;
-    wcShell('새가족 환영카드', renderSummary, '<p>지금은 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.</p>');
+    if (my !== wcState.seq || !document.getElementById('wc-list')) return;
+    document.getElementById('wc-list').innerHTML = '<p>지금은 불러오지 못했어요. 날짜를 다시 고르거나 잠시 뒤 다시 열어 주세요.</p>';
   });
+}
+function renderWelcomeList() {
+  if (!loadUser()) return renderEntryScreen();
+  var today = wcToday();
+  if (!wcFind) wcFind = { from: wcMonthAgo(today), to: today, q: '', unassigned: false };
+  var min = new Date(Date.parse(today) - 365 * 86400000).toISOString().slice(0, 10);
+  function date(id, label, value) {
+    return '<label class="wc-field">' + label + '<input id="' + id + '" type="date" min="' + min + '" max="' + today + '" value="' + value + '"></label>';
+  }
+  wcShell('새가족 환영카드', renderSummary,
+    '<div class="wc-range">' + date('wc-from', '등록일 부터', wcFind.from) + date('wc-to', '까지', wcFind.to) + '</div>' +
+    '<label class="wc-field">이름(새가족 · 섬김이 · 인도자)<input id="wc-q" type="search" maxlength="20" value="' + wcEsc(wcFind.q) + '"></label>' +
+    '<label class="wc-check"><input type="checkbox" id="wc-un"' + (wcFind.unassigned ? ' checked' : '') + '> 섬김이 미배정만</label>' +
+    '<p class="wc-count" id="wc-count" aria-live="polite"></p><div id="wc-list"></div>');
+  var el = function (id) { return document.getElementById(id); };
+  ['wc-from', 'wc-to'].forEach(function (id) {
+    el(id).addEventListener('change', function () {
+      if (!el('wc-from').value || !el('wc-to').value) return;
+      wcFind.from = el('wc-from').value; wcFind.to = el('wc-to').value; wcLoad();
+    });
+  });
+  el('wc-q').addEventListener('input', function () { wcFind.q = el('wc-q').value; if (el('wc-count').textContent) wcShowCards(); });
+  el('wc-un').addEventListener('change', function () { wcFind.unassigned = el('wc-un').checked; if (el('wc-count').textContent) wcShowCards(); });
+  wcLoad();
 }
 
 function wcImg(src) {

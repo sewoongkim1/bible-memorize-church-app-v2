@@ -19,6 +19,7 @@ function mkDb(t) {
       eq(c, v) { where.push((r) => r[c] === v); return q; },
       is(c, v) { where.push((r) => (r[c] ?? null) === v); return q; },
       gte(c, v) { where.push((r) => r[c] >= v); return q; },
+      lte(c, v) { where.push((r) => r[c] <= v); return q; },
       in(c, v) { where.push((r) => v.includes(r[c])); return q; },
       insert(r) { rows.push(Object.assign({ id: rows.length + 1 }, r)); return Promise.resolve({ error: null }); },
       maybeSingle() { return Promise.resolve({ data: hit()[0] || null, error: null }); },
@@ -35,6 +36,7 @@ function mk(guard) {
     nf_people: [person(P1, '가새로', 'c2', { helper_id: null }), person(P2, '나새로', 'c1'),
       person(P3, '다아이', 'c1', { target: false }), person(P4, '라옛날', 'old')],
     nf_helpers: [{ id: 'h1', name: '마섬김' }],
+    nf_guides: [{ card_id: 'c1', seq: 2, name: '사인도', phone: '010-1' }, { card_id: 'c1', seq: 1, name: '아인도', mok: '믿음-1' }],
     app_menu_access: [{ menu_key: 'welcome', kakao_key: 'KK', user_id: 'u1', status: 'active' }],
     users: [{ id: 'u1', name: '바보냄' }],
   };
@@ -53,9 +55,18 @@ test('권한이 없으면 목록도 기록도 없다', async () => {
 test('목록 — 수료 대상 · 최근 92일 · 최근 것부터 · 정한 칸만', async () => {
   const d = await F.wcAction('welcomeList', {}, mk().deps);
   assert.deepEqual(J(d.people), [
-    { id: P2, name: '나새로', regDate: '2026-12-27', helper: '마섬김', sentOn: '', sentBy: '' },
-    { id: P1, name: '가새로', regDate: '2026-12-06', helper: '', sentOn: '', sentBy: '' },
+    { id: P2, name: '나새로', regDate: '2026-12-27', helper: '마섬김', guides: ['아인도', '사인도'], sentOn: '', sentBy: '' },
+    { id: P1, name: '가새로', regDate: '2026-12-06', helper: '', guides: [], sentOn: '', sentBy: '' },
   ]);
+});
+
+test('목록 — 기간을 고를 수 있고 1년보다 먼 날은 열리지 않는다', async () => {
+  const s = mk();
+  const ids = async (b) => J(await F.wcAction('welcomeList', b, s.deps)).people.map((p) => p.id);
+  assert.deepEqual(await ids({ from: '2026-12-01', to: '2026-12-10' }), [P1]);
+  assert.deepEqual(await ids({ from: '2026-08-01', to: '2026-08-31' }), [P4]);
+  s.t.nf_cards[2].reg_date = '2025-01-01';
+  assert.deepEqual(await ids({ from: '2000-01-01' }), [P2, P1]);
 });
 
 test('보냄 — 이름은 서버가 정하고, 목록에 가장 최근 것이 보인다', async () => {
@@ -69,6 +80,7 @@ test('보냄 — 이름은 서버가 정하고, 목록에 가장 최근 것이 �
 
 test('보냄 — 목록에 없는 분은 받지 않는다', async () => {
   const s = mk();
+  s.t.nf_cards[2].reg_date = '2025-01-01';   // 1년보다 먼 분
   for (const id of [P3, P4, 'x', undefined]) {
     assert.equal((await F.wcAction('welcomeSent', { person_id: id }, s.deps)).error, 'bad-op');
   }
@@ -83,4 +95,12 @@ test('화면 — 다음 주일 · 날짜 말', () => {
   assert.equal(ctx.wcDayLabel('2027-01-06'), '1월 6일 (수)');
   assert.equal(ctx.wcHelperName(' 마섬김 '), '마섬김 섬김이');
   assert.equal(ctx.wcHelperName(''), '');
+  assert.equal(ctx.wcMonthAgo('2026-12-29'), '2026-11-29');
+  assert.equal(ctx.wcMonthAgo('2027-03-31'), '2027-02-28');
+  const list = [{ name: '가새로', helper: '', guides: ['아인도'] }, { name: '나새로', helper: '마섬김', guides: [] }];
+  const names = (q, un) => J(ctx.wcFilter(list, q, un)).map((p) => p.name);
+  assert.deepEqual(names('아인', false), ['가새로']);
+  assert.deepEqual(names('마섬', false), ['나새로']);
+  assert.deepEqual(names('', true), ['가새로']);
+  assert.deepEqual(names('나새', true), []);
 });

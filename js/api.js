@@ -285,7 +285,7 @@ const api = {
   menuState: (user_id, menu, menu_device) => supaCall("menuState", { user_id, menu, menu_device }),
   menuTestData: (user_id, menu_device) => supaCall("menuTestData", { user_id, menu_device }),
   // 🌱 새가족 환영카드(2026-12-29 · 권한 메뉴 welcome)
-  welcomeList: (user_id, menu_device) => supaCall("welcomeList", { user_id, menu_device }),
+  welcomeList: (user_id, menu_device, from, to) => supaCall("welcomeList", { user_id, menu_device, from, to }),
   welcomeSent: (user_id, menu_device, person_id) => supaCall("welcomeSent", { user_id, menu_device, person_id }),
   dutyList: (user_id) => supaCall("dutyList", { user_id }),
   dutyBoard: (id, user_id) => supaCall("dutyBoard", { id, user_id }),

@@ -4,9 +4,9 @@
 > 설계 `docs/superpowers/specs/2026-12-29-newfamily-welcome-card-design.md` · 계획 `docs/superpowers/plans/2026-12-29-newfamily-welcome-card.md`
 
 - 권한 메뉴 `welcome` — 문 `app_config.menuAccess` + 카카오 확인 + 교회 어드민 「🔐 앱 메뉴 권한」에서 **미리 넣은 분만**(요청 없음). 그분은 목록 전체를 본다.
-- 액션 `welcomeList` · `welcomeSent`. 첫 줄에서 `maGuard(body,"welcome")`. 앱으로 가는 칸은 `id·name·regDate·helper·sentOn·sentBy` 뿐 — 전화 · 주소 · 생일 · 사진은 읽지도 않는다.
-- 목록 = 수료 대상 · 중단 안 함 · 카드 쓴 날 최근 92일.
-- ⚠️ `nf_cards.reg_date` · `nf_people.name/target/stopped_at/helper_id/card_id` · `nf_helpers.name` 을 바꾸면 `welcome-card.ts` 도 함께.
+- 액션 `welcomeList` · `welcomeSent`. 첫 줄에서 `maGuard(body,"welcome")`. 앱으로 가는 칸은 `id·name·regDate·helper·guides(인도자 이름만)·sentOn·sentBy` 뿐 — 전화 · 주소 · 생일 · 사진은 읽지도 않는다.
+- 목록 = 수료 대상 · 중단 안 함 · 카드 쓴 날은 화면이 고른 기간(기본 최근 한 달 · 서버 상한 1년). 이름(새가족·섬김이·인도자)·미배정 거르기는 화면에서.
+- ⚠️ `nf_cards.reg_date` · `nf_people.name/target/stopped_at/helper_id/card_id` · `nf_helpers.name` · `nf_guides.card_id/seq/name` 을 바꾸면 `welcome-card.ts` 도 함께.
 - 보낸 기록 `nf_welcome_sends`(SQL `supabase/newfamily_welcome.sql`) — 보낸 분은 이름 글자만. 개발 · 운영 적용 2026-12-29.
 - 카드 모양 셋(`WC_THEMES` 들꽃·백합·잎사귀) · 섬김이 기본값 「{로그인 이름} 섬김이」 · 때는 고르기+직접 입력. 글꼴은 OFL 만(`files/fonts/` · 빙그레체는 수정·재배포 금지라 뺐다).
 - 새가족 목록은 기기에 저장하지 않는다. 카드 그림은 폰 안에서만 만든다(아이폰은 누른 손길 안에서만 공유 창이 열려 미리 만든다).
