@@ -1,24 +1,32 @@
 // 새가족 등록식(2026-12-29 · 설계 docs/superpowers/specs/2026-12-29-newfamily-invite-card-design.md) — 지연 파일.
 //   지금 「통합교육」 상태인 분께 통합교육 안내 · 환영식 초대 카드를 보낸다.
 //   틀(wcShell · wcImg · wcFonts · wcPickDay)은 js/welcome-card.js 것을 쓴다.
-//   카드 모양은 종류마다 하나(통합교육 = 아이보리 네모 테두리 · 환영식 = 아치 창) — 자료/newfamily/welcome/초청장-짝.png ⚠️ 새가족 목록은 기기에 저장하지 않는다.
+//   카드 모양은 종류마다 셋(2026-12-29 친구) — 첫 번째가 처음 값. 원본 자료/newfamily/welcome/초청장-모음.png · 초청장-짝.png ⚠️ 새가족 목록은 기기에 저장하지 않는다.
 // art: [잎, 높이, 가운데x, 가운데y, 돌리는 각, 좌우 뒤집기]
+var NI_STYLES = {
+  ivory: { label: '아이보리 잎', paper: ['#fffdf8', '#f7f0e2'], ink: '#1f1d18', title: '#24402e', gold: '#8c6a2c', sub: '#544933', frame: 'double',
+    art: [[2, 480, 40, 110, 138, false], [3, 370, 190, -6, 108, true], [2, 500, 1030, 1350, -42, false], [3, 390, 900, 1500, -72, true]] },
+  arch: { label: '살구 꽃', paper: ['#fbe9e1', '#f6dcd3'], inner: '#fffaf5', ink: '#2f1d19', title: '#80382a', gold: '#97703a', sub: '#62443a', frame: 'arch',
+    art: [[7, 700, 56, 1170, 12, false], [4, 470, 20, 1330, -18, false], [7, 700, 1024, 1170, -12, true], [4, 470, 1060, 1330, 18, true]] },
+  feast: { label: '석류', paper: ['#fffaf4', '#fffaf4'], inner: '#fffaf4', ink: '#2e181c', title: '#7c1f34', gold: '#9c7330', sub: '#5e3d39', frame: 'arch',
+    art: [[12, 540, 90, 1310, -8, false], [8, 580, 16, 1240, 10, false], [12, 470, 1010, 1340, 10, true], [8, 540, 1070, 1250, -10, true]] },
+  green: { label: '진초록', paper: ['#40564a', '#34473d'], inner: '#fbf8ef', ink: '#1f221d', title: '#24402e', gold: '#8c6a2c', sub: '#4f4a37', frame: 'card',
+    art: [[8, 540, 26, 1270, 14, false], [9, 480, 1040, 1290, -16, true], [8, 400, 1034, 170, 208, false], [9, 320, 48, 160, 150, false]] }
+};
 var NI_KINDS = {
   class: { label: '통합교육 카드', head: ['INVITATION', '초대합니다'], title: '새가족 통합교육', time: '2부 또는 3부 예배 후', place: '4층 새가족실', hint: '예: 2부 또는 3부 예배 후',
     message: '그동안 새가족 교육을 받으시느라\n수고 많으셨습니다.\n마지막 통합교육의 자리에\n기쁜 마음으로 초대합니다.',
     verse: ['“그를 아는 지식에서 자라 가라”', '베드로후서 3장 18절'],
-    style: { paper: ['#fffdf8', '#f7f0e2'], ink: '#1f1d18', title: '#24402e', gold: '#8c6a2c', sub: '#544933', frame: 'double',
-      art: [[2, 480, 40, 110, 138, false], [3, 370, 190, -6, 108, true], [2, 500, 1030, 1350, -42, false], [3, 390, 900, 1500, -72, true]] } },
+    styles: ['ivory', 'arch', 'green'] },
   ceremony: { label: '환영식 카드', head: ['WELCOME', '축하합니다'], title: '새가족 환영식', time: '10시 40분', place: '본당 2층 로비 새가족 데스크', hint: '예: 10시 40분',
     message: '새가족 교육을 모두 마치신 것을\n축하드립니다.\n한 가족이 된 기쁨을 함께 나누는 자리에\n소중한 마음으로 초대합니다.',
     verse: ['“하나님의 권속이라”', '에베소서 2장 19절'],
-    style: { paper: ['#fffaf4', '#fffaf4'], inner: '#fffaf4', ink: '#2e181c', title: '#7c1f34', gold: '#9c7330', sub: '#5e3d39', frame: 'arch',
-      art: [[12, 540, 90, 1310, -8, false], [8, 580, 16, 1240, 10, false], [12, 470, 1010, 1340, 10, true], [8, 540, 1070, 1250, -10, true]] } }
+    styles: ['feast', 'arch', 'green'] }
 };
 var niState = { people: [], seq: 0, blob: null };
 // helper 가 null 이면 아직 내 이름을 넣기 전
 var niFind = { helper: null, name: '' };
-var niKeep = {};   // 종류별로 마지막에 적은 날짜 · 시간 · 장소 · 메시지 — 한 분씩 보낼 때 다시 적지 않게(메모리에만)
+var niKeep = {};   // 종류별로 마지막에 적은 날짜 · 시간 · 장소 · 메시지 · 모양 — 한 분씩 보낼 때 다시 적지 않게(메모리에만)
 
 // 섬김이 칸은 섬김이만, 이름 칸은 새가족 · 인도자 · 대표. 비우면 전체.
 function niFilter(people, find) {
@@ -85,7 +93,7 @@ function openNfInvite() { return openMenuGate('welcome', renderNfInvite); }
 // 1080×1500 — 자료/newfamily/welcome/invite-sample.html 과 같은 자리
 var NI_W = 1080, NI_H = 1500;
 function niDraw(cv, v) {
-  var kind = NI_KINDS[v.kind], st = kind.style;
+  var kind = NI_KINDS[v.kind], st = NI_STYLES[v.style] || NI_STYLES[kind.styles[0]];
   var imgs = [wcImg('img/logo-gocheok.png')].concat(st.art.map(function (a) { return wcImg('img/frame/leaf' + a[0] + '.webp'); }));
   return Promise.all([Promise.all(imgs), wcFonts(['WcBatang'])]).then(function (r) {
     var logo = r[0][0];
@@ -98,6 +106,10 @@ function niDraw(cv, v) {
     if (st.frame === 'arch') {
       arch(64); c.fillStyle = st.inner; c.fill(); line(3, st.gold);
       arch(80); line(1, st.gold);
+    } else if (st.frame === 'card') {
+      c.save(); c.shadowColor = 'rgba(0,0,0,.28)'; c.shadowBlur = 36; c.shadowOffsetY = 12;
+      c.fillStyle = st.inner; c.fillRect(44, 44, NI_W - 88, NI_H - 88); c.restore();
+      c.beginPath(); c.rect(62, 62, NI_W - 124, NI_H - 124); line(2, st.gold);
     } else {
       c.beginPath(); c.rect(48, 48, NI_W - 96, NI_H - 96); line(3, st.gold);
       c.beginPath(); c.rect(62, 62, NI_W - 124, NI_H - 124); line(1, st.gold);
@@ -151,7 +163,7 @@ function niDraw(cv, v) {
 
 function renderNfInviteCard(p, kindKey) {
   var kind = NI_KINDS[kindKey];
-  var keep = niKeep[kindKey] || (niKeep[kindKey] = { day: '', time: kind.time, place: kind.place, message: kind.message });
+  var keep = niKeep[kindKey] || (niKeep[kindKey] = { day: '', time: kind.time, place: kind.place, message: kind.message, style: kind.styles[0] });
   if (!keep.day || keep.day < wcToday()) keep.day = wcNextSunday(wcToday());
   function field(id, label, value, hint) {
     return '<label class="wc-field"><span>' + label + '</span><input id="' + id + '" type="text" value="' + wcEsc(value) + '" maxlength="30" placeholder="' + wcEsc(hint) + '"></label>';
@@ -161,7 +173,9 @@ function renderNfInviteCard(p, kindKey) {
     '" aria-haspopup="dialog">' + wcDayLabel(keep.day) + '</button></label>' +
     field('ni-time', '시간', keep.time, kind.hint) + field('ni-place', '장소', keep.place, '예: 4층 새가족실') +
     '<label class="wc-field wc-top"><span>메시지</span><textarea id="ni-msg" rows="4" maxlength="120">' + wcEsc(keep.message) + '</textarea></label>' +
-    '</section>' +
+    '</section><div class="wc-themes" role="group" aria-label="카드 모양">' + kind.styles.map(function (k) {
+      return '<button type="button" data-style="' + k + '" aria-pressed="' + (k === keep.style) + '">' + NI_STYLES[k].label + '</button>';
+    }).join('') + '</div>' +
     '<canvas id="ni-cv" style="width:100%;height:auto"></canvas>' +
     '<p class="wc-count" id="ni-need">시간과 장소를 적으면 보낼 수 있어요.</p>' +
     '<div class="wc-send"><button type="button" class="wc-primary" id="ni-share" disabled>카톡·문자로 보내기</button>' +
@@ -179,7 +193,7 @@ function renderNfInviteCard(p, kindKey) {
   function redraw() {
     stale();
     var my = gen, cv = document.createElement('canvas');
-    niDraw(cv, { kind: kindKey, name: p.name, day: wcDayLabel(keep.day), time: keep.time.trim(),
+    niDraw(cv, { kind: kindKey, style: keep.style, name: p.name, day: wcDayLabel(keep.day), time: keep.time.trim(),
       place: keep.place.trim(), message: keep.message.trim() }).then(function (blob) {
       if (my !== gen || !el('ni-cv')) return;
       var view = el('ni-cv'); view.width = NI_W; view.height = NI_H; view.getContext('2d').drawImage(cv, 0, 0);
@@ -197,6 +211,14 @@ function renderNfInviteCard(p, kindKey) {
       keep.day = d;
       var b = el('ni-day'); b.value = d; b.textContent = wcDayLabel(d); redraw(); b.focus();
     }, { min: wcToday() });
+  });
+  var picks = document.querySelectorAll('.wc-themes button');
+  picks.forEach(function (b) {
+    b.addEventListener('click', function () {
+      keep.style = b.dataset.style;
+      picks.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      redraw();
+    });
   });
   function mark() {
     var u = loadUser();
