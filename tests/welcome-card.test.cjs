@@ -66,7 +66,7 @@ test('목록 — 가족 전원(대상 아닌 분 포함) · 최근 92일 · 최�
   assert.deepEqual(a.guideInfo[0], { name: '아인도', mok: '믿음-1', phone: '' });
   assert.equal(a.phone, '010-0000-0000');
   assert.deepEqual(a.family.map((f) => f.name), ['다아이']);
-  assert.equal(b.birth, '1980-01-02'); assert.equal(b.service, '2부'); assert.equal(b.address, '시험로 1'); assert.equal(b.note, '메모');
+  assert.equal(b.birth, '1980-01-02'); assert.equal(b.service, '2부'); assert.deepEqual(['address', 'pastor', 'carNo'].filter((k) => k in b), [], '주소·교역자·차량은 안 나간다'); assert.equal(b.note, '메모');
   assert.ok(!JSON.stringify(d).match(/card_id|cardId|helper_id|helperId|church_person|photo/));
 });
 

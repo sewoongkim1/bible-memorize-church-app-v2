@@ -1,6 +1,6 @@
 // 새가족 환영카드(2026-12-29) — 설계 docs/superpowers/specs/2026-12-29-newfamily-welcome-card-design.md
 // ⚠️ 타입 표기 · import 를 넣지 않는다(시험이 node:vm 에서 통째로 돌린다).
-// ⚠️ 새가족 카드의 글 칸(전화 · 주소 · 생일 · 가족 · 비고 …)이 승인받은 담당자에게 나간다(2026-12-29 친구). 사진 · 교인명부 번호 · 줄 번호(card_id · helper_id)는 싣지 않는다.
+// ⚠️ 새가족 카드의 글 칸(전화 · 생일 · 가족 · 비고 … — 주소 · 교역자 · 차량은 뺀다 · 2026-12-30)이 승인받은 담당자에게 나간다(2026-12-29 친구). 사진 · 교인명부 번호 · 줄 번호(card_id · helper_id)는 싣지 않는다.
 //   칸을 더 내보내면 개인정보 안내 세 자리를 함께 고친다.
 // ⚠️ 새가족 표에 쓰는 것은 welcomeAssign 하나 — 비어 있는 섬김이를 채울 때만(바꾸기 · 풀기는 교회 어드민).
 export const WC_DAYS = 92;       // 기간을 안 보낸 화면
@@ -24,7 +24,7 @@ async function wcInChunks(ids, fn) {
 async function wcPeople(deps, from, to) {
   const floor = wcKstDay(deps.now() - WC_MAX_DAYS * 86400000);
   const want = wcYmd(from) || wcKstDay(deps.now() - WC_DAYS * 86400000);
-  let q = deps.db.from("nf_cards").select("id,reg_date,service,pastor,address,car_no,note").gte("reg_date", want < floor ? floor : want);
+  let q = deps.db.from("nf_cards").select("id,reg_date,service,note").gte("reg_date", want < floor ? floor : want);
   if (wcYmd(to)) q = q.lte("reg_date", to);
   const cards = await wcRows(q);
   const regOf = new Map(cards.map((c) => [c.id, c.reg_date]));
@@ -95,7 +95,7 @@ async function welcomeList(b, deps, who) {
       guideInfo: (guidesOf.get(p.cardId) || []).map((g) => ({ name: g.name, mok: g.mok || "", phone: g.phone || "" })),
       relation: p.row.relation || "", gender: p.row.gender || "", birth: p.row.birth || "", birthLunar: p.row.birth_lunar === true,
       phone: p.row.phone || "", tel: p.row.tel || "", baptized: p.row.baptized || "unknown",
-      service: p.card.service || "", pastor: p.card.pastor || "", address: p.card.address || "", carNo: p.card.car_no || "", note: p.card.note || "",
+      service: p.card.service || "", note: p.card.note || "",
       family: familyOf(p),
       sentOn: s ? wcKstDay(Date.parse(s.sent_at)) : "", sentBy: s ? s.sender_name : "" };
   }) };

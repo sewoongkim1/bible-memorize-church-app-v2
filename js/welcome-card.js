@@ -94,9 +94,9 @@ function wcMoreHtml(p) {
   var guideLines = (p.guideInfo || (p.guides || []).map(function (n) { return { name: n }; })).map(function (g) {
     return wcEsc(g.name) + (g.mok ? ' <small>' + wcEsc(g.mok) + '</small>' : '') + (g.phone ? '<br>' + wcTel(g.phone) : '');
   }).join('<br>');
-  var more = row('집 전화', p.tel ? wcTel(p.tel) : '') + row('주소', wcEsc(p.address)) +
+  var more = row('집 전화', p.tel ? wcTel(p.tel) : '') +
     row('생년월일', wcEsc(wcBirth(p.birth, p.birthLunar))) + row('세례', WC_BAPTIZED[p.baptized] || '') +
-    row('가족', family) + row('인도자', guideLines) + row('교역자', wcEsc(p.pastor)) + row('차량', wcEsc(p.carNo)) +
+    row('가족', family) + row('인도자', guideLines) +
     row('비고', wcEsc(p.note).replace(/\n/g, '<br>'));
   return more ? '<details class="wc-more"><summary>자세히 보기</summary><dl>' + more + '</dl></details>' : '';
 }
