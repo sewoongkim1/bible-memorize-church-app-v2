@@ -55,6 +55,15 @@ async function wcMyName(deps, who) {
 }
 const wcKey = (s) => String(s || "").replace(/\s+/g, "");
 
+// 교육 상태 — 교육현황(화면 nfStatus)과 같은 차례. 교회 어드민에서 중단한 분은 목록에 들지 않는다.
+function wcStatus(row, c) {
+  if (row.target === false) return "none";
+  if (c && c.stopped_on) return "stop";
+  if ((c && (c.done_on || c.registered_on)) || row.cert_no) return "done";
+  if (c && c.class_on) return "class";
+  return c && c.learning_on ? "learning" : "before";
+}
+
 async function welcomeList(b, deps, who) {
   const people = await wcPeople(deps, b.from, b.to);
   const guides = await wcInChunks([...new Set(people.map((p) => p.cardId))], (part) =>
@@ -71,6 +80,9 @@ async function welcomeList(b, deps, who) {
   const helperOf = new Map(helpers.map((h) => [h.id, h.name]));
   const sends = await wcInChunks(people.map((p) => p.id), (part) =>
     deps.db.from("nf_welcome_sends").select("person_id,sender_name,sent_at").in("person_id", part));
+  const checks = await wcInChunks(people.map((p) => p.id), (part) =>
+    deps.db.from("nf_app_checks").select("person_id,learning_on,done_on,class_on,registered_on,stopped_on").in("person_id", part));
+  const checkOf = new Map(checks.map((c) => [c.person_id, c]));
   const last = new Map();
   for (const s of sends) if (!last.has(s.person_id) || last.get(s.person_id).sent_at < s.sent_at) last.set(s.person_id, s);
   // 배정 · 바꾸기에 고를 섬김이 명단(쉬는 분 뺌). me = 이름이 꼭 한 분과 같을 때만 본인.
@@ -90,7 +102,7 @@ async function welcomeList(b, deps, who) {
   return { ok: true, helpers: pick, me, people: people.map((p) => {
     const s = last.get(p.id);
     return { id: p.id, name: p.name, regDate: p.regDate, helper: helperOf.get(p.helperId) || "", locked: !!p.row.report_sent_at,
-      target: p.row.target === true, familyHelpers: familyHelpers(p), waiting: waitingIds.has(p.id),
+      target: p.row.target === true, status: wcStatus(p.row, checkOf.get(p.id)), familyHelpers: familyHelpers(p), waiting: waitingIds.has(p.id),
       guides: (guidesOf.get(p.cardId) || []).map((g) => g.name),
       guideInfo: (guidesOf.get(p.cardId) || []).map((g) => ({ name: g.name, mok: g.mok || "", phone: g.phone || "" })),
       relation: p.row.relation || "", gender: p.row.gender || "", birth: p.row.birth || "", birthLunar: p.row.birth_lunar === true,

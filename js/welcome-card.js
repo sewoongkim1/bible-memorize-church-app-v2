@@ -85,6 +85,8 @@ function wcMineBind(id) {
   });
   paint();
 }
+// 교육 상태 이름 — 교육현황(js/nf-check.js NF_STATUS)과 같다. 여기서는 보기만 하고 바꾸기는 교육현황에서.
+var WC_STATUS = { before: '교육전', learning: '교육중', class: '통합교육', done: '수료완료', stop: '교육중단', none: '대상아님' };
 var WC_BAPTIZED = { yes: '받음', no: '안 받음' };
 var WC_ICONS = {
   call: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/>',
@@ -167,8 +169,9 @@ function wcCardHtml(p, i, canAssign) {
   var change = p.helper && target && canAssign && !p.locked
     ? '<button type="button" class="wc-change" aria-haspopup="dialog" aria-label="' + wcEsc(p.name) + ' 섬김이 바꾸기">바꾸기</button>' : '';
   function row(label, html) { return '<div><dt>' + label + '</dt><dd>' + html + '</dd></div>'; }
-  // 앞면 표 — 섬김이(두지 않는 가족은 줄이 없다) · 인도자 · 전화 · 등록
+  // 앞면 표 — 섬김이(두지 않는 가족은 줄이 없다) · 교육 상태 · 인도자 · 전화 · 등록
   var info = (p.helper ? row('섬김이', '<b>' + wcEsc(p.helper) + '</b>' + change) : badge ? row('섬김이', badge) : '') +
+    (WC_STATUS[p.status] ? row('교육', wcEsc(WC_STATUS[p.status])) : '') +
     row('인도자', wcEsc(guideInfo.map(function (g) { return g.name; }).join(', ') || '스스로')) +
     (num ? row('전화', wcEsc(p.phone || p.tel)) : '') +
     row('등록', wcDayLabel(p.regDate)) +

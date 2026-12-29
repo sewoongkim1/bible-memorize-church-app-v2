@@ -6,6 +6,7 @@
 - 권한 메뉴 `welcome` — 문 `app_config.menuAccess` + 카카오 확인 + 교회 어드민 「🔐 앱 메뉴 권한」에서 **미리 넣은 분만**(요청 없음). 그분은 목록 전체를 본다.
 - 액션 `welcomeList` · `welcomeSent` · `welcomeAssign`(배정 · 바꾸기 — 보고서 전 · 바꾸기는 `from` 이름이 맞을 때 · 명단의 섬김이 · 담당자 모두 · `admin_audit` 에 `via:app`). 첫 줄에서 `maGuard(body,"welcome")`. ⚠️ 앱으로 등록카드 글 칸 전부(전화 · 주소 · 생일 · 가족 · 비고 · 인도자 전화)가 나간다(2026-12-29 친구) — 사진 · 교인ID · 줄 번호는 안 나간다. 칸을 더하면 개인정보 안내 세 자리 · 교회 어드민 `privacy.html` 도.
 - 목록 = 수료 대상 · 중단 안 함 · 카드 쓴 날은 화면이 고른 기간(기본 최근 한 달 · 서버 상한 1년). 이름(새가족·섬김이·인도자)·미배정 거르기는 화면에서.
+- 카드 앞면의 「교육」 줄(2026-12-30) — `welcomeList` 의 `status`(교육현황 `nfStatus` 와 같은 차례) · 보기만. 옛 함수면 줄이 안 뜬다.
 - 섬김이 칸 옆 단추(환영카드 · 교육현황 · 등록식 — `wcHelperField`·`wcMineBind`): 글씨는 누르면 될 것 — 칸에 이름이 있으면 「전체」, 비었으면 「본인」(로그인 이름). 배경은 안 바꾼다. 카드 머리는 옅게 — 진한 남색은 환영카드 버튼만(친구).
 - ⚠️ `nf_cards.reg_date` · `nf_people.name/target/stopped_at/helper_id/card_id` · `nf_helpers.name/resting` · `nf_guides.card_id/seq/name` · `nf_people.assigned_at/report_sent_at` · 배정 규칙(`nf-db.ts nfAssign`)을 바꾸면 `welcome-card.ts` 도 함께.
 - 보낸 기록 `nf_welcome_sends`(SQL `supabase/newfamily_welcome.sql`) — 보낸 분은 이름 글자만. 개발 · 운영 적용 2026-12-29.

@@ -62,6 +62,12 @@ test('목록 — 가족 전원(대상 아닌 분 포함) · 최근 92일 · 최�
   assert.deepEqual(d.people.map((p) => p.id), [P2, P3, P1]);
   const [a, child, b] = d.people;
   assert.deepEqual([child.target, child.helper, child.familyHelpers], [false, '마섬김', []]);
+  assert.deepEqual(d.people.map((p) => p.status), ['before', 'none', 'before']);   // 교육 상태 — 대상이 아니면 대상아님
+  s.t.nf_app_checks = [{ person_id: P2, learning_on: '2026-12-20' }, { person_id: P1, class_on: '2026-12-20' }];
+  assert.deepEqual(J(await F.wcAction('welcomeList', {}, s.deps)).people.map((p) => p.status), ['learning', 'none', 'class']);
+  s.t.nf_app_checks = [{ person_id: P2, class_on: '2026-12-20', done_on: '2026-12-21' }, { person_id: P1, stopped_on: '2026-12-20' }];
+  assert.deepEqual(J(await F.wcAction('welcomeList', {}, s.deps)).people.map((p) => p.status), ['done', 'none', 'stop']);
+  delete s.t.nf_app_checks;
   assert.equal(a.helper, '마섬김'); assert.deepEqual(a.guides, ['아인도', '사인도']);
   assert.deepEqual(a.guideInfo[0], { name: '아인도', mok: '믿음-1', phone: '' });
   assert.equal(a.phone, '010-0000-0000');
