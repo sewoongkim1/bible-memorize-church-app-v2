@@ -12,6 +12,17 @@ function wcDayLabel(ymd) {
   var base = (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일';
   return base + (w === 0 ? ' 주일' : ' (' + '일월화수목금토'[w] + ')');
 }
+// 달력 — 그 달 1일 앞의 빈 칸('')과 날짜들
+function wcMonthCells(ym) {
+  var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)), out = [];
+  for (var i = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(); i > 0; i--) out.push('');
+  var n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  for (var d = 1; d <= n; d++) out.push(ym + '-' + (d < 10 ? '0' : '') + d);
+  return out;
+}
+function wcAddMonth(ym, k) {
+  return new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + k, 1)).toISOString().slice(0, 7);
+}
 function wcToday() { return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10); }
 function wcEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
@@ -125,27 +136,71 @@ function wcClosePicker() {
   var m = document.getElementById('wc-modal'); if (m) m.remove();
   document.body.style.overflow = '';
 }
-function wcOpenPicker(p) {
+// 가운데 뜨는 창 — 바깥을 누르거나 Esc 로 닫는다
+function wcSheet(html) {
   wcClosePicker();
+  var m = document.createElement('div');
+  m.id = 'wc-modal'; m.className = 'wc-modal';
+  m.innerHTML = '<div class="wc-sheet" role="dialog" aria-modal="true" aria-labelledby="wc-sheet-title">' + html + '</div>';
+  document.querySelector('.wc-wrap').appendChild(m);
+  document.body.style.overflow = 'hidden';
+  m.addEventListener('click', function (e) { if (e.target === m) wcClosePicker(); });
+  m.addEventListener('keydown', function (e) { if (e.key === 'Escape') wcClosePicker(); });
+  return m;
+}
+// 날짜 고르기 — 시스템 달력 대신. 지난 날은 못 고르고 주일은 붉게.
+function wcPickDay(value, onPick) {
+  var today = wcToday(), ym = (value || today).slice(0, 7);
+  var m = wcSheet('<div class="wc-cal-head"><button type="button" data-step="-1" aria-label="지난달">‹</button>' +
+    '<h3 id="wc-sheet-title" aria-live="polite"></h3><button type="button" data-step="1" aria-label="다음 달">›</button></div>' +
+    '<div class="wc-cal-week" aria-hidden="true">' + '일월화수목금토'.split('').map(function (w) { return '<span>' + w + '</span>'; }).join('') + '</div>' +
+    '<div class="wc-cal"></div><div class="wc-sheet-foot"><button type="button" class="wc-cancel">닫기</button></div>');
+  var grid = m.querySelector('.wc-cal'), prev = m.querySelector('[data-step="-1"]');
+  function show() {
+    m.querySelector('h3').textContent = ym.slice(0, 4) + '년 ' + Number(ym.slice(5, 7)) + '월';
+    prev.disabled = ym <= today.slice(0, 7);
+    grid.innerHTML = wcMonthCells(ym).map(function (d, i) {
+      if (!d) return '<span></span>';
+      return '<button type="button" data-day="' + d + '" aria-label="' + wcDayLabel(d) + '" aria-pressed="' + (d === value) + '"' +
+        (i % 7 === 0 ? ' class="wc-sun"' : '') + (d < today ? ' disabled' : '') + '>' + Number(d.slice(8)) + '</button>';
+    }).join('');
+  }
+  show();
+  m.querySelectorAll('[data-step]').forEach(function (b) {
+    b.addEventListener('click', function () { ym = wcAddMonth(ym, Number(b.dataset.step)); show(); if (b.disabled) m.querySelector('.wc-cancel').focus(); });
+  });
+  grid.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || b.disabled) return;
+    wcClosePicker(); onPick(b.dataset.day);
+  });
+  m.querySelector('.wc-cancel').addEventListener('click', wcClosePicker);
+  (grid.querySelector('[aria-pressed="true"]:not([disabled])') || grid.querySelector('button:not([disabled])') || m.querySelector('.wc-cancel')).focus();
+}
+// 때 고르기 — 시스템 목록 대신. '' = 직접 입력
+function wcPickTime(value, onPick) {
+  var m = wcSheet('<h3 id="wc-sheet-title">만나는 때</h3><div class="wc-times">' + WC_TIMES.concat('').map(function (t) {
+    return '<button type="button" data-time="' + t + '" aria-pressed="' + (t === value) + '">' + (t || '직접 입력') + '</button>';
+  }).join('') + '</div><div class="wc-sheet-foot"><button type="button" class="wc-cancel">닫기</button></div>');
+  m.querySelector('.wc-times').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    wcClosePicker(); onPick(b.dataset.time);
+  });
+  m.querySelector('.wc-cancel').addEventListener('click', wcClosePicker);
+  (m.querySelector('[aria-pressed="true"]') || m.querySelector('.wc-times button')).focus();
+}
+function wcOpenPicker(p) {
   var was = p.helper || '';
   var now = wcState.helpers.filter(function (h) { return h.name === was; })[0];
   var picked = was ? '' : wcState.me;
   var list = wcState.helpers.slice().sort(function (x, y) { return (y.id === wcState.me ? 1 : 0) - (x.id === wcState.me ? 1 : 0); });
-  var m = document.createElement('div');
-  m.id = 'wc-modal'; m.className = 'wc-modal';
-  m.innerHTML = '<div class="wc-sheet" role="dialog" aria-modal="true" aria-labelledby="wc-sheet-title">' +
-    '<h3 id="wc-sheet-title">' + wcEsc(p.name) + ' 님의 섬김이</h3><div class="wc-names">' +
+  var m = wcSheet('<h3 id="wc-sheet-title">' + wcEsc(p.name) + ' 님의 섬김이</h3><div class="wc-names">' +
     list.map(function (h) {
       return '<button type="button" data-id="' + wcEsc(h.id) + '" aria-pressed="' + (h.id === picked) + '"' + (now && h.id === now.id ? ' disabled' : '') + '>' + wcEsc(h.name) +
         (now && h.id === now.id ? '<small>지금</small>' : h.id === wcState.me ? '<small>나</small>' : '') + '</button>';
     }).join('') +
     '</div><div class="wc-sheet-foot"><button type="button" class="wc-cancel">닫기</button>' +
-    '<button type="button" class="wc-do"' + (picked ? '' : ' disabled') + '>' + (was ? '바꾸기' : '배정하기') + '</button></div></div>';
-  document.querySelector('.wc-wrap').appendChild(m);
-  document.body.style.overflow = 'hidden';
+    '<button type="button" class="wc-do"' + (picked ? '' : ' disabled') + '>' + (was ? '바꾸기' : '배정하기') + '</button></div>');
   var go = m.querySelector('.wc-do'), names = m.querySelectorAll('.wc-names button');
-  m.addEventListener('click', function (e) { if (e.target === m) wcClosePicker(); });
-  m.addEventListener('keydown', function (e) { if (e.key === 'Escape') wcClosePicker(); });
   m.querySelector('.wc-cancel').addEventListener('click', wcClosePicker);
   names.forEach(function (b) {
     b.addEventListener('click', function () {
@@ -357,15 +412,17 @@ function wcDraw(cv, v) {
 function renderWelcomeCard(p) {
   var me = wcHelperName((loadUser() || {}).name), theme = 'flower';
   var day = wcNextSunday(wcToday());
-  function field(id, label, value, type) {
-    return '<label class="wc-field"><span>' + label + '</span><input id="' + id + '" type="' + (type || 'text') + '" value="' + wcEsc(value) + '" maxlength="30"></label>';
+  function field(id, label, value) {
+    return '<label class="wc-field"><span>' + label + '</span><input id="' + id + '" type="text" value="' + wcEsc(value) + '" maxlength="30"></label>';
+  }
+  // 누르면 창이 뜨는 칸 — 값은 단추의 value 에 둔다
+  function pickField(id, label, value, text) {
+    return '<label class="wc-field"><span>' + label + '</span><button type="button" class="wc-pick" id="' + id + '" value="' + wcEsc(value) +
+      '" aria-haspopup="dialog">' + wcEsc(text) + '</button></label>';
   }
   wcShell(p.name + ' 님께 보내기', renderWelcomeList,
     '<section class="wc-panel">' + field('wc-helper', '섬김이', me) + field('wc-place', '장소', '4층 새가족실') +
-    field('wc-day', '날짜', day, 'date') +
-    '<label class="wc-field"><span>때</span><select id="wc-when">' + WC_TIMES.map(function (t) {
-      return '<option value="' + t + '"' + (t === '2부 예배 후' ? ' selected' : '') + '>' + t + '</option>';
-    }).join('') + '<option value="">직접 입력</option></select></label>' +
+    pickField('wc-day', '날짜', day, wcDayLabel(day)) + pickField('wc-when', '때', '2부 예배 후', '2부 예배 후') +
     '<label class="wc-field" id="wc-time-wrap" hidden><span>직접 입력</span><input id="wc-time" type="text" maxlength="30"></label>' +
     '<label class="wc-field wc-top"><span>메시지</span><textarea id="wc-msg" rows="3" maxlength="90">' + wcEsc(WC_MESSAGE) + '</textarea></label>' +
     '</section><div class="wc-themes" role="group" aria-label="카드 모양">' + Object.keys(WC_THEMES).map(function (k) {
@@ -392,13 +449,21 @@ function renderWelcomeCard(p) {
       el('wc-share').hidden = !can; el('wc-share').disabled = !can;
     }, function () { if (my === gen) appAlert('카드를 만들지 못했어요. 잠시 뒤 다시 해 주세요.'); });
   }
-  ['wc-helper', 'wc-place', 'wc-day', 'wc-time', 'wc-msg'].forEach(function (id) {
+  ['wc-helper', 'wc-place', 'wc-time', 'wc-msg'].forEach(function (id) {
     el(id).addEventListener('input', function () { file = null; el('wc-share').disabled = true; clearTimeout(timer); timer = setTimeout(redraw, 400); });
   });
   function stale() { gen++; file = null; el('wc-share').disabled = true; el('wc-save').disabled = true; clearTimeout(timer); }
-  el('wc-when').addEventListener('change', function () {
-    el('wc-time-wrap').hidden = !!el('wc-when').value; stale(); redraw();
-    if (!el('wc-when').value) el('wc-time').focus();
+  function picked(id, value, text) {
+    var b = el(id); b.value = value; b.textContent = text; stale(); redraw(); b.focus();
+  }
+  el('wc-day').addEventListener('click', function () {
+    wcPickDay(el('wc-day').value, function (d) { picked('wc-day', d, wcDayLabel(d)); });
+  });
+  el('wc-when').addEventListener('click', function () {
+    wcPickTime(el('wc-when').value, function (t) {
+      el('wc-time-wrap').hidden = !!t; picked('wc-when', t, t || '직접 입력');
+      if (!t) el('wc-time').focus();
+    });
   });
   var picks = document.querySelectorAll('.wc-themes button');
   picks.forEach(function (b) {

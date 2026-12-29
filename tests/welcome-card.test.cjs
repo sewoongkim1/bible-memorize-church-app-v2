@@ -151,6 +151,12 @@ test('화면 — 다음 주일 · 날짜 말', () => {
   assert.equal(ctx.wcAge('1980-12-30', '2026-12-29'), '만 45세');
   assert.equal(ctx.wcAge('1980-12-29', '2026-12-29'), '만 46세');
   assert.equal(ctx.wcAge('', '2026-12-29'), '');
+  assert.equal(ctx.wcAddMonth('2026-12', 1), '2027-01');
+  assert.equal(ctx.wcAddMonth('2027-01', -1), '2026-12');
+  const cells = J(ctx.wcMonthCells('2027-01'));   // 1월 1일은 금요일
+  assert.deepEqual(cells.slice(0, 6), ['', '', '', '', '', '2027-01-01']);
+  assert.equal(cells.length, 5 + 31);
+  assert.equal(J(ctx.wcMonthCells('2027-02')).filter(Boolean).length, 28);
   assert.equal(ctx.wcMonthAgo('2026-12-29'), '2026-11-29');
   assert.equal(ctx.wcMonthAgo('2027-03-31'), '2027-02-28');
   const list = [{ name: '가새로', helper: '', guides: ['아인도'] }, { name: '나새로', helper: '마섬김', guides: [] }];
