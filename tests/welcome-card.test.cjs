@@ -55,11 +55,18 @@ test('권한이 없으면 목록도 기록도 없다', async () => {
 });
 
 test('목록 — 수료 대상 · 최근 92일 · 최근 것부터 · 정한 칸만', async () => {
-  const d = await F.wcAction('welcomeList', {}, mk().deps);
-  assert.deepEqual(J(d.people), [
-    { id: P2, name: '나새로', regDate: '2026-12-27', helper: '마섬김', guides: ['아인도', '사인도'], sentOn: '', sentBy: '' },
-    { id: P1, name: '가새로', regDate: '2026-12-06', helper: '', guides: [], sentOn: '', sentBy: '' },
-  ]);
+  const s = mk();
+  Object.assign(s.t.nf_cards[1], { service: '2부', address: '시험로 1', note: '메모' });
+  Object.assign(s.t.nf_people[0], { birth: '1980-01-02', gender: '여', church_person_id: 7 });
+  const d = J(await F.wcAction('welcomeList', {}, s.deps));
+  assert.deepEqual(d.people.map((p) => p.id), [P2, P1]);
+  const [a, b] = d.people;
+  assert.equal(a.helper, '마섬김'); assert.deepEqual(a.guides, ['아인도', '사인도']);
+  assert.deepEqual(a.guideInfo[0], { name: '아인도', mok: '믿음-1', phone: '' });
+  assert.equal(a.phone, '010-0000-0000');
+  assert.deepEqual(a.family.map((f) => f.name), ['다아이']);
+  assert.equal(b.birth, '1980-01-02'); assert.equal(b.service, '2부'); assert.equal(b.address, '시험로 1'); assert.equal(b.note, '메모');
+  assert.ok(!JSON.stringify(d).match(/card_id|cardId|helper_id|helperId|church_person|photo/));
 });
 
 test('목록 — 기간을 고를 수 있고 1년보다 먼 날은 열리지 않는다', async () => {
@@ -77,7 +84,7 @@ test('보냄 — 이름은 서버가 정하고, 목록에 가장 최근 것이 �
   assert.deepEqual(J(r), { ok: true, sentOn: '2026-12-29', sentBy: '바보냄' });
   const d = await F.wcAction('welcomeList', {}, s.deps);
   assert.equal(d.people[0].sentBy, '바보냄');
-  assert.ok(!JSON.stringify([r, d]).match(/KK|u1|010-/));
+  assert.ok(!JSON.stringify([r, d]).match(/KK|u1\b/));
 });
 
 test('보냄 — 목록에 없는 분은 받지 않는다', async () => {
@@ -119,6 +126,9 @@ test('화면 — 다음 주일 · 날짜 말', () => {
   assert.equal(ctx.wcDayLabel('2027-01-06'), '1월 6일 (수)');
   assert.equal(ctx.wcHelperName(' 마섬김 '), '마섬김 섬김이');
   assert.equal(ctx.wcHelperName(''), '');
+  assert.equal(ctx.wcAge('1980-12-30', '2026-12-29'), '만 45세');
+  assert.equal(ctx.wcAge('1980-12-29', '2026-12-29'), '만 46세');
+  assert.equal(ctx.wcAge('', '2026-12-29'), '');
   assert.equal(ctx.wcMonthAgo('2026-12-29'), '2026-11-29');
   assert.equal(ctx.wcMonthAgo('2027-03-31'), '2027-02-28');
   const list = [{ name: '가새로', helper: '', guides: ['아인도'] }, { name: '나새로', helper: '마섬김', guides: [] }];
