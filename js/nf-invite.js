@@ -4,12 +4,12 @@
 //   카드 모양은 종류마다 하나(통합교육 = 아이보리 네모 테두리 · 환영식 = 아치 창) — 자료/newfamily/welcome/초청장-짝.png ⚠️ 새가족 목록은 기기에 저장하지 않는다.
 // art: [잎, 높이, 가운데x, 가운데y, 돌리는 각, 좌우 뒤집기]
 var NI_KINDS = {
-  class: { label: '통합교육 카드', head: ['INVITATION', '초대합니다'], title: '새가족 통합교육', time: '2부 또는 3부 예배 후', hint: '예: 2부 또는 3부 예배 후',
+  class: { label: '통합교육 카드', head: ['INVITATION', '초대합니다'], title: '새가족 통합교육', time: '2부 또는 3부 예배 후', place: '4층 새가족실', hint: '예: 2부 또는 3부 예배 후',
     message: '그동안 새가족 교육을 받으시느라 수고 많으셨습니다.\n마지막 통합교육의 자리에\n기쁜 마음으로 초대합니다.',
     verse: ['“그를 아는 지식에서 자라 가라”', '베드로후서 3장 18절'],
     style: { paper: ['#fffdf8', '#f7f0e2'], ink: '#33302a', title: '#2f4a38', gold: '#b08d4f', sub: '#7d7058', frame: 'double',
       art: [[2, 520, 76, 150, 138, false], [3, 400, 216, 16, 108, true], [2, 560, 968, 1304, -42, false], [3, 430, 844, 1460, -72, true]] } },
-  ceremony: { label: '환영식 카드', head: ['WELCOME', '축하합니다'], title: '새가족 환영식', time: '', hint: '예: 오후 1시 30분',
+  ceremony: { label: '환영식 카드', head: ['WELCOME', '축하합니다'], title: '새가족 환영식', time: '', place: '', hint: '예: 오후 1시 30분',
     message: '새가족 교육을 모두 마치신 것을 축하드립니다.\n한 가족이 된 기쁨을 함께 나누는 자리에\n소중한 마음으로 초대합니다.',
     verse: ['“하나님의 권속이라”', '에베소서 2장 19절'],
     style: { paper: ['#fffaf4', '#fffaf4'], inner: '#fffaf4', ink: '#43282c', title: '#8a2f43', gold: '#c49a55', sub: '#8a6560', frame: 'arch',
@@ -146,7 +146,7 @@ function niDraw(cv, v) {
 
 function renderNfInviteCard(p, kindKey) {
   var kind = NI_KINDS[kindKey];
-  var keep = niKeep[kindKey] || (niKeep[kindKey] = { day: '', time: kind.time, place: '', message: kind.message });
+  var keep = niKeep[kindKey] || (niKeep[kindKey] = { day: '', time: kind.time, place: kind.place, message: kind.message });
   if (!keep.day || keep.day < wcToday()) keep.day = wcNextSunday(wcToday());
   function field(id, label, value, hint) {
     return '<label class="wc-field"><span>' + label + '</span><input id="' + id + '" type="text" value="' + wcEsc(value) + '" maxlength="30" placeholder="' + wcEsc(hint) + '"></label>';
