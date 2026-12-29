@@ -9710,6 +9710,6 @@ button.wc-badge { cursor: pointer; }
 .wcw .wc-acts { gap: 6px; padding: 10px 0 12px; }
 .wcw .wc-act { min-height: 44px; }
 /* 머리는 옅게 — 진한 남색은 누를 것(환영카드) 하나만 */
-.wc-card.wcw:not(.wc-sub) .wc-card-head { background: #eef1f8; color: var(--navy-dark); }
-.dark .wc-card.wcw:not(.wc-sub) .wc-card-head { background: #2d374f; color: #eef1f8; }
+.wc-card.wcw:not(.wc-sub) .wc-card-head, .wc-card.nfc-card:not(.wc-sub) .wc-card-head { background: #eef1f8; color: var(--navy-dark); }
+.dark .wc-card.wcw:not(.wc-sub) .wc-card-head, .dark .wc-card.nfc-card:not(.wc-sub) .wc-card-head { background: #2d374f; color: #eef1f8; }
 

@@ -76,7 +76,7 @@ function renderNfInvite() {
   if (!u) return renderEntryScreen();
   wcShell('새가족 등록식', renderSummary,
     '<section class="wc-panel wc-search" aria-label="조회 조건"><h3 class="wc-title">조회 조건</h3>' +
-    '<label class="wc-field"><span>섬김이</span><input id="ni-helper" type="search" maxlength="20" placeholder="비우면 전체" value="' + wcEsc(niFind.helper || '') + '"></label>' +
+    wcHelperField('ni-helper', niFind.helper || '') +
     '<label class="wc-field wc-top"><span>새가족 · 인도자(전도자) 이름</span><input id="ni-name" type="search" maxlength="20" placeholder="이름 찾기" value="' + wcEsc(niFind.name) + '"></label></section>' +
     '<h3 class="wc-result" id="ni-count" aria-live="polite"></h3><div id="ni-list"><p>불러오는 중이에요…</p></div>');
   ['helper', 'name'].forEach(function (k) {
@@ -85,13 +85,16 @@ function renderNfInvite() {
       if (document.getElementById('ni-count').textContent) niShow();
     });
   });
+  wcMineBind('ni-helper');
   var my = ++niState.seq;
   api.nfInviteList(u.user_id, menuDevice()).then(function (d) {
     if (my !== niState.seq || !document.getElementById('ni-list')) return;
     niState.people = d.people || [];
     if (niFind.helper === null) {
       niFind.helper = d.me || '';
-      document.getElementById('ni-helper').value = niFind.helper;
+      var input = document.getElementById('ni-helper');
+      input.value = niFind.helper;
+      input.nextElementSibling.textContent = wcMineLabel(input.value);
     }
     niShow();
   }, function () {

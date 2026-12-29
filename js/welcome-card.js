@@ -69,6 +69,22 @@ function wcFilter(people, find) {
 // 섬김이 칸 옆 단추 — 글씨는 「누르면 될 것」: 칸에 이름이 있으면 「전체」(비우기), 비었으면 「본인」(내 이름 넣기).
 function wcMineLabel(helper) { return String(helper || '').trim() ? '전체' : '본인'; }
 function wcMineNext(helper, me) { return wcMineLabel(helper) === '본인' ? String(me || '') : ''; }
+// 조회 조건의 섬김이 칸(환영카드 · 교육현황 · 등록식이 같이 쓴다). 화면에 넣은 뒤 wcMineBind.
+function wcHelperField(id, value) {
+  return '<div class="wc-field"><span>섬김이</span><input id="' + id + '" type="search" maxlength="20" placeholder="비우면 전체" aria-label="섬김이" value="' + wcEsc(value) + '">' +
+    '<button type="button" class="wc-mine" id="' + id + '-mine"></button></div>';
+}
+// 단추는 칸을 채우거나 비우고 input 을 알린다(거르기는 그 화면의 input 처리). 코드로 칸을 채우면 글씨도 따로 맞춘다.
+function wcMineBind(id) {
+  var input = document.getElementById(id), button = document.getElementById(id + '-mine');
+  function paint() { button.textContent = wcMineLabel(input.value); }
+  input.addEventListener('input', paint);
+  button.addEventListener('click', function () {
+    input.value = wcMineNext(input.value, loadUser().name);
+    input.dispatchEvent(new Event('input'));
+  });
+  paint();
+}
 var WC_BAPTIZED = { yes: '받음', no: '안 받음' };
 var WC_ICONS = {
   call: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/>',
@@ -312,8 +328,7 @@ function renderWelcomeList() {
   function setRange() { setDate('wc-from', '등록일 부터', wcFind.from); setDate('wc-to', '등록일 까지', wcFind.to); }
   wcShell('새가족 환영카드', renderSummary,
     '<section class="wc-panel wc-search" aria-label="조회 조건"><h3 class="wc-title">조회 조건</h3>' +
-    '<div class="wc-field"><span>섬김이</span><input id="wc-helper" type="search" maxlength="20" placeholder="비우면 전체" aria-label="섬김이" value="' + wcEsc(wcFind.helper) + '">' +
-      '<button type="button" class="wc-mine" id="wc-mine"></button></div>' +
+    wcHelperField('wc-helper', wcFind.helper) +
     '<label class="wc-field wc-top"><span>새가족 · 인도자(전도자) 이름</span><input id="wc-name" type="search" maxlength="20" placeholder="이름 찾기" value="' + wcEsc(wcFind.name) + '"></label>' +
     '<div class="wc-chips" role="group" aria-label="등록 기간">' + WC_SPANS.map(function (n) {
       return '<button type="button" data-span="' + n[0] + '" aria-pressed="' + (wcFind.from === wcSpanFrom(today, n[0]) && wcFind.to === today) + '">' + n[1] + '</button>';
@@ -342,16 +357,10 @@ function renderWelcomeList() {
       setRange(); marks(); wcLoad();
     });
   });
-  var me = loadUser().name;
-  function mine() { el('wc-mine').textContent = wcMineLabel(wcFind.helper); }
   ['helper', 'name'].forEach(function (k) {
-    el('wc-' + k).addEventListener('input', function () { wcFind[k] = el('wc-' + k).value; mine(); if (el('wc-count').textContent) wcShowCards(); });
+    el('wc-' + k).addEventListener('input', function () { wcFind[k] = el('wc-' + k).value; if (el('wc-count').textContent) wcShowCards(); });
   });
-  el('wc-mine').addEventListener('click', function () {
-    wcFind.helper = el('wc-helper').value = wcMineNext(wcFind.helper, me);
-    mine(); if (el('wc-count').textContent) wcShowCards();
-  });
-  mine();
+  wcMineBind('wc-helper');
   el('wc-un').addEventListener('change', function () { wcFind.unassigned = el('wc-un').checked; if (el('wc-count').textContent) wcShowCards(); });
   wcLoad();
 }

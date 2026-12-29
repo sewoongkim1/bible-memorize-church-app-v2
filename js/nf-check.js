@@ -96,7 +96,9 @@ function nfLoad() {
     nfState.families = d.families || [];
     if (nfFind.helper === null) {
       nfFind.helper = d.me || '';
-      document.getElementById('nfc-helper').value = nfFind.helper;
+      var input = document.getElementById('nfc-helper');
+      input.value = nfFind.helper;
+      input.nextElementSibling.textContent = wcMineLabel(input.value);
     }
     nfShow();
   }, function () {
@@ -108,12 +110,13 @@ function renderNfCheck() {
   if (!loadUser()) return renderEntryScreen();
   wcShell('새가족 교육현황', renderSummary,
     '<section class="wc-panel wc-search" aria-label="조회 조건"><h3 class="wc-title">조회 조건</h3>' +
-    '<label class="wc-field"><span>섬김이</span><input id="nfc-helper" type="search" maxlength="20" placeholder="비우면 전체" value="' + wcEsc(nfFind.helper || '') + '"></label>' +
+    wcHelperField('nfc-helper', nfFind.helper || '') +
     '<label class="wc-field wc-top"><span>새가족 · 인도자(전도자) 이름</span><input id="nfc-name" type="search" maxlength="20" placeholder="이름 찾기" value="' + wcEsc(nfFind.name) + '"></label>' +
     '<div class="wc-chips nfc-states" role="group" aria-label="교육 상태">' + NF_STATES.map(function (s) {
       return '<button type="button" data-state="' + s[0] + '" aria-pressed="' + (nfFind.state === s[0]) + '">' + s[1] + '</button>';
     }).join('') + '</div></section><h3 class="wc-result" id="nfc-count" aria-live="polite"></h3><div id="nfc-list"></div>');
   var chips = document.querySelectorAll('.nfc-states button');
+  wcMineBind('nfc-helper');
   ['helper', 'name'].forEach(function (k) {
     var input = document.getElementById('nfc-' + k);
     input.addEventListener('input', function () {
