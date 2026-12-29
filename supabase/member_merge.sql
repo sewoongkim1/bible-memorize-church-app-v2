@@ -559,6 +559,11 @@ begin
       update public.kakao_memo_links set user_id=t.id, broken_at=now(), broken_reason='token', claimed_at=null, updated_at=now() where user_id=s.id;
     end if;
   end if;
+  -- 🔒 메뉴 권한(2026-12-29) — 한 메뉴에 한 사람 한 줄. 남는 쪽에 같은 메뉴 줄이 있으면 원본 줄은 지운다.
+  if to_regclass('public.app_menu_access') is not null then
+    delete from public.app_menu_access a using public.app_menu_access b
+      where a.user_id=s.id and b.user_id=t.id and a.menu_key=b.menu_key;
+  end if;
   -- 로그/게시물/신청/구독은 행을 삭제하거나 다시 생성하지 않고 소유자만 옮긴다.
   for ref in select table_name,data_type from information_schema.columns where table_schema='public'
     and column_name='user_id' and table_name in ('challenge_log','board_posts','board_replies',

@@ -1,9 +1,10 @@
 // 암송앱 메뉴 권한(2026-12-29) — 설계 docs/superpowers/specs/2026-12-29-app-menu-access-design.md
 // ⚠️ 타입 표기 · import 를 넣지 않는다 — tests/menu-access.test.cjs 가 파일을 통째로 node:vm 에서 돌린다.
 // ⚠️ user_id · kakao_key · 회원번호는 어떤 응답에도 싣지 않는다. 카카오 연결을 끊는 주소는 부르지 않는다.
-export const MA_ACTION_NAMES = ["menuList", "menuAuthStart", "menuAuthFinish", "menuState", "menuRequest", "menuTestData"];
+export const MA_ACTION_NAMES = ["menuList", "menuAuthStart", "menuAuthFinish", "menuState", "menuTestData"];
 export const MA_DEVICE_DAYS = 30;
 export const MA_STATE_TTL_MS = 15 * 60 * 1000;
+export const MA_LINK_FRESH_MS = 15 * 60 * 1000;   // 처음 연결은 방금 한 카카오 확인만 — 남이 확인해 둔 폰에서 붙지 않게
 const MA_KAUTH = "https://kauth.kakao.com";
 const MA_KAPI = "https://kapi.kakao.com";
 const MA_FORM = { "Content-Type": "application/x-www-form-urlencoded;charset=utf-8" };
@@ -60,17 +61,20 @@ async function maMenu(deps, key, uid) {
   if (r.error || !r.data) return null;
   return r.data.test_only && !(await maTester(deps, uid)) ? null : r.data;
 }
-// 확인을 마친 기기 → kakao_key(없거나 30일이 지났으면 "")
+// 확인을 마친 기기 → { key: kakao_key, at: 확인한 때 }(없거나 30일이 지났으면 null)
 async function maWho(deps, conf, token) {
-  if (!maToken(token)) return "";
+  if (!maToken(token)) return null;
   const r = await deps.db.from("app_menu_devices").select("kakao_key,created_at").eq("token_hash", await maHmac(conf.key, "dev|" + token)).maybeSingle();
-  if (r.error || !r.data) return "";
-  return deps.now() - Date.parse(r.data.created_at) > MA_DEVICE_DAYS * 86400000 ? "" : r.data.kakao_key;
+  if (r.error || !r.data) return null;
+  const at = Date.parse(r.data.created_at);
+  return deps.now() - at > MA_DEVICE_DAYS * 86400000 ? null : { key: r.data.kakao_key, at };
 }
-async function maStatus(deps, key, who) {
-  const r = await deps.db.from("app_menu_access").select("status").eq("menu_key", key).eq("kakao_key", who).maybeSingle();
+// 교회 어드민이 미리 넣은 줄(없으면 null) — 넣지 않은 분께는 메뉴 자체가 없다
+async function maRow(deps, key, uid) {
+  if (!uid) return null;
+  const r = await deps.db.from("app_menu_access").select("id,status,kakao_key").eq("menu_key", key).eq("user_id", uid).maybeSingle();
   if (r.error) throw r.error;
-  return r.data ? r.data.status : "";
+  return r.data && r.data.status === "active" ? r.data : null;
 }
 
 // 권한 메뉴의 모든 데이터 액션 첫 줄. 모르면 막는다.
@@ -80,18 +84,24 @@ export async function maGuard(b, key, deps) {
   if (!(await maOpen(deps, uid))) return { ok: false, error: "closed" };
   const conf = maConf(deps.env);
   if (!conf) return { ok: false, error: "closed" };
-  const who = await maWho(deps, conf, b.menu_device);
-  if (!who) return { ok: false, error: "verify" };
-  return (await maStatus(deps, key, who)) === "active" ? { ok: true, who } : { ok: false, error: "denied" };
+  const row = await maRow(deps, key, uid);
+  if (!row) return { ok: false, error: "denied" };
+  const w = await maWho(deps, conf, b.menu_device);
+  if (!w || !row.kakao_key) return { ok: false, error: "verify" };
+  return row.kakao_key === w.key ? { ok: true, who: w.key } : { ok: false, error: "other" };
 }
 
 async function menuList(b, deps) {
   const uid = deps.storeUid(b.user_id);
-  if (!(await maOpen(deps, uid))) return { ok: true, menus: [] };
+  if (!uid || !(await maOpen(deps, uid))) return { ok: true, menus: [] };
+  const mine = await deps.db.from("app_menu_access").select("menu_key,status").eq("user_id", uid);
+  if (mine.error) return { ok: false, error: "db" };
+  const keys = (mine.data || []).filter((x) => x.status === "active").map((x) => x.menu_key);
+  if (!keys.length) return { ok: true, menus: [] };
   const r = await deps.db.from("app_menus").select("key,label,sort,test_only").order("sort");
   if (r.error) return { ok: false, error: "db" };
   const tester = await maTester(deps, uid);
-  return { ok: true, menus: (r.data || []).filter((m) => tester || !m.test_only).map((m) => ({ key: m.key, label: m.label })) };
+  return { ok: true, menus: (r.data || []).filter((m) => keys.includes(m.key) && (tester || !m.test_only)).map((m) => ({ key: m.key, label: m.label })) };
 }
 async function menuAuthStart(b, deps) {
   const uid = deps.storeUid(b.user_id);
@@ -99,7 +109,7 @@ async function menuAuthStart(b, deps) {
   const conf = maConf(deps.env);
   if (!conf) return { ok: false, error: "no-key" };
   const nonce = maNonce(b.nonce);
-  if (!nonce || !(await maMenu(deps, b.menu, uid))) return { ok: false, error: "bad-op" };
+  if (!nonce || !(await maMenu(deps, b.menu, uid)) || !(await maRow(deps, b.menu, uid))) return { ok: false, error: "bad-op" };
   const state = await maSealState({ menu: b.menu, nonce, iat: deps.now() }, conf.key);
   const q = new URLSearchParams({ response_type: "code", client_id: conf.rest, redirect_uri: conf.redirect, state });
   return { ok: true, url: MA_KAUTH + "/oauth/authorize?" + q.toString() };
@@ -135,34 +145,29 @@ async function menuAuthFinish(b, deps) {
   if (ins.error) return { ok: false, error: "db" };
   return { ok: true, token, menu: s.menu };
 }
+// 첫 진입에서 카카오 계정을 그 줄에 잇는다: 확인 번호를 지난 기기 + 방금 한 카카오 확인
 async function menuState(b, deps) {
   const uid = deps.storeUid(b.user_id);
   if (!(await maOpen(deps, uid)) || !(await maMenu(deps, b.menu, uid))) return { ok: false, error: "closed" };
   const conf = maConf(deps.env);
   if (!conf) return { ok: false, error: "no-key" };
-  const who = await maWho(deps, conf, b.menu_device);
-  if (!who) return { ok: true, state: "verify" };
-  const st = await maStatus(deps, b.menu, who);
-  return { ok: true, state: st === "active" ? "ok" : st || "none" };
-}
-async function menuRequest(b, deps) {
-  const uid = deps.storeUid(b.user_id);
-  if (!uid) return { ok: false, error: "no-user" };
-  const cur = await menuState(b, deps);
-  if (!cur.ok || cur.state !== "none") return cur;
-  if (!(await deps.lifeDeviceOk(uid, b.device))) return { ok: false, error: "pin-needed" };   // 남의 이름으로 요청하지 못하게
-  const conf = maConf(deps.env);
-  const who = await maWho(deps, conf, b.menu_device);
-  const ins = await deps.db.from("app_menu_access").insert({ menu_key: b.menu, kakao_key: who, user_id: uid, status: "pending" });
-  if (ins.error) return { ok: false, error: "db" };
-  return { ok: true, state: "pending" };
+  const row = await maRow(deps, b.menu, uid);
+  if (!row) return { ok: true, state: "none" };
+  if (!row.kakao_key && !(await deps.lifeDeviceOk(uid, b.device))) return { ok: false, error: "pin-needed" };
+  const w = await maWho(deps, conf, b.menu_device);
+  if (!w || (!row.kakao_key && deps.now() - w.at > MA_LINK_FRESH_MS)) return { ok: true, state: "verify" };
+  if (row.kakao_key) return { ok: true, state: row.kakao_key === w.key ? "ok" : "other" };
+  const up = await deps.db.from("app_menu_access").update({ kakao_key: w.key, linked_at: new Date(deps.now()).toISOString() }).eq("id", row.id).is("kakao_key", null);
+  if (up.error) return { ok: true, state: "other" };   // 같은 카카오가 이 메뉴의 다른 분께 이미 이어짐
+  const now = await maRow(deps, b.menu, uid);
+  return { ok: true, state: now && now.kakao_key === w.key ? "ok" : "other" };
 }
 async function menuTestData(b, deps) {
   const g = await maGuard(b, "test", deps);
   return g.ok ? { ok: true, message: "권한이 확인됐어요" } : g;
 }
 
-const MA_HANDLERS = { menuList, menuAuthStart, menuAuthFinish, menuState, menuRequest, menuTestData };
+const MA_HANDLERS = { menuList, menuAuthStart, menuAuthFinish, menuState, menuTestData };
 export async function maAction(name, b, deps) {
   const fn = Object.prototype.hasOwnProperty.call(MA_HANDLERS, name) ? MA_HANDLERS[name] : null;
   if (!fn) return { ok: false, error: "bad-op" };

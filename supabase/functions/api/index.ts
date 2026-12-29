@@ -709,7 +709,7 @@ Deno.serve(async (req) => {
       case "ptPrayer":
         return json(await ptAction(body.action, body, PT_DEPS));
       // ---- 🔒 메뉴 권한(2026-12-29 · 처리는 menu-access.ts maAction 한 곳 · 응답에 user_id · kakao_key 없음) ----
-      case "menuList": case "menuAuthStart": case "menuAuthFinish": case "menuState": case "menuRequest": case "menuTestData":
+      case "menuList": case "menuAuthStart": case "menuAuthFinish": case "menuState": case "menuTestData":
         return json(await maAction(body.action, body, MA_DEPS));
       case "welcomeList": case "welcomeSent":
         return json(await wcAction(body.action, body, WC_DEPS));
@@ -4864,7 +4864,7 @@ const PT_DEPS = { db, storeUid, needsGuardian, ministryIsTester, lifeError, kstT
 //   getTodayMeditation 은 export 되지 않는 index.ts 함수라 여기서 넘긴다(앱 묵상 창 · 위젯과 같은 글). fetch · env · now 는 시험이 가짜로 바꿔 끼운다.
 //   ⚠️ 함수 선언(storeUid · needsGuardian · lifeError · ministryTesterIds · getTodayMeditation)과 import(db · kstDay)만 담는다 — const 도우미를 더하려면 그 선언이 이 줄보다 위에 있어야 한다.
 const KM_DEPS = { db, storeUid, needsGuardian, lifeError, ministryTesterIds, getTodayMeditation, fetch: (u, o) => fetch(u, o), env: (k) => Deno.env.get(k) ?? "", now: () => Date.now(), kstDay };
-// 🔒 메뉴 권한 — lifeDeviceOk 는 비밀값이 없으면 false(권한 요청을 받지 않는다)
+// 🔒 메뉴 권한 — lifeDeviceOk 는 비밀값이 없으면 false(카카오를 처음 잇지 않는다)
 const MA_DEPS = {
   db, storeUid, ministryTesterIds, fetch: (u: any, o: any) => fetch(u, o), env: (k: string) => Deno.env.get(k) ?? "", now: () => Date.now(),
   lifeDeviceOk: async (uid: string, device: unknown) => {

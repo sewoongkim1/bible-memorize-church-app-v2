@@ -54,6 +54,15 @@ revoke all on sequence public.app_menu_devices_id_seq from public, anon, authent
 insert into public.app_menus(key, label, sort, test_only) values ('test', '권한 시험', 0, true)
 on conflict (key) do nothing;
 
+-- ■ 2026-12-29 바뀜(친구 「ADMIN 에서 미리 정한 사람만 · 신청하지 않습니다」): 요청·승인 → 총괄이 미리 넣기.
+--   kakao_key 는 처음 들어올 때 채운다(그 전에는 null) · 한 메뉴에 한 사람 한 줄. 옛 요청·거절 줄은 지운다.
+alter table public.app_menu_access alter column kakao_key drop not null;
+alter table public.app_menu_access add column if not exists linked_at timestamptz;
+alter table public.app_menu_access alter column status set default 'active';
+delete from public.app_menu_access where status <> 'active';
+update public.app_menu_access set linked_at = coalesce(decided_at, requested_at) where kakao_key is not null and linked_at is null;
+create unique index if not exists app_menu_access_menu_user on public.app_menu_access (menu_key, user_id);
+
 commit;
 
 select key, label, test_only from public.app_menus order by sort, key;

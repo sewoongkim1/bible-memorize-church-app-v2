@@ -10,16 +10,19 @@ function menuNewNonce() {
 }
 function menuFail(e) { return appAlert(MENU_ERR[(e && e.message) || ""] || "지금은 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요."); }
 
-function openMenuGate(key, onOk) {
+// 정해진 분(교회 어드민이 미리 넣은 분)만 — 요청하는 화면은 없다. 처음 한 번은 확인 번호 + 카카오로 잇는다.
+function openMenuGate(key, onOk, retried) {
   var u = loadUser();
   if (!u || !u.user_id) return appAlert("로그인한 뒤에 쓸 수 있어요.");
   return api.menuState(u.user_id, key, menuDevice()).then(function (d) {
     if (d.state === "ok") return onOk();
-    if (d.state === "pending") return appAlert("권한 요청을 보냈어요. 담당자가 확인하면 쓸 수 있어요.");
-    if (d.state === "rejected") return appAlert("이 메뉴는 정해진 분만 쓸 수 있어요.");
     if (d.state === "verify") return menuVerify(u, key);
-    return menuAsk(u, key);
-  }, menuFail);
+    if (d.state === "other") return appAlert("처음 확인하신 카카오 계정과 달라요. 카카오 계정을 바꾸셨으면 담당자에게 「연결 풀기」를 부탁해 주세요.");
+    return appAlert("이 메뉴는 정해진 분만 쓸 수 있어요.");
+  }, function (e) {
+    if (!retried && e && (e.message === "pin-needed" || e.message === "pin-locked")) return lifeEnter(function () { openMenuGate(key, onOk, true); });
+    return menuFail(e);
+  });
 }
 // ⚠️ 카카오톡은 「누른 그 손길」 안에서만 열린다 — 주소와 SDK 를 먼저 받아 두고, 판을 누른 뒤에는 기다림 없이 연다(js/kakao-memo.js 와 같은 까닭).
 function menuVerify(u, key) {
@@ -47,18 +50,6 @@ function menuGo(K, url) {
     } catch (e) {}
   }
   location.href = url;
-}
-function menuAsk(u, key) {
-  return appConfirm("이 메뉴는 정해진 분만 쓸 수 있어요. 쓰셔야 하면 담당자에게 요청해 주세요.", { title: "🔒 권한 없음", okText: "권한 요청", cancelText: "닫기" })
-    .then(function (yes) {
-      if (!yes) return;
-      return api.menuRequest(u.user_id, key, menuDevice()).then(function () {
-        return appAlert("권한 요청을 보냈어요. 담당자가 확인하면 쓸 수 있어요.");
-      }, function (e) {
-        if (e && (e.message === "pin-needed" || e.message === "pin-locked")) return lifeEnter(function () { menuAsk(u, key); });
-        return menuFail(e);
-      });
-    });
 }
 function openTestMenu() {
   var u = loadUser();
