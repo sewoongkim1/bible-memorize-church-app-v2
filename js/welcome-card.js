@@ -17,8 +17,8 @@ function wcEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, functi
 
 function wcShell(title, back, body) {
   var app = document.getElementById('app');
-  app.innerHTML = '<div class="wc-wrap"><button type="button" class="summary-help" id="wc-back">← 뒤로</button>' +
-    '<h2>' + wcEsc(title) + '</h2>' + body + '</div>';
+  app.innerHTML = '<div class="wc-wrap"><h2>' + wcEsc(title) + '</h2>' + body +
+    '<button type="button" class="wc-back" id="wc-back" aria-label="뒤로">← 뒤로</button></div>';
   document.getElementById('wc-back').addEventListener('click', back);
   window.scrollTo(0, 0);
 }

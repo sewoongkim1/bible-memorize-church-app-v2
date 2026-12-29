@@ -9538,6 +9538,10 @@ html[data-fs="xl"] .km-nudge .km-nudge-tx { flex-basis: calc(100% - 80px); }
 /* ── 💬 카톡으로 묵상 받기 (끝) ── */
 
 /* 🌱 새가족 환영카드(2026-12-29 · js/welcome-card.js) */
+.wc-wrap { padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+/* 오른쪽 아래에 떠 있는 작은 「뒤로」 — 끝까지 내려도 마지막 단추를 안 가리게 위 여백을 둔다 */
+.wc-back { position: fixed; right: max(14px, calc(50% - 250px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 40; font: inherit; font-size: .9rem; font-weight: 800; padding: 10px 16px; border-radius: 999px; color: #fff; background: var(--navy-dark); border: 1.5px solid var(--navy-dark); box-shadow: 0 0 0 1px var(--cream), 0 6px 20px rgba(13,27,62,.32); cursor: pointer; }
+.dark .wc-back { background: #232c3f; border-color: #46587c; box-shadow: 0 0 0 1px #0f1218, 0 6px 20px rgba(0,0,0,.5); }
 .wc-wrap h2 { font-size: 1.15rem; margin: 6px 0 12px; }
 .wc-range { display: flex; gap: 8px; }
 .wc-range .wc-field { flex: 1; min-width: 0; }
