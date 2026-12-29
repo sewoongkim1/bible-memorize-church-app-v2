@@ -222,6 +222,9 @@ PURE_TESTS += ["tests/kakao-memo-front.test.cjs"]
 # 💬 카톡으로 묵상 받기 — 개인정보 안내 세 자리(privacy/ · renderPrivacyInfo · renderHelp 🔒)가 같은 말 · 스토어 바깥 주소 표(2026-12 · 계획 T23)
 PURE_TESTS += ["tests/kakao-memo-privacy.test.cjs"]
 
+# 앱 메뉴 권한(2026-12-29) — 서버 규칙(가짜 db · 가짜 카카오)
+PURE_TESTS += ["tests/menu-access.test.cjs"]
+
 print("\n[3] 순수 함수 검사 (node --test)")
 for t in PURE_TESTS:
     if not os.path.exists(os.path.join(ROOT, t)):
