@@ -124,9 +124,11 @@ function wcHeadName(p) {
 // 카드 머리 — 대표는 남색 띠, 가족은 「○○○ 님의 배우자」 표. kin 은 대표 카드에 적을 말(없으면 '')
 function wcCardTop(p, headName, kin, side, regDate) {
   var tag = headName ? headName + ' 님의 ' + (p.relation || '가족') : kin;
-  return '<header class="wc-card-head"><b class="wc-name">' + wcEsc(p.name) + '</b>' + side +
-    '<p class="wc-line">' + (tag ? '<span class="wc-kin">' + wcEsc(tag) + '</span>' : '') +
-    '<span class="wc-date">' + wcDayLabel(regDate) + ' 등록</span></p></header>';
+  var name = '<b class="wc-name">' + wcEsc(p.name) + '</b>';
+  var date = '<span class="wc-date">' + wcDayLabel(regDate) + ' 등록</span>';
+  // 덧붙일 말이 없으면 한 줄(이름 · 날짜 · 표) — 날짜만 있는 둘째 줄이 생겨 머리가 커지지 않게
+  if (!tag) return '<header class="wc-card-head wc-one">' + name + date + side + '</header>';
+  return '<header class="wc-card-head">' + name + side + '<p class="wc-line"><span class="wc-kin">' + wcEsc(tag) + '</span>' + date + '</p></header>';
 }
 function wcKin(p) { var n = (p.family || []).length; return n ? '대표 · 가족 ' + n + '명' : ''; }
 // 새가족 카드 — 앞면은 「누구 · 누가 맡나 · 바로 연락」, 나머지 칸은 「자세히」. 적힌 칸만 보인다.

@@ -9665,6 +9665,10 @@ button.wc-badge { cursor: pointer; }
 .wc-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: 100%; margin: 2px 0 0; }
 .wc-kin { font-size: .83rem; font-weight: 700; }
 .wc-line .wc-date { opacity: .8; }
+.wc-card-head.wc-one { align-items: baseline; }
+.wc-card-head.wc-one > .wc-date { opacity: .8; }
+.wc-card-head.wc-one > .wc-date:not(:last-child) { margin-left: 0; }
+.wc-card-head.wc-one > .wc-badge, .wc-card-head.wc-one > .nfc-pick { align-self: center; }
 .wc-card-head > .wc-badge, .wc-card-head > .nfc-pick { margin-left: auto; }
 .wc-family .wc-card.wc-sub { position: relative; margin-left: 24px; background: #fbf7ea; border-color: #e3d6a9; box-shadow: none; }
 .wc-card.wc-sub .wc-card-head { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; background: none; color: inherit; }
