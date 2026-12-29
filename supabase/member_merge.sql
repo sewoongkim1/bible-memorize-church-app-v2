@@ -89,7 +89,7 @@ begin
     'board_posts','board_replies','board_reactions','event_entries','push_subscriptions',
     'pilsa_orders','ministry_orders','event_signups','daily_activity',
     'ios_push_tokens','ministry_history_requests','edu_enrollments','duty_signups',
-    'life_devices','life_pins','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_checkins','prayer_texts','kakao_memo_links','app_menu_access'] loop
+    'life_devices','life_pins','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_checkins','prayer_texts','app_menu_access','kakao_memo_links'] loop
     if to_regclass('public.' || t) is not null then
       execute format('drop trigger if exists redirect_merged_member_write on public.%I', t);
       execute format('create trigger redirect_merged_member_write before insert or update on public.%I for each row execute function public.redirect_merged_member_write(''user_id'')', t);
@@ -137,7 +137,7 @@ begin
   foreach t in array array['challenge_log','progress','reviews','passage_progress','board_posts',
     'board_replies','event_entries','pilsa_orders','ministry_orders','event_signups','push_subscriptions',
     'blessing_log','daily_activity','feature_log','ios_push_tokens','ministry_history_requests','edu_enrollments','duty_signups',
-    'life_pins','life_devices','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_checkins','prayer_texts','kakao_memo_links','app_menu_access'] loop
+    'life_pins','life_devices','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_checkins','prayer_texts','app_menu_access','kakao_memo_links'] loop
     if to_regclass('public.' || t) is not null then
       execute format('select count(*) from public.%I where user_id::text=$1',t) into n using p_id::text;
       result := result || jsonb_build_object(t,n);
@@ -276,7 +276,7 @@ begin
       'push_subscriptions','board_posts','board_replies','event_signups',
       'board_blocks','board_reports','sermon_answer_reports',
       'ios_push_tokens','ministry_history_requests','edu_enrollments','duty_signups',
-      'relay_groups','relay_members','relay_cells','prayer_topics','prayer_checkins','prayer_texts','kakao_memo_links','app_menu_access') then
+      'relay_groups','relay_members','relay_cells','prayer_topics','prayer_checkins','prayer_texts','app_menu_access','kakao_memo_links') then
       execute format('select count(*) from %s where %I::text=$1',ref.tbl,ref.col) into n using s.id::text;
       if n>0 then return jsonb_build_object('ok',false,'error','merge-unsupported-records'); end if;
     end if;
@@ -290,7 +290,7 @@ begin
         'daily_activity','pilsa_orders','ministry_orders','event_signups','user_identity_aliases','user_profile_changes',
         'board_blocks','board_reports','sermon_answer_reports',
         'ios_push_tokens','ministry_history_requests','edu_enrollments','duty_signups',
-        'life_pins','life_devices','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_checkins','prayer_texts','kakao_memo_links','app_menu_access')
+        'life_pins','life_devices','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_checkins','prayer_texts','app_menu_access','kakao_memo_links')
   loop
     execute format('select count(*) from public.%I where %I::text=$1',ref.tbl,ref.col) into n using s.id::text;
     if n>0 then return jsonb_build_object('ok',false,'error','merge-unsupported-records'); end if;
@@ -562,7 +562,7 @@ begin
   -- 로그/게시물/신청/구독은 행을 삭제하거나 다시 생성하지 않고 소유자만 옮긴다.
   for ref in select table_name,data_type from information_schema.columns where table_schema='public'
     and column_name='user_id' and table_name in ('challenge_log','board_posts','board_replies',
-      'push_subscriptions','pilsa_orders','ministry_orders','event_signups','user_profile_changes','user_identity_aliases','edu_enrollments','duty_signups','prayer_topics','app_menu_access')
+      'push_subscriptions','pilsa_orders','ministry_orders','event_signups','user_profile_changes','user_identity_aliases','edu_enrollments','duty_signups','app_menu_access','prayer_topics')
   loop
     execute format('update public.%I set user_id=$1::%s where user_id=$2::%s',ref.table_name,ref.data_type,ref.data_type)
       using t.id::text,s.id::text;
