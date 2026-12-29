@@ -85,8 +85,10 @@ function wcAct(kind, href, label) {
 function wcMoreHtml(p) {
   function row(label, html) { return html ? '<div class="wc-row"><dt>' + label + '</dt><dd>' + html + '</dd></div>' : ''; }
   var family = (p.family || []).map(function (f) {
-    var extra = [f.relation, f.gender, wcBirth(f.birth, f.birthLunar)].filter(Boolean).join(' · ');
-    return wcEsc(f.name) + (extra ? ' <small>' + wcEsc(extra) + '</small>' : '');
+    // 전화·세례는 교육현황만 보낸다(환영카드의 가족 줄에는 없다)
+    var extra = [f.relation, f.gender, wcBirth(f.birth, f.birthLunar), WC_BAPTIZED[f.baptized] ? '세례 ' + WC_BAPTIZED[f.baptized] : ''].filter(Boolean).join(' · ');
+    var num = f.phone || f.tel;
+    return wcEsc(f.name) + (extra ? ' <small>' + wcEsc(extra) + '</small>' : '') + (num ? '<br>' + wcTel(num) : '');
   }).join('<br>');
   var guideLines = (p.guideInfo || (p.guides || []).map(function (n) { return { name: n }; })).map(function (g) {
     return wcEsc(g.name) + (g.mok ? ' <small>' + wcEsc(g.mok) + '</small>' : '') + (g.phone ? '<br>' + wcTel(g.phone) : '');

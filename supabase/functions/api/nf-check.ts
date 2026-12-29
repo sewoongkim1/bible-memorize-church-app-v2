@@ -1,7 +1,7 @@
 // 새가족 교육현황(2026-12-29) — 설계 docs/superpowers/specs/2026-12-29-newfamily-edu-check-design.md
 // ⚠️ 타입 표기 · import 를 넣지 않는다(시험이 node:vm 에서 통째로 돌린다).
 // ⚠️ 권한(환영카드와 같다)을 받은 분은 최근 1년 새가족 전체를 보고 상태를 바꾼다(2026-12-29 친구 — 섬김이 칸을 비우면 전체).
-//    카드에 나가는 것은 환영카드와 같은 등록카드 내용이다(2026-12-29 친구 — 전화·문자·자세히 보기). 번호(card_id · helper_id)와 사진은 안 나간다.
+//    카드에 나가는 것은 등록카드 내용(2026-12-29 친구 — 전화·문자·자세히 보기). 주소·교역자·차량은 뺀다(친구). 번호(card_id · helper_id)와 사진은 안 나간다.
 const NC_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // 상태는 한 분에 하나 — 고른 상태의 칸만 남긴다(교육전은 모두 비움)
 // 수료완료는 교회 어드민에서만 — 여기 목록에 없고, 수료완료한 분은 locked(친구 2026-12-29)
@@ -32,7 +32,7 @@ async function ncMyName(deps, who) {
 }
 // 목록에 드는 분 — 최근 1년 등록카드의 사람 전원(수료 대상이 아닌 가족 · 교육중단한 분 포함). 목록과 저장이 같은 잣대를 쓴다.
 async function ncPeople(deps) {
-  const cards = await ncRows(deps.db.from("nf_cards").select("id,reg_date,service,pastor,address,car_no,note").gte("reg_date", ncKstDay(deps.now() - NC_MAX_DAYS * 86400000)));
+  const cards = await ncRows(deps.db.from("nf_cards").select("id,reg_date,service,note").gte("reg_date", ncKstDay(deps.now() - NC_MAX_DAYS * 86400000)));
   const people = await ncInChunks(cards.map((c) => c.id), (part) =>
     deps.db.from("nf_people").select("id,card_id,seq,name,relation,helper_id,stopped_at,cert_no,target,gender,birth,birth_lunar,phone,tel,baptized").in("card_id", part));
   return { cards, people };
@@ -55,11 +55,12 @@ async function nfCheckList(b, deps, who) {
     const members = people.filter((p) => p.card_id === c.id).sort((x, y) => (x.seq || 0) - (y.seq || 0));
     const mine = guides.filter((g) => g.card_id === c.id).sort((x, y) => x.seq - y.seq);
     return {
-      regDate: c.reg_date, service: c.service || "", pastor: c.pastor || "", address: c.address || "", carNo: c.car_no || "", note: c.note || "",
+      regDate: c.reg_date, service: c.service || "", note: c.note || "",
       guides: mine.map((g) => g.name), guideInfo: mine.map((g) => ({ name: g.name, mok: g.mok || "", phone: g.phone || "" })),
       people: members.map((p) => ({ id: p.id, name: p.name, relation: p.relation || "", helper: helperOf.get(p.helper_id) || "", target: p.target === true,
         gender: p.gender || "", birth: p.birth || "", birthLunar: p.birth_lunar === true, phone: p.phone || "", tel: p.tel || "", baptized: p.baptized || "unknown",
-        family: members.filter((m) => m.id !== p.id).map((m) => ({ name: m.name, relation: m.relation || "", gender: m.gender || "", birth: m.birth || "", birthLunar: m.birth_lunar === true })),
+        family: members.filter((m) => m.id !== p.id).map((m) => ({ name: m.name, relation: m.relation || "", gender: m.gender || "", birth: m.birth || "", birthLunar: m.birth_lunar === true,
+          phone: m.phone || "", tel: m.tel || "", baptized: m.baptized || "unknown" })),
         stoppedAdmin: !!p.stopped_at, certified: !!p.cert_no, ...ncOut(checkOf.get(p.id)) })),
     };
   }).filter((f) => f.people.length);

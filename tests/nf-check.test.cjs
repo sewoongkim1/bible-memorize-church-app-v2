@@ -67,11 +67,12 @@ test('목록 — 최근 1년 가족 전원(어드민에서 중단한 분 포함)
   assert.equal(stoppedOne.stoppedAdmin, true);
   assert.equal(J(r).me, '마섬김');
   const f = J(r).families[0];
-  assert.deepEqual(Object.keys(f).sort(), ['address', 'carNo', 'guideInfo', 'guides', 'note', 'pastor', 'people', 'regDate', 'service']);
+  assert.deepEqual(Object.keys(f).sort(), ['guideInfo', 'guides', 'note', 'people', 'regDate', 'service']);
   assert.deepEqual(f.guides, ['아인도']);
   assert.deepEqual(Object.keys(f.people[0]).sort(), ['baptized', 'birth', 'birthLunar', 'certified', 'classOn', 'doneOn', 'family', 'gender', 'helper', 'id', 'learningOn', 'name', 'phone', 'relation', 'stoppedAdmin', 'stoppedOn', 'target', 'tel']);
   assert.equal(f.people[0].helper, '마섬김');
   assert.deepEqual(f.people[0].family.map((m) => m.name), ['가아이', '나남편']);
+  assert.deepEqual(Object.keys(f.people[0].family[0]).sort(), ['baptized', 'birth', 'birthLunar', 'gender', 'name', 'phone', 'relation', 'tel']);
   for (const k of ['card_id', 'helper_id', 'report_sent']) assert.equal(JSON.stringify(r).includes(k), false, k);
 });
 
