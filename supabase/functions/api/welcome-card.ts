@@ -30,11 +30,20 @@ async function wcPeople(deps, from, to) {
   const regOf = new Map(cards.map((c) => [c.id, c.reg_date]));
   const cardOf = new Map(cards.map((c) => [c.id, c]));
   const people = await wcInChunks([...regOf.keys()], (part) =>
-    deps.db.from("nf_people").select("id,name,card_id,seq,target,helper_id,relation,gender,birth,birth_lunar,phone,tel,baptized,report_sent_at").is("stopped_at", null).in("card_id", part));
+    deps.db.from("nf_people").select("id,name,card_id,seq,target,helper_id,relation,gender,birth,birth_lunar,phone,tel,baptized,report_sent_at,cert_no").is("stopped_at", null).in("card_id", part));
   return people.map((p) => ({ id: p.id, name: p.name, cardId: p.card_id, card: cardOf.get(p.card_id), row: p,
       regDate: regOf.get(p.card_id), helperId: p.helper_id }))
     // 최근 것부터 · 한 가족은 붙여서 · 가족 안에서는 등록카드 차례
     .sort((a, b) => (a.regDate < b.regDate ? 1 : a.regDate > b.regDate ? -1 : String(a.cardId).localeCompare(String(b.cardId)) || (a.row.seq || 0) - (b.row.seq || 0)));
+}
+
+// 섬김이가 지금 가르치고 있는 분 = 「교육전 + 교육중」(2026-12-29 친구 — 섬김이 고르기 창의 인원). 교육현황 상태와 같은 잣대 · 최근 1년.
+async function wcWaiting(deps) {
+  const all = (await wcPeople(deps, wcKstDay(deps.now() - WC_MAX_DAYS * 86400000))).filter((p) => p.row.target === true && !p.row.cert_no);
+  const checks = await wcInChunks(all.map((p) => p.id), (part) =>
+    deps.db.from("nf_app_checks").select("person_id,class_on,done_on,registered_on,stopped_on").in("person_id", part));
+  const past = new Set(checks.filter((c) => c.class_on || c.done_on || c.registered_on || c.stopped_on).map((c) => c.person_id));
+  return all.filter((p) => !past.has(p.id));
 }
 
 // 권한 줄에서 읽는 보낸 분 · 배정한 분의 이름(화면이 보낸 이름은 믿지 않는다)
@@ -65,10 +74,11 @@ async function welcomeList(b, deps, who) {
   const last = new Map();
   for (const s of sends) if (!last.has(s.person_id) || last.get(s.person_id).sent_at < s.sent_at) last.set(s.person_id, s);
   // 배정 · 바꾸기에 고를 섬김이 명단(쉬는 분 뺌). me = 이름이 꼭 한 분과 같을 때만 본인.
-  let pick = [], me = "";
+  let pick = [], me = "", waiting = [];
   if (people.length) {
+    waiting = await wcWaiting(deps);
     pick = (await wcRows(deps.db.from("nf_helpers").select("id,name").eq("resting", false)))
-      .map((h) => ({ id: h.id, name: h.name })).sort((x, y) => x.name.localeCompare(y.name, "ko"));
+      .map((h) => ({ id: h.id, name: h.name, count: waiting.filter((p) => p.helperId === h.id).length })).sort((x, y) => x.name.localeCompare(y.name, "ko"));
     const mine = wcKey(await wcMyName(deps, who));
     const same = mine ? pick.filter((h) => wcKey(h.name) === mine) : [];
     if (same.length === 1) me = same[0].id;
@@ -76,10 +86,11 @@ async function welcomeList(b, deps, who) {
   // 섬김이를 두지 않는 가족은 섬김이 조회에서 가족의 섬김이를 따른다(교육현황과 같다)
   const familyHelpers = (p) => p.row.target === true || p.helperId ? [] :
     [...new Set(people.filter((m) => m.cardId === p.cardId).map((m) => helperOf.get(m.helperId)).filter(Boolean))];
+  const waitingIds = new Set(waiting.map((p) => p.id));
   return { ok: true, helpers: pick, me, people: people.map((p) => {
     const s = last.get(p.id);
     return { id: p.id, name: p.name, regDate: p.regDate, helper: helperOf.get(p.helperId) || "", locked: !!p.row.report_sent_at,
-      target: p.row.target === true, familyHelpers: familyHelpers(p),
+      target: p.row.target === true, familyHelpers: familyHelpers(p), waiting: waitingIds.has(p.id),
       guides: (guidesOf.get(p.cardId) || []).map((g) => g.name),
       guideInfo: (guidesOf.get(p.cardId) || []).map((g) => ({ name: g.name, mok: g.mok || "", phone: g.phone || "" })),
       relation: p.row.relation || "", gender: p.row.gender || "", birth: p.row.birth || "", birthLunar: p.row.birth_lunar === true,

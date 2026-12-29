@@ -202,10 +202,11 @@ function wcOpenPicker(p) {
   var now = wcState.helpers.filter(function (h) { return h.name === was; })[0];
   var picked = was ? '' : wcState.me;
   var list = wcState.helpers.slice().sort(function (x, y) { return (y.id === wcState.me ? 1 : 0) - (x.id === wcState.me ? 1 : 0); });
-  var m = wcSheet('<h3 id="wc-sheet-title">' + wcEsc(p.name) + ' 님의 섬김이</h3><div class="wc-names">' +
+  var m = wcSheet('<h3 id="wc-sheet-title">' + wcEsc(p.name) + ' 님의 섬김이</h3><p class="wc-names-note">숫자는 교육전·교육중인 분 수</p><div class="wc-names">' +
     list.map(function (h) {
       return '<button type="button" data-id="' + wcEsc(h.id) + '" aria-pressed="' + (h.id === picked) + '"' + (now && h.id === now.id ? ' disabled' : '') + '>' + wcEsc(h.name) +
-        (now && h.id === now.id ? '<small>지금</small>' : h.id === wcState.me ? '<small>나</small>' : '') + '</button>';
+        (now && h.id === now.id ? '<small>지금</small>' : h.id === wcState.me ? '<small>나</small>' : '') +
+        (h.count === undefined ? '' : '<em>' + h.count + '명</em>') + '</button>';
     }).join('') +
     '</div><div class="wc-sheet-foot"><button type="button" class="wc-cancel">닫기</button>' +
     '<button type="button" class="wc-do"' + (picked ? '' : ' disabled') + '>' + (was ? '바꾸기' : '배정하기') + '</button></div>');
@@ -221,6 +222,8 @@ function wcOpenPicker(p) {
     var u = loadUser(); if (!picked || !u) return;
     go.disabled = true;
     api.welcomeAssign(u.user_id, menuDevice(), p.id, picked, was).then(function (d) {
+      // 인원도 함께 옮긴다(다시 불러오지 않고)
+      if (p.waiting) wcState.helpers.forEach(function (h) { if (h.id === picked) h.count++; else if (now && h.id === now.id) h.count--; });
       wcClosePicker(); p.helper = d.helper; wcShowCards(); appAlert(d.helper + ' 님을 섬김이로 ' + (was ? '바꿨어요.' : '배정했어요.'));
     }, function (e) {
       go.disabled = false;

@@ -132,6 +132,21 @@ test('바꾸기 — 화면에서 본 섬김이가 그대로일 때만 · 보고�
   assert.equal(J(await F.wcAction('welcomeList', {}, s.deps)).people.find((p) => p.id === P2).locked, true);
 });
 
+test('섬김이 인원 — 교육전 + 교육중만 센다(대상 아님 · 중단 · 통합교육 이후 · 수료증 제외)', async () => {
+  const s = mk();
+  const H = '55555555-5555-4555-8555-555555555555';
+  s.t.nf_helpers = [{ id: H, name: '마섬김', resting: false }];
+  const id = (n) => '88888888-8888-4888-8888-88888888888' + n;
+  s.t.nf_people = [person(id(1), '교육전', 'c1', { helper_id: H }), person(id(2), '교육중', 'c2', { helper_id: H }),
+    person(id(3), '통합교육', 'c1', { helper_id: H }), person(id(4), '수료', 'c1', { helper_id: H }), person(id(5), '중단', 'c1', { helper_id: H }),
+    person(id(6), '대상아님', 'c1', { helper_id: H, target: false }), person(id(7), '수료증', 'c1', { helper_id: H, cert_no: 3 })];
+  s.t.nf_app_checks = [{ person_id: id(2), learning_on: '2026-12-20' }, { person_id: id(3), class_on: '2026-12-20' },
+    { person_id: id(4), done_on: '2026-12-20' }, { person_id: id(5), stopped_on: '2026-12-20' }];
+  const d = J(await F.wcAction('welcomeList', {}, s.deps));
+  assert.deepEqual(d.helpers, [{ id: H, name: '마섬김', count: 2 }]);
+  assert.deepEqual(d.people.filter((p) => p.waiting).map((p) => p.name).sort(), ['교육전', '교육중']);
+});
+
 test('배정 — 권한이 없으면 안 된다', async () => {
   const s = mk(async () => ({ ok: false, error: 'denied' }));
   assert.equal((await F.wcAction('welcomeAssign', { person_id: P1, helper_id: P1 }, s.deps)).error, 'denied');
