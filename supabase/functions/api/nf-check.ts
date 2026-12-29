@@ -4,7 +4,8 @@
 //    카드에 나가는 것은 환영카드와 같은 등록카드 내용이다(2026-12-29 친구 — 전화·문자·자세히 보기). 번호(card_id · helper_id)와 사진은 안 나간다.
 const NC_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // 상태는 한 분에 하나 — 고른 상태의 칸만 남긴다(교육전은 모두 비움)
-const NC_STATUS = { before: "", learning: "learning_on", class: "class_on", done: "done_on", stop: "stopped_on" };
+// 수료완료는 교회 어드민에서만 — 여기 목록에 없고, 수료완료한 분은 locked(친구 2026-12-29)
+const NC_STATUS = { before: "", learning: "learning_on", class: "class_on", stop: "stopped_on" };
 export const NC_MAX_DAYS = 365;
 const ncKstDay = (ms) => new Date(ms + 9 * 3600000).toISOString().slice(0, 10);
 const ncKey = (s) => String(s || "").replace(/\s+/g, "");
@@ -32,7 +33,7 @@ async function ncMyName(deps, who) {
 async function ncPeople(deps) {
   const cards = await ncRows(deps.db.from("nf_cards").select("id,reg_date,service,pastor,address,car_no,note").gte("reg_date", ncKstDay(deps.now() - NC_MAX_DAYS * 86400000)));
   const people = await ncInChunks(cards.map((c) => c.id), (part) =>
-    deps.db.from("nf_people").select("id,card_id,seq,name,relation,helper_id,stopped_at,target,gender,birth,birth_lunar,phone,tel,baptized").in("card_id", part));
+    deps.db.from("nf_people").select("id,card_id,seq,name,relation,helper_id,stopped_at,cert_no,target,gender,birth,birth_lunar,phone,tel,baptized").in("card_id", part));
   return { cards, people };
 }
 // 「수료완료」는 done_on 하나. 예전에 따로 있던 「등록완료」(registered_on) 줄은 수료완료로 읽는다.
@@ -58,7 +59,7 @@ async function nfCheckList(b, deps, who) {
       people: members.map((p) => ({ id: p.id, name: p.name, relation: p.relation || "", helper: helperOf.get(p.helper_id) || "", target: p.target === true,
         gender: p.gender || "", birth: p.birth || "", birthLunar: p.birth_lunar === true, phone: p.phone || "", tel: p.tel || "", baptized: p.baptized || "unknown",
         family: members.filter((m) => m.id !== p.id).map((m) => ({ name: m.name, relation: m.relation || "", gender: m.gender || "", birth: m.birth || "", birthLunar: m.birth_lunar === true })),
-        stoppedAdmin: !!p.stopped_at, ...ncOut(checkOf.get(p.id)) })),
+        stoppedAdmin: !!p.stopped_at, certified: !!p.cert_no, ...ncOut(checkOf.get(p.id)) })),
     };
   }).filter((f) => f.people.length);
   return { ok: true, me, families };
@@ -71,14 +72,16 @@ async function nfCheckSet(b, deps, who) {
   const col = NC_STATUS[b.status];
   const name = await ncMyName(deps, who);
   if (!name) return { ok: false, error: "db" };
-  if (!(await ncPeople(deps)).people.some((p) => p.id === id)) return { ok: false, error: "bad-op" };
+  const person = (await ncPeople(deps)).people.find((p) => p.id === id);
+  if (!person) return { ok: false, error: "bad-op" };
   const old = await deps.db.from("nf_app_checks").select("person_id,learning_on,done_on,class_on,registered_on,stopped_on").eq("person_id", id).maybeSingle();
   if (old.error) return { ok: false, error: "db" };
   const now = deps.now();
   const was = old.data || {};
+  if (person.cert_no || was.done_on || was.registered_on) return { ok: false, error: "locked" };
   const row = { person_id: id, learning_on: null, done_on: null, class_on: null, registered_on: null, stopped_on: null, updated_by: name, updated_at: new Date(now).toISOString() };
-  // 같은 상태를 다시 고르면 처음 날짜를 지킨다. 예전 「등록완료」 날은 수료완료의 날이다.
-  if (col) row[col] = was[col] || (col === "done_on" && was.registered_on) || ncKstDay(now);
+  // 같은 상태를 다시 고르면 처음 날짜를 지킨다.
+  if (col) row[col] = was[col] || ncKstDay(now);
   const up = await deps.db.from("nf_app_checks").upsert(row, { onConflict: "person_id" });
   if (up.error) return { ok: false, error: "db" };
   return { ok: true, ...ncOut(row) };

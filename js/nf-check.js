@@ -6,7 +6,7 @@ var NF_STATES = [['', '전체']].concat(NF_STATUS);
 // 중단이 가장 먼저, 그 밖에는 가장 뒤의 단계
 function nfStatus(p) {
   if (p.stoppedOn || p.stoppedAdmin) return 'stop';
-  if (p.doneOn) return 'done';
+  if (p.doneOn || p.certified) return 'done';
   if (p.classOn) return 'class';
   if (p.learningOn) return 'learning';
   return 'before';
@@ -16,16 +16,19 @@ function nfLabel(key) { return (NF_STATUS.filter(function (s) { return s[0] === 
 var nfFind = { helper: null, name: '', state: '' };
 var nfState = { families: [], seq: 0 };
 
-// 섬김이 · 이름은 가족(카드) 단위, 상태는 사람 단위
+// 이름은 가족(카드) 단위, 섬김이 · 상태는 사람 단위. 섬김이를 두지 않는 가족(자녀 등)은 가족의 섬김이를 따른다.
 function nfFilter(families, find) {
   function key(s) { return String(s || '').replace(/\s+/g, ''); }
   var h = key(find.helper), n = key(find.name);
-  function inState(p) { return !find.state || nfStatus(p) === find.state; }
+  function mine(p) { return key(p.helper).indexOf(h) >= 0; }
+  function shows(f, p) {
+    if (find.state && nfStatus(p) !== find.state) return false;
+    return !h || mine(p) || (!p.helper && !p.target && f.people.some(mine));
+  }
   return families.filter(function (f) {
-    if (h && !f.people.some(function (p) { return key(p.helper).indexOf(h) >= 0; })) return false;
     return !n || f.people.map(function (p) { return p.name; }).concat(f.guides || []).some(function (x) { return key(x).indexOf(n) >= 0; });
   }).map(function (f) {
-    return Object.assign({}, f, { people: f.people.filter(inState) });
+    return Object.assign({}, f, { people: f.people.filter(function (p) { return shows(f, p); }) });
   }).filter(function (f) { return f.people.length; });
 }
 // 환영카드와 같은 틀 — 한 분에 한 카드. 이름 옆 단추가 상태 고르기(어드민에서 중단한 분은 잠금).
@@ -35,7 +38,7 @@ function nfCardHtml(f, p) {
   var meta = [p.relation === '본인' ? '' : p.relation, p.gender, wcAge(p.birth, wcToday()), f.service, p.phone || p.tel].filter(Boolean).join(' · ');
   var guides = (f.guides || []).join(', ');
   return '<article class="wc-card nfc-card" data-id="' + wcEsc(p.id) + '"><header class="wc-card-head"><b class="wc-name">' + wcEsc(p.name) + '</b>' +
-    '<button type="button" class="nfc-pick" aria-haspopup="dialog" aria-label="' + wcEsc(p.name) + ' 교육 상태"' + (p.stoppedAdmin ? ' disabled' : '') + '>' +
+    '<button type="button" class="nfc-pick" aria-haspopup="dialog" aria-label="' + wcEsc(p.name) + ' 교육 상태"' + (p.stoppedAdmin || nfStatus(p) === 'done' ? ' disabled' : '') + '>' +
     nfLabel(nfStatus(p)) + '</button><span class="wc-date">' + wcDayLabel(f.regDate) + ' 등록</span></header>' +
     (meta ? '<p class="wc-meta">' + wcEsc(meta) + '</p>' : '') +
     '<p class="wc-who">' + (p.helper || p.target ? '<span><i>섬김이</i>' + wcEsc(p.helper || '아직 없음') + '</span>' : '') +
@@ -43,11 +46,12 @@ function nfCardHtml(f, p) {
     '<div class="wc-acts">' + wcAct('call', num ? 'tel:' + num : '', '전화') + wcAct('sms', mobile ? 'sms:' + mobile : '', '문자') + '</div>' +
     wcMoreHtml(all) + '</article>';
 }
+// 수료완료는 교회 어드민에서만 — 여기서는 고를 수 없고, 수료완료한 분은 잠근다(친구 2026-12-29)
 // 상태 고르기 — 시스템 콤보 대신 섬김이 고르기와 같은 창. 고르면 바로 저장.
 function nfOpenPicker(p, button) {
   var now = nfStatus(p);
   var m = wcSheet('<h3 id="wc-sheet-title">' + wcEsc(p.name) + ' 님의 교육 상태</h3><div class="wc-names nfc-choices">' +
-    NF_STATUS.map(function (s) { return '<button type="button" data-status="' + s[0] + '" aria-pressed="' + (s[0] === now) + '">' + s[1] + '</button>'; }).join('') +
+    NF_STATUS.filter(function (s) { return s[0] !== 'done'; }).map(function (s) { return '<button type="button" data-status="' + s[0] + '" aria-pressed="' + (s[0] === now) + '">' + s[1] + '</button>'; }).join('') +
     '</div><div class="wc-sheet-foot"><button type="button" class="wc-cancel">닫기</button></div>');
   m.querySelector('.wc-cancel').addEventListener('click', wcClosePicker);
   m.querySelectorAll('.nfc-choices button').forEach(function (b) {
@@ -63,8 +67,9 @@ function nfSave(p, status, button) {
     ['learningOn', 'classOn', 'doneOn', 'stoppedOn'].forEach(function (k) { p[k] = d[k]; });
     button.disabled = false;
     button.textContent = nfLabel(nfStatus(p));
-  }, function () {
+  }, function (e) {
     button.disabled = false;
+    if (e && (e.code || e.message) === 'locked') { appAlert('수료완료한 분은 여기서 바꿀 수 없어요.'); nfLoad(); return; }
     appAlert('저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
   });
 }
@@ -98,8 +103,8 @@ function renderNfCheck() {
   if (!loadUser()) return renderEntryScreen();
   wcShell('새가족 교육현황', renderSummary,
     '<section class="wc-panel" aria-label="조회 조건">' +
-    '<input id="nfc-helper" type="search" maxlength="20" placeholder="섬김이 이름 (비우면 전체)" aria-label="섬김이 이름" value="' + wcEsc(nfFind.helper || '') + '">' +
-    '<input id="nfc-name" type="search" maxlength="20" placeholder="새가족 · 인도자(전도자) 이름" aria-label="새가족 또는 인도자 이름" value="' + wcEsc(nfFind.name) + '">' +
+    '<label class="wc-field wc-top"><span>섬김이</span><input id="nfc-helper" type="search" maxlength="20" placeholder="비우면 전체" value="' + wcEsc(nfFind.helper || '') + '"></label>' +
+    '<label class="wc-field wc-top"><span>새가족 · 인도자(전도자) 이름</span><input id="nfc-name" type="search" maxlength="20" placeholder="이름 찾기" value="' + wcEsc(nfFind.name) + '"></label>' +
     '<div class="wc-chips nfc-states" role="group" aria-label="교육 상태">' + NF_STATES.map(function (s) {
       return '<button type="button" data-state="' + s[0] + '" aria-pressed="' + (nfFind.state === s[0]) + '">' + s[1] + '</button>';
     }).join('') + '</div></section><p class="wc-count" id="nfc-count" aria-live="polite"></p><div id="nfc-list"></div>');
