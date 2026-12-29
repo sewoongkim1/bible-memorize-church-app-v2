@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261225b";
+const APP_BUILD = "20261228d";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -278,6 +278,8 @@ function openMinistry() {
     else appAlert("사역 신청 화면을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.");
   });
 }
+// 2026-12-28 친구: 첫 화면 「25~26년 사역확인」 단추를 뺐다(모두에게). 화면 코드는 그대로 — true 로 되돌리면 다시 보인다.
+const MH_BUTTON = false;
 function openMinistryHistory() {
   withLazyJs("ministry", () => {
     if (typeof renderMinistryHistory === "function") { mhLoaded = false; renderMinistryHistory(); }
@@ -676,7 +678,8 @@ function getPeoplePreview() {
     return true;
   } catch (e) { return false; }
 }
-function peopleVisible() { return _peoplePreview || PEOPLE_LIVE || ministryTesterCached(); }
+// 2026-12-28 친구: 시험 참여자에게만 보이던 첫 화면 단추(봉사 당번 · 릴레이 성경쓰기 · 인물 찾기)를 모두 숨겼다 — 시험 참여자 갈래를 뺐다.
+function peopleVisible() { return _peoplePreview || PEOPLE_LIVE; }
 function getNaviPreview() {   // ?navi=1 — 그 칸만 지운다(다른 칸 ?v= 등은 그대로 · readHomePreviewParam 과 같은 꼴)
   try {
     const url = new URL(location.href);
@@ -777,8 +780,7 @@ function refreshRelayOpen() {   // 값은 "on" · "test" 만 담는다(스킬 ga
   }).catch(() => {});   // 못 받으면 캐시를 그대로 둔다(통신이 잠깐 끊긴 것을 「닫힘」으로 바꾸지 않는다)
 }
 function relayVisible() {
-  const v = relayCached();
-  return v === "on" || (v === "test" && ministryTesterCached());
+  return relayCached() === "on";   // "test" 도 닫힘(2026-12-28 친구 — 시험 참여자에게도 첫 화면 단추를 두지 않는다)
 }
 
 // 📿 나의 기도제목 2027(2026-12-21 · 설계 docs/superpowers/specs/2026-12-21-prayer-topics-2027-design.md) — app_config('prayerTopicsOpen'):
@@ -1100,7 +1102,7 @@ function dutyVisible() {
   //   단추를 두지 않는다. 동기화가 끝나면 enterAfterLogin 이 첫 화면을 다시 그려 단추가 나타난다(검토 반영 2026-10-06).
   const u = loadUser();
   if (!u || !u.user_id) return false;
-  return dutyOpenCached() || ministryTesterCached();
+  return dutyOpenCached();   // 시험 참여자 갈래는 2026-12-28 뺐다(친구)
 }
 
 // ── 오늘의 찬양: 하루 한 곡 ────────────────────────────────────────
@@ -1378,9 +1380,9 @@ const HA_GROUPS = [
   //   📿 나의 기도제목 2027(기도노트)은 「내 기록」 → 「새 소식」 맨 위를 거쳐, 같은 날 친구 「매일 기도-묵상에 기도노트 옮겨주세요 · 첫번째로」 로 이 묶음 맨 앞에 둔다(문 ptVisible — 닫혀 있으면 줄째 없다).
   //   옛 목록(A)과 새 격자는 이 묶음을 함께 쓴다 — 여기서 옮기면 지금 모두에게 보이는 첫 화면이 바뀐다.
   { title: "매일 기도-묵상", ids: ["open-pray-topics", "open-sermon-chat", "open-meditation"] },
-  { title: "내 기록", ids: ["open-event-list", "open-album", "open-ranking"] },
+  { title: "내 기록", ids: ["open-event-list", "open-ranking", "open-album"] },
   { title: "교회 생활", ids: ["open-ministry-history", "open-edu", "open-duty"] },   // 📝 헌금내역조회동의서는 2026-12-11 「새 소식」 맨 위로(HA_NEWS · 친구)
-  { title: "함께", ids: ["open-cards", "open-prayer", "open-pilsa", "open-relay", "open-people"] },   // 💌 축복기도 말씀카드는 2026-12-22 「새 소식」에서 이 묶음 맨 앞으로(친구 「축복기도 말씀카드 메뉴이동 새소식에서 → 함께, 첫메뉴로」 · 2026-11-10 에는 「새 소식」 맨 위였다 · 문 cardMoreVisible — 닫혀 있으면 줄째 없다) · 💬 게시판은 2026-12-05 「새 소식」 사역신청 현황 아래로(HA_NEWS · 친구) · ✍️ 릴레이 성경쓰기는 끝에(2026-12-02 · 문 relayVisible — 닫혀 있으면 줄째 없다)
+  { title: "함께", ids: ["open-board", "open-cards", "open-prayer", "open-pilsa", "open-relay", "open-people"] },   // 💌 축복기도 말씀카드는 2026-12-22 「새 소식」에서 이 묶음 맨 앞으로(친구 「축복기도 말씀카드 메뉴이동 새소식에서 → 함께, 첫메뉴로」 · 2026-11-10 에는 「새 소식」 맨 위였다 · 문 cardMoreVisible — 닫혀 있으면 줄째 없다) · 💬 게시판은 2026-12-05 「새 소식」 사역신청 현황 아래로(HA_NEWS · 친구) · ✍️ 릴레이 성경쓰기는 끝에(2026-12-02 · 문 relayVisible — 닫혀 있으면 줄째 없다)
   // 📚 암송 과정 — 「함께」 바로 아래(친구 2026-10-29 · 10-13 에는 「함께」 위였다) · 외우는 것 넷을 이 차례로(쉴만한 물가·내 안에 거하는 말씀·퀴즈는 「함께」에서 옮김).
   //   단추마다 문이 따로라(psalmVisible · passagesVisible · naviVisible) 닫힌 단추는 줄째 빠진다 · 설명서의 자리 말(MANUAL)도 이 묶음을 가리킨다.
   { title: "암송 과정", ids: ["open-psalm", "open-passages", "open-navi", "open-quiz"] },
@@ -1390,11 +1392,11 @@ const HA_GROUPS = [
 //   🎓 수험생 카드는 따로 단추 없이 💌 판 맨 위 카드 고르기에서 고른다(12/11 까지 맨 앞 · cardSuneungOn). 단추가 하나도 없으면 묶음째 없다(applyHomeA 가 단추 없는 묶음을 건너뛴다).
 //   (2026-11-06~12 한 주간 💬 게시판을 맨 위에 두던 날짜 장치는 2026-12-05 걷었다 — 게시판이 늘 「새 소식」에 있다)
 // 🤝 2027년 사역신청(2026-11-29 친구 「교회 생활 → 새 소식 맨 위로」) — 단추는 하나(문 ministryVisible 그대로 · 기간 밖엔 줄째 없다 · NEW 배지도 따라간다)
-// 💬 문의·응원·기도(2026-12-05 친구 「응원·기도·공감 → 문의·응원·기도로 바꿔 2027년 사역신청 현황 아래로」 · 정정 공지 #72 답글을 받는 곳) — 단추는 하나(「새글 N」 배지도 따라간다)
+// 💬 문의·응원·기도(2026-12-05 친구 「응원·기도·공감 → 문의·응원·기도로 바꿔 2027년 사역신청 현황 아래로」 · 2026-12-28 친구 「함께」 제일 앞으로 · 정정 공지 #72 답글을 받는 곳) — 단추는 하나(「새글 N」 배지도 따라간다)
 // (📿 나의 기도노트는 2026-12-22 잠깐 「새 소식」 맨 위에 있었다 — 같은 날 「매일 기도-묵상」 맨 앞으로 옮겼다: HA_GROUPS 첫 묶음)
 // 📝 헌금내역조회동의서(2026-12-11 친구 「첫화면 헌금내역조회동의서를 새소식 제일 위로」) — 단추는 하나(문 ocVisibleCached — 명단에 든 분 · 받는 기간에만 · 아니면 줄째 없다)
 // 📋 헌금내역조회동의서 현황(2026-12-12) — 동의서 바로 아래(문 ocViewCached — 선거관리위원회가 정한 볼 분만 · 아니면 줄째 없다)
-const HA_NEWS = ["open-offering-consent", "open-oc-view", "open-ministry", "open-ministry-view", "open-board"];
+const HA_NEWS = ["open-offering-consent", "open-oc-view", "open-ministry", "open-ministry-view"];
 function haGroupsFor() {
   return [{ title: "새 소식", ids: HA_NEWS }].concat(HA_GROUPS);
 }
@@ -3444,14 +3446,16 @@ function applyLoginA() {
   scr.classList.add("lg-a");
   // 맨 위 — 제목 「성경말씀 암송하기」는 빼고 **올해 표어 말씀 한 줄만**(친구 2026-10-14 「말씀만 시편 119편 105절로 · 올해 표어라서」).
   //   맨 위 띠가 이미 무엇인지 말하고(로고 · 오직 성경, 말씀이 답이다!), 설정 → 로그인 정보변경에서도 같은 화면이 열린다.
-  //   ⚠️ 표어가 바뀌는 해에는 이 줄을 고친다(전에는 시 119:11 「내가 주의 말씀을 내 마음에 두었나이다」 — 옛 꼴 템플릿에는 그대로 있다).
+  //   2027 표어 말씀은 index.html YEAR_MOTTO 한 곳에서 온다(그 날짜부터 window.MOTTO_NOW 가 있다 · 2026-12-27). 아래 시편은 그 전까지의 2026 말씀(더 옛것은 전에는 시 119:11 「내가 주의 말씀을 내 마음에 두었나이다」 — 옛 꼴 템플릿에는 그대로 있다).
   const head = document.querySelector("#app .entry-header");
   if (head) {
     head.classList.add("lg-a");
     const mt = head.querySelector(".entry-main-title");
     if (mt) mt.hidden = true;
     const st = head.querySelector(".entry-sub-title");
-    if (st) st.innerHTML = `주의 말씀은 내 발에 등이요<br>내 길에 빛이니이다<span class="lga-ref">시편 119편 105절</span>`;   // 두 줄(옛 맨 위 띠와 같다 · 한 줄이면 320px 큰 글씨에서 잘렸다)
+    const mn = window.MOTTO_NOW;
+    if (st && mn) st.innerHTML = `${mn.verse.replace(/\n/g, "<br>")}<span class="lga-ref">${mn.refLong}</span>`;
+    else if (st) st.innerHTML = `주의 말씀은 내 발에 등이요<br>내 길에 빛이니이다<span class="lga-ref">시편 119편 105절</span>`;   // 두 줄(옛 맨 위 띠와 같다 · 한 줄이면 320px 큰 글씨에서 잘렸다)
   }
   const help = document.getElementById("login-help");
   if (help) { setStripEmoji(help); help.insertAdjacentHTML("afterbegin", haSvg("help", "lga-ic")); }
@@ -4559,9 +4563,9 @@ function renderSummary() {
           2026-10-12 친구 — 바로 아래 있던 「📢 목장에 알리기」(id=share-event-home · 10/10 넣음)는 첫 화면에서 뺐다.
           같은 단추가 가을 동행 화면 도장판 아래에 있다(js/events.js #ev-share · shareEvent 는 그대로 쓴다). */""}
     ${eventVisible() ? `<button class="summary-help event-cta" id="open-event-list">🏅 ${boardEsc(eventLabelCached())}${newBadge("stamp")}</button>` : ""}
-    <button class="summary-help" id="open-album">📖 나의 말씀 앨범</button>
-    ${ptVisible() ? `<button class="summary-help" id="open-pray-topics">📿 나의 기도노트${newBadge("pt")}</button>` : ""}
     <button class="summary-help" id="open-ranking">🏆 도전 순위 보기</button>
+    ${ptVisible() ? `<button class="summary-help" id="open-pray-topics">📿 나의 기도노트${newBadge("pt")}</button>` : ""}
+    <button class="summary-help" id="open-album">📖 나의 말씀 앨범</button>
     ${/* 사역현황(2026-10-01 친구 요청) — 사역신청과 사역 이력 확인을 한 묶음으로.
           둘 다 사역신청과 같은 문(ministryVisible — 미리보기·시험 참여자·신청 기간)이라 묶음 제목까지
           한 조건으로 감싼다(둘 다 숨는 날 제목만 남지 않게). 🗂️ — 📜 는 「내 안에 거하는 말씀」이 쓴다.
@@ -4571,7 +4575,8 @@ function renderSummary() {
           2026-10-07 친구 요청 — 「교회」 → 「교회 생활」 · 「봉사 당번」 → 「봉사 당번 신청」(당번 화면 제목도 같은 이름). */""}
     ${ministryVisible() || eduVisible() || dutyVisible() || ocVisibleCached() || ocViewCached() ? `<div class="grp-title">교회 생활</div>` : ""}
     ${ministryVisible() ? `<button class="summary-help" id="open-ministry">🤝 ${ministryYear()}년 사역신청${newBadge("ministry")}</button>
-    <button class="summary-help" id="open-ministry-history">🗂️ 25~26년 사역확인</button>` : ""}
+    ` : ""}
+    ${ministryVisible() && MH_BUTTON ? '<button class="summary-help" id="open-ministry-history">🗂️ 25~26년 사역확인</button>' : ""}
     ${ministryViewVisible() ? `<button class="summary-help" id="open-ministry-view">🤝 2027년 사역신청 현황</button>` : ""}
     ${/* newBadge("edu") — FEAT_SINCE.edu 는 개시일에 적는다(없으면 NEW 가 안 뜬다)
           2026-10-12 친구 — 이름 「교육 신청」 → 「교육·강좌 신청」(이 이름은 이 단추 한 곳뿐 · 교육 화면 제목은 「🎓 교육」) */""}
@@ -4589,10 +4594,10 @@ function renderSummary() {
     ${naviVisible() ? `<div class="grp-title">암송 과정</div>
     <button class="summary-help" id="open-navi">📚 주제별 성경암송${newBadge("navi")}</button>` : ""}
     <div class="grp-title">함께</div>
+    <button class="summary-help" id="open-board">💬 문의·응원·기도</button>
     ${/* 💌 축복기도 말씀카드(2026-11-07 · 11-10 친구 — 🎓 수험생 응원기도카드 자리로 옮기고 🎓 단추는 걷음) — 문(cardMoreVisible · 🧪 시험 참여자 먼저) 안에만.
           판은 js/pray-share.js openCardPick(맨 위에서 카드 고르기 · 🎓 수험생은 12/11 까지 맨 앞). A안은 「함께」 맨 앞으로 옮겨 담는다(HA_GROUPS) */""}
     ${cardMoreVisible() ? `<button class="summary-help" id="open-cards">💌 축복기도 말씀카드${newBadge("cards")}</button>` : ""}
-    <button class="summary-help" id="open-board">💬 문의·응원·기도</button>
     ${/* 2026-09-25 순서 바꿈(친구 요청) — 가정 축복 기도문이 쉴만한 물가보다 위. */""}
     <button class="summary-help" id="open-prayer">🙏 가정 축복 기도문${newBadge("prayer")}</button>
     ${psalmVisible() ? `<button class="summary-help" id="open-psalm">🐑 쉴만한 물가${newBadge("psalm")}</button>` : ""}
@@ -10384,7 +10389,7 @@ function renderCompleteNav(verse, celebrate) {
 // 공유하기 — Web Share API(모바일) 우선, 미지원 시 URL 복사
 // ------------------------------------------------------------
 const SHARE_HOME = "https://gocheok.onlybible.kr/";
-const SHARE_TITLE = "[고척교회]  오직 성경, 말씀이 답이다!";
+const SHARE_TITLE = "[고척교회]  " + ((window.MOTTO_NOW && window.MOTTO_NOW.motto) || "오직 성경, 말씀이 답이다!");   // 올해 표어 — index.html YEAR_MOTTO
 
 // 📢 목장에 알리기 — 가을 말씀암송 동행을 목장 단톡방에 바로 보내는 공유(2026-10-10 친구).
 //   shareLink(아래 · Web Share API + 복사 폴백)를 그대로 쓴다. 문구는 미리 써 둔 안내 + 링크.
@@ -11697,9 +11702,7 @@ const MANUAL = [
     lead: "궁금한 점을 묻고 서로 격려하는 자리예요.",
     art: '<div class="mn-row"><span class="mn-chip">👍</span><span class="mn-chip">🙏</span><span class="mn-chip">❤️</span></div>',
     steps: [
-      HOME_LAYOUT === "a"   // 2026-12-05 A안은 「새 소식」(HA_NEWS) · 옛 첫 화면은 「함께」 덩이 그대로
-        ? "첫 화면 <b>「새 소식」</b>에서 <b>💬 문의·응원·기도</b>를 누르세요."
-        : "첫 화면 <b>「함께」</b>에서 <b>💬 문의·응원·기도</b>를 누르세요.",
+      "첫 화면 <b>「함께」</b>에서 <b>💬 문의·응원·기도</b>를 누르세요.",
       BOARD_LAYOUT === "a"   // 게시판 A안(2026-10-14) — 쓰기 칸 · 답글 칸이 접혀 있다
         ? "맨 위 <b>글 쓰기</b>를 누르면 글을 남길 수 있고, 글 아래 <b>답글 달기</b>로 답글을 달 수 있어요. <b>사진</b>도 4장까지 올릴 수 있어요."
         : "글을 남기거나 남의 글에 답글을 달 수 있어요. <b>사진</b>도 4장까지 올릴 수 있어요.",

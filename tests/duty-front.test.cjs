@@ -811,7 +811,7 @@ test('알림 주소 배선 — api 가 보내는 주소 = 앱이 읽는 주소 �
   assert.ok(APP.includes('if (_dutyDeep && loadUser() && dutyVisible() && typeof renderDutyList === "function") { renderDutyList({ stay: true }); return; }'), 'routeAfterLoad');
   assert.ok(APP.includes('else if (typeof dutyDeepLink === "function" && dutyDeepLink(e.data.url) && loadUser() && dutyVisible() && typeof renderDutyList === "function") renderDutyList({ stay: true });'), '이미 열린 창(from-push)');
   const vis = cutFn(APP, 'function dutyVisible() {');
-  assert.ok(!vis.includes('ministryHiddenOnPlay') && vis.includes('if (!u || !u.user_id) return false;') && vis.includes('return dutyOpenCached() || ministryTesterCached();'), '계정 번호 · 문 또는 시험 참여자(플레이 앱 숨김은 2026-10-12 걷었다)');
+  assert.ok(!vis.includes('ministryHiddenOnPlay') && vis.includes('if (!u || !u.user_id) return false;') && vis.includes('return dutyOpenCached();') && !vis.includes('ministryTesterCached'), '계정 번호 · 문만(시험 참여자 갈래는 2026-12-28 뺌)(플레이 앱 숨김은 2026-10-12 걷었다)');
   // dutyTakeDeepLink — 읽고 duty 만 지운다(다른 파라미터는 둔다) · 알림 주소가 아니면 주소를 건드리지 않는다
   const take = (search) => {
     const calls = [], c = { dutyDeepLink: ctx.dutyDeepLink, URLSearchParams, location: { search, pathname: '/' }, history: { replaceState: (a, b, u) => calls.push(u) } };
@@ -1016,14 +1016,13 @@ test('문 확인의 답 → 캐시 → 🙋 보임 → 당번 목록 — 진짜 
     return { c, store, opened, drawn, pend, tick: (ms) => { t += ms; }, answer: async (name, v) => { assert.ok(pend[name], name + ' 을 부르지 않았다'); pend[name](v); await settle(); await settle(); } };
   };
   const OPEN = { ok: true, value: true }, SHUT = { ok: true, value: null }, IN = { ok: true, tester: true }, OUT = { ok: true, tester: false };
-  // ① 문은 닫힘 · 새로 명단에 오른 시험 참여자(지금 운영의 길) — 문 답이 먼저 와도, 시험 참여자 답이 캐시에 적힌 뒤에 열린다
+  // ① 문이 닫혀 있으면 시험 참여자도 열지 않는다(2026-12-28 친구 — 시험 참여자 갈래를 뺐다) — 답이 어느 차례로 와도
   let w = mk(); w.c.dutyWantOpen(); w.c.refreshDutyOpen(); w.c.refreshMinistryTester();
-  await w.answer('cfg:dutyOpen', SHUT); assert.deepEqual(w.opened, [], '문만으로는 안 보인다'); assert.equal(w.store['duty-open'], '0');
-  await w.answer('tester:U1', IN);
-  assert.deepEqual(pick(w.opened), [{ stay: true }], '시험 참여자 답 뒤에 한 번 · 머무는 꼴로'); assert.equal(w.store['ministry-tester::U1'], '1'); assert.deepEqual(w.drawn, [], '열었으면 첫 화면을 다시 그리지 않는다');
-  // ② 답이 거꾸로 와도 한 번
+  await w.answer('cfg:dutyOpen', SHUT); assert.equal(w.store['duty-open'], '0');
+  await w.answer('tester:U1', IN); assert.equal(w.store['ministry-tester::U1'], '1'); assert.deepEqual(w.opened, []);
+  // ② 답이 거꾸로 와도 같다
   w = mk(); w.c.dutyWantOpen(); w.c.refreshDutyOpen(); w.c.refreshMinistryTester();
-  await w.answer('tester:U1', IN); assert.equal(w.opened.length, 1); await w.answer('cfg:dutyOpen', SHUT); assert.equal(w.opened.length, 1, '두 번 열지 않는다');
+  await w.answer('tester:U1', IN); await w.answer('cfg:dutyOpen', SHUT); assert.deepEqual(w.opened, []);
   // ③ 문이 열렸는데 이 기기의 캐시만 닫힘 — 문 답이 캐시에 적힌 뒤에 열린다
   w = mk({ store: { 'duty-open': '0' } }); w.c.dutyWantOpen(); w.c.refreshDutyOpen(); w.c.refreshMinistryTester();
   await w.answer('cfg:dutyOpen', OPEN); assert.deepEqual(pick(w.opened), [{ stay: true }]); assert.equal(w.store['duty-open'], '1');

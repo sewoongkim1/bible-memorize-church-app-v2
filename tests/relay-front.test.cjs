@@ -58,7 +58,7 @@ test('① 앱 배선 — 지연 파일 · 문 갱신 · 첫 화면 단추 · 「
   const RS = fnSrc('renderSummary');
   assert.match(RS, /id="open-pilsa">[^\n]*\n\s*\$\{relayVisible\(\) \? '<button class="summary-help" id="open-relay">✍️ 릴레이 성경쓰기<\/button>' : ""\}/, '첫 화면 단추가 필사 옆에 없다');
   assert.match(RS, /maybeAutumnPopup\(\);[^\n]*\n\s*relayInviteMaybeOpen\(\);[^\n]*\n\}$/, '첫 화면을 그린 끝에서 초대를 보지 않는다');
-  assert.match(APP, /\{ title: "함께", ids: \["open-cards", "open-prayer", "open-pilsa", "open-relay"(?:, "open-people")?\] \}/, '「함께」 끝에 open-relay 가 없다(맨 앞은 💌 말씀카드 — 2026-12-22 친구 「함께 첫메뉴로」)');
+  assert.match(APP, /\{ title: "함께", ids: \["open-board", "open-cards", "open-prayer", "open-pilsa", "open-relay"(?:, "open-people")?\] \}/, '「함께」 끝에 open-relay 가 없다(맨 앞은 💌 말씀카드 — 2026-12-22 친구 「함께 첫메뉴로」)');
   assert.match(APP, /\n  "open-relay": "keyboard",/, 'HA_ROW_ICON 에 없다');
   assert.match(APP, /\n  keyboard: "M/, 'HA_ICON 에 keyboard 가 없다');
   const b0 = APP.indexOf('const b = document.getElementById("open-relay");'), b1 = APP.indexOf('lazyJsSoon("relay");', b0);
@@ -90,10 +90,10 @@ function gateCtx(stored, tester, home) {
   return { ctx, ls };
 }
 
-test('② 문 — "on" 모두 · "test" 🧪 시험 참여자만 · 그 밖(빈 값 · 없음 · 문자열 "true" · 모르는 값 · 막힌 저장소)은 닫힘', () => {
+test('② 문 — "on" 모두 · "test"(2026-12-28 부터 시험 참여자도 닫힘) · 그 밖(빈 값 · 없음 · 문자열 "true" · 모르는 값 · 막힌 저장소)은 닫힘', () => {
   const vis = (stored, tester) => gateCtx(stored, tester).ctx.relayVisible();
   assert.equal(vis('on', false), true);
-  assert.equal(vis('test', true), true);
+  assert.equal(vis('test', true), false, '시험 참여자에게도 안 보인다');
   assert.equal(vis('test', false), false, '시험 참여자가 아니면 닫힘');
   for (const v of [undefined, '', 'true', 'ON', 'open', '1']) assert.equal(vis(v, true), false, String(v) + ' — 닫힘이어야');
   const { ctx } = gateCtx('on', true);

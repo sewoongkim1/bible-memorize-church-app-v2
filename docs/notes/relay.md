@@ -1,5 +1,7 @@
 # ✍️ 릴레이 성경쓰기
 
+> ⚠️ 2026-12-28 친구: 첫 화면 단추를 🧪 시험 참여자에게도 숨겼다(앱 `relayVisible` 에서 시험 참여자 갈래를 뺌 · `relayOpen` 이 "on" 일 때만 보인다 · 서버 문은 그대로). 아래의 「시험 참여자에게 보인다」는 그 전 이야기다.
+
 > **언제 읽나:** `js/relay.js` · `supabase/functions/api/relay.ts` · `supabase/relay.sql` · 문 `relayOpen` 을 손댈 때.
 > 설계 `docs/superpowers/specs/2026-12-02-relay-bible-writing-design.md` · 계획 `docs/superpowers/plans/2026-12-02-relay-bible-writing.md`
 

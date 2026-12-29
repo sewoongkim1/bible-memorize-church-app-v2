@@ -30,7 +30,7 @@ test("③-2 족보 — 예수님에서 아담까지 아버지 관계로 이어�
 });
 test("④ 문 — 상수 닫힘 · 시험 참여자 · 미리보기 · 첫 화면 단추 · 출처 문구", () => {
   assert.match(APP, /const PEOPLE_LIVE = false;/);
-  assert.match(APP, /function peopleVisible\(\) \{ return _peoplePreview \|\| PEOPLE_LIVE \|\| ministryTesterCached\(\); \}/);
+  assert.match(APP, /function peopleVisible\(\) \{ return _peoplePreview \|\| PEOPLE_LIVE; \}/);
   assert.match(APP, /\$\{peopleVisible\(\) \? '<button class="summary-help" id="open-people">/);
   assert.match(SRC, /CC BY-SA 4\.0/);
 });
