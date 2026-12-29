@@ -100,24 +100,51 @@ function wcMoreHtml(p) {
     row('비고', wcEsc(p.note).replace(/\n/g, '<br>'));
   return more ? '<details class="wc-more"><summary>자세히 보기</summary><dl>' + more + '</dl></details>' : '';
 }
+// 가족은 한 덩이로 — 대표(본인) 카드를 앞에, 함께 등록한 가족은 그 아래 딸린 카드로.
+function wcGroups(list, keyOf, headOf) {
+  var groups = [], at = {};
+  list.forEach(function (x) {
+    var k = keyOf(x);
+    if (at[k] === undefined) { at[k] = groups.length; groups.push([]); }
+    groups[at[k]].push(x);
+  });
+  groups.forEach(function (g) { g.sort(function (a, b) { return (headOf(a) ? 1 : 0) - (headOf(b) ? 1 : 0); }); });
+  return groups;
+}
+function wcFamiliesHtml(groups, card) {
+  var i = 0;
+  return groups.map(function (g) { return '<div class="wc-family">' + g.map(function (x) { return card(x, i++); }).join('') + '</div>'; }).join('');
+}
+// 대표가 아닌 가족이면 대표 이름, 대표(또는 혼자)면 ''
+function wcHeadName(p) {
+  if (p.relation === '본인') return '';
+  var h = (p.family || []).filter(function (m) { return m.relation === '본인'; })[0];
+  return h ? h.name : '';
+}
+// 카드 머리 — 대표는 남색 띠, 가족은 「○○○ 님의 배우자」 표. kin 은 대표 카드에 적을 말(없으면 '')
+function wcCardTop(p, headName, kin, side, regDate) {
+  var tag = headName ? headName + ' 님의 ' + (p.relation || '가족') : kin;
+  return '<header class="wc-card-head"><b class="wc-name">' + wcEsc(p.name) + '</b>' + side +
+    '<p class="wc-line">' + (tag ? '<span class="wc-kin">' + wcEsc(tag) + '</span>' : '') +
+    '<span class="wc-date">' + wcDayLabel(regDate) + ' 등록</span></p></header>';
+}
+function wcKin(p) { var n = (p.family || []).length; return n ? '대표 · 가족 ' + n + '명' : ''; }
 // 새가족 카드 — 앞면은 「누구 · 누가 맡나 · 바로 연락」, 나머지 칸은 「자세히」. 적힌 칸만 보인다.
 function wcCardHtml(p, i, canAssign) {
   var target = p.target !== false;   // 수료 대상이 아닌 가족은 섬김이를 두지 않는다
-  var head = p.relation === '본인' ? null : (p.family || []).filter(function (m) { return m.relation === '본인'; })[0];
+  var head = wcHeadName(p);
   var badge = p.helper || !target ? '' : canAssign
     ? '<button type="button" class="wc-badge" aria-haspopup="dialog" aria-label="' + wcEsc(p.name) + ' 섬김이 배정">미배정 <span aria-hidden="true">›</span></button>'
     : '<em class="wc-badge">미배정</em>';
-  var meta = [p.relation === '본인' ? '' : p.relation, p.gender, wcAge(p.birth, wcToday()), p.service].filter(Boolean).join(' · ');
+  var meta = [head || p.relation === '본인' ? '' : p.relation, p.gender, wcAge(p.birth, wcToday()), p.service].filter(Boolean).join(' · ');
   var guideInfo = p.guideInfo || (p.guides || []).map(function (n) { return { name: n }; });
   var num = wcDigits(p.phone) || wcDigits(p.tel), mobile = wcDigits(p.phone);
   var change = p.helper && target && canAssign && !p.locked
     ? '<button type="button" class="wc-change" aria-haspopup="dialog" aria-label="' + wcEsc(p.name) + ' 섬김이 바꾸기">바꾸기</button>' : '';
-  return '<article class="wc-card" data-i="' + i + '">' +
-    '<header class="wc-card-head"><b class="wc-name">' + wcEsc(p.name) + '</b>' + badge +
-    '<span class="wc-date">' + wcDayLabel(p.regDate) + ' 등록</span></header>' +
+  return '<article class="wc-card' + (head ? ' wc-sub' : '') + '" data-i="' + i + '">' + wcCardTop(p, head, wcKin(p), badge, p.regDate) +
     (meta ? '<p class="wc-meta">' + wcEsc(meta) + (num ? ' · ' + wcEsc(p.phone || p.tel) : '') + '</p>' : (num ? '<p class="wc-meta">' + wcEsc(p.phone || p.tel) + '</p>' : '')) +
     '<p class="wc-who">' + (p.helper || target ? '<span><i>섬김이</i>' + (p.helper ? wcEsc(p.helper) : '아직 없음') + change + '</span>' : '') + '<span><i>인도자</i>' +
-    wcEsc(guideInfo.map(function (g) { return g.name; }).join(', ') || '없음') + '</span>' + (head ? '<span><i>대표</i>' + wcEsc(head.name) + '</span>' : '') + '</p>' +
+    wcEsc(guideInfo.map(function (g) { return g.name; }).join(', ') || '없음') + '</span></p>' +
     (p.sentOn ? '<p class="wc-sent">✓ ' + wcDayLabel(p.sentOn) + ' 환영카드 보냄 · ' + wcEsc(p.sentBy) + '</p>' : '') +
     '<div class="wc-acts">' + wcAct('call', num ? 'tel:' + num : '', '전화') + wcAct('sms', mobile ? 'sms:' + mobile : '', '문자') +
     '<button type="button" class="wc-act wc-make">' + wcIcon('card') + '환영카드</button></div>' +
@@ -127,9 +154,13 @@ function wcShowCards() {
   var box = document.getElementById('wc-list'); if (!box) return;
   var found = wcFilter(wcState.people, wcFind.q, wcFind.unassigned);
   document.getElementById('wc-count').textContent = '새가족 ' + found.length + '명';
-  box.innerHTML = found.map(function (p, i) {
+  var groups = wcGroups(found, function (p) {
+    return p.regDate + '|' + [p.name].concat((p.family || []).map(function (m) { return m.name; })).sort().join();
+  }, wcHeadName);
+  found = [].concat.apply([], groups);   // 그린 차례 — data-i 가 이 차례를 가리킨다
+  box.innerHTML = wcFamiliesHtml(groups, function (p, i) {
     return wcCardHtml(p, i, !p.locked && wcState.helpers.length > 0);
-  }).join('') || '<p>조건에 맞는 새가족이 없어요.</p>';
+  }) || '<p>조건에 맞는 새가족이 없어요.</p>';
   box.querySelectorAll('.wc-make').forEach(function (b) {
     b.addEventListener('click', function () { renderWelcomeCard(found[Number(b.closest('.wc-card').dataset.i)]); });
   });
@@ -265,14 +296,14 @@ function renderWelcomeList() {
   }
   function setRange() { setDate('wc-from', '등록일 부터', wcFind.from); setDate('wc-to', '등록일 까지', wcFind.to); }
   wcShell('새가족 환영카드', renderSummary,
-    '<section class="wc-panel" aria-label="조회 조건">' +
+    '<section class="wc-panel wc-search" aria-label="조회 조건"><h3 class="wc-title">조회 조건</h3>' +
     '<input id="wc-q" type="search" maxlength="20" placeholder="새가족 · 섬김이 · 인도자 이름" aria-label="이름 찾기" value="' + wcEsc(wcFind.q) + '">' +
     '<div class="wc-chips" role="group" aria-label="등록 기간">' + WC_SPANS.map(function (n) {
       return '<button type="button" data-span="' + n[0] + '" aria-pressed="' + (wcFind.from === wcSpanFrom(today, n[0]) && wcFind.to === today) + '">' + n[1] + '</button>';
     }).join('') + '</div>' +
     '<div class="wc-range">' + date('wc-from', '등록일 부터', wcFind.from) + '<span aria-hidden="true">~</span>' + date('wc-to', '등록일 까지', wcFind.to) + '</div>' +
     '<label class="wc-check"><input type="checkbox" id="wc-un"' + (wcFind.unassigned ? ' checked' : '') + '> 섬김이 미배정만 보기</label>' +
-    '</section><p class="wc-count" id="wc-count" aria-live="polite"></p><div id="wc-list"></div>');
+    '</section><h3 class="wc-result" id="wc-count" aria-live="polite"></h3><div id="wc-list"></div>');
   var el = function (id) { return document.getElementById(id); };
   var chips = document.querySelectorAll('.wc-chips button');
   function marks() {
@@ -446,11 +477,11 @@ function renderWelcomeCard(p) {
       '" aria-haspopup="dialog">' + wcEsc(text) + '</button></label>';
   }
   wcShell(p.name + ' 님께 보내기', renderWelcomeList,
-    '<section class="wc-panel">' + field('wc-helper', '섬김이', me) + field('wc-place', '장소', '4층 새가족실') +
+    '<section class="wc-panel"><h3 class="wc-title">카드에 적을 내용</h3>' + field('wc-helper', '섬김이', me) + field('wc-place', '장소', '4층 새가족실') +
     pickField('wc-day', '날짜', day, wcDayLabel(day)) + pickField('wc-when', '때', '2부 예배 후', '2부 예배 후') +
     '<label class="wc-field" id="wc-time-wrap" hidden><span>직접 입력</span><input id="wc-time" type="text" maxlength="30"></label>' +
     '<label class="wc-field wc-top"><span>메시지</span><textarea id="wc-msg" rows="4" maxlength="90">' + wcEsc(WC_MESSAGE) + '</textarea></label>' +
-    '</section><div class="wc-themes" role="group" aria-label="카드 모양">' + Object.keys(WC_THEMES).map(function (k) {
+    '</section><h3 class="wc-title wc-step">카드 모양 고르고 보내기</h3><div class="wc-themes" role="group" aria-label="카드 모양">' + Object.keys(WC_THEMES).map(function (k) {
       return '<button type="button" data-theme="' + k + '" aria-pressed="' + (k === theme) + '">' + WC_THEMES[k].label + '</button>';
     }).join('') + '</div>' +
     '<canvas id="wc-cv" style="width:100%;height:auto"></canvas>' +

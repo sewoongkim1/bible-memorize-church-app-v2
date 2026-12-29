@@ -23,3 +23,6 @@
 - 저장은 `nf_app_checks`(`supabase/newfamily_check.sql`) · 액션 `nfCheckList`·`nfCheckSet`(`nf-check.ts`) · 화면 `js/nf-check.js`.
 - ⚠️ **교회 어드민이 이 표를 읽는다**(단계 · 교구 배정 · 통계). 칸 이름을 바꾸거나 지우면 어드민이 먼저 깨진다.
 - 설계: `docs/superpowers/specs/2026-12-29-newfamily-edu-check-design.md`
+
+## 세 화면의 모양 (2026-12-30)
+- 조회 조건 `.wc-search` · 결과 제목 `.wc-result` · 대표 카드(남색 띠) / 가족 카드 `.wc-sub`(금색 줄). 가족 묶음·카드 머리는 `welcome-card.js` 의 `wcGroups`·`wcCardTop` 을 세 화면이 함께 쓴다.

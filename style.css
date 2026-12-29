@@ -9650,3 +9650,40 @@ button.wc-badge { cursor: pointer; }
 .dark .wc-cal button[aria-pressed="true"], .dark .wc-times button[aria-pressed="true"] { background: #dbe4fb; color: #141b2c; border-color: #dbe4fb; }
 .dark .wc-names button, .dark .wc-sheet-foot button { background: #232a3a; color: #e6ebf5; border-color: #3a4a68; }
 .dark .wc-names button[aria-pressed="true"], .dark .wc-sheet-foot .wc-do { background: #dbe4fb; color: #141b2c; border-color: #dbe4fb; }
+
+/* 새가족 세 화면 — 조회 조건(옅은 남색 · 평평) / 조회 결과(흰 카드 · 그림자) / 대표 카드(남색 띠) / 가족 카드(들여서 금색 줄로 잇기) */
+.wc-title { margin: 0; font-size: .92rem; font-weight: 800; color: var(--navy); }
+.wc-step { margin: 18px 2px 8px; }
+.wc-search { background: #e7ecf7; border-color: #c5d0e8; }
+.wc-result { display: flex; align-items: center; gap: 8px; margin: 20px 2px 10px; font-size: .95rem; font-weight: 700; color: var(--navy); }
+.wc-result::before { content: '조회 결과'; font-size: 1.08rem; font-weight: 800; color: var(--navy-dark); }
+.wc-result::after { content: ''; flex: 1; min-width: 12px; height: 2px; background: var(--gold); }
+.wc-result:empty { display: none; }
+.wc-family { margin-bottom: 18px; }
+.wc-family .wc-card { margin-bottom: 10px; border-color: #d5d0c2; box-shadow: 0 3px 12px rgba(13,27,62,.09); }
+.wc-card .wc-card-head { margin: -14px -14px 10px; padding: 12px 14px 10px; border-radius: 15px 15px 0 0; border-bottom: 3px solid var(--gold); background: var(--navy-dark); color: #fff; }
+.wc-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: 100%; margin: 2px 0 0; }
+.wc-kin { font-size: .83rem; font-weight: 700; }
+.wc-line .wc-date { opacity: .8; }
+.wc-card-head > .wc-badge, .wc-card-head > .nfc-pick { margin-left: auto; }
+.wc-family .wc-card.wc-sub { position: relative; margin-left: 24px; background: #fbf7ea; border-color: #e3d6a9; box-shadow: none; }
+.wc-card.wc-sub .wc-card-head { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; background: none; color: inherit; }
+.wc-sub .wc-name { font-size: 1.08rem; }
+.wc-sub .wc-kin { padding: 1px 9px; border-radius: 999px; background: #efe0a9; color: #0d1b3e; }
+.wc-sub .wc-act { min-height: 42px; background: #fff; border: 1.5px solid #d4d9e6; }
+.wc-sub .wc-make { border-color: var(--navy-dark); color: var(--navy-dark); }
+.wc-sub::before { content: ''; position: absolute; left: -14px; top: -12px; width: 12px; height: 42px; border-left: 2px solid var(--gold); border-bottom: 2px solid var(--gold); border-bottom-left-radius: 8px; }
+.wc-sub:not(:last-child)::after { content: ''; position: absolute; left: -14px; top: 22px; bottom: -12px; border-left: 2px solid var(--gold); }
+.wc-sub:first-child::before { display: none; }
+.dark .wc-title, .dark .wc-result { color: #b9c8ee; }
+.dark .wc-result::before { color: #eef1f8; }
+.dark .wc-panel.wc-search { background: #1a2340; border-color: #3a4a78; }
+.dark .wc-family .wc-card { border-color: #3a4a68; box-shadow: none; }
+.dark .wc-card .wc-card-head { background: #34446e; }
+.dark .wc-family .wc-card.wc-sub { background: #25262b; border-color: #57503a; }
+.dark .wc-card.wc-sub .wc-card-head { background: none; }
+.dark .wc-sub .wc-kin { background: #4b4228; color: #f3e3a8; }
+.dark .wc-sub .wc-act { background: #2f3950; border-color: #46587c; color: #e6ebf5; }
+.wc-range .wc-pick { padding-left: 8px; padding-right: 8px; font-size: .95rem; white-space: nowrap; }
+.dark .wc-act.wc-make { background: #dbe4fb; color: #141b2c; }
+.dark .wc-sub .wc-act.wc-make { background: transparent; border-color: #dbe4fb; color: #dbe4fb; }

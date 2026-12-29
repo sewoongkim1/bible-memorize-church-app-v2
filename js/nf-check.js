@@ -36,16 +36,16 @@ function nfFilter(families, find) {
 function nfCardHtml(f, p) {
   var all = Object.assign({}, f, p);
   var num = wcDigits(p.phone) || wcDigits(p.tel), mobile = wcDigits(p.phone);
-  var meta = [p.relation === '본인' ? '' : p.relation, p.gender, wcAge(p.birth, wcToday()), f.service, p.phone || p.tel].filter(Boolean).join(' · ');
+  var meta = [wcHeadName(p) || p.relation === '본인' ? '' : p.relation, p.gender, wcAge(p.birth, wcToday()), f.service, p.phone || p.tel].filter(Boolean).join(' · ');
   var guides = (f.guides || []).join(', ');
-  // 가족의 카드에는 대표(카드의 본인) 이름을 적는다
-  var head = p.relation === '본인' ? null : (p.family || []).filter(function (m) { return m.relation === '본인'; })[0];
-  return '<article class="wc-card nfc-card" data-id="' + wcEsc(p.id) + '"><header class="wc-card-head"><b class="wc-name">' + wcEsc(p.name) + '</b>' +
-    '<button type="button" class="nfc-pick" aria-haspopup="dialog" aria-label="' + wcEsc(p.name) + ' 교육 상태"' + (p.stoppedAdmin || nfStatus(p) === 'done' ? ' disabled' : '') + '>' +
-    nfLabel(nfStatus(p)) + '</button><span class="wc-date">' + wcDayLabel(f.regDate) + ' 등록</span></header>' +
+  // 가족의 카드는 대표 카드에 딸려 보이고, 대표 이름을 적는다
+  var head = wcHeadName(p);
+  var pick = '<button type="button" class="nfc-pick" aria-haspopup="dialog" aria-label="' + wcEsc(p.name) + ' 교육 상태"' + (p.stoppedAdmin || nfStatus(p) === 'done' ? ' disabled' : '') + '>' +
+    nfLabel(nfStatus(p)) + '</button>';
+  return '<article class="wc-card nfc-card' + (head ? ' wc-sub' : '') + '" data-id="' + wcEsc(p.id) + '">' + wcCardTop(p, head, wcKin(p), pick, f.regDate) +
     (meta ? '<p class="wc-meta">' + wcEsc(meta) + '</p>' : '') +
     '<p class="wc-who">' + (p.helper || p.target ? '<span><i>섬김이</i>' + wcEsc(p.helper || '아직 없음') + '</span>' : '') +
-    '<span><i>인도자</i>' + wcEsc(guides || '없음') + '</span>' + (head ? '<span><i>대표</i>' + wcEsc(head.name) + '</span>' : '') + '</p>' +
+    '<span><i>인도자</i>' + wcEsc(guides || '없음') + '</span></p>' +
     '<div class="wc-acts">' + wcAct('call', num ? 'tel:' + num : '', '전화') + wcAct('sms', mobile ? 'sms:' + mobile : '', '문자') + '</div>' +
     wcMoreHtml(all) + '</article>';
 }
@@ -78,10 +78,12 @@ function nfSave(p, status, button) {
 }
 function nfShow() {
   var box = document.getElementById('nfc-list'); if (!box) return;
-  var cards = [];
-  nfFilter(nfState.families, nfFind).forEach(function (f) { f.people.forEach(function (p) { cards.push([f, p]); }); });
+  var groups = nfFilter(nfState.families, nfFind).map(function (f) {
+    return f.people.map(function (p) { return [f, p]; }).sort(function (a, b) { return (wcHeadName(a[1]) ? 1 : 0) - (wcHeadName(b[1]) ? 1 : 0); });
+  });
+  var cards = [].concat.apply([], groups);
   document.getElementById('nfc-count').textContent = '새가족 ' + cards.length + '명';
-  box.innerHTML = cards.map(function (c) { return nfCardHtml(c[0], c[1]); }).join('') ||
+  box.innerHTML = wcFamiliesHtml(groups, function (c) { return nfCardHtml(c[0], c[1]); }) ||
     '<p>조건에 맞는 새가족이 없어요.' + (nfFind.helper ? ' 섬김이 칸을 비우면 모두 보여요.' : '') + '</p>';
   box.querySelectorAll('.nfc-pick').forEach(function (b, i) { b.addEventListener('click', function () { nfOpenPicker(cards[i][1], b); }); });
 }
@@ -105,12 +107,12 @@ function nfLoad() {
 function renderNfCheck() {
   if (!loadUser()) return renderEntryScreen();
   wcShell('새가족 교육현황', renderSummary,
-    '<section class="wc-panel" aria-label="조회 조건">' +
+    '<section class="wc-panel wc-search" aria-label="조회 조건"><h3 class="wc-title">조회 조건</h3>' +
     '<label class="wc-field"><span>섬김이</span><input id="nfc-helper" type="search" maxlength="20" placeholder="비우면 전체" value="' + wcEsc(nfFind.helper || '') + '"></label>' +
     '<label class="wc-field wc-top"><span>새가족 · 인도자(전도자) 이름</span><input id="nfc-name" type="search" maxlength="20" placeholder="이름 찾기" value="' + wcEsc(nfFind.name) + '"></label>' +
     '<div class="wc-chips nfc-states" role="group" aria-label="교육 상태">' + NF_STATES.map(function (s) {
       return '<button type="button" data-state="' + s[0] + '" aria-pressed="' + (nfFind.state === s[0]) + '">' + s[1] + '</button>';
-    }).join('') + '</div></section><p class="wc-count" id="nfc-count" aria-live="polite"></p><div id="nfc-list"></div>');
+    }).join('') + '</div></section><h3 class="wc-result" id="nfc-count" aria-live="polite"></h3><div id="nfc-list"></div>');
   var chips = document.querySelectorAll('.nfc-states button');
   ['helper', 'name'].forEach(function (k) {
     var input = document.getElementById('nfc-' + k);

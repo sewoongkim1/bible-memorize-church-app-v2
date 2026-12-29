@@ -43,15 +43,14 @@ function niFilter(people, find) {
       (!n || [p.name, p.head].concat(p.guides || []).some(function (x) { return key(x).indexOf(n) >= 0; }));
   });
 }
-function niCardHtml(p, i) {
+function niCardHtml(p, i, kin) {
   var sent = Object.keys(NI_KINDS).map(function (k) {
     var s = p.sent && p.sent[k];
     return s ? '<p class="wc-sent">✓ ' + wcDayLabel(s.on) + ' ' + NI_KINDS[k].label + ' 보냄 · ' + wcEsc(s.by) + '</p>' : '';
   }).join('');
-  return '<article class="wc-card nfc-card" data-i="' + i + '"><header class="wc-card-head"><b class="wc-name">' + wcEsc(p.name) + '</b>' +
-    '<span class="wc-date">' + wcDayLabel(p.regDate) + ' 등록</span></header>' +
+  return '<article class="wc-card nfc-card' + (p.head ? ' wc-sub' : '') + '" data-i="' + i + '">' + wcCardTop(p, p.head, kin || '', '', p.regDate) +
     '<p class="wc-who"><span><i>섬김이</i>' + wcEsc(p.helper || '아직 없음') + '</span><span><i>인도자</i>' +
-    wcEsc((p.guides || []).join(', ') || '없음') + '</span>' + (p.head ? '<span><i>대표</i>' + wcEsc(p.head) + '</span>' : '') + '</p>' +
+    wcEsc((p.guides || []).join(', ') || '없음') + '</span></p>' +
     sent + '<div class="wc-acts">' + Object.keys(NI_KINDS).map(function (k) {
       return '<button type="button" class="wc-act wc-make" data-kind="' + k + '">' + NI_KINDS[k].label + '</button>';
     }).join('') + '</div></article>';
@@ -60,7 +59,13 @@ function niShow() {
   var box = document.getElementById('ni-list'); if (!box) return;
   var found = niFilter(niState.people, niFind);
   document.getElementById('ni-count').textContent = '통합교육 ' + found.length + '명';
-  box.innerHTML = found.map(niCardHtml).join('') ||
+  // 대표와 가족을 한 덩이로 (서버는 이름 차례라 흩어져 온다)
+  function key(p) { return p.regDate + '|' + (p.head || p.name); }
+  var groups = wcGroups(found, key, function (p) { return p.head; });
+  found = [].concat.apply([], groups);
+  var size = {};
+  found.forEach(function (p) { size[key(p)] = (size[key(p)] || 0) + 1; });
+  box.innerHTML = wcFamiliesHtml(groups, function (p, i) { return niCardHtml(p, i, !p.head && size[key(p)] > 1 ? '대표' : ''); }) ||
     (niState.people.length ? '<p>조건에 맞는 새가족이 없어요.' + (niFind.helper ? ' 섬김이 칸을 비우면 모두 보여요.' : '') + '</p>' : '<p>지금 「통합교육」 상태인 분이 없어요. 「교육현황」에서 상태를 바꾸면 여기에 나와요.</p>');
   box.querySelectorAll('.wc-make').forEach(function (b) {
     b.addEventListener('click', function () { renderNfInviteCard(found[Number(b.closest('.wc-card').dataset.i)], b.dataset.kind); });
@@ -70,10 +75,10 @@ function renderNfInvite() {
   var u = loadUser();
   if (!u) return renderEntryScreen();
   wcShell('새가족 등록식', renderSummary,
-    '<section class="wc-panel" aria-label="조회 조건">' +
+    '<section class="wc-panel wc-search" aria-label="조회 조건"><h3 class="wc-title">조회 조건</h3>' +
     '<label class="wc-field"><span>섬김이</span><input id="ni-helper" type="search" maxlength="20" placeholder="비우면 전체" value="' + wcEsc(niFind.helper || '') + '"></label>' +
     '<label class="wc-field wc-top"><span>새가족 · 인도자(전도자) 이름</span><input id="ni-name" type="search" maxlength="20" placeholder="이름 찾기" value="' + wcEsc(niFind.name) + '"></label></section>' +
-    '<p class="wc-count" id="ni-count" aria-live="polite"></p><div id="ni-list"><p>불러오는 중이에요…</p></div>');
+    '<h3 class="wc-result" id="ni-count" aria-live="polite"></h3><div id="ni-list"><p>불러오는 중이에요…</p></div>');
   ['helper', 'name'].forEach(function (k) {
     document.getElementById('ni-' + k).addEventListener('input', function (e) {
       niFind[k] = e.target.value;
@@ -189,11 +194,11 @@ function renderNfInviteCard(p, kindKey) {
     return '<label class="wc-field"><span>' + label + '</span><input id="' + id + '" type="text" value="' + wcEsc(value) + '" maxlength="30" placeholder="' + wcEsc(hint) + '"></label>';
   }
   wcShell(p.name + ' 님 ' + kind.label, renderNfInvite,
-    '<section class="wc-panel"><label class="wc-field"><span>날짜</span><button type="button" class="wc-pick" id="ni-day" value="' + keep.day +
+    '<section class="wc-panel"><h3 class="wc-title">카드에 적을 내용</h3><label class="wc-field"><span>날짜</span><button type="button" class="wc-pick" id="ni-day" value="' + keep.day +
     '" aria-haspopup="dialog">' + wcDayLabel(keep.day) + '</button></label>' +
     field('ni-time', '시간', keep.time, kind.hint) + field('ni-place', '장소', keep.place, '예: 4층 새가족실') +
     '<label class="wc-field wc-top"><span>메시지</span><textarea id="ni-msg" rows="4" maxlength="120">' + wcEsc(keep.message) + '</textarea></label>' +
-    '</section><div class="wc-themes" role="group" aria-label="카드 모양">' + kind.styles.map(function (k) {
+    '</section><h3 class="wc-title wc-step">카드 모양 고르고 보내기</h3><div class="wc-themes" role="group" aria-label="카드 모양">' + kind.styles.map(function (k) {
       return '<button type="button" data-style="' + k + '" aria-pressed="' + (k === keep.style) + '">' + NI_STYLES[k].label + '</button>';
     }).join('') + '</div>' +
     '<canvas id="ni-cv" style="width:100%;height:auto"></canvas>' +
