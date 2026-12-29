@@ -9551,7 +9551,6 @@ html[data-fs="xl"] .km-nudge .km-nudge-tx { flex-basis: calc(100% - 80px); }
 .wc-field > span { flex: none; width: 4.2em; }
 .wc-field input, .wc-field textarea { flex: 1; min-width: 0; }
 .wc-mine { flex: none; min-width: 64px; min-height: 44px; padding: 0 12px; font: inherit; font-size: .92rem; font-weight: 800; border: 1.5px solid #d4d9e6; border-radius: 10px; background: #fff; color: #222; cursor: pointer; }
-.wc-mine[aria-pressed="true"] { background: var(--navy-dark); border-color: var(--navy-dark); color: #fff; }
 .wc-field textarea { width: 100%; box-sizing: border-box; padding: 9px 12px; font: inherit; font-size: 1rem; font-weight: 400; line-height: 1.5; resize: vertical; border: 1.5px solid #d4d9e6; border-radius: 10px; background: #fff; color: #222; }
 /* 메시지는 라벨 아래 줄 전체를 쓴다 */
 .wc-field.wc-top { flex-direction: column; align-items: stretch; gap: 6px; }
@@ -9615,7 +9614,7 @@ button.wc-badge { cursor: pointer; }
 .dark .wc-field textarea { background: #1b2130; color: #e6ebf5; border-color: #3a4a68; }
 .dark .wc-panel input[type="search"], .dark .wc-field input, .dark .wc-chips button, .dark .wc-themes button { background: #1b2130; color: #e6ebf5; border-color: #3a4a68; }
 .dark .wc-mine { background: #1b2130; color: #e6ebf5; border-color: #3a4a68; }
-.dark .wc-mine[aria-pressed="true"], .dark .wc-chips button[aria-pressed="true"], .dark .wc-themes button[aria-pressed="true"], .dark .wc-make, .dark .wc-send .wc-primary { background: #dbe4fb; border-color: #dbe4fb; color: #141b2c; }
+.dark .wc-chips button[aria-pressed="true"], .dark .wc-themes button[aria-pressed="true"], .dark .wc-make, .dark .wc-send .wc-primary { background: #dbe4fb; border-color: #dbe4fb; color: #141b2c; }
 .dark .wc-act, .dark .wc-send button { background: #2f3950; color: #e6ebf5; }
 .dark .wc-more, .dark .wc-row { border-color: #323c52; }
 .dark .wc-sent { color: #7fd0a0; }
@@ -9710,4 +9709,7 @@ button.wc-badge { cursor: pointer; }
 .wcw-info .wc-sent { margin: 0; }
 .wcw .wc-acts { gap: 6px; padding: 10px 0 12px; }
 .wcw .wc-act { min-height: 44px; }
+/* 머리는 옅게 — 진한 남색은 누를 것(환영카드) 하나만 */
+.wc-card.wcw:not(.wc-sub) .wc-card-head { background: #eef1f8; color: var(--navy-dark); }
+.dark .wc-card.wcw:not(.wc-sub) .wc-card-head { background: #2d374f; color: #eef1f8; }
 

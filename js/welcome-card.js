@@ -66,13 +66,9 @@ function wcFilter(people, find) {
     return !n || has([p.name].concat(p.guides || [], family), n);
   });
 }
-// 섬김이 칸 옆 단추 — 비었으면 「전체」, 내 이름이면 「본인」, 다른 이름을 적었으면 「직접」. 누르면 전체 ↔ 본인(직접은 전체로).
-function wcMineLabel(helper, me) {
-  function key(s) { return String(s || '').replace(/\s+/g, ''); }
-  var h = key(helper);
-  return !h ? '전체' : h === key(me) ? '본인' : '직접';
-}
-function wcMineNext(helper, me) { return wcMineLabel(helper, me) === '전체' ? String(me || '') : ''; }
+// 섬김이 칸 옆 단추 — 글씨는 「누르면 될 것」: 칸에 이름이 있으면 「전체」(비우기), 비었으면 「본인」(내 이름 넣기).
+function wcMineLabel(helper) { return String(helper || '').trim() ? '전체' : '본인'; }
+function wcMineNext(helper, me) { return wcMineLabel(helper) === '본인' ? String(me || '') : ''; }
 var WC_BAPTIZED = { yes: '받음', no: '안 받음' };
 var WC_ICONS = {
   call: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/>',
@@ -347,10 +343,7 @@ function renderWelcomeList() {
     });
   });
   var me = loadUser().name;
-  function mine() {
-    var label = wcMineLabel(wcFind.helper, me), b = el('wc-mine');
-    b.textContent = label; b.setAttribute('aria-pressed', String(label === '본인'));
-  }
+  function mine() { el('wc-mine').textContent = wcMineLabel(wcFind.helper); }
   ['helper', 'name'].forEach(function (k) {
     el('wc-' + k).addEventListener('input', function () { wcFind[k] = el('wc-' + k).value; mine(); if (el('wc-count').textContent) wcShowCards(); });
   });
