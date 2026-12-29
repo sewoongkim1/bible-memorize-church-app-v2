@@ -1,7 +1,8 @@
 // 🌱 새가족 환영카드(2026-12-29 · 설계 docs/superpowers/specs/2026-12-29-newfamily-welcome-card-design.md) — 지연 파일.
 //   ⚠️ 새가족 목록은 기기에 저장하지 않는다(메모리에만).
 var wcState = { people: [], blob: null, seq: 0 };
-var WC_SERIF = '"Nanum Myeongjo", serif', WC_SANS = '"Noto Sans KR", sans-serif';
+var WC_FONT = 'WcRound, "Noto Sans KR", sans-serif';
+var wcFontsReady = null;
 
 function wcNextSunday(ymd) {
   var d = new Date(ymd + 'T00:00:00Z');
@@ -49,44 +50,55 @@ function renderWelcomeList() {
 function wcImg(src) {
   return new Promise(function (ok, no) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = no; i.src = src; });
 }
-// B 시안(수채 잎사귀와 아치) · 1080×1350
+// 고운돋움(OFL · files/fonts/GowunDodum-OFL.txt)은 카드 화면에서만 받는다(약 1.3MB). 못 받으면 기본 글꼴로 그리고 다음에 다시 받는다.
+// 굵기가 하나뿐이라 굵은 글씨는 브라우저가 두껍게 만들어 그린다.
+function wcFonts() {
+  if (!wcFontsReady) {
+    wcFontsReady = new FontFace('WcRound', 'url(files/fonts/GowunDodum-400.woff)').load()
+      .then(function (face) { document.fonts.add(face); })
+      .catch(function () { wcFontsReady = null; });
+  }
+  return wcFontsReady;
+}
+// E 시안(살구빛 들꽃) · 1080×1350 · 원본 자료/newfamily/welcome/welcome-E.html
 function wcDraw(cv, v) {
-  var want = ['44px ' + WC_SERIF, '800 92px ' + WC_SERIF, '33px ' + WC_SANS];
-  var fonts = document.fonts && document.fonts.load
-    ? Promise.all(want.map(function (f) { return document.fonts.load(f, Object.values(v).join('') + '님어서오세요함께할섬김이만나는곳').catch(function () {}); }))
-    : Promise.resolve();
-  return Promise.all([wcImg('img/logo-gocheok.png'), wcImg('img/frame/leaf2.webp'), wcImg('img/frame/leaf3.webp'), fonts]).then(function (r) {
+  return Promise.all([wcImg('img/logo-gocheok.png'), wcImg('img/frame/leaf7.webp'), wcImg('img/frame/leaf4.webp'), wcFonts()]).then(function (r) {
     cv.width = 1080; cv.height = 1350;
     var c = cv.getContext('2d');
-    c.fillStyle = '#eef0e8'; c.fillRect(0, 0, 1080, 1350);
-    c.beginPath(); c.moveTo(110, 500); c.arc(540, 500, 430, Math.PI, 0);
-    c.lineTo(970, 1252); c.arcTo(970, 1280, 942, 1280, 28); c.lineTo(138, 1280); c.arcTo(110, 1280, 110, 1252, 28); c.closePath();
-    c.fillStyle = '#fffdf8'; c.fill(); c.strokeStyle = '#c9cfbd'; c.lineWidth = 2; c.stroke();
+    // 햇살처럼 번지는 타원 바탕
+    c.save(); c.translate(540, 594); c.scale(620, 760);
+    var bg = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+    bg.addColorStop(0.55, '#fffaf3'); bg.addColorStop(0.82, '#fdeadd'); bg.addColorStop(1, '#f8d9cb');
+    c.fillStyle = bg; c.fillRect(-2, -2, 4, 4); c.restore();
+    // 들꽃 — [그림, 왼쪽, 위, 높이, 돌리는 각]
+    [[r[1], -135, 770, 640, 14], [r[2], null, 770, 640, -14], [r[1], null, -45, 360, 204], [r[2], -55, -45, 360, 156]].forEach(function (f) {
+      var h = f[3], w = f[0].width * h / f[0].height;
+      var left = f[1] !== null ? f[1] : 1080 - w + (h > 400 ? 135 : 55);
+      c.save(); c.translate(left + w / 2, f[2] + h / 2); c.rotate(f[4] * Math.PI / 180);
+      c.drawImage(f[0], -w / 2, -h / 2, w, h); c.restore();
+    });
     var lw = r[0].width * 150 / r[0].height;
     c.drawImage(r[0], 540 - lw / 2, 170, lw, 150);
-    c.textAlign = 'center';
-    function text(s, y, font, color) {
-      var size = Number(font.match(/(\d+)px/)[1]);
-      c.font = font;
-      while (size > 20 && c.measureText(s).width > 780) { size -= 2; c.font = font.replace(/\d+px/, size + 'px'); }
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    // y 는 글줄의 가운데
+    function text(s, y, size, color, bold) {
+      var font = function () { c.font = (bold ? '700 ' : '400 ') + size + 'px ' + WC_FONT; };
+      font();
+      while (size > 20 && c.measureText(s).width > 780) { size -= 2; font(); }
       c.fillStyle = color; c.fillText(s, 540, y);
     }
-    text(v.name + ' 님', 418, '44px ' + WC_SERIF, '#2f3b30');
-    text('어서 오세요', 532, '800 92px ' + WC_SERIF, '#3f5a3c');
-    text('고척교회 가족이 되신 것을', 624, '33px ' + WC_SANS, '#2f3b30');
-    text('마음 다해 환영합니다.', 682, '33px ' + WC_SANS, '#2f3b30');
-    c.fillStyle = '#b9a46a'; c.fillRect(500, 742, 80, 3);
-    text('함께할 섬김이', 830, '30px ' + WC_SANS, '#6b7563');
-    text(v.helper, 900, '800 54px ' + WC_SERIF, '#2f3b30');
-    text('만나는 곳', 986, '30px ' + WC_SANS, '#6b7563');
-    text(v.place, 1056, '800 54px ' + WC_SERIF, '#2f3b30');
-    text(v.day + (v.time ? ' · ' + v.time : ''), 1130, '34px ' + WC_SANS, '#2f3b30');
-    text('“너희도 서로 받으라” · 로마서 15장 7절', 1224, '27px ' + WC_SERIF, '#7c8572');
-    [[r[1], -35], [r[2], -1]].forEach(function (l, i) {
-      var w = l[0].width * 430 / l[0].height;
-      if (i === 0) { c.drawImage(l[0], l[1], 950, w, 430); return; }
-      c.save(); c.translate(1115, 950); c.scale(-1, 1); c.drawImage(l[0], 0, 0, w, 430); c.restore();
-    });
+    text(v.name + ' 님', 400, 46, '#5b443c');
+    text('어서 오세요', 496, 96, '#b9634a', true);
+    text('고척교회 가족이 되신 것을', 612, 34, '#5b443c');
+    text('마음 다해 환영합니다.', 672, 34, '#5b443c');
+    c.fillStyle = '#e9a993';
+    [505, 540, 575].forEach(function (x) { c.beginPath(); c.arc(x, 754, 6.5, 0, Math.PI * 2); c.fill(); });
+    text('함께할 섬김이', 825, 29, '#9a7a6c');
+    text(v.helper, 882, 54, '#5b443c', true);
+    text('만나는 곳', 972, 29, '#9a7a6c');
+    text(v.place, 1029, 54, '#5b443c', true);
+    text(v.day + (v.time ? ' · ' + v.time : ''), 1107, 34, '#5b443c');
+    text('“너희도 서로 받으라” · 로마서 15장 7절', 1202, 28, '#9a7a6c');
     return new Promise(function (ok, no) { cv.toBlob(function (b) { if (b) ok(b); else no(new Error('blob')); }, 'image/png'); });
   });
 }
