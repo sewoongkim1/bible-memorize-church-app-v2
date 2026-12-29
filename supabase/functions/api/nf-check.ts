@@ -95,7 +95,56 @@ async function nfCheckSet(b, deps, who) {
   return { ok: true, target, ...ncOut(row) };
 }
 
-const NC_HANDLERS = { nfCheckList, nfCheckSet };
+// ── 등록식(2026-12-29 친구) — 지금 「통합교육」 상태인 분께 안내 카드를 보낸다. 설계 docs/superpowers/specs/2026-12-29-newfamily-invite-card-design.md
+//   화면에는 카드에 적힐 것만 나간다(전화 · 생일 따위는 싣지 않는다).
+const NC_KINDS = ["class", "ceremony"];
+// 화면 nfStatus 가 'class' 인 분과 같은 잣대
+const ncInClass = (p, c) => p.target === true && !p.stopped_at && !p.cert_no && !!c && !!c.class_on && !c.done_on && !c.registered_on && !c.stopped_on;
+async function ncClassPeople(deps) {
+  const { cards, people } = await ncPeople(deps);
+  const checks = await ncInChunks(people.map((p) => p.id), (part) =>
+    deps.db.from("nf_app_checks").select("person_id,learning_on,done_on,class_on,registered_on,stopped_on").in("person_id", part));
+  const checkOf = new Map(checks.map((c) => [c.person_id, c]));
+  return { cards, people, list: people.filter((p) => ncInClass(p, checkOf.get(p.id))) };
+}
+
+async function nfInviteList(b, deps, who) {
+  const me = await ncMyName(deps, who);   // 섬김이 조회 칸의 처음 값
+  const { cards, people, list } = await ncClassPeople(deps);
+  const cardOf = new Map(cards.map((c) => [c.id, c]));
+  const helpers = await ncInChunks([...new Set(list.map((p) => p.helper_id).filter(Boolean))], (part) =>
+    deps.db.from("nf_helpers").select("id,name").in("id", part));
+  const helperOf = new Map(helpers.map((h) => [h.id, h.name]));
+  const guides = await ncInChunks([...new Set(list.map((p) => p.card_id))], (part) =>
+    deps.db.from("nf_guides").select("card_id,seq,name").in("card_id", part));
+  const sends = await ncInChunks(list.map((p) => p.id), (part) =>
+    deps.db.from("nf_invite_sends").select("person_id,kind,sender_name,sent_at").in("person_id", part));
+  const lastOf = (id, kind) => {
+    const s = sends.filter((x) => x.person_id === id && x.kind === kind).sort((x, y) => (x.sent_at < y.sent_at ? 1 : -1))[0];
+    return s ? { on: ncKstDay(Date.parse(s.sent_at)), by: s.sender_name } : null;
+  };
+  const out = list.map((p) => {
+    const card = cardOf.get(p.card_id);
+    const head = p.relation === "본인" ? null : people.find((m) => m.card_id === p.card_id && m.relation === "본인");
+    return { id: p.id, name: p.name, regDate: card.reg_date, service: card.service || "", helper: helperOf.get(p.helper_id) || "",
+      guides: guides.filter((g) => g.card_id === p.card_id).sort((x, y) => x.seq - y.seq).map((g) => g.name),
+      head: head ? head.name : "", sent: { class: lastOf(p.id, "class"), ceremony: lastOf(p.id, "ceremony") } };
+  }).sort((a, z) => (a.regDate < z.regDate ? 1 : a.regDate > z.regDate ? -1 : a.name.localeCompare(z.name, "ko")));
+  return { ok: true, me, people: out };
+}
+
+async function nfInviteSent(b, deps, who) {
+  const id = typeof b.person_id === "string" && NC_UUID.test(b.person_id) ? b.person_id : "";
+  if (!id || !NC_KINDS.includes(b.kind) || !(await ncClassPeople(deps)).list.some((p) => p.id === id)) return { ok: false, error: "bad-op" };
+  const name = await ncMyName(deps, who);
+  if (!name) return { ok: false, error: "db" };
+  const now = deps.now();
+  const ins = await deps.db.from("nf_invite_sends").insert({ person_id: id, kind: b.kind, sender_name: name, sent_at: new Date(now).toISOString() });
+  if (ins.error) return { ok: false, error: "db" };
+  return { ok: true, on: ncKstDay(now), by: name };
+}
+
+const NC_HANDLERS = { nfCheckList, nfCheckSet, nfInviteList, nfInviteSent };
 export async function nfCheckAction(name, b, deps) {
   const fn = Object.prototype.hasOwnProperty.call(NC_HANDLERS, name) ? NC_HANDLERS[name] : null;
   if (!fn) return { ok: false, error: "bad-op" };

@@ -22,6 +22,7 @@ function mkDb(t) {
       in(c, v) { where.push((r) => v.includes(r[c])); return q; },
       gte(c, v) { where.push((r) => r[c] >= v); return q; },
       update(v) { return { eq(c, x) { rows.filter((r) => r[c] === x).forEach((r) => Object.assign(r, v)); return Promise.resolve({ error: null }); } }; },
+      insert(v) { rows.push(Object.assign({}, v)); return Promise.resolve({ error: null }); },
       upsert(v) { const old = rows.find((r) => r.person_id === v.person_id); if (old) Object.assign(old, v); else rows.push(Object.assign({}, v)); return Promise.resolve({ error: null }); },
       maybeSingle() { return Promise.resolve({ data: hit()[0] || null, error: null }); },
       then(res) { res({ data: hit(), error: null }); },
@@ -167,4 +168,47 @@ test('대상아님 — 수료 대상에서 빼고 체크를 비운다 · 다른 
   assert.equal(target(P2), true);
   const G = load();
   assert.equal(G.nfLabel(G.nfStatus({ target: false, doneOn: 'd', stoppedOn: 'd' })), '대상아님');
+});
+
+test('등록식 — 권한이 없으면 읽기도 쓰기도 없다', async () => {
+  const s = mk({ guard: async () => ({ ok: false, error: 'denied' }) });
+  for (const a of ['nfInviteList', 'nfInviteSent']) {
+    assert.deepEqual(J(await F.nfCheckAction(a, { person_id: P1, kind: 'class' }, s.deps)), { ok: false, error: 'denied' });
+  }
+  assert.equal((s.t.nf_invite_sends || []).length, 0);
+});
+
+test('등록식 — 「통합교육」 상태인 분만 · 카드에 필요한 것만 · 보냄은 종류마다 마지막 것', async () => {
+  const s = mk();
+  const set = (id, status) => F.nfCheckAction('nfCheckSet', { person_id: id, status }, s.deps);
+  const list = async () => J(await F.nfCheckAction('nfInviteList', {}, s.deps)).people;
+  assert.equal(J(await F.nfCheckAction('nfInviteList', {}, s.deps)).me, '마섬김');
+  const send = async (id, kind) => J(await F.nfCheckAction('nfInviteSent', { person_id: id, kind }, s.deps));
+  assert.deepEqual(await list(), []);
+  await set(P1, 'class'); await set(P4, 'class'); await set(P5, 'learning');
+  let people = await list();
+  assert.deepEqual(people.map((p) => p.name), ['가새로', '다새로']);
+  assert.deepEqual(Object.keys(people[0]).sort(), ['guides', 'head', 'helper', 'id', 'name', 'regDate', 'sent', 'service']);
+  assert.deepEqual([people[0].helper, people[0].guides, people[0].head, people[0].sent], ['마섬김', ['아인도'], '', { class: null, ceremony: null }]);
+  assert.deepEqual(await send(P1, 'class'), { ok: true, on: '2026-12-30', by: '마섬김' });
+  people = await list();
+  assert.deepEqual(people[0].sent, { class: { on: '2026-12-30', by: '마섬김' }, ceremony: null });
+  // 통합교육이 아닌 분 · 모르는 종류는 적지 않는다
+  assert.equal((await send(P5, 'class')).error, 'bad-op');
+  assert.equal((await send(P1, 'welcome')).error, 'bad-op');
+  s.t.nf_people.find((p) => p.id === P4).cert_no = 7;
+  assert.deepEqual((await list()).map((p) => p.name), ['가새로']);
+  assert.equal(s.t.nf_invite_sends.length, 1);
+});
+
+test('등록식 화면 — 섬김이 칸은 섬김이만 · 이름 칸은 새가족 · 인도자 · 대표', () => {
+  const G = vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'nf-invite.js'), 'utf8') + '\n;({ niFilter })', vm.createContext({}));
+  const people = [{ name: '가새로', helper: '마섬김', guides: ['아인도'], head: '' }, { name: '가아이', helper: '', guides: [], head: '가새로' }];
+  const got = (helper, name) => J(G.niFilter(people, { helper, name })).map((p) => p.name);
+  assert.deepEqual(got('', ''), ['가새로', '가아이']);
+  assert.deepEqual(got('마섬', ''), ['가새로']);
+  assert.deepEqual(got('', '가새로'), ['가새로', '가아이']);
+  assert.deepEqual(got('', '아인도'), ['가새로']);
+  assert.deepEqual(got('', '마섬김'), []);
+  assert.deepEqual(got('마섬김', '가아이'), []);
 });

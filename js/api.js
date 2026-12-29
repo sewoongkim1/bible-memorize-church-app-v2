@@ -289,6 +289,8 @@ const api = {
   // ✅ 새가족 교육현황(2026-12-29 · 권한은 환영카드와 같다)
   nfCheckList: (user_id, menu_device) => supaCall("nfCheckList", { user_id, menu_device }),
   nfCheckSet: (user_id, menu_device, person_id, status) => supaCall("nfCheckSet", { user_id, menu_device, person_id, status }),
+  nfInviteList: (user_id, menu_device) => supaCall("nfInviteList", { user_id, menu_device }),
+  nfInviteSent: (user_id, menu_device, person_id, kind) => supaCall("nfInviteSent", { user_id, menu_device, person_id, kind }),
   welcomeSent: (user_id, menu_device, person_id) => supaCall("welcomeSent", { user_id, menu_device, person_id }),
   welcomeAssign: (user_id, menu_device, person_id, helper_id, from) => supaCall("welcomeAssign", { user_id, menu_device, person_id, helper_id, from }),
   dutyList: (user_id) => supaCall("dutyList", { user_id }),
