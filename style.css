@@ -9565,7 +9565,7 @@ html[data-fs="xl"] .km-nudge .km-nudge-tx { flex-basis: calc(100% - 80px); }
 .wc-count { font-size: .85rem; font-weight: 700; margin: 0 2px 8px; opacity: .7; }
 .wc-card { margin-bottom: 12px; padding: 14px 14px 0; border: 1px solid #e3e0d8; border-radius: 16px; background: #fff; color: #222; }
 .wc-chips.nfc-states { flex-wrap: wrap; }
-.wc-chips.nfc-states button { flex: 1 0 30%; }
+.wc-chips.nfc-states button { flex: 1 0 22%; }
 /* 섬김이 · 인도자 · 대표를 한 줄에(2026-12-29 친구) — 이름이 길면 다음 줄로 */
 .nfc-card .wc-who { column-gap: 11px; }
 .nfc-card .wc-who i { margin-right: 4px; }

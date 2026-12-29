@@ -21,6 +21,7 @@ function mkDb(t) {
       is(c, v) { where.push((r) => (r[c] ?? null) === v); return q; },
       in(c, v) { where.push((r) => v.includes(r[c])); return q; },
       gte(c, v) { where.push((r) => r[c] >= v); return q; },
+      update(v) { return { eq(c, x) { rows.filter((r) => r[c] === x).forEach((r) => Object.assign(r, v)); return Promise.resolve({ error: null }); } }; },
       upsert(v) { const old = rows.find((r) => r.person_id === v.person_id); if (old) Object.assign(old, v); else rows.push(Object.assign({}, v)); return Promise.resolve({ error: null }); },
       maybeSingle() { return Promise.resolve({ data: hit()[0] || null, error: null }); },
       then(res) { res({ data: hit(), error: null }); },
@@ -77,7 +78,7 @@ test('목록 — 최근 1년 가족 전원(어드민에서 중단한 분 포함)
 test('상태는 한 분에 하나 — 고른 칸만 남고 교육전은 모두 비운다 · 같은 상태는 처음 날 · 이름을 남긴다', async () => {
   const s = mk();
   const set = (status) => F.nfCheckAction('nfCheckSet', { person_id: P2, status }, s.deps);
-  const out = (l, c, d, x) => ({ ok: true, learningOn: l, classOn: c, doneOn: d, stoppedOn: x });
+  const out = (l, c, d, x, t = true) => ({ ok: true, target: t, learningOn: l, classOn: c, doneOn: d, stoppedOn: x });
   const day = '2026-12-30';
   assert.deepEqual(J(await set('learning')), out(day, '', '', ''));
   assert.deepEqual(J(await set('class')), out('', day, '', ''));
@@ -148,4 +149,21 @@ test('섬김이 조회 — 분마다 거른다 · 섬김이를 두지 않는 가
   assert.deepEqual(got('마섬김'), [['가배우', '가아이']]);
   assert.deepEqual(got('바섬김'), [['가새로', '가아이']]);
   assert.deepEqual(got(''), [['가새로', '가배우', '가아이', '가미정']]);
+});
+
+test('대상아님 — 수료 대상에서 빼고 체크를 비운다 · 다른 상태를 고르면 다시 대상 · 옛 수료 기록이 남은 비대상은 잠그지 않는다', async () => {
+  const s = mk();
+  const set = (id, status) => F.nfCheckAction('nfCheckSet', { person_id: id, status }, s.deps);
+  const target = (id) => s.t.nf_people.find((p) => p.id === id).target;
+  await set(P1, 'learning');
+  const r = J(await set(P1, 'none'));
+  assert.deepEqual([r.ok, r.target, r.learningOn], [true, false, '']);
+  assert.equal(target(P1), false);
+  assert.equal(J(await set(P1, 'before')).target, true);
+  assert.equal(target(P1), true);
+  s.t.nf_app_checks.push({ person_id: P2, learning_on: null, done_on: '2026-12-20', class_on: null, registered_on: null, stopped_on: null });
+  assert.equal(J(await set(P2, 'class')).ok, true);   // P2 는 대상이 아니었다
+  assert.equal(target(P2), true);
+  const G = load();
+  assert.equal(G.nfLabel(G.nfStatus({ target: false, doneOn: 'd', stoppedOn: 'd' })), '대상아님');
 });

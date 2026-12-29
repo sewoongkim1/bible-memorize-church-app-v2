@@ -5,7 +5,8 @@
 const NC_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // 상태는 한 분에 하나 — 고른 상태의 칸만 남긴다(교육전은 모두 비움)
 // 수료완료는 교회 어드민에서만 — 여기 목록에 없고, 수료완료한 분은 locked(친구 2026-12-29)
-const NC_STATUS = { before: "", learning: "learning_on", class: "class_on", stop: "stopped_on" };
+// none = 대상아님: 수료 대상에서 빼고 체크를 비운다. 다른 상태를 고르면 다시 수료 대상이 된다(친구 2026-12-29)
+const NC_STATUS = { before: "", learning: "learning_on", class: "class_on", stop: "stopped_on", none: "" };
 export const NC_MAX_DAYS = 365;
 const ncKstDay = (ms) => new Date(ms + 9 * 3600000).toISOString().slice(0, 10);
 const ncKey = (s) => String(s || "").replace(/\s+/g, "");
@@ -78,13 +79,19 @@ async function nfCheckSet(b, deps, who) {
   if (old.error) return { ok: false, error: "db" };
   const now = deps.now();
   const was = old.data || {};
-  if (person.cert_no || was.done_on || was.registered_on) return { ok: false, error: "locked" };
+  // 대상이 아닌 분에게 남은 옛 수료 기록은 잠그지 않는다(어드민에서도 풀 길이 없다)
+  if (person.cert_no || (person.target && (was.done_on || was.registered_on))) return { ok: false, error: "locked" };
   const row = { person_id: id, learning_on: null, done_on: null, class_on: null, registered_on: null, stopped_on: null, updated_by: name, updated_at: new Date(now).toISOString() };
   // 같은 상태를 다시 고르면 처음 날짜를 지킨다.
   if (col) row[col] = was[col] || ncKstDay(now);
   const up = await deps.db.from("nf_app_checks").upsert(row, { onConflict: "person_id" });
   if (up.error) return { ok: false, error: "db" };
-  return { ok: true, ...ncOut(row) };
+  const target = b.status !== "none";
+  if (target !== (person.target === true)) {
+    const t = await deps.db.from("nf_people").update({ target, updated_at: new Date(now).toISOString() }).eq("id", id);
+    if (t.error) return { ok: false, error: "db" };
+  }
+  return { ok: true, target, ...ncOut(row) };
 }
 
 const NC_HANDLERS = { nfCheckList, nfCheckSet };

@@ -1,10 +1,11 @@
 // 새가족 교육현황(2026-12-29 · 설계 docs/superpowers/specs/2026-12-29-newfamily-edu-check-design.md) — 지연 파일.
 //   틀(wcShell · wcEsc · wcDayLabel)은 js/welcome-card.js 것을 쓴다. ⚠️ 새가족 목록은 기기에 저장하지 않는다.
 // 상태(한 분에 하나) — 교회 어드민 nf-rules.ts stageOf 와 같은 차례
-var NF_STATUS = [['before', '교육전'], ['learning', '교육중'], ['class', '통합교육'], ['done', '수료완료'], ['stop', '교육중단']];
+var NF_STATUS = [['before', '교육전'], ['learning', '교육중'], ['class', '통합교육'], ['done', '수료완료'], ['stop', '교육중단'], ['none', '대상아님']];
 var NF_STATES = [['', '전체']].concat(NF_STATUS);
-// 중단이 가장 먼저, 그 밖에는 가장 뒤의 단계
+// 수료 대상이 아니면 대상아님(어드민의 「정보만」과 같다) · 그다음 중단 · 그 밖에는 가장 뒤의 단계
 function nfStatus(p) {
+  if (p.target === false) return 'none';
   if (p.stoppedOn || p.stoppedAdmin) return 'stop';
   if (p.doneOn || p.certified) return 'done';
   if (p.classOn) return 'class';
@@ -66,7 +67,7 @@ function nfSave(p, status, button) {
   var u = loadUser(); if (!u) return;
   button.disabled = true;
   api.nfCheckSet(u.user_id, menuDevice(), p.id, status).then(function (d) {
-    ['learningOn', 'classOn', 'doneOn', 'stoppedOn'].forEach(function (k) { p[k] = d[k]; });
+    ['learningOn', 'classOn', 'doneOn', 'stoppedOn', 'target'].forEach(function (k) { p[k] = d[k]; });
     button.disabled = false;
     button.textContent = nfLabel(nfStatus(p));
   }, function (e) {
