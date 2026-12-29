@@ -43,8 +43,8 @@ function nfCardHtml(f, p) {
     '<button type="button" class="nfc-pick" aria-haspopup="dialog" aria-label="' + wcEsc(p.name) + ' 교육 상태"' + (p.stoppedAdmin || nfStatus(p) === 'done' ? ' disabled' : '') + '>' +
     nfLabel(nfStatus(p)) + '</button><span class="wc-date">' + wcDayLabel(f.regDate) + ' 등록</span></header>' +
     (meta ? '<p class="wc-meta">' + wcEsc(meta) + '</p>' : '') +
-    '<p class="wc-who">' + (head ? '<span><i>대표</i>' + wcEsc(head.name) + '</span>' : '') + (p.helper || p.target ? '<span><i>섬김이</i>' + wcEsc(p.helper || '아직 없음') + '</span>' : '') +
-    '<span><i>인도자</i>' + wcEsc(guides || '없음') + '</span></p>' +
+    '<p class="wc-who">' + (p.helper || p.target ? '<span><i>섬김이</i>' + wcEsc(p.helper || '아직 없음') + '</span>' : '') +
+    '<span><i>인도자</i>' + wcEsc(guides || '없음') + '</span>' + (head ? '<span><i>대표</i>' + wcEsc(head.name) + '</span>' : '') + '</p>' +
     '<div class="wc-acts">' + wcAct('call', num ? 'tel:' + num : '', '전화') + wcAct('sms', mobile ? 'sms:' + mobile : '', '문자') + '</div>' +
     wcMoreHtml(all) + '</article>';
 }
