@@ -50,7 +50,7 @@ test('A안 묶음표 — 템플릿의 묶음 단추가 모두 정확히 한 번�
 });
 
 test('A안 묶음 차례 — 「암송 과정」은 「함께」 바로 아래(친구 2026-10-29) · 쉴만한 물가 · 내 안에 거하는 말씀 · 네비게이토 · 퀴즈(친구 2026-10-13)', () => {
-  assert.deepEqual(groups.map((g) => g.title), ['매일 기도-묵상', '내 기록', '교회 생활', '함께', '암송 과정', '교회 사이트']);   // 첫 묶음은 2026-12-22 「말씀 묵상」 → 「매일 기도-묵상」(친구)
+  assert.deepEqual(groups.map((g) => g.title), ['매일 기도-묵상', '내 기록', '교회 생활', '새가족', '함께', '암송 과정', '교회 사이트']);   // 새가족 = 2026-12-29 환영카드 · 첫 묶음은 2026-12-22 「말씀 묵상」 → 「매일 기도-묵상」(친구)
   assert.deepEqual(groups.find((g) => g.title === '매일 기도-묵상').ids, ['open-pray-topics', 'open-sermon-chat', 'open-meditation']);   // 📿 기도노트가 맨 앞(친구 2026-12-22 「매일 기도-묵상에 기도노트 옮겨주세요 · 첫번째로」 — 「새 소식」 맨 위에서 옮김)
   assert.deepEqual(groups.find((g) => g.title === '암송 과정').ids, ['open-psalm', 'open-passages', 'open-navi', 'open-quiz']);
   assert.deepEqual(groups.find((g) => g.title === '함께').ids, ['open-board', 'open-cards', 'open-prayer', 'open-pilsa', 'open-relay', 'open-people']);   // 💌 축복기도 말씀카드가 맨 앞(친구 2026-12-22 「새소식에서 → 함께, 첫메뉴로」 · 2026-11-10~12-22 는 「새 소식」 맨 위) · 💬 게시판은 2026-12-05 「새 소식」으로(HA_NEWS)

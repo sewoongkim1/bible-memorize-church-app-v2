@@ -18,7 +18,8 @@ import { relayAction } from "./relay.ts";   // ✍️ 릴레이 성경쓰기(202
 import { ocAction } from "./offering-consent.ts";   // 📝 헌금내역조회동의서(2026-12-11 · 명단이 곧 문 · 기간 app_config offeringConsent · docs/superpowers/specs/2026-12-11-offering-consent-design.md)
 import { ptAction } from "./pray-topics.ts";   // 📿 나의 기도제목 2027(2026-12-21 · 문 prayerTopicsOpen · 본인만 · 액션 열은 pray-topics.ts PT_ACTION_NAMES · docs/superpowers/specs/2026-12-21-prayer-topics-2027-design.md)
 import { kmAction, kmDaily, kmPurge, kmMonitorProblems, KM_CONFIG_KEY } from "./kakao-memo.ts";   // 💬 카톡으로 묵상 받기(2026-12-24 · 문 kakaoMemoOpen · 액션 열은 kakao-memo.ts KM_ACTION_NAMES · docs/superpowers/specs/2026-12-24-kakao-memo-daily-meditation-design.md)
-import { maAction } from "./menu-access.ts";   // 🔒 암송앱 메뉴 권한(2026-12-29 · 문 menuAccess · 설계 docs/superpowers/specs/2026-12-29-app-menu-access-design.md)
+import { maAction, maGuard } from "./menu-access.ts";   // 🔒 암송앱 메뉴 권한(2026-12-29 · 문 menuAccess · 설계 docs/superpowers/specs/2026-12-29-app-menu-access-design.md)
+import { wcAction } from "./welcome-card.ts";   // 🌱 새가족 환영카드(2026-12-29 · 권한 메뉴 welcome)
 import { widgetVerseBadge, queueVerseEmojiFill } from "./verse-emoji.ts";   // 이번주 말씀 위젯 머리말 「🐑 3일째」(2026-10-13)
 
 const VAPID_PUBLIC = Deno.env.get("VAPID_PUBLIC");
@@ -710,6 +711,8 @@ Deno.serve(async (req) => {
       // ---- 🔒 메뉴 권한(2026-12-29 · 처리는 menu-access.ts maAction 한 곳 · 응답에 user_id · kakao_key 없음) ----
       case "menuList": case "menuAuthStart": case "menuAuthFinish": case "menuState": case "menuRequest": case "menuTestData":
         return json(await maAction(body.action, body, MA_DEPS));
+      case "welcomeList": case "welcomeSent":
+        return json(await wcAction(body.action, body, WC_DEPS));
       // ---- 💬 카톡으로 묵상 받기(2026-12-24 · 문 kakaoMemoOpen · 처리는 kakao-memo.ts kmAction 한 곳 · 응답에 user_id · 토큰 · 카카오 회원번호 없음) ----
       //   ⚠️ 한 줄에 case 하나 — tools/deploy-fn.py 는 줄 머리의 case 만 센다. 이 열은 KM_ACTION_NAMES 와 같게(tests/kakao-memo-api.test.cjs ⑰).
       case "kmStatus":
@@ -4869,6 +4872,8 @@ const MA_DEPS = {
     return !!secret && await lifeDeviceOk(secret, uid, device);
   },
 };
+// 🌱 새가족 환영카드 — 권한 검사는 MA_DEPS 그대로
+const WC_DEPS = { db, now: () => Date.now(), guard: (b: any) => maGuard(b, "welcome", MA_DEPS) };
 // 매일 회차 — pg_cron kakao-memo-5(05:00 KST) · kakao-memo-5b(05:20) 가 Vault edu_remind_service_key 로 부른다(supabase/kakao_memo_cron.sql).
 //   키 확인은 이 첫 줄(internalEduRemind 꼴 · 스펙과 다른 점 3) — INTERNAL_CRON_OK · cronOnly · INTERNAL_ADMIN_OK 에는 넣지 않는다.
 async function internalKakaoMemoDaily(req: Request, body: any) {

@@ -9536,3 +9536,12 @@ html[data-fs="xl"] .pp-name { font-size: 1.28rem; }
 html[data-fs="xl"] .km-nudge { flex-wrap: wrap; }
 html[data-fs="xl"] .km-nudge .km-nudge-tx { flex-basis: calc(100% - 80px); }
 /* ── 💬 카톡으로 묵상 받기 (끝) ── */
+
+/* 🌱 새가족 환영카드(2026-12-29 · js/welcome-card.js) */
+.wc-wrap h2 { font-size: 1.15rem; margin: 6px 0 12px; }
+.wc-wrap .wc-row { text-align: left; white-space: normal; overflow: visible; line-height: 1.6; }
+.wc-wrap .wc-row small { font-weight: 500; }
+.wc-field { display: block; font-size: .9rem; font-weight: 700; margin-bottom: 10px; }
+.wc-field input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 10px 12px; font: inherit; font-size: 1rem; border: 1.5px solid #c9d1e3; border-radius: 10px; background: #fff; color: #222; }
+.dark .wc-field input { background: #232a3a; color: #e6ebf5; border-color: #3a4a68; }
+.wc-wrap canvas { display: block; margin: 6px 0 12px; border-radius: 12px; }
