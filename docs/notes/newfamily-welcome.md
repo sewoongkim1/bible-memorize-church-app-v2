@@ -8,6 +8,7 @@
 - 목록 = 수료 대상 · 중단 안 함 · 카드 쓴 날 최근 92일.
 - ⚠️ `nf_cards.reg_date` · `nf_people.name/target/stopped_at/helper_id/card_id` · `nf_helpers.name` 을 바꾸면 `welcome-card.ts` 도 함께.
 - 보낸 기록 `nf_welcome_sends`(SQL `supabase/newfamily_welcome.sql`) — 보낸 분은 이름 글자만. 개발 · 운영 적용 2026-12-29.
+- 카드 모양 셋(`WC_THEMES` 들꽃·백합·잎사귀) · 섬김이 기본값 「{로그인 이름} 섬김이」 · 때는 고르기+직접 입력. 글꼴은 OFL 만(`files/fonts/` · 빙그레체는 수정·재배포 금지라 뺐다).
 - 새가족 목록은 기기에 저장하지 않는다. 카드 그림은 폰 안에서만 만든다(아이폰은 누른 손길 안에서만 공유 창이 열려 미리 만든다).
 
 ## 여는 차례

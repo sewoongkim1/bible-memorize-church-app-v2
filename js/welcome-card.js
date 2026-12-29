@@ -1,8 +1,6 @@
 // 🌱 새가족 환영카드(2026-12-29 · 설계 docs/superpowers/specs/2026-12-29-newfamily-welcome-card-design.md) — 지연 파일.
 //   ⚠️ 새가족 목록은 기기에 저장하지 않는다(메모리에만).
 var wcState = { people: [], blob: null, seq: 0 };
-var WC_FONT = 'WcRound, "Noto Sans KR", sans-serif';
-var wcFontsReady = null;
 
 function wcNextSunday(ymd) {
   var d = new Date(ymd + 'T00:00:00Z');
@@ -50,68 +48,123 @@ function renderWelcomeList() {
 function wcImg(src) {
   return new Promise(function (ok, no) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = no; i.src = src; });
 }
-// 고운돋움(OFL · files/fonts/GowunDodum-OFL.txt)은 카드 화면에서만 받는다(약 1.3MB). 못 받으면 기본 글꼴로 그리고 다음에 다시 받는다.
-// 굵기가 하나뿐이라 굵은 글씨는 브라우저가 두껍게 만들어 그린다.
-function wcFonts() {
-  if (!wcFontsReady) {
-    wcFontsReady = new FontFace('WcRound', 'url(files/fonts/GowunDodum-400.woff)').load()
-      .then(function (face) { document.fonts.add(face); })
-      .catch(function () { wcFontsReady = null; });
-  }
-  return wcFontsReady;
+// 글꼴(OFL · files/fonts/*-OFL.txt)은 카드 화면에서, 고른 모양에 필요한 것만 받는다. 못 받으면 기본 글꼴로 그리고 다음에 다시 받는다.
+// 고운돋움은 굵기가 하나뿐이라 굵은 글씨는 브라우저가 두껍게 만들어 그린다.
+var WC_FACES = { WcRound: [['GowunDodum-400', '400']], WcBatang: [['GowunBatang-400', '400'], ['GowunBatang-700', '700']] };
+var wcFontWait = {};
+function wcFonts(names) {
+  return Promise.all(names.map(function (n) {
+    if (!wcFontWait[n]) {
+      wcFontWait[n] = Promise.all(WC_FACES[n].map(function (f) {
+        return new FontFace(n, 'url(files/fonts/' + f[0] + '.woff)', { weight: f[1] }).load()
+          .then(function (face) { document.fonts.add(face); });
+      })).catch(function () { delete wcFontWait[n]; });
+    }
+    return wcFontWait[n];
+  }));
 }
-// E 시안(살구빛 들꽃) · 1080×1350 · 원본 자료/newfamily/welcome/welcome-E.html
+var WC_ROUND = 'WcRound, "Noto Sans KR", sans-serif', WC_BATANG = 'WcBatang, "Nanum Myeongjo", serif';
+// 카드 모양 셋 — 글자 내용·자리는 같고 바탕·그림·색·글꼴만 다르다. 원본 자료/newfamily/welcome/.
+//   art: [잎 번호, 높이, 왼쪽(없으면 null), 오른쪽, 위, 돌리는 각, 좌우 뒤집기]
+var WC_THEMES = {
+  flower: { label: '들꽃', fonts: ['WcRound'], head: WC_ROUND, body: WC_ROUND,
+    ink: '#5b443c', title: '#b9634a', sub: '#9a7a6c', verse: '#9a7a6c',
+    art: [[7, 640, -135, 0, 770, 14], [4, 640, null, -135, 770, -14], [7, 360, null, -55, -45, 204], [4, 360, -55, 0, -45, 156]],
+    back: function (c) {
+      c.save(); c.translate(540, 594); c.scale(620, 760);
+      var bg = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+      bg.addColorStop(0.55, '#fffaf3'); bg.addColorStop(0.82, '#fdeadd'); bg.addColorStop(1, '#f8d9cb');
+      c.fillStyle = bg; c.fillRect(-2, -2, 4, 4); c.restore();
+    },
+    divider: function (c) {
+      c.fillStyle = '#e9a993';
+      [505, 540, 575].forEach(function (x) { c.beginPath(); c.arc(x, 754, 6.5, 0, Math.PI * 2); c.fill(); });
+    } },
+  lily: { label: '백합', fonts: ['WcBatang'], head: WC_BATANG, body: WC_BATANG,
+    ink: '#55472f', title: '#9a6a24', sub: '#8d7a54', verse: '#8d7a54',
+    art: [[8, 470, -75, 0, 915, -8], [9, 430, null, -20, 945, 0, true]],
+    back: function (c) {
+      var bg = c.createLinearGradient(0, 0, 0, 1350);
+      bg.addColorStop(0, '#fbeec9'); bg.addColorStop(1, '#f6e2b8');
+      c.fillStyle = bg; c.fillRect(0, 0, 1080, 1350);
+      c.save(); c.shadowColor = '#fff7de'; c.shadowBlur = 80;
+      c.beginPath(); c.moveTo(90, 506); c.arc(540, 506, 450, Math.PI, 0);
+      c.lineTo(990, 1204); c.arcTo(990, 1294, 900, 1294, 90); c.lineTo(180, 1294); c.arcTo(90, 1294, 90, 1204, 90); c.closePath();
+      c.fillStyle = '#fffcf3'; c.fill(); c.fill(); c.restore();
+    },
+    divider: function (c) {
+      c.fillStyle = '#e3c378'; c.fillRect(457, 752, 64, 4); c.fillRect(559, 752, 64, 4);
+      c.beginPath(); c.arc(540, 754, 7, 0, Math.PI * 2); c.fill();
+    } },
+  leaf: { label: '잎사귀', fonts: ['WcRound', 'WcBatang'], head: WC_BATANG, body: WC_ROUND,
+    ink: '#2f3b30', title: '#3f5a3c', sub: '#6b7563', verse: '#7c8572',
+    art: [[2, 430, -35, 0, 950, -10], [3, 430, null, -35, 950, -10, true]],
+    back: function (c) {
+      c.fillStyle = '#eef0e8'; c.fillRect(0, 0, 1080, 1350);
+      c.beginPath(); c.moveTo(110, 500); c.arc(540, 500, 430, Math.PI, 0);
+      c.lineTo(970, 1252); c.arcTo(970, 1280, 942, 1280, 28); c.lineTo(138, 1280); c.arcTo(110, 1280, 110, 1252, 28); c.closePath();
+      c.fillStyle = '#fffdf8'; c.fill(); c.strokeStyle = '#c9cfbd'; c.lineWidth = 2; c.stroke();
+    },
+    divider: function (c) { c.fillStyle = '#b9a46a'; c.fillRect(500, 752, 80, 3); } }
+};
+var WC_TIMES = ['2부 예배 전', '2부 예배 후', '3부 예배 전', '3부 예배 후'];
+function wcHelperName(userName) { var n = String(userName || '').trim(); return n ? n + ' 섬김이' : ''; }
+// 1080×1350
 function wcDraw(cv, v) {
-  return Promise.all([wcImg('img/logo-gocheok.png'), wcImg('img/frame/leaf7.webp'), wcImg('img/frame/leaf4.webp'), wcFonts()]).then(function (r) {
+  var t = WC_THEMES[v.theme] || WC_THEMES.flower;
+  var imgs = [wcImg('img/logo-gocheok.png')].concat(t.art.map(function (a) { return wcImg('img/frame/leaf' + a[0] + '.webp'); }));
+  return Promise.all([Promise.all(imgs), wcFonts(t.fonts)]).then(function (r) {
+    var logo = r[0][0];
     cv.width = 1080; cv.height = 1350;
     var c = cv.getContext('2d');
-    // 햇살처럼 번지는 타원 바탕
-    c.save(); c.translate(540, 594); c.scale(620, 760);
-    var bg = c.createRadialGradient(0, 0, 0, 0, 0, 1);
-    bg.addColorStop(0.55, '#fffaf3'); bg.addColorStop(0.82, '#fdeadd'); bg.addColorStop(1, '#f8d9cb');
-    c.fillStyle = bg; c.fillRect(-2, -2, 4, 4); c.restore();
-    // 들꽃 — [그림, 왼쪽, 위, 높이, 돌리는 각]
-    [[r[1], -135, 770, 640, 14], [r[2], null, 770, 640, -14], [r[1], null, -45, 360, 204], [r[2], -55, -45, 360, 156]].forEach(function (f) {
-      var h = f[3], w = f[0].width * h / f[0].height;
-      var left = f[1] !== null ? f[1] : 1080 - w + (h > 400 ? 135 : 55);
-      c.save(); c.translate(left + w / 2, f[2] + h / 2); c.rotate(f[4] * Math.PI / 180);
-      c.drawImage(f[0], -w / 2, -h / 2, w, h); c.restore();
+    t.back(c);
+    t.art.forEach(function (a, i) {
+      var img = r[0][i + 1], h = a[1], w = img.width * h / img.height;
+      var left = a[2] !== null ? a[2] : 1080 - a[3] - w;
+      c.save(); c.translate(left + w / 2, a[4] + h / 2); if (a[6]) c.scale(-1, 1); c.rotate(a[5] * Math.PI / 180);
+      c.drawImage(img, -w / 2, -h / 2, w, h); c.restore();
     });
-    var lw = r[0].width * 150 / r[0].height;
-    c.drawImage(r[0], 540 - lw / 2, 170, lw, 150);
+    var lw = logo.width * 150 / logo.height;
+    c.drawImage(logo, 540 - lw / 2, 170, lw, 150);
     c.textAlign = 'center'; c.textBaseline = 'middle';
     // y 는 글줄의 가운데
-    function text(s, y, size, color, bold) {
-      var font = function () { c.font = (bold ? '700 ' : '400 ') + size + 'px ' + WC_FONT; };
+    function text(s, y, size, color, head, bold) {
+      var font = function () { c.font = (bold ? '700 ' : '400 ') + size + 'px ' + (head ? t.head : t.body); };
       font();
       while (size > 20 && c.measureText(s).width > 780) { size -= 2; font(); }
       c.fillStyle = color; c.fillText(s, 540, y);
     }
-    text(v.name + ' 님', 400, 46, '#5b443c');
-    text('어서 오세요', 496, 96, '#b9634a', true);
-    text('고척교회 가족이 되신 것을', 612, 34, '#5b443c');
-    text('마음 다해 환영합니다.', 672, 34, '#5b443c');
-    c.fillStyle = '#e9a993';
-    [505, 540, 575].forEach(function (x) { c.beginPath(); c.arc(x, 754, 6.5, 0, Math.PI * 2); c.fill(); });
-    text('함께할 섬김이', 825, 29, '#9a7a6c');
-    text(v.helper, 882, 54, '#5b443c', true);
-    text('만나는 곳', 972, 29, '#9a7a6c');
-    text(v.place, 1029, 54, '#5b443c', true);
-    text(v.day + (v.time ? ' · ' + v.time : ''), 1107, 34, '#5b443c');
-    text('“너희도 서로 받으라” · 로마서 15장 7절', 1202, 28, '#9a7a6c');
+    text(v.name + ' 님', 400, 46, t.ink, true);
+    text('어서 오세요', 496, 96, t.title, true, true);
+    text('고척교회 가족이 되신 것을', 612, 34, t.ink);
+    text('마음 다해 환영합니다.', 672, 34, t.ink);
+    t.divider(c);
+    text('함께할 섬김이', 825, 29, t.sub);
+    text(v.helper, 882, 54, t.ink, true, true);
+    text('만나는 곳', 972, 29, t.sub);
+    text(v.place, 1029, 54, t.ink, true, true);
+    text(v.day + (v.time ? ' · ' + v.time : ''), 1107, 34, t.ink);
+    text('“너희도 서로 받으라” · 로마서 15장 7절', 1202, 28, t.verse, true);
     return new Promise(function (ok, no) { cv.toBlob(function (b) { if (b) ok(b); else no(new Error('blob')); }, 'image/png'); });
   });
 }
 
 function renderWelcomeCard(p) {
-  if (!p.helper) { appAlert('교회 어드민에서 섬김이를 먼저 배정해 주세요.'); return; }
+  var me = wcHelperName((loadUser() || {}).name), theme = 'flower';
   var day = wcNextSunday(wcToday());
   function field(id, label, value, type) {
     return '<label class="wc-field">' + label + '<input id="' + id + '" type="' + (type || 'text') + '" value="' + wcEsc(value) + '" maxlength="30"></label>';
   }
   wcShell(p.name + ' 님께 보내기', renderWelcomeList,
-    field('wc-helper', '섬김이(직분을 붙일 수 있어요)', p.helper) + field('wc-place', '만나는 곳', '4층 새가족실') +
-    field('wc-day', '만나는 날', day, 'date') + field('wc-time', '때', '2부 예배를 마친 뒤') +
+    field('wc-helper', '섬김이(고쳐 쓸 수 있어요)', me) + field('wc-place', '만나는 곳', '4층 새가족실') +
+    field('wc-day', '만나는 날', day, 'date') +
+    '<label class="wc-field">때<select id="wc-when">' + WC_TIMES.map(function (t) {
+      return '<option value="' + t + '"' + (t === '2부 예배 후' ? ' selected' : '') + '>' + t + '</option>';
+    }).join('') + '<option value="">직접 입력</option></select></label>' +
+    '<label class="wc-field" id="wc-time-wrap" hidden>때 직접 입력<input id="wc-time" type="text" maxlength="30"></label>' +
+    '<div class="wc-themes" role="group" aria-label="카드 모양">' + Object.keys(WC_THEMES).map(function (k) {
+      return '<button type="button" class="summary-help" data-theme="' + k + '" aria-pressed="' + (k === theme) + '">' + WC_THEMES[k].label + '</button>';
+    }).join('') + '</div>' +
     '<canvas id="wc-cv" style="width:100%;height:auto"></canvas>' +
     '<button type="button" class="summary-help" id="wc-share" disabled>카톡·문자로 보내기</button>' +
     '<button type="button" class="summary-help" id="wc-save" disabled>그림 저장</button>' +
@@ -122,8 +175,8 @@ function renderWelcomeCard(p) {
   function redraw() {
     var my = ++gen; file = null; el('wc-share').disabled = true; el('wc-save').disabled = true;
     var cv = document.createElement('canvas');
-    wcDraw(cv, { name: p.name, helper: el('wc-helper').value.trim() || p.helper, place: el('wc-place').value.trim() || '4층 새가족실',
-      day: wcDayLabel(el('wc-day').value || day), time: el('wc-time').value.trim() }).then(function (blob) {
+    wcDraw(cv, { theme: theme, name: p.name, helper: el('wc-helper').value.trim() || me, place: el('wc-place').value.trim() || '4층 새가족실',
+      day: wcDayLabel(el('wc-day').value || day), time: el('wc-when').value || el('wc-time').value.trim() }).then(function (blob) {
       if (my !== gen || !el('wc-cv')) return;
       var view = el('wc-cv'); view.width = 1080; view.height = 1350; view.getContext('2d').drawImage(cv, 0, 0);
       wcState.blob = blob; el('wc-save').disabled = false;
@@ -134,6 +187,19 @@ function renderWelcomeCard(p) {
   }
   ['wc-helper', 'wc-place', 'wc-day', 'wc-time'].forEach(function (id) {
     el(id).addEventListener('input', function () { file = null; el('wc-share').disabled = true; clearTimeout(timer); timer = setTimeout(redraw, 400); });
+  });
+  function stale() { gen++; file = null; el('wc-share').disabled = true; el('wc-save').disabled = true; clearTimeout(timer); }
+  el('wc-when').addEventListener('change', function () {
+    el('wc-time-wrap').hidden = !!el('wc-when').value; stale(); redraw();
+    if (!el('wc-when').value) el('wc-time').focus();
+  });
+  var picks = document.querySelectorAll('.wc-themes button');
+  picks.forEach(function (b) {
+    b.addEventListener('click', function () {
+      theme = b.dataset.theme;
+      picks.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      stale(); redraw();
+    });
   });
   function mark() {
     var u = loadUser();

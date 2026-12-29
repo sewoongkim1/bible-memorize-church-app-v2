@@ -81,4 +81,6 @@ test('화면 — 다음 주일 · 날짜 말', () => {
   assert.equal(ctx.wcNextSunday('2027-01-03'), '2027-01-10');
   assert.equal(ctx.wcDayLabel('2027-01-03'), '1월 3일 주일');
   assert.equal(ctx.wcDayLabel('2027-01-06'), '1월 6일 (수)');
+  assert.equal(ctx.wcHelperName(' 마섬김 '), '마섬김 섬김이');
+  assert.equal(ctx.wcHelperName(''), '');
 });
