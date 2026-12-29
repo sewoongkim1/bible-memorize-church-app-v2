@@ -15,3 +15,10 @@
 - 2026-12-29 끝: 개인정보 안내 · 운영 SQL 셋 · 시크릿 `MENU_ACCESS_SECRET` · 화면 v3.858 · `api` 배포 · **`menuAccess="test"`**(🧪 시험 명단만 · 되돌리기 `"off"`).
 - 2026-12-29 **`menuAccess="on"`**(친구 `/sql-migrate` — `test` 는 사역신청 시험 참여자만이라 넣은 14분 중 13분이 안 보였다) · 어드민에 넣은 분께만 보인다 · 운영 `menuList` 확인 · 되돌리기 `"test"`(또는 `"off"`).
 - 남음: 실기기(확인 번호 · 카카오 확인 → 목록 → 공유 창).
+
+## 「새가족 → 교육현황」 (2026-12-29)
+
+환영카드와 같은 메뉴 권한(`welcome`). 최근 1년 새가족(가족 포함)의 교육진행중·교육완료·통합교육신청·등록완료를 체크한다.
+- 저장은 `nf_app_checks`(`supabase/newfamily_check.sql`) · 액션 `nfCheckList`·`nfCheckSet`(`nf-check.ts`) · 화면 `js/nf-check.js`.
+- ⚠️ **교회 어드민이 이 표를 읽는다**(단계 · 교구 배정 · 통계). 칸 이름을 바꾸거나 지우면 어드민이 먼저 깨진다.
+- 설계: `docs/superpowers/specs/2026-12-29-newfamily-edu-check-design.md`
