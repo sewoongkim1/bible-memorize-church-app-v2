@@ -19,6 +19,7 @@
 ## 「새가족 → 교육현황」 (2026-12-29)
 
 환영카드와 같은 메뉴 권한(`welcome`). 최근 1년 새가족(가족 포함)의 교육중·통합교육·수료완료·교육중단을 체크한다(상태 차례는 설계 문서).
+- 2차(12-29): 환영카드와 같은 틀(한 분에 한 카드 · 전화·문자·자세히 — `wcAct`·`wcMoreHtml` 을 함께 쓴다) · 이름 옆에서 상태 하나를 고른다(`nfCheckSet` = `{person_id, status}`). 등록카드 내용이 나가므로 개인정보 안내 세 곳과 함께 고친다.
 - 저장은 `nf_app_checks`(`supabase/newfamily_check.sql`) · 액션 `nfCheckList`·`nfCheckSet`(`nf-check.ts`) · 화면 `js/nf-check.js`.
 - ⚠️ **교회 어드민이 이 표를 읽는다**(단계 · 교구 배정 · 통계). 칸 이름을 바꾸거나 지우면 어드민이 먼저 깨진다.
 - 설계: `docs/superpowers/specs/2026-12-29-newfamily-edu-check-design.md`
