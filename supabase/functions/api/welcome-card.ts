@@ -29,7 +29,7 @@ async function wcPeople(deps, from, to) {
   const regOf = new Map(cards.map((c) => [c.id, c.reg_date]));
   const cardOf = new Map(cards.map((c) => [c.id, c]));
   const people = await wcInChunks([...regOf.keys()], (part) =>
-    deps.db.from("nf_people").select("id,name,card_id,helper_id,relation,gender,birth,birth_lunar,phone,tel,baptized").eq("target", true).is("stopped_at", null).in("card_id", part));
+    deps.db.from("nf_people").select("id,name,card_id,helper_id,relation,gender,birth,birth_lunar,phone,tel,baptized,report_sent_at").eq("target", true).is("stopped_at", null).in("card_id", part));
   return people.map((p) => ({ id: p.id, name: p.name, cardId: p.card_id, card: cardOf.get(p.card_id), row: p,
       regDate: regOf.get(p.card_id), helperId: p.helper_id }))
     .sort((a, b) => (a.regDate < b.regDate ? 1 : a.regDate > b.regDate ? -1 : a.name.localeCompare(b.name, "ko")));
@@ -62,9 +62,9 @@ async function welcomeList(b, deps, who) {
     deps.db.from("nf_welcome_sends").select("person_id,sender_name,sent_at").in("person_id", part));
   const last = new Map();
   for (const s of sends) if (!last.has(s.person_id) || last.get(s.person_id).sent_at < s.sent_at) last.set(s.person_id, s);
-  // 미배정이 있을 때만 고를 섬김이 명단을 보낸다. me = 이름이 꼭 한 분과 같을 때만 본인.
+  // 배정 · 바꾸기에 고를 섬김이 명단(쉬는 분 뺌). me = 이름이 꼭 한 분과 같을 때만 본인.
   let pick = [], me = "";
-  if (people.some((p) => !p.helperId)) {
+  if (people.length) {
     pick = (await wcRows(deps.db.from("nf_helpers").select("id,name").eq("resting", false)))
       .map((h) => ({ id: h.id, name: h.name })).sort((x, y) => x.name.localeCompare(y.name, "ko"));
     const mine = wcKey(await wcMyName(deps, who));
@@ -73,7 +73,7 @@ async function welcomeList(b, deps, who) {
   }
   return { ok: true, helpers: pick, me, people: people.map((p) => {
     const s = last.get(p.id);
-    return { id: p.id, name: p.name, regDate: p.regDate, helper: helperOf.get(p.helperId) || "",
+    return { id: p.id, name: p.name, regDate: p.regDate, helper: helperOf.get(p.helperId) || "", locked: !!p.row.report_sent_at,
       guides: (guidesOf.get(p.cardId) || []).map((g) => g.name),
       guideInfo: (guidesOf.get(p.cardId) || []).map((g) => ({ name: g.name, mok: g.mok || "", phone: g.phone || "" })),
       relation: p.row.relation || "", gender: p.row.gender || "", birth: p.row.birth || "", birthLunar: p.row.birth_lunar === true,
@@ -95,7 +95,8 @@ async function welcomeSent(b, deps, who) {
   return { ok: true, sentOn: wcKstDay(now), sentBy: name };
 }
 
-// 교회 어드민 nfAssign 과 같은 잣대(수료 대상 · 중단 안 함 · 보고서 전 · 쉬는 섬김이 안 됨) + 비어 있을 때만.
+// 교회 어드민 nfAssign 과 같은 잣대(수료 대상 · 중단 안 함 · 보고서 전 · 쉬는 섬김이 안 됨).
+//   바꾸기는 화면에서 본 섬김이 이름(from)이 지금도 그대로일 때만 — 그사이 남이 바꾼 것을 덮어쓰지 않는다.
 async function welcomeAssign(b, deps, who) {
   const id = typeof b.person_id === "string" && WC_UUID.test(b.person_id) ? b.person_id : "";
   const helperId = typeof b.helper_id === "string" && WC_UUID.test(b.helper_id) ? b.helper_id : "";
@@ -107,18 +108,23 @@ async function welcomeAssign(b, deps, who) {
   if (!h.data || h.data.resting) return { ok: false, error: "resting" };
   const p = await deps.db.from("nf_people").select("helper_id,report_sent_at").eq("id", id).maybeSingle();
   if (p.error || !p.data) return { ok: false, error: "db" };
-  if (p.data.helper_id) return { ok: false, error: "already" };
+  const cur = p.data.helper_id || null;
+  if (cur) {
+    const was = await deps.db.from("nf_helpers").select("name").eq("id", cur).maybeSingle();
+    if (was.error) return { ok: false, error: "db" };
+    if (!was.data || wcKey(b.from) !== wcKey(was.data.name)) return { ok: false, error: "already" };
+  }
   if (p.data.report_sent_at) return { ok: false, error: "sent" };
   const name = await wcMyName(deps, who);
   if (!name) return { ok: false, error: "db" };
   const stamp = new Date(deps.now()).toISOString();
-  const upd = await deps.db.from("nf_people").update({ helper_id: helperId, assigned_at: stamp, updated_at: stamp })
-    .eq("id", id).is("helper_id", null).select("id");
+  const q = deps.db.from("nf_people").update({ helper_id: helperId, assigned_at: stamp, updated_at: stamp }).eq("id", id);
+  const upd = await (cur ? q.eq("helper_id", cur) : q.is("helper_id", null)).select("id");
   if (upd.error) return { ok: false, error: "db" };
   if (!upd.data || !upd.data.length) return { ok: false, error: "already" };
   // 교회 어드민 작업 기록 — 앱에는 운영자 계정이 없어 member_id 는 비우고 이름을 적는다. 새가족 이름은 싣지 않는다.
   const log = await deps.db.from("admin_audit").insert({ member_id: null, action: "nf.assign", target: id,
-    detail: { op: "set", helper: helperId, via: "app", by: name } });
+    detail: { op: cur ? "change" : "set", helper: helperId, via: "app", by: name } });
   if (log.error) console.error("welcomeAssign audit", log.error.message);
   return { ok: true, helper: h.data.name };
 }

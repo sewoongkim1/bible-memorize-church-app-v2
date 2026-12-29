@@ -90,11 +90,13 @@ function wcCardHtml(p, i, canAssign) {
     return href ? '<a class="wc-act" href="' + href + '">' + wcIcon(kind) + label + '</a>'
       : '<span class="wc-act" aria-disabled="true">' + wcIcon(kind) + label + '</span>';
   }
+  var change = p.helper && canAssign && !p.locked
+    ? '<button type="button" class="wc-change" aria-haspopup="dialog" aria-label="' + wcEsc(p.name) + ' 섬김이 바꾸기">바꾸기</button>' : '';
   return '<article class="wc-card" data-i="' + i + '">' +
     '<header class="wc-card-head"><b class="wc-name">' + wcEsc(p.name) + '</b>' + badge +
     '<span class="wc-date">' + wcDayLabel(p.regDate) + ' 등록</span></header>' +
     (meta ? '<p class="wc-meta">' + wcEsc(meta) + (num ? ' · ' + wcEsc(p.phone || p.tel) : '') + '</p>' : (num ? '<p class="wc-meta">' + wcEsc(p.phone || p.tel) + '</p>' : '')) +
-    '<p class="wc-who"><span><i>섬김이</i>' + (p.helper ? wcEsc(p.helper) : '아직 없음') + '</span><span><i>인도자</i>' +
+    '<p class="wc-who"><span><i>섬김이</i>' + (p.helper ? wcEsc(p.helper) : '아직 없음') + change + '</span><span><i>인도자</i>' +
     wcEsc(guideInfo.map(function (g) { return g.name; }).join(', ') || '없음') + '</span></p>' +
     (p.sentOn ? '<p class="wc-sent">✓ ' + wcDayLabel(p.sentOn) + ' 환영카드 보냄 · ' + wcEsc(p.sentBy) + '</p>' : '') +
     '<div class="wc-acts">' + act('call', num ? 'tel:' + num : '', '전화') + act('sms', mobile ? 'sms:' + mobile : '', '문자') +
@@ -106,37 +108,39 @@ function wcShowCards() {
   var found = wcFilter(wcState.people, wcFind.q, wcFind.unassigned);
   document.getElementById('wc-count').textContent = '새가족 ' + found.length + '명';
   box.innerHTML = found.map(function (p, i) {
-    return wcCardHtml(p, i, !p.helper && wcState.helpers.length > 0);
+    return wcCardHtml(p, i, !p.locked && wcState.helpers.length > 0);
   }).join('') || '<p>조건에 맞는 새가족이 없어요.</p>';
   box.querySelectorAll('.wc-make').forEach(function (b) {
     b.addEventListener('click', function () { renderWelcomeCard(found[Number(b.closest('.wc-card').dataset.i)]); });
   });
-  box.querySelectorAll('button.wc-badge').forEach(function (b) {
+  box.querySelectorAll('button.wc-badge, button.wc-change').forEach(function (b) {
     b.addEventListener('click', function () {
       wcOpenPicker(found[Number(b.closest('.wc-card').dataset.i)]);
     });
   });
 }
-// 이름 옆 「미배정」을 누르면 뜨는 섬김이 고르기 — 시스템 콤보 대신 한 줄 4명(20명까지 화면 스크롤 없이).
-//   본인이 명단에 있으면 맨 앞에 두고 미리 골라 둔다.
+// 이름 옆 「미배정」 · 섬김이 옆 「바꾸기」를 누르면 뜨는 섬김이 고르기 — 시스템 콤보 대신 한 줄 4명(20명까지 화면 스크롤 없이).
+//   본인이 명단에 있으면 맨 앞에 둔다. 처음 배정은 본인을 미리 골라 두고, 바꾸기는 지금 분을 표시한다.
 function wcClosePicker() {
   var m = document.getElementById('wc-modal'); if (m) m.remove();
   document.body.style.overflow = '';
 }
 function wcOpenPicker(p) {
   wcClosePicker();
-  var picked = wcState.me;
+  var was = p.helper || '';
+  var now = wcState.helpers.filter(function (h) { return h.name === was; })[0];
+  var picked = was ? '' : wcState.me;
   var list = wcState.helpers.slice().sort(function (x, y) { return (y.id === wcState.me ? 1 : 0) - (x.id === wcState.me ? 1 : 0); });
   var m = document.createElement('div');
   m.id = 'wc-modal'; m.className = 'wc-modal';
   m.innerHTML = '<div class="wc-sheet" role="dialog" aria-modal="true" aria-labelledby="wc-sheet-title">' +
     '<h3 id="wc-sheet-title">' + wcEsc(p.name) + ' 님의 섬김이</h3><div class="wc-names">' +
     list.map(function (h) {
-      return '<button type="button" data-id="' + wcEsc(h.id) + '" aria-pressed="' + (h.id === picked) + '">' + wcEsc(h.name) +
-        (h.id === wcState.me ? '<small>나</small>' : '') + '</button>';
+      return '<button type="button" data-id="' + wcEsc(h.id) + '" aria-pressed="' + (h.id === picked) + '"' + (now && h.id === now.id ? ' disabled' : '') + '>' + wcEsc(h.name) +
+        (now && h.id === now.id ? '<small>지금</small>' : h.id === wcState.me ? '<small>나</small>' : '') + '</button>';
     }).join('') +
     '</div><div class="wc-sheet-foot"><button type="button" class="wc-cancel">닫기</button>' +
-    '<button type="button" class="wc-do"' + (picked ? '' : ' disabled') + '>배정하기</button></div></div>';
+    '<button type="button" class="wc-do"' + (picked ? '' : ' disabled') + '>' + (was ? '바꾸기' : '배정하기') + '</button></div></div>';
   document.querySelector('.wc-wrap').appendChild(m);
   document.body.style.overflow = 'hidden';
   var go = m.querySelector('.wc-do'), names = m.querySelectorAll('.wc-names button');
@@ -152,15 +156,16 @@ function wcOpenPicker(p) {
   go.addEventListener('click', function () {
     var u = loadUser(); if (!picked || !u) return;
     go.disabled = true;
-    api.welcomeAssign(u.user_id, menuDevice(), p.id, picked).then(function (d) {
-      wcClosePicker(); p.helper = d.helper; wcShowCards(); appAlert(d.helper + ' 님을 섬김이로 배정했어요.');
+    api.welcomeAssign(u.user_id, menuDevice(), p.id, picked, was).then(function (d) {
+      wcClosePicker(); p.helper = d.helper; wcShowCards(); appAlert(d.helper + ' 님을 섬김이로 ' + (was ? '바꿨어요.' : '배정했어요.'));
     }, function (e) {
       go.disabled = false;
-      if (e && (e.code || e.message) === 'already') { wcClosePicker(); appAlert('그사이 다른 분이 배정했어요. 목록을 다시 불러올게요.'); wcLoad(); return; }
-      appAlert('배정하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+      if (e && (e.code || e.message) === 'already') { wcClosePicker(); appAlert('그사이 섬김이가 달라졌어요. 목록을 다시 불러올게요.'); wcLoad(); return; }
+      if (e && (e.code || e.message) === 'sent') { wcClosePicker(); appAlert('교육 보고서를 보낸 분은 섬김이를 바꿀 수 없어요.'); wcLoad(); return; }
+      appAlert('저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
     });
   });
-  (m.querySelector('[aria-pressed="true"]') || names[0]).focus();
+  (m.querySelector('[aria-pressed="true"]') || m.querySelector('.wc-names button:not([disabled])') || m.querySelector('.wc-cancel')).focus();
 }
 function wcLoad() {
   var u = loadUser(); if (!u) return renderEntryScreen();

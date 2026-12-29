@@ -9565,11 +9565,14 @@ html[data-fs="xl"] .km-nudge .km-nudge-tx { flex-basis: calc(100% - 80px); }
 .wc-name { font-size: 1.28rem; font-weight: 800; }
 .wc-date { margin-left: auto; font-size: .8rem; opacity: .6; }
 .wc-meta { margin: 2px 0 0; font-size: .9rem; opacity: .7; font-variant-numeric: tabular-nums; }
-.wc-who { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 10px 0 0; font-size: .95rem; font-weight: 700; }
+.wc-who { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; margin: 10px 0 0; font-size: .95rem; font-weight: 700; }
 .wc-who i { margin-right: 6px; font-style: normal; font-weight: 400; font-size: .83rem; opacity: .6; }
 .wc-sent { margin: 6px 0 0; font-size: .82rem; font-weight: 700; color: #2f7a4f; }
 .wc-badge { flex: none; min-height: 32px; font: inherit; font-size: .83rem; font-weight: 800; font-style: normal; line-height: 1.4; padding: 4px 12px; border-radius: 999px; border: 1.5px solid #b4492c; background: #fdf0ea; color: #a23d22; }
 button.wc-badge { cursor: pointer; }
+.wc-change { min-height: 32px; margin-left: 8px; padding: 2px 11px; font: inherit; font-size: .8rem; font-weight: 700; border-radius: 999px; border: 1.5px solid #c9cfdd; background: #fff; color: #0f1b3d; cursor: pointer; }
+.dark .wc-change { background: #232a3f; color: #eef1f8; border-color: #56607c; }
+.wc-names button[disabled] { opacity: .45; cursor: default; }
 .wc-acts { display: flex; gap: 8px; padding: 12px 0; }
 .wc-act { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; font: inherit; font-size: .93rem; font-weight: 800; text-decoration: none; white-space: nowrap; border-radius: 12px; border: 0; background: #eef1f8; color: var(--navy-dark); cursor: pointer; }
 .wc-act[aria-disabled="true"] { opacity: .35; cursor: default; }

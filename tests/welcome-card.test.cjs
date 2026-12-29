@@ -111,6 +111,25 @@ test('배정 — 비어 있을 때만 · 본인이 명단에 있으면 기본 ·
   assert.equal(s.t.admin_audit[0].member_id, null);
 });
 
+test('바꾸기 — 화면에서 본 섬김이가 그대로일 때만 · 보고서를 보낸 뒤에는 안 된다', async () => {
+  const s = mk();
+  const A = '55555555-5555-4555-8555-555555555555', B = '66666666-6666-4666-8666-666666666666';
+  s.t.nf_helpers = [{ id: A, name: '마섬김', resting: false }, { id: B, name: '바보냄', resting: false }];
+  s.t.nf_people[1].helper_id = A;
+  const d = J(await F.wcAction('welcomeList', {}, s.deps));
+  assert.equal(d.helpers.length, 2);   // 미배정이 없어도 바꾸려면 명단이 있어야 한다
+  assert.equal(d.me, B);
+  const go = async (helper_id, from) => J(await F.wcAction('welcomeAssign', { person_id: P2, helper_id, from }, s.deps));
+  assert.equal((await go(B)).error, 'already');          // 옛 화면(from 없음)은 덮어쓰지 않는다
+  assert.equal((await go(B, '딴사람')).error, 'already');
+  assert.deepEqual(await go(B, '마섬김'), { ok: true, helper: '바보냄' });
+  assert.equal(s.t.nf_people[1].helper_id, B);
+  assert.equal(s.t.admin_audit[0].detail.op, 'change');
+  s.t.nf_people[1].report_sent_at = '2026-12-29T00:00:00Z';
+  assert.equal((await go(A, '바보냄')).error, 'sent');
+  assert.equal(J(await F.wcAction('welcomeList', {}, s.deps)).people.find((p) => p.id === P2).locked, true);
+});
+
 test('배정 — 권한이 없으면 안 된다', async () => {
   const s = mk(async () => ({ ok: false, error: 'denied' }));
   assert.equal((await F.wcAction('welcomeAssign', { person_id: P1, helper_id: P1 }, s.deps)).error, 'denied');
