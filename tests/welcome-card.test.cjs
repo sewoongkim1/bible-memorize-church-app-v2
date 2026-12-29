@@ -14,8 +14,10 @@ function mkDb(t) {
   return { from(name) {
     const rows = t[name] || (t[name] = []);
     const where = [];
+    let upd = null;
     const q = {
       select() { return q; }, order() { return q; },
+      update(v) { upd = v; return q; },
       eq(c, v) { where.push((r) => r[c] === v); return q; },
       is(c, v) { where.push((r) => (r[c] ?? null) === v); return q; },
       gte(c, v) { where.push((r) => r[c] >= v); return q; },
@@ -23,7 +25,7 @@ function mkDb(t) {
       in(c, v) { where.push((r) => v.includes(r[c])); return q; },
       insert(r) { rows.push(Object.assign({ id: rows.length + 1 }, r)); return Promise.resolve({ error: null }); },
       maybeSingle() { return Promise.resolve({ data: hit()[0] || null, error: null }); },
-      then(res) { res({ data: hit(), error: null }); },
+      then(res) { const h = hit(); if (upd) h.forEach((r) => Object.assign(r, upd)); res({ data: h, error: null }); },
     };
     const hit = () => rows.filter((r) => where.every((f) => f(r)));
     return q;
@@ -84,6 +86,28 @@ test('보냄 — 목록에 없는 분은 받지 않는다', async () => {
   for (const id of [P3, P4, 'x', undefined]) {
     assert.equal((await F.wcAction('welcomeSent', { person_id: id }, s.deps)).error, 'bad-op');
   }
+});
+
+test('배정 — 비어 있을 때만 · 본인이 명단에 있으면 기본 · 기록을 남긴다', async () => {
+  const s = mk();
+  const H = '55555555-5555-4555-8555-555555555555', R = '66666666-6666-4666-8666-666666666666';
+  s.t.nf_helpers = [{ id: 'h1', name: '마섬김', resting: false }, { id: H, name: '바보냄', resting: false }, { id: R, name: '쉬는분', resting: true }];
+  const d = J(await F.wcAction('welcomeList', {}, s.deps));
+  assert.equal(d.me, H);
+  assert.deepEqual(d.helpers.map((h) => h.name), ['마섬김', '바보냄']);
+  const go = async (person_id, helper_id) => J(await F.wcAction('welcomeAssign', { person_id, helper_id }, s.deps));
+  assert.equal((await go(P1, R)).error, 'resting');
+  assert.equal((await go(P3, H)).error, 'bad-op');
+  assert.deepEqual(await go(P1, H), { ok: true, helper: '바보냄' });
+  assert.equal((await go(P1, H)).error, 'already');
+  assert.equal(s.t.admin_audit.filter((r) => r.target === P1).length, 1);
+  assert.equal(s.t.admin_audit[0].member_id, null);
+});
+
+test('배정 — 권한이 없으면 안 된다', async () => {
+  const s = mk(async () => ({ ok: false, error: 'denied' }));
+  assert.equal((await F.wcAction('welcomeAssign', { person_id: P1, helper_id: P1 }, s.deps)).error, 'denied');
+  assert.equal(s.t.nf_people[0].helper_id, null);
 });
 
 test('화면 — 다음 주일 · 날짜 말', () => {

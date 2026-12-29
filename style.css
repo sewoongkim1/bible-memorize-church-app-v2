@@ -9551,6 +9551,13 @@ html[data-fs="xl"] .km-nudge .km-nudge-tx { flex-basis: calc(100% - 80px); }
 .wc-line { display: block; font-size: .95rem; }
 .wc-line > span { display: inline-block; width: 4.2em; opacity: .7; }
 .wc-line em { font-style: normal; font-weight: 800; color: #a8482c; }
+.wc-assign { margin: -4px 0 14px; }
+.wc-assign [hidden] { display: none; }
+.wc-assign button { margin: 0; }
+.wc-pick { display: flex; gap: 8px; }
+.wc-pick select { flex: 1; min-width: 0; padding: 10px 12px; font: inherit; border: 1.5px solid #c9d1e3; border-radius: 10px; background: #fff; color: #222; }
+.wc-pick button { flex: none; width: auto; }
+.dark .wc-pick select { background: #232a3a; color: #e6ebf5; border-color: #3a4a68; }
 .wc-sent { display: block; margin-top: 4px; font-size: .85rem; opacity: .75; }
 .dark .wc-card { background: #232a3a; color: #e6ebf5; border-color: #3a4a68; }
 .dark .wc-line em { color: #f2a58c; }

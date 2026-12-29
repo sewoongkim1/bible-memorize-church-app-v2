@@ -1,6 +1,7 @@
 // 새가족 환영카드(2026-12-29) — 설계 docs/superpowers/specs/2026-12-29-newfamily-welcome-card-design.md
 // ⚠️ 타입 표기 · import 를 넣지 않는다(시험이 node:vm 에서 통째로 돌린다).
 // ⚠️ 새가족의 전화 · 주소 · 생일 · 사진은 읽지도 않는다. 응답은 아래 일곱 칸뿐(인도자는 이름만 — 목장 · 전화는 읽지 않는다).
+// ⚠️ 새가족 표에 쓰는 것은 welcomeAssign 하나 — 비어 있는 섬김이를 채울 때만(바꾸기 · 풀기는 교회 어드민).
 export const WC_DAYS = 92;       // 기간을 안 보낸 화면
 export const WC_MAX_DAYS = 365;  // 조회할 수 있는 가장 먼 날
 const WC_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -31,7 +32,16 @@ async function wcPeople(deps, from, to) {
     .sort((a, b) => (a.regDate < b.regDate ? 1 : a.regDate > b.regDate ? -1 : a.name.localeCompare(b.name, "ko")));
 }
 
-async function welcomeList(b, deps) {
+// 권한 줄에서 읽는 보낸 분 · 배정한 분의 이름(화면이 보낸 이름은 믿지 않는다)
+async function wcMyName(deps, who) {
+  const acc = await deps.db.from("app_menu_access").select("user_id").eq("menu_key", "welcome").eq("kakao_key", who).maybeSingle();
+  if (acc.error || !acc.data) return "";
+  const u = await deps.db.from("users").select("name").eq("id", acc.data.user_id).maybeSingle();
+  return u.error || !u.data ? "" : u.data.name;
+}
+const wcKey = (s) => String(s || "").replace(/\s+/g, "");
+
+async function welcomeList(b, deps, who) {
   const people = await wcPeople(deps, b.from, b.to);
   const guides = await wcInChunks([...new Set(people.map((p) => p.cardId))], (part) =>
     deps.db.from("nf_guides").select("card_id,seq,name").in("card_id", part));
@@ -44,7 +54,16 @@ async function welcomeList(b, deps) {
     deps.db.from("nf_welcome_sends").select("person_id,sender_name,sent_at").in("person_id", part));
   const last = new Map();
   for (const s of sends) if (!last.has(s.person_id) || last.get(s.person_id).sent_at < s.sent_at) last.set(s.person_id, s);
-  return { ok: true, people: people.map((p) => {
+  // 미배정이 있을 때만 고를 섬김이 명단을 보낸다. me = 이름이 꼭 한 분과 같을 때만 본인.
+  let pick = [], me = "";
+  if (people.some((p) => !p.helperId)) {
+    pick = (await wcRows(deps.db.from("nf_helpers").select("id,name").eq("resting", false)))
+      .map((h) => ({ id: h.id, name: h.name })).sort((x, y) => x.name.localeCompare(y.name, "ko"));
+    const mine = wcKey(await wcMyName(deps, who));
+    const same = mine ? pick.filter((h) => wcKey(h.name) === mine) : [];
+    if (same.length === 1) me = same[0].id;
+  }
+  return { ok: true, helpers: pick, me, people: people.map((p) => {
     const s = last.get(p.id);
     return { id: p.id, name: p.name, regDate: p.regDate, helper: helperOf.get(p.helperId) || "",
       guides: guidesOf.get(p.cardId) || [],
@@ -55,17 +74,43 @@ async function welcomeList(b, deps) {
 async function welcomeSent(b, deps, who) {
   const id = typeof b.person_id === "string" && WC_UUID.test(b.person_id) ? b.person_id : "";
   if (!id || !(await wcPeople(deps, wcKstDay(deps.now() - WC_MAX_DAYS * 86400000))).some((p) => p.id === id)) return { ok: false, error: "bad-op" };
-  const acc = await deps.db.from("app_menu_access").select("user_id").eq("menu_key", "welcome").eq("kakao_key", who).maybeSingle();
-  if (acc.error || !acc.data) return { ok: false, error: "db" };
-  const u = await deps.db.from("users").select("name").eq("id", acc.data.user_id).maybeSingle();
-  if (u.error || !u.data) return { ok: false, error: "db" };
+  const name = await wcMyName(deps, who);
+  if (!name) return { ok: false, error: "db" };
   const now = deps.now();
-  const ins = await deps.db.from("nf_welcome_sends").insert({ person_id: id, sender_name: u.data.name, sent_at: new Date(now).toISOString() });
+  const ins = await deps.db.from("nf_welcome_sends").insert({ person_id: id, sender_name: name, sent_at: new Date(now).toISOString() });
   if (ins.error) return { ok: false, error: "db" };
-  return { ok: true, sentOn: wcKstDay(now), sentBy: u.data.name };
+  return { ok: true, sentOn: wcKstDay(now), sentBy: name };
 }
 
-const WC_HANDLERS = { welcomeList, welcomeSent };
+// 교회 어드민 nfAssign 과 같은 잣대(수료 대상 · 중단 안 함 · 보고서 전 · 쉬는 섬김이 안 됨) + 비어 있을 때만.
+async function welcomeAssign(b, deps, who) {
+  const id = typeof b.person_id === "string" && WC_UUID.test(b.person_id) ? b.person_id : "";
+  const helperId = typeof b.helper_id === "string" && WC_UUID.test(b.helper_id) ? b.helper_id : "";
+  if (!id || !helperId || !(await wcPeople(deps, wcKstDay(deps.now() - WC_MAX_DAYS * 86400000))).some((p) => p.id === id)) {
+    return { ok: false, error: "bad-op" };
+  }
+  const h = await deps.db.from("nf_helpers").select("id,name,resting").eq("id", helperId).maybeSingle();
+  if (h.error) return { ok: false, error: "db" };
+  if (!h.data || h.data.resting) return { ok: false, error: "resting" };
+  const p = await deps.db.from("nf_people").select("helper_id,report_sent_at").eq("id", id).maybeSingle();
+  if (p.error || !p.data) return { ok: false, error: "db" };
+  if (p.data.helper_id) return { ok: false, error: "already" };
+  if (p.data.report_sent_at) return { ok: false, error: "sent" };
+  const name = await wcMyName(deps, who);
+  if (!name) return { ok: false, error: "db" };
+  const stamp = new Date(deps.now()).toISOString();
+  const upd = await deps.db.from("nf_people").update({ helper_id: helperId, assigned_at: stamp, updated_at: stamp })
+    .eq("id", id).is("helper_id", null).select("id");
+  if (upd.error) return { ok: false, error: "db" };
+  if (!upd.data || !upd.data.length) return { ok: false, error: "already" };
+  // 교회 어드민 작업 기록 — 앱에는 운영자 계정이 없어 member_id 는 비우고 이름을 적는다. 새가족 이름은 싣지 않는다.
+  const log = await deps.db.from("admin_audit").insert({ member_id: null, action: "nf.assign", target: id,
+    detail: { op: "set", helper: helperId, via: "app", by: name } });
+  if (log.error) console.error("welcomeAssign audit", log.error.message);
+  return { ok: true, helper: h.data.name };
+}
+
+const WC_HANDLERS = { welcomeList, welcomeSent, welcomeAssign };
 export async function wcAction(name, b, deps) {
   const fn = Object.prototype.hasOwnProperty.call(WC_HANDLERS, name) ? WC_HANDLERS[name] : null;
   if (!fn) return { ok: false, error: "bad-op" };

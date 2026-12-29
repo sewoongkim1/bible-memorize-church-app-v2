@@ -287,6 +287,7 @@ const api = {
   // 🌱 새가족 환영카드(2026-12-29 · 권한 메뉴 welcome)
   welcomeList: (user_id, menu_device, from, to) => supaCall("welcomeList", { user_id, menu_device, from, to }),
   welcomeSent: (user_id, menu_device, person_id) => supaCall("welcomeSent", { user_id, menu_device, person_id }),
+  welcomeAssign: (user_id, menu_device, person_id, helper_id) => supaCall("welcomeAssign", { user_id, menu_device, person_id, helper_id }),
   dutyList: (user_id) => supaCall("dutyList", { user_id }),
   dutyBoard: (id, user_id) => supaCall("dutyBoard", { id, user_id }),
   dutyApply: (slot_id, user_id, ack_locked) => supaCall("dutyApply", { slot_id, user_id, ack_locked: ack_locked === true }),

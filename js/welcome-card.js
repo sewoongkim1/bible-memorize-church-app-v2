@@ -1,6 +1,6 @@
 // 🌱 새가족 환영카드(2026-12-29 · 설계 docs/superpowers/specs/2026-12-29-newfamily-welcome-card-design.md) — 지연 파일.
 //   ⚠️ 새가족 목록은 기기에 저장하지 않는다(메모리에만).
-var wcState = { people: [], blob: null, seq: 0 };
+var wcState = { people: [], helpers: [], me: '', blob: null, seq: 0 };
 
 function wcNextSunday(ymd) {
   var d = new Date(ymd + 'T00:00:00Z');
@@ -55,9 +55,37 @@ function wcShowCards() {
   var box = document.getElementById('wc-list'); if (!box) return;
   var found = wcFilter(wcState.people, wcFind.q, wcFind.unassigned);
   document.getElementById('wc-count').textContent = found.length + '명';
-  box.innerHTML = found.map(function (p, i) { return wcCardHtml(p, i); }).join('') || '<p>조건에 맞는 새가족이 없어요.</p>';
+  box.innerHTML = found.map(function (p, i) {
+    return wcCardHtml(p, i) + (!p.helper && wcState.helpers.length ? wcAssignHtml(i) : '');
+  }).join('') || '<p>조건에 맞는 새가족이 없어요.</p>';
   box.querySelectorAll('.wc-card').forEach(function (b) {
     b.addEventListener('click', function () { renderWelcomeCard(found[Number(b.dataset.i)]); });
+  });
+  box.querySelectorAll('.wc-assign').forEach(function (wrap) { wcBindAssign(wrap, found[Number(wrap.dataset.i)]); });
+}
+// 미배정 줄 아래 — 누르면 섬김이를 고르는 칸이 열린다(본인이 명단에 있으면 미리 골라 둔다).
+function wcAssignHtml(i) {
+  return '<div class="wc-assign" data-i="' + i + '"><button type="button" class="summary-help wc-open">섬김이 배정</button>' +
+    '<div class="wc-pick" hidden><select aria-label="섬김이">' + (wcState.me ? '' : '<option value="">섬김이를 고르세요</option>') +
+    wcState.helpers.map(function (h) {
+      return '<option value="' + wcEsc(h.id) + '"' + (h.id === wcState.me ? ' selected' : '') + '>' + wcEsc(h.name) + (h.id === wcState.me ? ' (나)' : '') + '</option>';
+    }).join('') + '</select><button type="button" class="summary-help wc-do">배정하기</button></div></div>';
+}
+function wcBindAssign(wrap, p) {
+  var open = wrap.querySelector('.wc-open'), pick = wrap.querySelector('.wc-pick'),
+    sel = wrap.querySelector('select'), go = wrap.querySelector('.wc-do');
+  open.addEventListener('click', function () { open.hidden = true; pick.hidden = false; sel.focus(); });
+  go.addEventListener('click', function () {
+    var u = loadUser(); if (!sel.value || !u) return;
+    go.disabled = true;
+    api.welcomeAssign(u.user_id, menuDevice(), p.id, sel.value).then(function (d) {
+      p.helper = d.helper; wcShowCards(); appAlert(d.helper + ' 님을 섬김이로 배정했어요.');
+    }, function (e) {
+      go.disabled = false;
+      var why = e && (e.code || e.message);
+      if (why === 'already') { appAlert('그사이 다른 분이 배정했어요. 목록을 다시 불러올게요.'); wcLoad(); return; }
+      appAlert('배정하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+    });
   });
 }
 function wcLoad() {
@@ -68,6 +96,7 @@ function wcLoad() {
   api.welcomeList(u.user_id, menuDevice(), wcFind.from, wcFind.to).then(function (d) {
     if (my !== wcState.seq || !document.getElementById('wc-list')) return;
     // 옛 서버는 기간을 모른다 — 화면에서도 한 번 거른다
+    wcState.helpers = d.helpers || []; wcState.me = d.me || '';
     wcState.people = (d.people || []).filter(function (p) { return p.regDate >= wcFind.from && p.regDate <= wcFind.to; });
     wcShowCards();
   }, function () {

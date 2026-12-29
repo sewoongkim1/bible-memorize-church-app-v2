@@ -711,7 +711,7 @@ Deno.serve(async (req) => {
       // ---- 🔒 메뉴 권한(2026-12-29 · 처리는 menu-access.ts maAction 한 곳 · 응답에 user_id · kakao_key 없음) ----
       case "menuList": case "menuAuthStart": case "menuAuthFinish": case "menuState": case "menuTestData":
         return json(await maAction(body.action, body, MA_DEPS));
-      case "welcomeList": case "welcomeSent":
+      case "welcomeList": case "welcomeSent": case "welcomeAssign":
         return json(await wcAction(body.action, body, WC_DEPS));
       // ---- 💬 카톡으로 묵상 받기(2026-12-24 · 문 kakaoMemoOpen · 처리는 kakao-memo.ts kmAction 한 곳 · 응답에 user_id · 토큰 · 카카오 회원번호 없음) ----
       //   ⚠️ 한 줄에 case 하나 — tools/deploy-fn.py 는 줄 머리의 case 만 센다. 이 열은 KM_ACTION_NAMES 와 같게(tests/kakao-memo-api.test.cjs ⑰).
