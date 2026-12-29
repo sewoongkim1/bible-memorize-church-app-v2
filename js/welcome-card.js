@@ -148,21 +148,21 @@ function wcSheet(html) {
   m.addEventListener('keydown', function (e) { if (e.key === 'Escape') wcClosePicker(); });
   return m;
 }
-// 날짜 고르기 — 시스템 달력 대신. 지난 날은 못 고르고 주일은 붉게.
-function wcPickDay(value, onPick) {
-  var today = wcToday(), ym = (value || today).slice(0, 7);
+// 날짜 고르기 — 시스템 달력 대신. range 밖의 날은 못 고르고 주일은 붉게. range = { min, max }(max 없으면 끝없음)
+function wcPickDay(value, onPick, range) {
+  var min = range.min, max = range.max || '9999-12-31', ym = (value || wcToday()).slice(0, 7);
   var m = wcSheet('<div class="wc-cal-head"><button type="button" data-step="-1" aria-label="지난달">‹</button>' +
     '<h3 id="wc-sheet-title" aria-live="polite"></h3><button type="button" data-step="1" aria-label="다음 달">›</button></div>' +
     '<div class="wc-cal-week" aria-hidden="true">' + '일월화수목금토'.split('').map(function (w) { return '<span>' + w + '</span>'; }).join('') + '</div>' +
     '<div class="wc-cal"></div><div class="wc-sheet-foot"><button type="button" class="wc-cancel">닫기</button></div>');
-  var grid = m.querySelector('.wc-cal'), prev = m.querySelector('[data-step="-1"]');
+  var grid = m.querySelector('.wc-cal'), prev = m.querySelector('[data-step="-1"]'), next = m.querySelector('[data-step="1"]');
   function show() {
     m.querySelector('h3').textContent = ym.slice(0, 4) + '년 ' + Number(ym.slice(5, 7)) + '월';
-    prev.disabled = ym <= today.slice(0, 7);
+    prev.disabled = ym <= min.slice(0, 7); next.disabled = ym >= max.slice(0, 7);
     grid.innerHTML = wcMonthCells(ym).map(function (d, i) {
       if (!d) return '<span></span>';
       return '<button type="button" data-day="' + d + '" aria-label="' + wcDayLabel(d) + '" aria-pressed="' + (d === value) + '"' +
-        (i % 7 === 0 ? ' class="wc-sun"' : '') + (d < today ? ' disabled' : '') + '>' + Number(d.slice(8)) + '</button>';
+        (i % 7 === 0 ? ' class="wc-sun"' : '') + (d < min || d > max ? ' disabled' : '') + '>' + Number(d.slice(8)) + '</button>';
     }).join('');
   }
   show();
@@ -244,8 +244,14 @@ function renderWelcomeList() {
   if (!wcFind) wcFind = { from: wcMonthAgo(today), to: today, q: '', unassigned: false };
   var min = new Date(Date.parse(today) - 365 * 86400000).toISOString().slice(0, 10);
   function date(id, label, value) {
-    return '<input id="' + id + '" type="date" aria-label="' + label + '" min="' + min + '" max="' + today + '" value="' + value + '">';
+    return '<button type="button" class="wc-pick" id="' + id + '" value="' + value + '" aria-haspopup="dialog" aria-label="' + label + ' ' + value + '">' +
+      value.replace(/-/g, '.') + '</button>';
   }
+  // 고른 날을 단추에 적는다
+  function setDate(id, label, value) {
+    var b = el(id); b.value = value; b.textContent = value.replace(/-/g, '.'); b.setAttribute('aria-label', label + ' ' + value);
+  }
+  function setRange() { setDate('wc-from', '등록일 부터', wcFind.from); setDate('wc-to', '등록일 까지', wcFind.to); }
   wcShell('새가족 환영카드', renderSummary,
     '<section class="wc-panel" aria-label="조회 조건">' +
     '<input id="wc-q" type="search" maxlength="20" placeholder="새가족 · 섬김이 · 인도자 이름" aria-label="이름 찾기" value="' + wcEsc(wcFind.q) + '">' +
@@ -260,16 +266,20 @@ function renderWelcomeList() {
   function marks() {
     chips.forEach(function (c) { c.setAttribute('aria-pressed', String(wcFind.to === today && wcFind.from === wcSpanFrom(today, c.dataset.span))); });
   }
-  ['wc-from', 'wc-to'].forEach(function (id) {
-    el(id).addEventListener('change', function () {
-      if (!el('wc-from').value || !el('wc-to').value) return;
-      wcFind.from = el('wc-from').value; wcFind.to = el('wc-to').value; marks(); wcLoad();
+  // 앞뒤가 뒤집히면 다른 쪽도 같은 날로 맞춘다
+  ['from', 'to'].forEach(function (key) {
+    el('wc-' + key).addEventListener('click', function () {
+      wcPickDay(wcFind[key], function (d) {
+        wcFind[key] = d;
+        if (wcFind.from > wcFind.to) wcFind[key === 'from' ? 'to' : 'from'] = d;
+        setRange(); marks(); wcLoad(); el('wc-' + key).focus();
+      }, { min: min, max: today });
     });
   });
   chips.forEach(function (c) {
     c.addEventListener('click', function () {
       wcFind.from = wcSpanFrom(today, c.dataset.span); wcFind.to = today;
-      el('wc-from').value = wcFind.from; el('wc-to').value = wcFind.to; marks(); wcLoad();
+      setRange(); marks(); wcLoad();
     });
   });
   el('wc-q').addEventListener('input', function () { wcFind.q = el('wc-q').value; if (el('wc-count').textContent) wcShowCards(); });
@@ -457,7 +467,7 @@ function renderWelcomeCard(p) {
     var b = el(id); b.value = value; b.textContent = text; stale(); redraw(); b.focus();
   }
   el('wc-day').addEventListener('click', function () {
-    wcPickDay(el('wc-day').value, function (d) { picked('wc-day', d, wcDayLabel(d)); });
+    wcPickDay(el('wc-day').value, function (d) { picked('wc-day', d, wcDayLabel(d)); }, { min: wcToday() });
   });
   el('wc-when').addEventListener('click', function () {
     wcPickTime(el('wc-when').value, function (t) {
