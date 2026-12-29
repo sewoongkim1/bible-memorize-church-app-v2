@@ -387,8 +387,6 @@ function wcDraw(cv, v) {
       c.save(); c.translate(left + w / 2, a[4] + h / 2); if (a[6]) c.scale(-1, 1); c.rotate(a[5] * Math.PI / 180);
       c.drawImage(img, -w / 2, -h / 2, w, h); c.restore();
     });
-    var lw = logo.width * 140 / logo.height;
-    c.drawImage(logo, 540 - lw / 2, 112, lw, 140);
     c.textAlign = 'center'; c.textBaseline = 'middle';
     // 글자는 모두 굵게(2026-12-29 친구) — 고운돋움은 굵은 파일이 없어 같은 색으로 획을 덧그린다. 바탕(명조)은 700 파일.
     function setFont(size, head) {
@@ -405,8 +403,8 @@ function wcDraw(cv, v) {
         c.strokeStyle = color; c.lineJoin = 'round'; c.lineWidth = size * (heavy ? 0.034 : 0.022); c.strokeText(s, 540, y);
       }
     }
-    text(v.name + ' 님', 318, 60, t.ink, true, true);
-    text('어서 오세요', 424, 116, t.title, true, true);
+    text(v.name + ' 님', 150, 60, t.ink, true, true);
+    text('어서 오세요', 268, 116, t.title, true, true);
     // 인사말 — 제목과 구분선 사이에 가운데로. 길면 글자를 줄여 네 줄까지.
     var size = 50, lines;
     var wrap = function () {
@@ -416,15 +414,19 @@ function wcDraw(cv, v) {
     while ((lines = wrap()).length > 3 && size > 42) size -= 2;
     while (lines.length > 4 && size > 30) { size -= 2; lines = wrap(); }
     lines = lines.slice(0, 4);
-    var gap = lines.length > 3 ? size * 1.3 : size * 1.45;
-    lines.forEach(function (l, i) { text(l, 615 + (i - (lines.length - 1) / 2) * gap, size, t.ink); });
-    t.divider(c);
-    text('함께할 섬김이', 810, 36, t.sub);
-    text(v.helper, 868, 70, t.ink, true, true);
-    text('만나는 곳', 976, 36, t.sub);
-    text(v.place, 1034, 70, t.ink, true, true);
-    text(v.day + (v.time ? ' · ' + v.time : ''), 1132, 48, t.ink, false, true);
-    text('“너희도 서로 받으라” · 로마서 15장 7절', 1220, 34, t.verse, true);
+    var gap = size * (lines.length > 3 ? 1.55 : 1.7);
+    lines.forEach(function (l, i) { text(l, 468 + (i - (lines.length - 1) / 2) * gap, size, t.ink); });
+    c.save(); c.translate(0, -124); t.divider(c); c.restore();   // 구분선은 y 630
+    text('함께할 섬김이', 696, 36, t.sub);
+    text(v.helper, 770, 70, t.ink, true, true);
+    text('만나는 곳', 870, 36, t.sub);
+    text(v.place, 944, 70, t.ink, true, true);
+    text(v.day + (v.time ? ' · ' + v.time : ''), 1042, 48, t.ink, false, true);
+    text('“너희도 서로 받으라” · 로마서 15장 7절', 1122, 34, t.verse, true);
+    // 교회 마크는 맨 아래에 가로로 — 세로 로고 파일에서 마크(위)와 글자(아래)를 잘라 나란히 놓는다
+    var mh = 96, th = 50, mw = logo.width * mh / 487, tw = logo.width * th / 99, lx = 540 - (mw + 16 + tw) / 2;
+    c.drawImage(logo, 0, 0, logo.width, 487, lx, 1170, mw, mh);
+    c.drawImage(logo, 0, 506, logo.width, 99, lx + mw + 16, 1170 + (mh - th) / 2, tw, th);
     return new Promise(function (ok, no) { cv.toBlob(function (b) { if (b) ok(b); else no(new Error('blob')); }, 'image/png'); });
   });
 }
