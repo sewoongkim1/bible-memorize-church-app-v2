@@ -19,6 +19,7 @@ import { ocAction } from "./offering-consent.ts";   // 📝 헌금내역조회�
 import { ptAction } from "./pray-topics.ts";   // 📿 나의 기도제목 2027(2026-12-21 · 문 prayerTopicsOpen · 본인만 · 액션 열은 pray-topics.ts PT_ACTION_NAMES · docs/superpowers/specs/2026-12-21-prayer-topics-2027-design.md)
 import { kmAction, kmDaily, kmPurge, kmMonitorProblems, KM_CONFIG_KEY } from "./kakao-memo.ts";   // 💬 카톡으로 묵상 받기(2026-12-24 · 문 kakaoMemoOpen · 액션 열은 kakao-memo.ts KM_ACTION_NAMES · docs/superpowers/specs/2026-12-24-kakao-memo-daily-meditation-design.md)
 import { maAction, maGuard } from "./menu-access.ts";   // 🔒 암송앱 메뉴 권한(2026-12-29 · 문 menuAccess · 설계 docs/superpowers/specs/2026-12-29-app-menu-access-design.md)
+import { nfCheckAction } from "./nf-check.ts";   // ✅ 새가족 교육현황(2026-12-29 · 권한은 환영카드와 같다)
 import { wcAction } from "./welcome-card.ts";   // 🌱 새가족 환영카드(2026-12-29 · 권한 메뉴 welcome)
 import { widgetVerseBadge, queueVerseEmojiFill } from "./verse-emoji.ts";   // 이번주 말씀 위젯 머리말 「🐑 3일째」(2026-10-13)
 
@@ -713,6 +714,8 @@ Deno.serve(async (req) => {
         return json(await maAction(body.action, body, MA_DEPS));
       case "welcomeList": case "welcomeSent": case "welcomeAssign":
         return json(await wcAction(body.action, body, WC_DEPS));
+      case "nfCheckList": case "nfCheckSet":
+        return json(await nfCheckAction(body.action, body, WC_DEPS));
       // ---- 💬 카톡으로 묵상 받기(2026-12-24 · 문 kakaoMemoOpen · 처리는 kakao-memo.ts kmAction 한 곳 · 응답에 user_id · 토큰 · 카카오 회원번호 없음) ----
       //   ⚠️ 한 줄에 case 하나 — tools/deploy-fn.py 는 줄 머리의 case 만 센다. 이 열은 KM_ACTION_NAMES 와 같게(tests/kakao-memo-api.test.cjs ⑰).
       case "kmStatus":

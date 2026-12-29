@@ -226,6 +226,7 @@ PURE_TESTS += ["tests/kakao-memo-privacy.test.cjs"]
 PURE_TESTS += ["tests/menu-access.test.cjs"]
 # 새가족 환영카드(2026-12-29) — 서버 규칙 · 화면 순수 함수
 PURE_TESTS += ["tests/welcome-card.test.cjs"]
+PURE_TESTS += ["tests/nf-check.test.cjs"]
 
 print("\n[3] 순수 함수 검사 (node --test)")
 for t in PURE_TESTS:
