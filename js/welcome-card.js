@@ -16,6 +16,7 @@ function wcToday() { return new Date(Date.now() + 9 * 3600000).toISOString().sli
 function wcEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
 function wcShell(title, back, body) {
+  document.body.style.overflow = '';   // 섬김이 고르기 창을 연 채 화면이 바뀐 때
   var app = document.getElementById('app');
   app.innerHTML = '<div class="wc-wrap"><h2>' + wcEsc(title) + '</h2>' + body +
     '<button type="button" class="wc-back" id="wc-back" aria-label="뒤로">← 뒤로</button></div>';
@@ -46,7 +47,7 @@ function wcFilter(people, q, unassigned) {
 function wcCardHtml(p, i, canAssign) {
   function line(label, value) { return '<span class="wc-line"><span>' + label + '</span>' + value + '</span>'; }
   var badge = p.helper ? '' : canAssign
-    ? '<button type="button" class="wc-badge" aria-expanded="false" aria-label="' + wcEsc(p.name) + ' 섬김이 배정">미배정</button>'
+    ? '<button type="button" class="wc-badge" aria-haspopup="dialog" aria-label="' + wcEsc(p.name) + ' 섬김이 배정">미배정</button>'
     : '<em class="wc-badge">미배정</em>';
   return '<div class="wc-card" data-i="' + i + '">' +
     '<span class="wc-card-head"><button type="button" class="wc-name">' + wcEsc(p.name) + '</button>' + badge +
@@ -61,42 +62,62 @@ function wcShowCards() {
   var found = wcFilter(wcState.people, wcFind.q, wcFind.unassigned);
   document.getElementById('wc-count').textContent = found.length + '명';
   box.innerHTML = found.map(function (p, i) {
-    var can = !p.helper && wcState.helpers.length > 0;
-    return wcCardHtml(p, i, can) + (can ? wcAssignHtml(i) : '');
+    return wcCardHtml(p, i, !p.helper && wcState.helpers.length > 0);
   }).join('') || '<p>조건에 맞는 새가족이 없어요.</p>';
   box.querySelectorAll('.wc-card').forEach(function (b) {
     b.addEventListener('click', function () { renderWelcomeCard(found[Number(b.dataset.i)]); });
   });
-  box.querySelectorAll('.wc-assign').forEach(function (wrap) {
-    wcBindAssign(wrap, box.querySelector('.wc-card[data-i="' + wrap.dataset.i + '"] .wc-badge'), found[Number(wrap.dataset.i)]);
+  box.querySelectorAll('button.wc-badge').forEach(function (b) {
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();   // 카드 누름(환영카드 만들기)으로 번지지 않게
+      wcOpenPicker(found[Number(b.closest('.wc-card').dataset.i)]);
+    });
   });
 }
-// 이름 옆 「미배정」을 누르면 카드 아래에 섬김이를 고르는 칸이 열린다(본인이 명단에 있으면 미리 골라 둔다).
-function wcAssignHtml(i) {
-  return '<div class="wc-assign" data-i="' + i + '" hidden><div class="wc-pick"><select aria-label="섬김이">' + (wcState.me ? '' : '<option value="">섬김이를 고르세요</option>') +
-    wcState.helpers.map(function (h) {
-      return '<option value="' + wcEsc(h.id) + '"' + (h.id === wcState.me ? ' selected' : '') + '>' + wcEsc(h.name) + (h.id === wcState.me ? ' (나)' : '') + '</option>';
-    }).join('') + '</select><button type="button" class="summary-help wc-do">배정하기</button></div></div>';
+// 이름 옆 「미배정」을 누르면 뜨는 섬김이 고르기 — 시스템 콤보 대신 한 줄 4명(20명까지 화면 스크롤 없이).
+//   본인이 명단에 있으면 맨 앞에 두고 미리 골라 둔다.
+function wcClosePicker() {
+  var m = document.getElementById('wc-modal'); if (m) m.remove();
+  document.body.style.overflow = '';
 }
-function wcBindAssign(wrap, open, p) {
-  var sel = wrap.querySelector('select'), go = wrap.querySelector('.wc-do');
-  open.addEventListener('click', function (e) {
-    e.stopPropagation();   // 카드 누름(환영카드 만들기)으로 번지지 않게
-    wrap.hidden = !wrap.hidden; open.setAttribute('aria-expanded', String(!wrap.hidden));
-    if (!wrap.hidden) sel.focus();
+function wcOpenPicker(p) {
+  wcClosePicker();
+  var picked = wcState.me;
+  var list = wcState.helpers.slice().sort(function (x, y) { return (y.id === wcState.me ? 1 : 0) - (x.id === wcState.me ? 1 : 0); });
+  var m = document.createElement('div');
+  m.id = 'wc-modal'; m.className = 'wc-modal';
+  m.innerHTML = '<div class="wc-sheet" role="dialog" aria-modal="true" aria-labelledby="wc-sheet-title">' +
+    '<h3 id="wc-sheet-title">' + wcEsc(p.name) + ' 님의 섬김이</h3><div class="wc-names">' +
+    list.map(function (h) {
+      return '<button type="button" data-id="' + wcEsc(h.id) + '" aria-pressed="' + (h.id === picked) + '">' + wcEsc(h.name) +
+        (h.id === wcState.me ? '<small>나</small>' : '') + '</button>';
+    }).join('') +
+    '</div><div class="wc-sheet-foot"><button type="button" class="wc-cancel">닫기</button>' +
+    '<button type="button" class="wc-do"' + (picked ? '' : ' disabled') + '>배정하기</button></div></div>';
+  document.querySelector('.wc-wrap').appendChild(m);
+  document.body.style.overflow = 'hidden';
+  var go = m.querySelector('.wc-do'), names = m.querySelectorAll('.wc-names button');
+  m.addEventListener('click', function (e) { if (e.target === m) wcClosePicker(); });
+  m.addEventListener('keydown', function (e) { if (e.key === 'Escape') wcClosePicker(); });
+  m.querySelector('.wc-cancel').addEventListener('click', wcClosePicker);
+  names.forEach(function (b) {
+    b.addEventListener('click', function () {
+      picked = b.dataset.id; go.disabled = false;
+      names.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    });
   });
   go.addEventListener('click', function () {
-    var u = loadUser(); if (!sel.value || !u) return;
+    var u = loadUser(); if (!picked || !u) return;
     go.disabled = true;
-    api.welcomeAssign(u.user_id, menuDevice(), p.id, sel.value).then(function (d) {
-      p.helper = d.helper; wcShowCards(); appAlert(d.helper + ' 님을 섬김이로 배정했어요.');
+    api.welcomeAssign(u.user_id, menuDevice(), p.id, picked).then(function (d) {
+      wcClosePicker(); p.helper = d.helper; wcShowCards(); appAlert(d.helper + ' 님을 섬김이로 배정했어요.');
     }, function (e) {
       go.disabled = false;
-      var why = e && (e.code || e.message);
-      if (why === 'already') { appAlert('그사이 다른 분이 배정했어요. 목록을 다시 불러올게요.'); wcLoad(); return; }
+      if (e && (e.code || e.message) === 'already') { wcClosePicker(); appAlert('그사이 다른 분이 배정했어요. 목록을 다시 불러올게요.'); wcLoad(); return; }
       appAlert('배정하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
     });
   });
+  (m.querySelector('[aria-pressed="true"]') || names[0]).focus();
 }
 function wcLoad() {
   var u = loadUser(); if (!u) return renderEntryScreen();
