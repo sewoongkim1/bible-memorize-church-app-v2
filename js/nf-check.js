@@ -45,7 +45,7 @@ function nfCardHtml(f, p) {
   return '<article class="wc-card nfc-card' + (head ? ' wc-sub' : '') + '" data-id="' + wcEsc(p.id) + '">' + wcCardTop(p, head, wcKin(p), pick, f.regDate) +
     (meta ? '<p class="wc-meta">' + wcEsc(meta) + '</p>' : '') +
     '<p class="wc-who">' + (p.helper || p.target ? '<span><i>섬김이</i>' + wcEsc(p.helper || '아직 없음') + '</span>' : '') +
-    '<span><i>인도자</i>' + wcEsc(guides || '없음') + '</span></p>' +
+    '<span><i>인도자</i>' + wcEsc(guides || '스스로') + '</span></p>' +
     '<div class="wc-acts">' + wcAct('call', num ? 'tel:' + num : '', '전화') + wcAct('sms', mobile ? 'sms:' + mobile : '', '문자') + '</div>' +
     wcMoreHtml(all) + '</article>';
 }
