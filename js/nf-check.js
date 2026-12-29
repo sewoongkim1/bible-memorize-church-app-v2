@@ -37,11 +37,13 @@ function nfCardHtml(f, p) {
   var num = wcDigits(p.phone) || wcDigits(p.tel), mobile = wcDigits(p.phone);
   var meta = [p.relation === '본인' ? '' : p.relation, p.gender, wcAge(p.birth, wcToday()), f.service, p.phone || p.tel].filter(Boolean).join(' · ');
   var guides = (f.guides || []).join(', ');
+  // 가족의 카드에는 대표(카드의 본인) 이름을 적는다
+  var head = p.relation === '본인' ? null : (p.family || []).filter(function (m) { return m.relation === '본인'; })[0];
   return '<article class="wc-card nfc-card" data-id="' + wcEsc(p.id) + '"><header class="wc-card-head"><b class="wc-name">' + wcEsc(p.name) + '</b>' +
     '<button type="button" class="nfc-pick" aria-haspopup="dialog" aria-label="' + wcEsc(p.name) + ' 교육 상태"' + (p.stoppedAdmin || nfStatus(p) === 'done' ? ' disabled' : '') + '>' +
     nfLabel(nfStatus(p)) + '</button><span class="wc-date">' + wcDayLabel(f.regDate) + ' 등록</span></header>' +
     (meta ? '<p class="wc-meta">' + wcEsc(meta) + '</p>' : '') +
-    '<p class="wc-who">' + (p.helper || p.target ? '<span><i>섬김이</i>' + wcEsc(p.helper || '아직 없음') + '</span>' : '') +
+    '<p class="wc-who">' + (head ? '<span><i>대표</i>' + wcEsc(head.name) + '</span>' : '') + (p.helper || p.target ? '<span><i>섬김이</i>' + wcEsc(p.helper || '아직 없음') + '</span>' : '') +
     '<span><i>인도자</i>' + wcEsc(guides || '없음') + '</span></p>' +
     '<div class="wc-acts">' + wcAct('call', num ? 'tel:' + num : '', '전화') + wcAct('sms', mobile ? 'sms:' + mobile : '', '문자') + '</div>' +
     wcMoreHtml(all) + '</article>';
