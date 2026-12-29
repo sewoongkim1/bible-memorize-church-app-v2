@@ -370,8 +370,9 @@ function wcGlow(mid, soft, edge) {
     c.fillStyle = bg; c.fillRect(-2, -2, 4, 4); c.restore();
   };
 }
-// 카드 모양 셋 — 글자 내용·자리는 같고 바탕·그림·색·글꼴만 다르다. 원본 자료/newfamily/welcome/.
+// 카드 모양 여섯 — 글자 내용·자리는 같고 바탕·그림·색·글꼴만 다르다. 원본 자료/newfamily/welcome/.
 //   art: [잎 번호, 높이, 왼쪽(없으면 null), 오른쪽, 위, 돌리는 각, 좌우 뒤집기]
+//   bg: 바탕 그림 한 장(1080×1350 · img/frame/card-*.webp · Gemini 로 글자 없이 만든 것 2026-12-30). back(c, 그림) 이 그린다.
 var WC_THEMES = {
   flower: { label: '들꽃', fonts: ['WcRound'], head: WC_ROUND, body: WC_ROUND,
     ink: '#3f2b23', title: '#a84a2e', sub: '#7a5646', verse: '#7a5646',
@@ -393,7 +394,37 @@ var WC_THEMES = {
     ink: '#1d2a1f', title: '#2f4d2c', sub: '#465040', verse: '#465040',
     art: [[3, 580, -115, 0, 830, 14], [2, 560, null, -170, 840, -14, true], [2, 350, null, -100, -55, 204], [3, 360, -65, 0, -50, 156]],
     back: wcGlow('#fffdf8', '#edf1e4', '#d8e0cb'),
-    divider: function (c) { c.fillStyle = '#b9a46a'; c.fillRect(500, 752, 80, 3); } }
+    divider: function (c) { c.fillStyle = '#b9a46a'; c.fillRect(500, 752, 80, 3); } },
+  navy: { label: '남색', fonts: ['WcBatang'], head: WC_BATANG, body: WC_BATANG,
+    ink: '#f6efdd', title: '#e8c877', sub: '#c9b98f', verse: '#d9c48d', art: [], bg: 'img/frame/card-navy.webp',
+    back: function (c, img) {
+      c.drawImage(img, 0, 0, 1080, 1350);
+      // 교회 마크(남색 글자)가 보이게 밝은 받침
+      c.fillStyle = '#f7f1e3'; c.beginPath(); c.moveTo(410, 1158); c.arc(670, 1218, 60, -Math.PI / 2, Math.PI / 2); c.arc(410, 1218, 60, Math.PI / 2, -Math.PI / 2); c.fill();
+    },
+    divider: function (c) {
+      c.fillStyle = '#d9b866'; c.fillRect(470, 753, 52, 2); c.fillRect(558, 753, 52, 2);
+      c.save(); c.translate(540, 754); c.rotate(Math.PI / 4); c.fillRect(-6, -6, 12, 12); c.restore();
+    } },
+  young: { label: '청년', fonts: ['WcRound'], head: WC_ROUND, body: WC_ROUND,
+    ink: '#2b2a4a', title: '#5b46d6', sub: '#6d6a92', verse: '#55527c', art: [], bg: 'img/frame/card-young.webp',
+    back: function (c, img) { c.drawImage(img, 0, 0, 1080, 1350); },
+    divider: function (c) {
+      ['#ff8a75', '#8b7cf0', '#4fc7b0'].forEach(function (color, i) { c.fillStyle = color; c.beginPath(); c.arc(505 + i * 35, 754, 7, 0, Math.PI * 2); c.fill(); });
+    } },
+  faith: { label: '십자가', fonts: ['WcBatang'], head: WC_BATANG, body: WC_BATANG,
+    ink: '#2c2a33', title: '#1f3a66', sub: '#7a6a44', verse: '#6e5a2a', art: [], bg: 'img/frame/card-faith.webp',
+    back: function (c, img) {
+      c.drawImage(img, 0, 0, 1080, 1350);
+      // 이름 뒤에 은은한 빛 — 위 십자가의 아랫부분이 이름과 겹치지 않게
+      c.save(); c.translate(540, 180); c.scale(1, 0.34);
+      var g = c.createRadialGradient(0, 0, 0, 0, 0, 300);
+      g.addColorStop(0, 'rgba(253,249,240,1)'); g.addColorStop(0.72, 'rgba(253,249,240,.97)'); g.addColorStop(1, 'rgba(253,249,240,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(0, 0, 300, 0, Math.PI * 2); c.fill(); c.restore();
+    },
+    divider: function (c) {
+      c.fillStyle = '#b8953f'; c.fillRect(470, 753, 52, 2); c.fillRect(558, 753, 52, 2); c.fillRect(538, 740, 4, 28); c.fillRect(530, 748, 20, 4);
+    } }
 };
 var WC_TIMES = ['2부 예배 전', '2부 예배 후', '3부 예배 전', '3부 예배 후'];
 function wcHelperName(userName) { var n = String(userName || '').trim(); return n ? n + ' 섬김이' : ''; }
@@ -421,12 +452,12 @@ function wcWrap(text, max, width) {
 // 1080×1350
 function wcDraw(cv, v) {
   var t = WC_THEMES[v.theme] || WC_THEMES.flower;
-  var imgs = [wcImg('img/logo-gocheok.png')].concat(t.art.map(function (a) { return wcImg('img/frame/leaf' + a[0] + '.webp'); }));
+  var imgs = [wcImg('img/logo-gocheok.png')].concat(t.art.map(function (a) { return wcImg('img/frame/leaf' + a[0] + '.webp'); }), t.bg ? [wcImg(t.bg)] : []);
   return Promise.all([Promise.all(imgs), wcFonts(t.fonts)]).then(function (r) {
     var logo = r[0][0];
     cv.width = 1080; cv.height = 1350;
     var c = cv.getContext('2d');
-    t.back(c);
+    t.back(c, t.bg ? r[0][r[0].length - 1] : null);
     t.art.forEach(function (a, i) {
       var img = r[0][i + 1], h = a[1], w = img.width * h / img.height;
       var left = a[2] !== null ? a[2] : 1080 - a[3] - w;

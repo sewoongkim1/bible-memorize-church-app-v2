@@ -193,3 +193,18 @@ test('화면 — 다음 주일 · 날짜 말', () => {
   assert.deepEqual(got('', '가아이', false), ['가새로', '가아이']);
   assert.deepEqual(got('', '', true), []);
 });
+
+test('카드 모양 여섯 — 그림 파일이 실제로 있고, 새 셋은 바탕 그림을 쓴다', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'welcome-card.js'), 'utf8');
+  const ctx = vm.createContext({ document: {} });
+  vm.runInContext(src, ctx);
+  const themes = vm.runInContext('WC_THEMES', ctx);
+  assert.deepEqual(Object.keys(themes), ['flower', 'lily', 'leaf', 'navy', 'young', 'faith']);
+  for (const [k, t] of Object.entries(themes)) {
+    const files = t.art.map((a) => 'img/frame/leaf' + a[0] + '.webp').concat(t.bg ? [t.bg] : []);
+    assert.ok(files.length, k + ' 에 그림이 없다');
+    for (const f of files) assert.ok(fs.existsSync(path.join(__dirname, '..', f)), f);
+    assert.ok(t.label && t.ink && t.title && typeof t.divider === 'function', k);
+  }
+  for (const k of ['navy', 'young', 'faith']) assert.ok(themes[k].bg, k);
+});

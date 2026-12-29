@@ -9602,7 +9602,7 @@ button.wc-badge { cursor: pointer; }
 .wc-row dd { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .wc-row dd a { color: inherit; font-weight: 700; }
 .wc-row dd small { font-size: .82rem; opacity: .7; }
-.wc-themes { display: flex; gap: 6px; margin: 0 0 8px; }
+.wc-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 0 8px; }
 .wc-wrap canvas { display: block; margin: 0 0 12px; border-radius: 14px; }
 .wc-send { display: flex; flex-wrap: wrap; gap: 8px; }
 .wc-send button { flex: 1; min-height: 48px; font: inherit; font-weight: 800; border-radius: 12px; cursor: pointer; border: 0; background: #eef1f8; color: var(--navy-dark); }
