@@ -306,47 +306,38 @@ function wcFonts(names) {
   }));
 }
 var WC_ROUND = 'WcRound, "Noto Sans KR", sans-serif', WC_BATANG = 'WcBatang, "Nanum Myeongjo", serif';
+// 셋의 바탕 — 가운데는 밝고 가장자리로 갈수록 꽃빛이 도는 둥근 번짐(색만 다르다)
+function wcGlow(mid, soft, edge) {
+  return function (c) {
+    c.save(); c.translate(540, 594); c.scale(620, 760);
+    var bg = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+    bg.addColorStop(0.55, mid); bg.addColorStop(0.82, soft); bg.addColorStop(1, edge);
+    c.fillStyle = bg; c.fillRect(-2, -2, 4, 4); c.restore();
+  };
+}
 // 카드 모양 셋 — 글자 내용·자리는 같고 바탕·그림·색·글꼴만 다르다. 원본 자료/newfamily/welcome/.
 //   art: [잎 번호, 높이, 왼쪽(없으면 null), 오른쪽, 위, 돌리는 각, 좌우 뒤집기]
 var WC_THEMES = {
   flower: { label: '들꽃', fonts: ['WcRound'], head: WC_ROUND, body: WC_ROUND,
     ink: '#3f2b23', title: '#a84a2e', sub: '#7a5646', verse: '#7a5646',
     art: [[7, 640, -135, 0, 770, 14], [4, 640, null, -135, 770, -14], [7, 360, null, -55, -45, 204], [4, 360, -55, 0, -45, 156]],
-    back: function (c) {
-      c.save(); c.translate(540, 594); c.scale(620, 760);
-      var bg = c.createRadialGradient(0, 0, 0, 0, 0, 1);
-      bg.addColorStop(0.55, '#fffaf3'); bg.addColorStop(0.82, '#fdeadd'); bg.addColorStop(1, '#f8d9cb');
-      c.fillStyle = bg; c.fillRect(-2, -2, 4, 4); c.restore();
-    },
+    back: wcGlow('#fffaf3', '#fdeadd', '#f8d9cb'),
     divider: function (c) {
       c.fillStyle = '#e9a993';
       [505, 540, 575].forEach(function (x) { c.beginPath(); c.arc(x, 754, 6.5, 0, Math.PI * 2); c.fill(); });
     } },
   lily: { label: '백합', fonts: ['WcBatang'], head: WC_BATANG, body: WC_BATANG,
     ink: '#3a2e1a', title: '#82530f', sub: '#6b5728', verse: '#6b5728',
-    art: [[8, 470, -75, 0, 915, -8], [9, 430, null, -20, 945, 0, true]],
-    back: function (c) {
-      var bg = c.createLinearGradient(0, 0, 0, 1350);
-      bg.addColorStop(0, '#fbeec9'); bg.addColorStop(1, '#f6e2b8');
-      c.fillStyle = bg; c.fillRect(0, 0, 1080, 1350);
-      c.save(); c.shadowColor = '#fff7de'; c.shadowBlur = 80;
-      c.beginPath(); c.moveTo(90, 506); c.arc(540, 506, 450, Math.PI, 0);
-      c.lineTo(990, 1204); c.arcTo(990, 1294, 900, 1294, 90); c.lineTo(180, 1294); c.arcTo(90, 1294, 90, 1204, 90); c.closePath();
-      c.fillStyle = '#fffcf3'; c.fill(); c.fill(); c.restore();
-    },
+    art: [[8, 560, -135, 0, 850, 12], [9, 540, null, -120, 865, -6, true], [9, 330, null, -55, -40, 204], [8, 330, -70, 0, -45, 156]],
+    back: wcGlow('#fffcf3', '#fbf0cf', '#f3dfae'),
     divider: function (c) {
       c.fillStyle = '#e3c378'; c.fillRect(457, 752, 64, 4); c.fillRect(559, 752, 64, 4);
       c.beginPath(); c.arc(540, 754, 7, 0, Math.PI * 2); c.fill();
     } },
   leaf: { label: '잎사귀', fonts: ['WcRound', 'WcBatang'], head: WC_BATANG, body: WC_ROUND,
     ink: '#1d2a1f', title: '#2f4d2c', sub: '#465040', verse: '#465040',
-    art: [[2, 430, -35, 0, 950, -10], [3, 430, null, -35, 950, -10, true]],
-    back: function (c) {
-      c.fillStyle = '#eef0e8'; c.fillRect(0, 0, 1080, 1350);
-      c.beginPath(); c.moveTo(110, 500); c.arc(540, 500, 430, Math.PI, 0);
-      c.lineTo(970, 1252); c.arcTo(970, 1280, 942, 1280, 28); c.lineTo(138, 1280); c.arcTo(110, 1280, 110, 1252, 28); c.closePath();
-      c.fillStyle = '#fffdf8'; c.fill(); c.strokeStyle = '#c9cfbd'; c.lineWidth = 2; c.stroke();
-    },
+    art: [[3, 580, -115, 0, 830, 14], [2, 560, null, -170, 840, -14, true], [2, 350, null, -100, -55, 204], [3, 360, -65, 0, -50, 156]],
+    back: wcGlow('#fffdf8', '#edf1e4', '#d8e0cb'),
     divider: function (c) { c.fillStyle = '#b9a46a'; c.fillRect(500, 752, 80, 3); } }
 };
 var WC_TIMES = ['2부 예배 전', '2부 예배 후', '3부 예배 전', '3부 예배 후'];
