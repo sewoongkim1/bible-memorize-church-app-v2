@@ -5,15 +5,15 @@
 // art: [잎, 높이, 가운데x, 가운데y, 돌리는 각, 좌우 뒤집기]
 var NI_KINDS = {
   class: { label: '통합교육 카드', head: ['INVITATION', '초대합니다'], title: '새가족 통합교육', time: '2부 또는 3부 예배 후', place: '4층 새가족실', hint: '예: 2부 또는 3부 예배 후',
-    message: '그동안 새가족 교육을 받으시느라 수고 많으셨습니다.\n마지막 통합교육의 자리에\n기쁜 마음으로 초대합니다.',
+    message: '그동안 새가족 교육을 받으시느라\n수고 많으셨습니다.\n마지막 통합교육의 자리에\n기쁜 마음으로 초대합니다.',
     verse: ['“그를 아는 지식에서 자라 가라”', '베드로후서 3장 18절'],
-    style: { paper: ['#fffdf8', '#f7f0e2'], ink: '#33302a', title: '#2f4a38', gold: '#b08d4f', sub: '#7d7058', frame: 'double',
-      art: [[2, 520, 76, 150, 138, false], [3, 400, 216, 16, 108, true], [2, 560, 968, 1304, -42, false], [3, 430, 844, 1460, -72, true]] } },
-  ceremony: { label: '환영식 카드', head: ['WELCOME', '축하합니다'], title: '새가족 환영식', time: '', place: '', hint: '예: 오후 1시 30분',
-    message: '새가족 교육을 모두 마치신 것을 축하드립니다.\n한 가족이 된 기쁨을 함께 나누는 자리에\n소중한 마음으로 초대합니다.',
+    style: { paper: ['#fffdf8', '#f7f0e2'], ink: '#1f1d18', title: '#24402e', gold: '#8c6a2c', sub: '#544933', frame: 'double',
+      art: [[2, 520, 76, 150, 138, false], [3, 400, 216, 16, 108, true], [2, 500, 1030, 1350, -42, false], [3, 390, 900, 1500, -72, true]] } },
+  ceremony: { label: '환영식 카드', head: ['WELCOME', '축하합니다'], title: '새가족 환영식', time: '10시 40분', place: '본당 2층 로비 새가족 데스크', hint: '예: 10시 40분',
+    message: '새가족 교육을 모두 마치신 것을\n축하드립니다.\n한 가족이 된 기쁨을 함께 나누는 자리에\n소중한 마음으로 초대합니다.',
     verse: ['“하나님의 권속이라”', '에베소서 2장 19절'],
-    style: { paper: ['#fffaf4', '#fffaf4'], inner: '#fffaf4', ink: '#43282c', title: '#8a2f43', gold: '#c49a55', sub: '#8a6560', frame: 'arch',
-      art: [[12, 600, 150, 1250, -8, false], [8, 640, 60, 1180, 10, false], [12, 520, 952, 1280, 10, true], [8, 600, 1022, 1190, -10, true]] } }
+    style: { paper: ['#fffaf4', '#fffaf4'], inner: '#fffaf4', ink: '#2e181c', title: '#7c1f34', gold: '#9c7330', sub: '#5e3d39', frame: 'arch',
+      art: [[12, 540, 90, 1310, -8, false], [8, 580, 16, 1240, 10, false], [12, 470, 1010, 1340, 10, true], [8, 540, 1070, 1250, -10, true]] } }
 };
 var niState = { people: [], seq: 0, blob: null };
 // helper 가 null 이면 아직 내 이름을 넣기 전
@@ -108,36 +108,41 @@ function niDraw(cv, v) {
       c.drawImage(img, -w / 2, -h / 2, w, h); c.restore();
     });
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    function font(size, bold) { c.font = (bold ? '700 ' : '400 ') + size + 'px ' + WC_BATANG; }
-    // space = 자간(없는 브라우저에서는 자간만 빠진다). 길면 테두리 안에 들도록 줄인다.
-    function text(str, y, size, color, bold, space) {
+    // 글자는 모두 크고 굵게 — 폰에서 작게 보여도 한눈에 읽히게(2026-12-29 친구)
+    function font(size) { c.font = '700 ' + size + 'px ' + WC_BATANG; }
+    // space = 자간(없는 브라우저에서는 자간만 빠진다). 길면 테두리 안에 들도록 줄인다. heavy = 획을 덧그려 더 굵게
+    function text(str, y, size, color, heavy, space) {
       c.letterSpacing = (space || 0) + 'px';
-      font(size, bold);
-      while (size > 20 && c.measureText(str).width > 800) { size -= 2; font(size, bold); }
+      font(size);
+      while (size > 24 && c.measureText(str).width > 840) { size -= 2; font(size); }
       c.fillStyle = color; c.fillText(str, 540 + (space || 0) / 2, y);
+      if (heavy) { c.strokeStyle = color; c.lineJoin = 'round'; c.lineWidth = size * 0.028; c.strokeText(str, 540 + (space || 0) / 2, y); }
       c.letterSpacing = '0px';
     }
-    text(kind.head[0], 208, 26, st.gold, false, 14);
-    text(kind.head[1], 280, 44, st.sub, false, 12);
-    text(kind.title, 390, 82, st.title, true, 2);
-    c.beginPath(); c.moveTo(390, 478); c.lineTo(518, 478); c.moveTo(562, 478); c.lineTo(690, 478); line(1.5, st.gold);
-    c.beginPath(); c.moveTo(540, 468); c.lineTo(550, 478); c.lineTo(540, 488); c.lineTo(530, 478); c.closePath(); c.fillStyle = st.gold; c.fill();
-    text(v.name + ' 님', 566, 44, st.ink, true, 2);
-    // 인사말 — 네 줄까지
-    var size = 32, lines;
+    text(kind.head[0], 168, 32, st.gold, false, 12);
+    text(kind.head[1], 242, 54, st.sub, true, 8);
+    text(kind.title, 352, 102, st.title, true, 0);
+    c.beginPath(); c.moveTo(370, 440); c.lineTo(514, 440); c.moveTo(566, 440); c.lineTo(710, 440); line(3, st.gold);
+    c.beginPath(); c.moveTo(540, 428); c.lineTo(552, 440); c.lineTo(540, 452); c.lineTo(528, 440); c.closePath(); c.fillStyle = st.gold; c.fill();
+    text(v.name + ' 님', 528, 70, st.ink, true, 2);
+    // 인사말 — 다섯 줄까지
+    var size = 46, lines;
     var wrap = function () {
-      font(size, false);
-      return wcWrap(v.message || kind.message, 760, function (s) { return c.measureText(s).width; });
+      font(size);
+      return wcWrap(v.message || kind.message, 840, function (s) { return c.measureText(s).width; });
     };
-    while ((lines = wrap()).length > 4 && size > 24) size -= 2;
-    lines.slice(0, 4).forEach(function (l, i) { text(l, 652 + i * 58, size, st.ink); });
-    c.beginPath(); c.moveTo(220, 870); c.lineTo(860, 870); c.moveTo(220, 1088); c.lineTo(860, 1088); line(1.5, st.gold);
-    text(v.day, 920, 46, st.title, true);
-    text(v.time || '○시 ○분', 980, 38, st.ink);
-    text('장소  ' + (v.place || '○○○○○'), 1044, 34, st.sub);
-    text(kind.verse[0], 1160, 30, st.sub);
-    text(kind.verse[1], 1204, 24, st.sub);
-    var mh = 78, th = 40, mw = logo.width * mh / 487, tw = logo.width * th / 99, lx = 540 - (mw + 14 + tw) / 2, ly = 1282;
+    while ((lines = wrap()).length > 4 && size > 34) size -= 2;
+    lines = lines.slice(0, 5);
+    var gap = lines.length > 4 ? 56 : 68;
+    lines.forEach(function (l, i) { text(l, 626 + i * gap, size, st.ink); });
+    c.beginPath(); c.moveTo(170, 882); c.lineTo(910, 882); c.moveTo(170, 1190); c.lineTo(910, 1190); line(3, st.gold);
+    text(v.day, 946, 72, st.title, true);
+    text(v.time || '○시 ○분', 1024, 60, st.ink, true);
+    text('장소', 1094, 40, st.sub, true);
+    text(v.place || '○○○○○', 1150, 60, st.ink, true);
+    text(kind.verse[0], 1242, 40, st.sub);
+    text(kind.verse[1], 1290, 30, st.sub);
+    var mh = 90, th = 47, mw = logo.width * mh / 487, tw = logo.width * th / 99, lx = 540 - (mw + 14 + tw) / 2, ly = 1330;
     c.drawImage(logo, 0, 0, logo.width, 487, lx, ly, mw, mh);
     c.drawImage(logo, 0, 506, logo.width, 99, lx + mw + 14, ly + (mh - th) / 2, tw, th);
     return new Promise(function (ok, no) { cv.toBlob(function (b) { if (b) ok(b); else no(new Error('blob')); }, 'image/png'); });
