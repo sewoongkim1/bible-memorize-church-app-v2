@@ -9419,6 +9419,7 @@ body:has(.summary-screen.ha-grid) .logo-wrap img { width: 28px; }
 .home-a.ha-grid.ha-solid .ha-group[data-hue="gold"] { --hue-a: #d5bd76; --hue-b: #c8a84b; --hue-ink: #1a2540; --hue-sh: rgba(200, 168, 75, .32); }
 .home-a.ha-grid.ha-solid .ha-group[data-hue="green"] { --hue-a: #5f855f; --hue-b: #2c5f2d; --hue-sh: rgba(44, 95, 45, .32); }
 .home-a.ha-grid.ha-solid .ha-group[data-hue="gray"] { --hue-a: #828996; --hue-b: #5a6475; --hue-sh: rgba(90, 100, 117, .32); }
+.home-a.ha-grid.ha-solid .ha-group[data-hue="coral"] { --hue-a: #cf7356; --hue-b: #a8462c; --hue-sh: rgba(168, 70, 44, .32); }
 /* 묶음 이름 — 오른쪽으로 가는 줄을 긋는다 */
 .home-a.ha-grid.ha-solid .ha-group-title { align-items: center; gap: 10px; margin: 0 0 13px; color: #2a3550; white-space: nowrap; }
 .home-a.ha-grid.ha-solid .ha-group-title::after { content: ""; flex: 1 1 auto; min-width: 12px; height: 1px; background: #e2d9c6; }
@@ -9435,11 +9436,12 @@ body:has(.summary-screen.ha-grid) .logo-wrap img { width: 28px; }
 }
 /* 글씨 아주 크게 — 3칸(위 12/22 덩이의 html[data-fs="xl"] 줄이 그대로 이긴다). 작은 묶음 짝은 여기서도 나란히 · 반쪽 안은 2칸. */
 html[data-fs="xl"] .home-a.ha-grid.ha-solid .ha-group.ha-half .ha-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-/* 어두운 모드 짝 — 남색 · 초록 · 회색은 어두운 바탕에 묻히지 않게 한 단계 밝게, 그림자는 없다. ⚠️ 색 넷을 모두 적는다(기본 줄이 [data-hue] 줄과 무게가 같아 뒤에 온 쪽이 이긴다). */
+/* 어두운 모드 짝 — 남색 · 초록 · 회색은 어두운 바탕에 묻히지 않게 한 단계 밝게, 그림자는 없다. ⚠️ 색을 모두 적는다(기본 줄이 [data-hue] 줄과 무게가 같아 뒤에 온 쪽이 이긴다). */
 .dark .home-a.ha-grid.ha-solid .ha-group { --hue-a: #5b78a8; --hue-b: #2f5aa8; --hue-sh: transparent; }
 .dark .home-a.ha-grid.ha-solid .ha-group[data-hue="gold"] { --hue-a: #d5bd76; --hue-b: #c8a84b; --hue-sh: transparent; }
 .dark .home-a.ha-grid.ha-solid .ha-group[data-hue="green"] { --hue-a: #6f9a70; --hue-b: #3a7a3c; --hue-sh: transparent; }
 .dark .home-a.ha-grid.ha-solid .ha-group[data-hue="gray"] { --hue-a: #8d95a3; --hue-b: #6a7486; --hue-sh: transparent; }
+.dark .home-a.ha-grid.ha-solid .ha-group[data-hue="coral"] { --hue-a: #d8826a; --hue-b: #b9543a; --hue-sh: transparent; }
 .dark .home-a.ha-grid.ha-solid .ha-group-title { color: #c9d0dc; }
 .dark .home-a.ha-grid.ha-solid .ha-group-title::after { background: #313a4a; }
 .dark .home-a.ha-grid.ha-solid .ha-card { background: transparent; border: 0; }

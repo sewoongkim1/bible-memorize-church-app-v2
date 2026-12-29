@@ -1402,7 +1402,7 @@ const HA_GROUPS = [
   { title: "매일 기도-묵상", ids: ["open-pray-topics", "open-sermon-chat", "open-meditation"] },
   { title: "내 기록", ids: ["open-event-list", "open-ranking", "open-album"] },
   { title: "교회 생활", ids: ["open-ministry-history", "open-edu", "open-duty", "open-menu-test"] },   // 📝 헌금내역조회동의서는 2026-12-11 「새 소식」 맨 위로(HA_NEWS · 친구)
-  { title: "새가족", ids: ["open-welcome", "open-nf-check", "open-nf-invite"] },   // 🌱 2026-12-29 친구 — 권한 메뉴(문 menuAccess · 메뉴 welcome)
+  { title: "새가족부", ids: ["open-welcome", "open-nf-check", "open-nf-invite"] },   // 🌱 2026-12-29 친구 — 권한 메뉴(문 menuAccess · 메뉴 welcome)
   { title: "함께", ids: ["open-board", "open-cards", "open-prayer", "open-pilsa", "open-relay", "open-people"] },   // 💌 축복기도 말씀카드는 2026-12-22 「새 소식」에서 이 묶음 맨 앞으로(친구 「축복기도 말씀카드 메뉴이동 새소식에서 → 함께, 첫메뉴로」 · 2026-11-10 에는 「새 소식」 맨 위였다 · 문 cardMoreVisible — 닫혀 있으면 줄째 없다) · 💬 게시판은 2026-12-05 「새 소식」 사역신청 현황 아래로(HA_NEWS · 친구) · ✍️ 릴레이 성경쓰기는 끝에(2026-12-02 · 문 relayVisible — 닫혀 있으면 줄째 없다)
   // 📚 암송 과정 — 「함께」 바로 아래(친구 2026-10-29 · 10-13 에는 「함께」 위였다) · 외우는 것 넷을 이 차례로(쉴만한 물가·내 안에 거하는 말씀·퀴즈는 「함께」에서 옮김).
   //   단추마다 문이 따로라(psalmVisible · passagesVisible · naviVisible) 닫힌 단추는 줄째 빠진다 · 설명서의 자리 말(MANUAL)도 이 묶음을 가리킨다.
@@ -1456,7 +1456,7 @@ const HA_SHORT = {
 // 격자 다듬기(2026-12-24 · HOME_GRID_STYLE "solid") — 묶음 이름 → 아이콘 칸 색 이름(gold · navy · green · gray). CSS 가 [data-hue] 로 읽는다.
 //   ⚠️ 묶음표(HA_GROUPS · HA_NEWS)에 칸을 더하지 않고 따로 둔다 — 시험 셋(pt-front · offering-consent-front · home-groups)이 묶음표 줄을 글자 그대로 견준다.
 //   묶음을 더하거나 이름을 바꾸면 여기에도 한 줄(tests/home-grid.test.cjs 가 빠짐을 잡는다). 표에 없는 묶음은 남색(CSS 기본)으로 보인다.
-const HA_HUE = { "새 소식": "gold", "매일 기도-묵상": "navy", "내 기록": "gold", "교회 생활": "green", "새가족": "gold", "함께": "navy", "암송 과정": "green", "교회 사이트": "gray" };
+const HA_HUE = { "새 소식": "gold", "매일 기도-묵상": "navy", "내 기록": "gold", "교회 생활": "green", "새가족부": "coral", "함께": "navy", "암송 과정": "green", "교회 사이트": "gray" };
 // 윗부분 줄이기(2026-12-22 친구 「B안」 · 「이번 주 말씀 옆에 구절, 아직 안 함은 빼고」) — 격자일 때만(haApplyGrid 가 부른다).
 //   노드를 옮길 뿐 글 · id · 연결은 그대로다. 크기는 CSS(.ha-grid 아래) — 좁은 폰(≤350px) · 글씨 크게는 두 단추를 옛 위아래로 되돌린다.
 //   ① 오늘 알약(#user-info)을 인사 줄 아래로 — applyTodayStrip 이 id 로 찾아 다시 쓰므로 옮겨도 계속 갱신된다(크림 상자는 CSS 가 걷는다)

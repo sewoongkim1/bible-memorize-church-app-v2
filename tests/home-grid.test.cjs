@@ -336,7 +336,7 @@ test('안내 페이지(guide/index.html) ② 첫 화면 — 앱과 같은 규칙
 // ── 격자 다듬기(2026-12-24 · HOME_GRID_STYLE "solid" — 진한 색 아이콘 · 카드 걷기 · 작은 묶음 나란히) ──
 //   읽을 것: docs/superpowers/specs/2026-12-24-home-grid-polish-design.md
 //   ⚠️ 색은 묶음표(HA_GROUPS)가 아니라 따로 표 HA_HUE 에 둔다 — 다른 시험 셋이 묶음표 줄을 글자 그대로 견준다.
-const HUES = ['gold', 'navy', 'green', 'gray'];
+const HUES = ['gold', 'navy', 'green', 'gray', 'coral'];
 const hueTable = () => {
   const m = /const HA_HUE = \{([^}]*)\};/.exec(APP); assert.ok(m, 'HA_HUE 를 못 찾았다');
   return Object.fromEntries([...m[1].matchAll(/"([^"]+)":\s*"([^"]+)"/g)].map((x) => [x[1], x[2]]));
@@ -350,8 +350,8 @@ test('격자 다듬기 — 스위치 HOME_GRID_STYLE("solid" | "card") · 모든
   assert.match(slice('function haGroupsFor() {', '\n}\n'), /title: "새 소식"/, '「새 소식」 묶음을 못 찾았다');
   for (const t of ['새 소식', ...titles]) assert.ok(HUES.includes(hue[t]), '「' + t + '」 묶음에 색 이름이 없다 — 묶음을 더하면 HA_HUE 에도 한 줄');
   for (const t of Object.keys(hue)) assert.ok(t === '새 소식' || titles.includes(t), 'HA_HUE 의 「' + t + '」 는 없는 묶음 이름(바뀌었나)');
-  const want = { '새 소식': 'gold', '내 기록': 'gold', '매일 기도-묵상': 'navy', '함께': 'navy', '교회 생활': 'green', '암송 과정': 'green', '교회 사이트': 'gray' };
-  for (const [t, h] of Object.entries(want)) assert.equal(hue[t], h, '「' + t + '」 색 — 친구가 고른 세 색 배치(2026-12-24). 바꾸려면 이 검사도 함께');
+  const want = { '새 소식': 'gold', '내 기록': 'gold', '매일 기도-묵상': 'navy', '함께': 'navy', '교회 생활': 'green', '암송 과정': 'green', '교회 사이트': 'gray', '새가족부': 'coral' };
+  for (const [t, h] of Object.entries(want)) assert.equal(hue[t], h, '「' + t + '」 색 — 친구가 고른 색 배치(2026-12-24 · 새가족은 12-30 산호색). 바꾸려면 이 검사도 함께');
 });
 
 test('haApplyGrid — HOME_GRID_STYLE 이 "solid" 일 때만 .ha-solid 를 붙이고 묶음에 data-hue 를 단다("card" 는 12/22 흰 카드 격자 그대로)', () => {
