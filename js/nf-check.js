@@ -1,16 +1,13 @@
 // 새가족 교육현황(2026-12-29 · 설계 docs/superpowers/specs/2026-12-29-newfamily-edu-check-design.md) — 지연 파일.
 //   틀(wcShell · wcEsc · wcDayLabel)은 js/welcome-card.js 것을 쓴다. ⚠️ 새가족 목록은 기기에 저장하지 않는다.
 // 체크 칸(앱에서 누르는 것) — [보내는 이름, 받는 칸, 글]
-var NF_CHECKS = [['learning', 'learningOn', '교육중'], ['class', 'classOn', '통합교육'], ['done', 'doneOn', '교육완료'], ['registered', 'registeredOn', '등록완료'], ['stop', 'stoppedOn', '교육중단']];
-// 상태(한 분에 하나) — 흐름 차례. 교구배정 · 환영식은 교회 어드민이 정한다.
-var NF_STATUS = [['before', '교육전'], ['learning', '교육중'], ['class', '통합교육'], ['done', '교육완료'], ['parish', '교구배정'], ['welcome', '환영식'], ['registered', '등록완료'], ['stop', '교육중단']];
+var NF_CHECKS = [['learning', 'learningOn', '교육중'], ['class', 'classOn', '통합교육'], ['done', 'doneOn', '수료완료'], ['stop', 'stoppedOn', '교육중단']];
+// 상태(한 분에 하나) — 교회 어드민 nf-rules.ts stageOf 와 같은 차례
+var NF_STATUS = [['before', '교육전'], ['learning', '교육중'], ['class', '통합교육'], ['done', '수료완료'], ['stop', '교육중단']];
 var NF_STATES = [['', '전체']].concat(NF_STATUS);
 // 중단이 가장 먼저, 그 밖에는 가장 뒤의 단계
 function nfStatus(p) {
   if (p.stoppedOn || p.stoppedAdmin) return 'stop';
-  if (p.registeredOn) return 'registered';
-  if (p.welcomed) return 'welcome';
-  if (p.parished) return 'parish';
   if (p.doneOn) return 'done';
   if (p.classOn) return 'class';
   if (p.learningOn) return 'learning';

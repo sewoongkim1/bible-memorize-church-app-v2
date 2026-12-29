@@ -64,51 +64,59 @@ test('목록 — 최근 1년 가족 전원(어드민에서 중단한 분 포함)
   assert.deepEqual(names(r), [['가새로', '가아이', '나남편'], ['다새로', '라새로']]);
   const stoppedOne = J(r).families[0].people[2];
   assert.equal(stoppedOne.stoppedAdmin, true);
-  assert.equal(stoppedOne.parished, false);
-  assert.equal(stoppedOne.welcomed, false);
   assert.equal(J(r).me, '마섬김');
   const f = J(r).families[0];
   assert.deepEqual(Object.keys(f).sort(), ['guides', 'people', 'regDate']);
   assert.deepEqual(f.guides, ['아인도']);
-  assert.deepEqual(Object.keys(f.people[0]).sort(), ['classOn', 'doneOn', 'helper', 'id', 'learningOn', 'name', 'parished', 'registeredOn', 'relation', 'stoppedAdmin', 'stoppedOn', 'welcomed']);
+  assert.deepEqual(Object.keys(f.people[0]).sort(), ['classOn', 'doneOn', 'helper', 'id', 'learningOn', 'name', 'relation', 'stoppedAdmin', 'stoppedOn']);
   assert.equal(f.people[0].helper, '마섬김');
   assert.equal(JSON.stringify(r).includes('card_id'), false);
 });
 
-test('체크 — 교육중과 완료는 하나만 · 통합교육·교육중단은 따로 · 날은 한국 날 · 이름을 남긴다', async () => {
+test('체크 — 교육중과 수료완료는 하나만 · 통합교육·교육중단은 따로 · 날은 한국 날 · 이름을 남긴다', async () => {
   const s = mk();
   const set = (field, on) => F.nfCheckAction('nfCheckSet', { person_id: P2, field, on }, s.deps);
-  assert.deepEqual(J(await set('learning', true)), { ok: true, learningOn: '2026-12-30', doneOn: '', classOn: '', registeredOn: '', stoppedOn: '' });
+  const out = (l, c, d, x) => ({ ok: true, learningOn: l, classOn: c, doneOn: d, stoppedOn: x });
+  const day = '2026-12-30';
+  assert.deepEqual(J(await set('learning', true)), out(day, '', '', ''));
   await set('class', true);
-  assert.deepEqual(J(await set('done', true)), { ok: true, learningOn: '', doneOn: '2026-12-30', classOn: '2026-12-30', registeredOn: '', stoppedOn: '' });
-  assert.deepEqual(J(await set('done', false)), { ok: true, learningOn: '', doneOn: '', classOn: '2026-12-30', registeredOn: '', stoppedOn: '' });
-  assert.deepEqual(J(await set('stop', true)), { ok: true, learningOn: '', doneOn: '', classOn: '2026-12-30', registeredOn: '', stoppedOn: '2026-12-30' });
+  assert.deepEqual(J(await set('done', true)), out('', day, day, ''));
+  assert.deepEqual(J(await set('done', false)), out('', day, '', ''));
+  assert.deepEqual(J(await set('stop', true)), out('', day, '', day));
   assert.equal(s.t.nf_app_checks.length, 1);
   assert.equal(s.t.nf_app_checks[0].updated_by, '마섬김');
+});
+
+test('예전 「등록완료」 줄은 수료완료로 읽고, 풀면 함께 지워진다', async () => {
+  const s = mk();
+  s.t.nf_app_checks.push({ person_id: P1, learning_on: null, done_on: null, class_on: null, registered_on: '2026-12-20', stopped_on: null });
+  const r = J(await F.nfCheckAction('nfCheckList', {}, s.deps));
+  assert.equal(r.families[0].people[0].doneOn, '2026-12-20');
+  assert.equal(J(await F.nfCheckAction('nfCheckSet', { person_id: P1, field: 'done', on: false }, s.deps)).doneOn, '');
+  assert.equal(s.t.nf_app_checks[0].registered_on, null);
 });
 
 test('목록 밖의 분(1년 넘음) · 모르는 칸은 못 쓴다', async () => {
   const s = mk();
   const OLD = '66666666-6666-4666-8666-666666666666';
   s.t.nf_people.push(person(OLD, '옛새로', 'old', 1));
-  for (const b of [{ person_id: OLD, field: 'done', on: true },     { person_id: P1, field: 'cert', on: true }, { person_id: P1, field: 'done', on: 'yes' }]) {
+  for (const b of [{ person_id: OLD, field: 'done', on: true },     { person_id: P1, field: 'registered', on: true }, { person_id: P1, field: 'done', on: 'yes' }]) {
     assert.deepEqual(J(await F.nfCheckAction('nfCheckSet', b, s.deps)), { ok: false, error: 'bad-op' });
   }
   assert.equal(s.t.nf_app_checks.length, 0);
 });
 
-test('상태 — 교육전 → 교육중 → 통합교육 → 교육완료 → 교구배정 → 환영식 → 등록완료 · 교육중단', () => {
+test('상태 — 교육전 · 교육중 · 통합교육 · 수료완료 · 교육중단', () => {
   const G = load();
-  const p = (x) => Object.assign({ learningOn: '', doneOn: '', classOn: '', registeredOn: '', stoppedOn: '' }, x);
-  const steps = [[{}, '교육전'], [{ learningOn: 'd' }, '교육중'], [{ learningOn: 'd', classOn: 'd' }, '통합교육'], [{ classOn: 'd', doneOn: 'd' }, '교육완료'],
-    [{ doneOn: 'd', parished: true }, '교구배정'], [{ parished: true, welcomed: true }, '환영식'], [{ welcomed: true, registeredOn: 'd' }, '등록완료'],
-    [{ registeredOn: 'd', stoppedOn: 'd' }, '교육중단'], [{ learningOn: 'd', stoppedAdmin: true }, '교육중단']];
+  const p = (x) => Object.assign({ learningOn: '', doneOn: '', classOn: '', stoppedOn: '' }, x);
+  const steps = [[{}, '교육전'], [{ learningOn: 'd' }, '교육중'], [{ learningOn: 'd', classOn: 'd' }, '통합교육'], [{ classOn: 'd', doneOn: 'd' }, '수료완료'],
+    [{ doneOn: 'd', stoppedOn: 'd' }, '교육중단'], [{ learningOn: 'd', stoppedAdmin: true }, '교육중단']];
   for (const [x, want] of steps) assert.equal(G.nfLabel(G.nfStatus(p(x))), want, JSON.stringify(x));
 });
 
 test('조회 — 섬김이 · 이름(새가족·인도자) · 지금 상태', () => {
   const G = load();
-  const who = (name, helper, extra) => Object.assign({ name, helper, learningOn: '', doneOn: '', classOn: '', registeredOn: '', stoppedOn: '' }, extra || {});
+  const who = (name, helper, extra) => Object.assign({ name, helper, learningOn: '', doneOn: '', classOn: '', stoppedOn: '' }, extra || {});
   const fam = [
     { guides: ['아인도'], people: [who('가새로', '마섬김', { doneOn: 'd' }), who('가아이', '')] },
     { guides: [], people: [who('다새로', '바섬김', { learningOn: 'd', classOn: 'd' })] },

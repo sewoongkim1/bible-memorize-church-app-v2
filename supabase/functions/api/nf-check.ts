@@ -2,7 +2,7 @@
 // ⚠️ 타입 표기 · import 를 넣지 않는다(시험이 node:vm 에서 통째로 돌린다).
 // ⚠️ 권한(환영카드와 같다)을 받은 분은 최근 1년 새가족 전체를 보고 체크한다(2026-12-29 친구 — 섬김이 칸을 비우면 전체). 나가는 것은 이름 · 관계 · 섬김이 · 인도자 이름 · 체크뿐.
 const NC_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const NC_FIELDS = { learning: "learning_on", done: "done_on", class: "class_on", registered: "registered_on", stop: "stopped_on" };
+const NC_FIELDS = { learning: "learning_on", class: "class_on", done: "done_on", stop: "stopped_on" };
 export const NC_MAX_DAYS = 365;
 const ncKstDay = (ms) => new Date(ms + 9 * 3600000).toISOString().slice(0, 10);
 const ncKey = (s) => String(s || "").replace(/\s+/g, "");
@@ -30,10 +30,11 @@ async function ncMyName(deps, who) {
 async function ncPeople(deps) {
   const cards = await ncRows(deps.db.from("nf_cards").select("id,reg_date").gte("reg_date", ncKstDay(deps.now() - NC_MAX_DAYS * 86400000)));
   const people = await ncInChunks(cards.map((c) => c.id), (part) =>
-    deps.db.from("nf_people").select("id,card_id,seq,name,relation,helper_id,stopped_at,parish,cert_no").in("card_id", part));
+    deps.db.from("nf_people").select("id,card_id,seq,name,relation,helper_id,stopped_at").in("card_id", part));
   return { cards, people };
 }
-const ncOut = (c) => ({ learningOn: (c && c.learning_on) || "", doneOn: (c && c.done_on) || "", classOn: (c && c.class_on) || "", registeredOn: (c && c.registered_on) || "", stoppedOn: (c && c.stopped_on) || "" });
+// 「수료완료」는 done_on 하나. 예전에 따로 있던 「등록완료」(registered_on) 줄은 수료완료로 읽는다.
+const ncOut = (c) => ({ learningOn: (c && c.learning_on) || "", classOn: (c && c.class_on) || "", doneOn: (c && (c.done_on || c.registered_on)) || "", stoppedOn: (c && c.stopped_on) || "" });
 
 async function nfCheckList(b, deps, who) {
   const me = await ncMyName(deps, who);
@@ -51,8 +52,7 @@ async function nfCheckList(b, deps, who) {
     guides: guides.filter((g) => g.card_id === c.id).sort((x, y) => x.seq - y.seq).map((g) => g.name),
     people: people.filter((p) => p.card_id === c.id).sort((x, y) => (x.seq || 0) - (y.seq || 0))
       .map((p) => ({ id: p.id, name: p.name, relation: p.relation || "", helper: helperOf.get(p.helper_id) || "",
-        // 교구·환영식은 교회 어드민이 정한다 — 여기서는 「했는지」만 싣는다(교구 이름·수료번호는 내보내지 않는다)
-        parished: !!p.parish, welcomed: !!p.cert_no, stoppedAdmin: !!p.stopped_at, ...ncOut(checkOf.get(p.id)) })),
+        stoppedAdmin: !!p.stopped_at, ...ncOut(checkOf.get(p.id)) })),
   })).filter((f) => f.people.length);
   return { ok: true, me, families };
 }
@@ -68,8 +68,9 @@ async function nfCheckSet(b, deps, who) {
   if (old.error) return { ok: false, error: "db" };
   const now = deps.now();
   const row = { person_id: id, learning_on: null, done_on: null, class_on: null, registered_on: null, stopped_on: null, ...(old.data || {}), updated_by: name, updated_at: new Date(now).toISOString() };
+  if (col === "done_on") { row.done_on = row.done_on || row.registered_on; row.registered_on = null; }
   row[col] = b.on ? row[col] || ncKstDay(now) : null;
-  // 교육중과 완료는 하나만(표의 CHECK 와 같다)
+  // 교육중과 수료완료는 하나만(표의 CHECK 와 같다)
   if (b.on && col === "done_on") row.learning_on = null;
   if (b.on && col === "learning_on") row.done_on = null;
   const up = await deps.db.from("nf_app_checks").upsert(row, { onConflict: "person_id" });
