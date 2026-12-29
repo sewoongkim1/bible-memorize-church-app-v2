@@ -1,8 +1,10 @@
 // 새가족 교육현황(2026-12-29) — 설계 docs/superpowers/specs/2026-12-29-newfamily-edu-check-design.md
 // ⚠️ 타입 표기 · import 를 넣지 않는다(시험이 node:vm 에서 통째로 돌린다).
-// ⚠️ 권한(환영카드와 같다)을 받은 분은 최근 1년 새가족 전체를 보고 체크한다(2026-12-29 친구 — 섬김이 칸을 비우면 전체). 나가는 것은 이름 · 관계 · 섬김이 · 인도자 이름 · 체크뿐.
+// ⚠️ 권한(환영카드와 같다)을 받은 분은 최근 1년 새가족 전체를 보고 상태를 바꾼다(2026-12-29 친구 — 섬김이 칸을 비우면 전체).
+//    카드에 나가는 것은 환영카드와 같은 등록카드 내용이다(2026-12-29 친구 — 전화·문자·자세히 보기). 번호(card_id · helper_id)와 사진은 안 나간다.
 const NC_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const NC_FIELDS = { learning: "learning_on", class: "class_on", done: "done_on", stop: "stopped_on" };
+// 상태는 한 분에 하나 — 고른 상태의 칸만 남긴다(교육전은 모두 비움)
+const NC_STATUS = { before: "", learning: "learning_on", class: "class_on", done: "done_on", stop: "stopped_on" };
 export const NC_MAX_DAYS = 365;
 const ncKstDay = (ms) => new Date(ms + 9 * 3600000).toISOString().slice(0, 10);
 const ncKey = (s) => String(s || "").replace(/\s+/g, "");
@@ -28,9 +30,9 @@ async function ncMyName(deps, who) {
 }
 // 목록에 드는 분 — 최근 1년 등록카드의 사람 전원(수료 대상이 아닌 가족 · 교육중단한 분 포함). 목록과 저장이 같은 잣대를 쓴다.
 async function ncPeople(deps) {
-  const cards = await ncRows(deps.db.from("nf_cards").select("id,reg_date").gte("reg_date", ncKstDay(deps.now() - NC_MAX_DAYS * 86400000)));
+  const cards = await ncRows(deps.db.from("nf_cards").select("id,reg_date,service,pastor,address,car_no,note").gte("reg_date", ncKstDay(deps.now() - NC_MAX_DAYS * 86400000)));
   const people = await ncInChunks(cards.map((c) => c.id), (part) =>
-    deps.db.from("nf_people").select("id,card_id,seq,name,relation,helper_id,stopped_at").in("card_id", part));
+    deps.db.from("nf_people").select("id,card_id,seq,name,relation,helper_id,stopped_at,target,gender,birth,birth_lunar,phone,tel,baptized").in("card_id", part));
   return { cards, people };
 }
 // 「수료완료」는 done_on 하나. 예전에 따로 있던 「등록완료」(registered_on) 줄은 수료완료로 읽는다.
@@ -43,36 +45,40 @@ async function nfCheckList(b, deps, who) {
     deps.db.from("nf_helpers").select("id,name").in("id", part));
   const helperOf = new Map(helpers.map((h) => [h.id, h.name]));
   const guides = await ncInChunks(cards.map((c) => c.id), (part) =>
-    deps.db.from("nf_guides").select("card_id,seq,name").in("card_id", part));
+    deps.db.from("nf_guides").select("card_id,seq,name,mok,phone").in("card_id", part));
   const checks = await ncInChunks(people.map((p) => p.id), (part) =>
     deps.db.from("nf_app_checks").select("person_id,learning_on,done_on,class_on,registered_on,stopped_on").in("person_id", part));
   const checkOf = new Map(checks.map((c) => [c.person_id, c]));
-  const families = cards.sort((a, z) => (a.reg_date < z.reg_date ? 1 : a.reg_date > z.reg_date ? -1 : 0)).map((c) => ({
-    regDate: c.reg_date,
-    guides: guides.filter((g) => g.card_id === c.id).sort((x, y) => x.seq - y.seq).map((g) => g.name),
-    people: people.filter((p) => p.card_id === c.id).sort((x, y) => (x.seq || 0) - (y.seq || 0))
-      .map((p) => ({ id: p.id, name: p.name, relation: p.relation || "", helper: helperOf.get(p.helper_id) || "",
+  const families = cards.sort((a, z) => (a.reg_date < z.reg_date ? 1 : a.reg_date > z.reg_date ? -1 : 0)).map((c) => {
+    const members = people.filter((p) => p.card_id === c.id).sort((x, y) => (x.seq || 0) - (y.seq || 0));
+    const mine = guides.filter((g) => g.card_id === c.id).sort((x, y) => x.seq - y.seq);
+    return {
+      regDate: c.reg_date, service: c.service || "", pastor: c.pastor || "", address: c.address || "", carNo: c.car_no || "", note: c.note || "",
+      guides: mine.map((g) => g.name), guideInfo: mine.map((g) => ({ name: g.name, mok: g.mok || "", phone: g.phone || "" })),
+      people: members.map((p) => ({ id: p.id, name: p.name, relation: p.relation || "", helper: helperOf.get(p.helper_id) || "", target: p.target === true,
+        gender: p.gender || "", birth: p.birth || "", birthLunar: p.birth_lunar === true, phone: p.phone || "", tel: p.tel || "", baptized: p.baptized || "unknown",
+        family: members.filter((m) => m.id !== p.id).map((m) => ({ name: m.name, relation: m.relation || "", gender: m.gender || "", birth: m.birth || "", birthLunar: m.birth_lunar === true })),
         stoppedAdmin: !!p.stopped_at, ...ncOut(checkOf.get(p.id)) })),
-  })).filter((f) => f.people.length);
+    };
+  }).filter((f) => f.people.length);
   return { ok: true, me, families };
 }
 
 async function nfCheckSet(b, deps, who) {
   const id = typeof b.person_id === "string" && NC_UUID.test(b.person_id) ? b.person_id : "";
-  const col = Object.prototype.hasOwnProperty.call(NC_FIELDS, b.field) ? NC_FIELDS[b.field] : "";
-  if (!id || !col || typeof b.on !== "boolean") return { ok: false, error: "bad-op" };
+  const known = Object.prototype.hasOwnProperty.call(NC_STATUS, b.status);
+  if (!id || !known) return { ok: false, error: "bad-op" };
+  const col = NC_STATUS[b.status];
   const name = await ncMyName(deps, who);
   if (!name) return { ok: false, error: "db" };
   if (!(await ncPeople(deps)).people.some((p) => p.id === id)) return { ok: false, error: "bad-op" };
   const old = await deps.db.from("nf_app_checks").select("person_id,learning_on,done_on,class_on,registered_on,stopped_on").eq("person_id", id).maybeSingle();
   if (old.error) return { ok: false, error: "db" };
   const now = deps.now();
-  const row = { person_id: id, learning_on: null, done_on: null, class_on: null, registered_on: null, stopped_on: null, ...(old.data || {}), updated_by: name, updated_at: new Date(now).toISOString() };
-  if (col === "done_on") { row.done_on = row.done_on || row.registered_on; row.registered_on = null; }
-  row[col] = b.on ? row[col] || ncKstDay(now) : null;
-  // 교육중과 수료완료는 하나만(표의 CHECK 와 같다)
-  if (b.on && col === "done_on") row.learning_on = null;
-  if (b.on && col === "learning_on") row.done_on = null;
+  const was = old.data || {};
+  const row = { person_id: id, learning_on: null, done_on: null, class_on: null, registered_on: null, stopped_on: null, updated_by: name, updated_at: new Date(now).toISOString() };
+  // 같은 상태를 다시 고르면 처음 날짜를 지킨다. 예전 「등록완료」 날은 수료완료의 날이다.
+  if (col) row[col] = was[col] || (col === "done_on" && was.registered_on) || ncKstDay(now);
   const up = await deps.db.from("nf_app_checks").upsert(row, { onConflict: "person_id" });
   if (up.error) return { ok: false, error: "db" };
   return { ok: true, ...ncOut(row) };

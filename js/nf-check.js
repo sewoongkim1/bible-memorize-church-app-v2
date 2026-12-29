@@ -1,7 +1,5 @@
 // 새가족 교육현황(2026-12-29 · 설계 docs/superpowers/specs/2026-12-29-newfamily-edu-check-design.md) — 지연 파일.
 //   틀(wcShell · wcEsc · wcDayLabel)은 js/welcome-card.js 것을 쓴다. ⚠️ 새가족 목록은 기기에 저장하지 않는다.
-// 체크 칸(앱에서 누르는 것) — [보내는 이름, 받는 칸, 글]
-var NF_CHECKS = [['learning', 'learningOn', '교육중'], ['class', 'classOn', '통합교육'], ['done', 'doneOn', '수료완료'], ['stop', 'stoppedOn', '교육중단']];
 // 상태(한 분에 하나) — 교회 어드민 nf-rules.ts stageOf 와 같은 차례
 var NF_STATUS = [['before', '교육전'], ['learning', '교육중'], ['class', '통합교육'], ['done', '수료완료'], ['stop', '교육중단']];
 var NF_STATES = [['', '전체']].concat(NF_STATUS);
@@ -27,65 +25,57 @@ function nfFilter(families, find) {
     if (h && !f.people.some(function (p) { return key(p.helper).indexOf(h) >= 0; })) return false;
     return !n || f.people.map(function (p) { return p.name; }).concat(f.guides || []).some(function (x) { return key(x).indexOf(n) >= 0; });
   }).map(function (f) {
-    return { regDate: f.regDate, guides: f.guides, people: f.people.filter(inState) };
+    return Object.assign({}, f, { people: f.people.filter(inState) });
   }).filter(function (f) { return f.people.length; });
 }
-function nfMd(ymd) { return ymd ? Number(ymd.slice(5, 7)) + '/' + Number(ymd.slice(8, 10)) : ''; }
-function nfPersonHtml(p) {
-  return '<li class="nfc-person" data-id="' + wcEsc(p.id) + '"><p class="nfc-name"><b>' + wcEsc(p.name) + '</b>' +
-    (p.relation ? ' <small>' + wcEsc(p.relation) + '</small>' : '') + (p.helper ? ' <em>섬김이 ' + wcEsc(p.helper) + '</em>' : '') +
-    ' <span class="nfc-status">' + nfLabel(nfStatus(p)) + '</span></p><div class="nfc-checks">' +
-    NF_CHECKS.map(function (c) {
-      var locked = c[0] === 'stop' && p.stoppedAdmin;   // 어드민에서 중단한 것은 여기서 못 푼다
-      return '<label><input type="checkbox" data-field="' + c[0] + '"' + (p[c[1]] || locked ? ' checked' : '') + (locked ? ' disabled data-locked="1"' : '') + '><span>' + c[2] +
-        '</span><small>' + nfMd(p[c[1]]) + '</small></label>';
-    }).join('') + '</div></li>';
+// 환영카드와 같은 틀 — 한 분에 한 카드. 이름 옆 단추가 상태 고르기(어드민에서 중단한 분은 잠금).
+function nfCardHtml(f, p) {
+  var all = Object.assign({}, f, p);
+  var num = wcDigits(p.phone) || wcDigits(p.tel), mobile = wcDigits(p.phone);
+  var meta = [p.relation === '본인' ? '' : p.relation, p.gender, wcAge(p.birth, wcToday()), f.service, p.phone || p.tel].filter(Boolean).join(' · ');
+  var guides = (f.guides || []).join(', ');
+  return '<article class="wc-card nfc-card" data-id="' + wcEsc(p.id) + '"><header class="wc-card-head"><b class="wc-name">' + wcEsc(p.name) + '</b>' +
+    '<button type="button" class="nfc-pick" aria-haspopup="dialog" aria-label="' + wcEsc(p.name) + ' 교육 상태"' + (p.stoppedAdmin ? ' disabled' : '') + '>' +
+    nfLabel(nfStatus(p)) + '</button><span class="wc-date">' + wcDayLabel(f.regDate) + ' 등록</span></header>' +
+    (meta ? '<p class="wc-meta">' + wcEsc(meta) + '</p>' : '') +
+    '<p class="wc-who">' + (p.helper || p.target ? '<span><i>섬김이</i>' + wcEsc(p.helper || '아직 없음') + '</span>' : '') +
+    '<span><i>인도자</i>' + wcEsc(guides || '없음') + '</span></p>' +
+    '<div class="wc-acts">' + wcAct('call', num ? 'tel:' + num : '', '전화') + wcAct('sms', mobile ? 'sms:' + mobile : '', '문자') + '</div>' +
+    wcMoreHtml(all) + '</article>';
 }
-function nfFamilyHtml(f) {
-  return '<article class="wc-card"><header class="wc-card-head">' +
-    ((f.guides || []).length ? '<small>인도자 ' + wcEsc(f.guides.join(', ')) + '</small>' : '') +
-    '<span class="wc-date">' + wcDayLabel(f.regDate) + ' 등록</span></header>' +
-    '<ul class="nfc-people">' + f.people.map(nfPersonHtml).join('') + '</ul></article>';
-}
-// 서버 답으로 그 줄의 체크와 날짜 · 상태를 맞춘다
-function nfApply(li, p) {
-  NF_CHECKS.forEach(function (c) {
-    var box = li.querySelector('input[data-field="' + c[0] + '"]');
-    box.checked = !!p[c[1]] || !!box.dataset.locked;
-    box.parentNode.querySelector('small').textContent = nfMd(p[c[1]]);
+// 상태 고르기 — 시스템 콤보 대신 섬김이 고르기와 같은 창. 고르면 바로 저장.
+function nfOpenPicker(p, button) {
+  var now = nfStatus(p);
+  var m = wcSheet('<h3 id="wc-sheet-title">' + wcEsc(p.name) + ' 님의 교육 상태</h3><div class="wc-names nfc-choices">' +
+    NF_STATUS.map(function (s) { return '<button type="button" data-status="' + s[0] + '" aria-pressed="' + (s[0] === now) + '">' + s[1] + '</button>'; }).join('') +
+    '</div><div class="wc-sheet-foot"><button type="button" class="wc-cancel">닫기</button></div>');
+  m.querySelector('.wc-cancel').addEventListener('click', wcClosePicker);
+  m.querySelectorAll('.nfc-choices button').forEach(function (b) {
+    b.addEventListener('click', function () { wcClosePicker(); if (b.dataset.status !== now) nfSave(p, b.dataset.status, button); });
   });
+  (m.querySelector('[aria-pressed="true"]') || m.querySelector('.wc-cancel')).focus();
 }
-function nfSave(box) {
-  var li = box.closest('.nfc-person'), u = loadUser(); if (!u) return;
-  var all = li.querySelectorAll('input');
-  var want = box.checked;
-  function unlock() { all.forEach(function (x) { x.disabled = !!x.dataset.locked; }); }
-  all.forEach(function (x) { x.disabled = true; });   // 한 줄씩 — 답이 온 뒤에 다음 것을 누른다
-  api.nfCheckSet(u.user_id, menuDevice(), li.dataset.id, box.dataset.field, want).then(function (d) {
-    unlock();
-    nfApply(li, d);
-    // 메모리에도 — 조회를 바꿔 다시 그려도 남게. 지금 화면에서는 줄을 바로 지우지 않는다.
-    nfState.families.forEach(function (f) {
-      f.people.forEach(function (p) {
-        if (p.id !== li.dataset.id) return;
-        NF_CHECKS.forEach(function (c) { p[c[1]] = d[c[1]]; });
-        li.querySelector('.nfc-status').textContent = nfLabel(nfStatus(p));
-      });
-    });
+// 저장 — 답이 온 뒤에야 글이 바뀐다. 지금 화면에서는 조건에 안 맞게 된 카드를 바로 지우지 않는다.
+function nfSave(p, status, button) {
+  var u = loadUser(); if (!u) return;
+  button.disabled = true;
+  api.nfCheckSet(u.user_id, menuDevice(), p.id, status).then(function (d) {
+    ['learningOn', 'classOn', 'doneOn', 'stoppedOn'].forEach(function (k) { p[k] = d[k]; });
+    button.disabled = false;
+    button.textContent = nfLabel(nfStatus(p));
   }, function () {
-    unlock();
-    box.checked = !want;
+    button.disabled = false;
     appAlert('저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
   });
 }
 function nfShow() {
   var box = document.getElementById('nfc-list'); if (!box) return;
-  var found = nfFilter(nfState.families, nfFind);
-  var n = found.reduce(function (a, f) { return a + f.people.length; }, 0);
-  document.getElementById('nfc-count').textContent = '새가족 ' + n + '명';
-  box.innerHTML = found.map(nfFamilyHtml).join('') ||
+  var cards = [];
+  nfFilter(nfState.families, nfFind).forEach(function (f) { f.people.forEach(function (p) { cards.push([f, p]); }); });
+  document.getElementById('nfc-count').textContent = '새가족 ' + cards.length + '명';
+  box.innerHTML = cards.map(function (c) { return nfCardHtml(c[0], c[1]); }).join('') ||
     '<p>조건에 맞는 새가족이 없어요.' + (nfFind.helper ? ' 섬김이 칸을 비우면 모두 보여요.' : '') + '</p>';
-  box.querySelectorAll('.nfc-person input').forEach(function (x) { x.addEventListener('change', function () { nfSave(x); }); });
+  box.querySelectorAll('.nfc-pick').forEach(function (b, i) { b.addEventListener('click', function () { nfOpenPicker(cards[i][1], b); }); });
 }
 function nfLoad() {
   var u = loadUser(); if (!u) return renderEntryScreen();
@@ -113,7 +103,7 @@ function renderNfCheck() {
     '<div class="wc-chips nfc-states" role="group" aria-label="교육 상태">' + NF_STATES.map(function (s) {
       return '<button type="button" data-state="' + s[0] + '" aria-pressed="' + (nfFind.state === s[0]) + '">' + s[1] + '</button>';
     }).join('') + '</div></section><p class="wc-count" id="nfc-count" aria-live="polite"></p><div id="nfc-list"></div>');
-  var chips = document.querySelectorAll('.wc-chips button');
+  var chips = document.querySelectorAll('.nfc-states button');
   ['helper', 'name'].forEach(function (k) {
     var input = document.getElementById('nfc-' + k);
     input.addEventListener('input', function () {

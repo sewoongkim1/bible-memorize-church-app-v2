@@ -52,12 +52,12 @@ const load = () => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'j
 test('권한이 없으면 읽기도 쓰기도 없다', async () => {
   const s = mk({ guard: async () => ({ ok: false, error: 'denied' }) });
   for (const a of ['nfCheckList', 'nfCheckSet']) {
-    assert.deepEqual(J(await F.nfCheckAction(a, { person_id: P1, field: 'done', on: true }, s.deps)), { ok: false, error: 'denied' });
+    assert.deepEqual(J(await F.nfCheckAction(a, { person_id: P1, status: 'done' }, s.deps)), { ok: false, error: 'denied' });
   }
   assert.equal(s.t.nf_app_checks.length, 0);
 });
 
-test('목록 — 최근 1년 가족 전원(어드민에서 중단한 분 포함) · 내 이름 · 섬김이 · 인도자 · 번호는 안 나간다', async () => {
+test('목록 — 최근 1년 가족 전원(어드민에서 중단한 분 포함) · 내 이름 · 섬김이 · 인도자 · 등록카드 내용 · 번호(id)는 안 나간다', async () => {
   const s = mk();
   s.t.nf_people.push(person('66666666-6666-4666-8666-666666666666', '옛새로', 'old', 1));
   const r = await F.nfCheckAction('nfCheckList', {}, s.deps);
@@ -66,41 +66,44 @@ test('목록 — 최근 1년 가족 전원(어드민에서 중단한 분 포함)
   assert.equal(stoppedOne.stoppedAdmin, true);
   assert.equal(J(r).me, '마섬김');
   const f = J(r).families[0];
-  assert.deepEqual(Object.keys(f).sort(), ['guides', 'people', 'regDate']);
+  assert.deepEqual(Object.keys(f).sort(), ['address', 'carNo', 'guideInfo', 'guides', 'note', 'pastor', 'people', 'regDate', 'service']);
   assert.deepEqual(f.guides, ['아인도']);
-  assert.deepEqual(Object.keys(f.people[0]).sort(), ['classOn', 'doneOn', 'helper', 'id', 'learningOn', 'name', 'relation', 'stoppedAdmin', 'stoppedOn']);
+  assert.deepEqual(Object.keys(f.people[0]).sort(), ['baptized', 'birth', 'birthLunar', 'classOn', 'doneOn', 'family', 'gender', 'helper', 'id', 'learningOn', 'name', 'phone', 'relation', 'stoppedAdmin', 'stoppedOn', 'target', 'tel']);
   assert.equal(f.people[0].helper, '마섬김');
-  assert.equal(JSON.stringify(r).includes('card_id'), false);
+  assert.deepEqual(f.people[0].family.map((m) => m.name), ['가아이', '나남편']);
+  for (const k of ['card_id', 'helper_id', 'report_sent']) assert.equal(JSON.stringify(r).includes(k), false, k);
 });
 
-test('체크 — 교육중과 수료완료는 하나만 · 통합교육·교육중단은 따로 · 날은 한국 날 · 이름을 남긴다', async () => {
+test('상태는 한 분에 하나 — 고른 칸만 남고 교육전은 모두 비운다 · 같은 상태는 처음 날 · 이름을 남긴다', async () => {
   const s = mk();
-  const set = (field, on) => F.nfCheckAction('nfCheckSet', { person_id: P2, field, on }, s.deps);
+  const set = (status) => F.nfCheckAction('nfCheckSet', { person_id: P2, status }, s.deps);
   const out = (l, c, d, x) => ({ ok: true, learningOn: l, classOn: c, doneOn: d, stoppedOn: x });
   const day = '2026-12-30';
-  assert.deepEqual(J(await set('learning', true)), out(day, '', '', ''));
-  await set('class', true);
-  assert.deepEqual(J(await set('done', true)), out('', day, day, ''));
-  assert.deepEqual(J(await set('done', false)), out('', day, '', ''));
-  assert.deepEqual(J(await set('stop', true)), out('', day, '', day));
+  assert.deepEqual(J(await set('learning')), out(day, '', '', ''));
+  assert.deepEqual(J(await set('class')), out('', day, '', ''));
+  assert.deepEqual(J(await set('done')), out('', '', day, ''));
+  s.t.nf_app_checks[0].done_on = '2026-12-01';
+  assert.deepEqual(J(await set('done')), out('', '', '2026-12-01', ''));
+  assert.deepEqual(J(await set('stop')), out('', '', '', day));
+  assert.deepEqual(J(await set('before')), out('', '', '', ''));
   assert.equal(s.t.nf_app_checks.length, 1);
   assert.equal(s.t.nf_app_checks[0].updated_by, '마섬김');
 });
 
-test('예전 「등록완료」 줄은 수료완료로 읽고, 풀면 함께 지워진다', async () => {
+test('예전 「등록완료」 줄은 수료완료로 읽고, 다른 상태를 고르면 함께 지워진다', async () => {
   const s = mk();
   s.t.nf_app_checks.push({ person_id: P1, learning_on: null, done_on: null, class_on: null, registered_on: '2026-12-20', stopped_on: null });
   const r = J(await F.nfCheckAction('nfCheckList', {}, s.deps));
   assert.equal(r.families[0].people[0].doneOn, '2026-12-20');
-  assert.equal(J(await F.nfCheckAction('nfCheckSet', { person_id: P1, field: 'done', on: false }, s.deps)).doneOn, '');
+  assert.equal(J(await F.nfCheckAction('nfCheckSet', { person_id: P1, status: 'before' }, s.deps)).doneOn, '');
   assert.equal(s.t.nf_app_checks[0].registered_on, null);
 });
 
-test('목록 밖의 분(1년 넘음) · 모르는 칸은 못 쓴다', async () => {
+test('목록 밖의 분(1년 넘음) · 모르는 상태는 못 쓴다', async () => {
   const s = mk();
   const OLD = '66666666-6666-4666-8666-666666666666';
   s.t.nf_people.push(person(OLD, '옛새로', 'old', 1));
-  for (const b of [{ person_id: OLD, field: 'done', on: true },     { person_id: P1, field: 'registered', on: true }, { person_id: P1, field: 'done', on: 'yes' }]) {
+  for (const b of [{ person_id: OLD, status: 'done' }, { person_id: P1, status: 'registered' }, { person_id: P1, field: 'done', on: true }]) {
     assert.deepEqual(J(await F.nfCheckAction('nfCheckSet', b, s.deps)), { ok: false, error: 'bad-op' });
   }
   assert.equal(s.t.nf_app_checks.length, 0);

@@ -288,7 +288,7 @@ const api = {
   welcomeList: (user_id, menu_device, from, to) => supaCall("welcomeList", { user_id, menu_device, from, to }),
   // ✅ 새가족 교육현황(2026-12-29 · 권한은 환영카드와 같다)
   nfCheckList: (user_id, menu_device) => supaCall("nfCheckList", { user_id, menu_device }),
-  nfCheckSet: (user_id, menu_device, person_id, field, on) => supaCall("nfCheckSet", { user_id, menu_device, person_id, field, on }),
+  nfCheckSet: (user_id, menu_device, person_id, status) => supaCall("nfCheckSet", { user_id, menu_device, person_id, status }),
   welcomeSent: (user_id, menu_device, person_id) => supaCall("welcomeSent", { user_id, menu_device, person_id }),
   welcomeAssign: (user_id, menu_device, person_id, helper_id, from) => supaCall("welcomeAssign", { user_id, menu_device, person_id, helper_id, from }),
   dutyList: (user_id) => supaCall("dutyList", { user_id }),
