@@ -9,7 +9,7 @@
 --   2) 사용자 연관 표·칸을 만드는 SQL — users_consents.sql · board_blocks.sql · board_reports.sql ·
 --      sermon_answer_reports.sql (2026-10-01) · ios_push_tokens.sql · push_evening.sql (2026-09-15·23) ·
 --      교회 어드민 저장소 supabase/sql/008_ministry_history_requests.sql (2026-10-01 · 정정 신청) ·
---      edu.sql (2026-10-05 · 교육신청) · duty.sql (2026-10-06 · 봉사 당번) · relay.sql (2026-12-02 · 릴레이 성경쓰기) · prayer_topics.sql (2026-12-21 · 나의 기도제목 · 12-22 기도한 날은 하루 한 줄 prayer_checkins · 기도문 prayer_texts) · kakao_memo.sql (2026-12-24 · 카톡으로 묵상 받기).
+--      edu.sql (2026-10-05 · 교육신청) · duty.sql (2026-10-06 · 봉사 당번) · relay.sql (2026-12-02 · 릴레이 성경쓰기) · prayer_topics.sql (2026-12-21 · 나의 기도제목 · 12-22 기도한 날은 하루 한 줄 prayer_checkins · 기도문 prayer_texts) · kakao_memo.sql (2026-12-24 · 카톡으로 묵상 받기) · app_menu_access.sql (2026-12-29 · 앱 메뉴 권한).
 --      ⚠️ 표가 **먼저** 있어야 아래 쓰기 연결 트리거가 그 표에 붙는다. 없는 표는 건너뛴다(to_regclass) —
 --      나중에 그 표를 만들면 이 파일을 **다시** 돌린다(교회 어드민이 008 표를 지웠다 다시 만들어도 마찬가지).
 --   3) 이 파일 전체
@@ -89,7 +89,7 @@ begin
     'board_posts','board_replies','board_reactions','event_entries','push_subscriptions',
     'pilsa_orders','ministry_orders','event_signups','daily_activity',
     'ios_push_tokens','ministry_history_requests','edu_enrollments','duty_signups',
-    'life_devices','life_pins','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_checkins','prayer_texts','kakao_memo_links'] loop
+    'life_devices','life_pins','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_checkins','prayer_texts','kakao_memo_links','app_menu_access'] loop
     if to_regclass('public.' || t) is not null then
       execute format('drop trigger if exists redirect_merged_member_write on public.%I', t);
       execute format('create trigger redirect_merged_member_write before insert or update on public.%I for each row execute function public.redirect_merged_member_write(''user_id'')', t);
@@ -137,7 +137,7 @@ begin
   foreach t in array array['challenge_log','progress','reviews','passage_progress','board_posts',
     'board_replies','event_entries','pilsa_orders','ministry_orders','event_signups','push_subscriptions',
     'blessing_log','daily_activity','feature_log','ios_push_tokens','ministry_history_requests','edu_enrollments','duty_signups',
-    'life_pins','life_devices','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_checkins','prayer_texts','kakao_memo_links'] loop
+    'life_pins','life_devices','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_checkins','prayer_texts','kakao_memo_links','app_menu_access'] loop
     if to_regclass('public.' || t) is not null then
       execute format('select count(*) from public.%I where user_id::text=$1',t) into n using p_id::text;
       result := result || jsonb_build_object(t,n);
@@ -276,7 +276,7 @@ begin
       'push_subscriptions','board_posts','board_replies','event_signups',
       'board_blocks','board_reports','sermon_answer_reports',
       'ios_push_tokens','ministry_history_requests','edu_enrollments','duty_signups',
-      'relay_groups','relay_members','relay_cells','prayer_topics','prayer_checkins','prayer_texts','kakao_memo_links') then
+      'relay_groups','relay_members','relay_cells','prayer_topics','prayer_checkins','prayer_texts','kakao_memo_links','app_menu_access') then
       execute format('select count(*) from %s where %I::text=$1',ref.tbl,ref.col) into n using s.id::text;
       if n>0 then return jsonb_build_object('ok',false,'error','merge-unsupported-records'); end if;
     end if;
@@ -290,7 +290,7 @@ begin
         'daily_activity','pilsa_orders','ministry_orders','event_signups','user_identity_aliases','user_profile_changes',
         'board_blocks','board_reports','sermon_answer_reports',
         'ios_push_tokens','ministry_history_requests','edu_enrollments','duty_signups',
-        'life_pins','life_devices','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_checkins','prayer_texts','kakao_memo_links')
+        'life_pins','life_devices','life_reset_requests','life_contacts','relay_members','prayer_topics','prayer_checkins','prayer_texts','kakao_memo_links','app_menu_access')
   loop
     execute format('select count(*) from public.%I where %I::text=$1',ref.tbl,ref.col) into n using s.id::text;
     if n>0 then return jsonb_build_object('ok',false,'error','merge-unsupported-records'); end if;
@@ -562,7 +562,7 @@ begin
   -- 로그/게시물/신청/구독은 행을 삭제하거나 다시 생성하지 않고 소유자만 옮긴다.
   for ref in select table_name,data_type from information_schema.columns where table_schema='public'
     and column_name='user_id' and table_name in ('challenge_log','board_posts','board_replies',
-      'push_subscriptions','pilsa_orders','ministry_orders','event_signups','user_profile_changes','user_identity_aliases','edu_enrollments','duty_signups','prayer_topics')
+      'push_subscriptions','pilsa_orders','ministry_orders','event_signups','user_profile_changes','user_identity_aliases','edu_enrollments','duty_signups','prayer_topics','app_menu_access')
   loop
     execute format('update public.%I set user_id=$1::%s where user_id=$2::%s',ref.table_name,ref.data_type,ref.data_type)
       using t.id::text,s.id::text;
