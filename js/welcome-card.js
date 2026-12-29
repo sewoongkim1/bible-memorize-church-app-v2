@@ -310,7 +310,7 @@ var WC_ROUND = 'WcRound, "Noto Sans KR", sans-serif', WC_BATANG = 'WcBatang, "Na
 //   art: [잎 번호, 높이, 왼쪽(없으면 null), 오른쪽, 위, 돌리는 각, 좌우 뒤집기]
 var WC_THEMES = {
   flower: { label: '들꽃', fonts: ['WcRound'], head: WC_ROUND, body: WC_ROUND,
-    ink: '#5b443c', title: '#b9634a', sub: '#9a7a6c', verse: '#9a7a6c',
+    ink: '#3f2b23', title: '#a84a2e', sub: '#7a5646', verse: '#7a5646',
     art: [[7, 640, -135, 0, 770, 14], [4, 640, null, -135, 770, -14], [7, 360, null, -55, -45, 204], [4, 360, -55, 0, -45, 156]],
     back: function (c) {
       c.save(); c.translate(540, 594); c.scale(620, 760);
@@ -323,7 +323,7 @@ var WC_THEMES = {
       [505, 540, 575].forEach(function (x) { c.beginPath(); c.arc(x, 754, 6.5, 0, Math.PI * 2); c.fill(); });
     } },
   lily: { label: '백합', fonts: ['WcBatang'], head: WC_BATANG, body: WC_BATANG,
-    ink: '#55472f', title: '#9a6a24', sub: '#8d7a54', verse: '#8d7a54',
+    ink: '#3a2e1a', title: '#82530f', sub: '#6b5728', verse: '#6b5728',
     art: [[8, 470, -75, 0, 915, -8], [9, 430, null, -20, 945, 0, true]],
     back: function (c) {
       var bg = c.createLinearGradient(0, 0, 0, 1350);
@@ -339,7 +339,7 @@ var WC_THEMES = {
       c.beginPath(); c.arc(540, 754, 7, 0, Math.PI * 2); c.fill();
     } },
   leaf: { label: '잎사귀', fonts: ['WcRound', 'WcBatang'], head: WC_BATANG, body: WC_ROUND,
-    ink: '#2f3b30', title: '#3f5a3c', sub: '#6b7563', verse: '#7c8572',
+    ink: '#1d2a1f', title: '#2f4d2c', sub: '#465040', verse: '#465040',
     art: [[2, 430, -35, 0, 950, -10], [3, 430, null, -35, 950, -10, true]],
     back: function (c) {
       c.fillStyle = '#eef0e8'; c.fillRect(0, 0, 1080, 1350);
@@ -387,34 +387,44 @@ function wcDraw(cv, v) {
       c.save(); c.translate(left + w / 2, a[4] + h / 2); if (a[6]) c.scale(-1, 1); c.rotate(a[5] * Math.PI / 180);
       c.drawImage(img, -w / 2, -h / 2, w, h); c.restore();
     });
-    var lw = logo.width * 150 / logo.height;
-    c.drawImage(logo, 540 - lw / 2, 170, lw, 150);
+    var lw = logo.width * 140 / logo.height;
+    c.drawImage(logo, 540 - lw / 2, 112, lw, 140);
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    // y 는 글줄의 가운데
-    function text(s, y, size, color, head, bold) {
-      var font = function () { c.font = (bold ? '700 ' : '400 ') + size + 'px ' + (head ? t.head : t.body); };
-      font();
-      while (size > 20 && c.measureText(s).width > 780) { size -= 2; font(); }
-      c.fillStyle = color; c.fillText(s, 540, y);
+    // 글자는 모두 굵게(2026-12-29 친구) — 고운돋움은 굵은 파일이 없어 같은 색으로 획을 덧그린다. 바탕(명조)은 700 파일.
+    function setFont(size, head) {
+      var family = head ? t.head : t.body, round = family === WC_ROUND;
+      c.font = (round ? '400 ' : '700 ') + size + 'px ' + family;
+      return round;
     }
-    text(v.name + ' 님', 400, 46, t.ink, true);
-    text('어서 오세요', 496, 96, t.title, true, true);
+    // y 는 글줄의 가운데. heavy = 제목 · 이름처럼 더 굵게
+    function text(s, y, size, color, head, heavy) {
+      var round = setFont(size, head);
+      while (size > 20 && c.measureText(s).width > 780) { size -= 2; setFont(size, head); }
+      c.fillStyle = color; c.fillText(s, 540, y);
+      if (round || heavy) {
+        c.strokeStyle = color; c.lineJoin = 'round'; c.lineWidth = size * (heavy ? 0.034 : 0.022); c.strokeText(s, 540, y);
+      }
+    }
+    text(v.name + ' 님', 318, 60, t.ink, true, true);
+    text('어서 오세요', 424, 116, t.title, true, true);
     // 인사말 — 제목과 구분선 사이에 가운데로. 길면 글자를 줄여 네 줄까지.
-    var size = 34, lines;
-    do {
-      c.font = '400 ' + size + 'px ' + t.body;
-      lines = wcWrap(v.message || WC_MESSAGE, 780, function (s) { return c.measureText(s).width; });
-    } while (lines.length > 3 && (size -= 2) >= 26);
+    var size = 50, lines;
+    var wrap = function () {
+      setFont(size, false);
+      return wcWrap(v.message || WC_MESSAGE, 780, function (s) { return c.measureText(s).width; });
+    };
+    while ((lines = wrap()).length > 3 && size > 42) size -= 2;
+    while (lines.length > 4 && size > 30) { size -= 2; lines = wrap(); }
     lines = lines.slice(0, 4);
-    var gap = lines.length > 2 ? (lines.length > 3 ? 44 : 52) : 60;
-    lines.forEach(function (l, i) { text(l, 642 + (i - (lines.length - 1) / 2) * gap, size, t.ink); });
+    var gap = lines.length > 3 ? size * 1.3 : size * 1.45;
+    lines.forEach(function (l, i) { text(l, 615 + (i - (lines.length - 1) / 2) * gap, size, t.ink); });
     t.divider(c);
-    text('함께할 섬김이', 825, 29, t.sub);
-    text(v.helper, 882, 54, t.ink, true, true);
-    text('만나는 곳', 972, 29, t.sub);
-    text(v.place, 1029, 54, t.ink, true, true);
-    text(v.day + (v.time ? ' · ' + v.time : ''), 1107, 34, t.ink);
-    text('“너희도 서로 받으라” · 로마서 15장 7절', 1202, 28, t.verse, true);
+    text('함께할 섬김이', 810, 36, t.sub);
+    text(v.helper, 868, 70, t.ink, true, true);
+    text('만나는 곳', 976, 36, t.sub);
+    text(v.place, 1034, 70, t.ink, true, true);
+    text(v.day + (v.time ? ' · ' + v.time : ''), 1132, 48, t.ink, false, true);
+    text('“너희도 서로 받으라” · 로마서 15장 7절', 1220, 34, t.verse, true);
     return new Promise(function (ok, no) { cv.toBlob(function (b) { if (b) ok(b); else no(new Error('blob')); }, 'image/png'); });
   });
 }
