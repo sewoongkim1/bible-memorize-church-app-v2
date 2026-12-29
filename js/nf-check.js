@@ -50,12 +50,24 @@ function nfCardHtml(f, p) {
     wcMoreHtml(all) + '</article>';
 }
 // 수료완료는 교회 어드민에서만 — 여기서는 고를 수 없고, 수료완료한 분은 잠근다(친구 2026-12-29)
-// 상태 고르기 — 시스템 콤보 대신 섬김이 고르기와 같은 창. 고르면 바로 저장.
+// 상태 고르기 — 교육은 차례가 있어 위에서 아래로 잇고(교육전 → 교육중 → 통합교육 → 수료완료), 흐름을 벗어나는 둘은 아래에 따로. 고르면 바로 저장.
+var NF_STEPS = ['before', 'learning', 'class'];
+function nfPickerHtml(name, now) {
+  var at = NF_STEPS.indexOf(now);
+  function choice(key, note) {
+    return '<button type="button" data-status="' + key + '" aria-pressed="' + (key === now) + '"><b>' + nfLabel(key) + '</b>' +
+      (note ? '<small>' + note + '</small>' : '') + '</button>';
+  }
+  return '<h3 id="wc-sheet-title">' + wcEsc(name) + ' 님의 교육 상태</h3><p class="nfc-hint">누르면 바로 저장돼요</p><div class="nfc-choices">' +
+    '<ol class="nfc-steps">' + NF_STEPS.map(function (k, i) {
+      return '<li' + (i < at ? ' class="passed"' : '') + '>' + choice(k, k === now ? '지금' : '') + '</li>';
+    }).join('') + '<li class="locked"><span><b>' + nfLabel('done') + '</b><small>교회 어드민에서 처리해요</small></span></li></ol>' +
+    '<div class="nfc-off">' + choice('stop', '') + choice('none', '수료 대상에서 빠져요') + '</div></div>' +
+    '<div class="wc-sheet-foot"><button type="button" class="wc-cancel">닫기</button></div>';
+}
 function nfOpenPicker(p, button) {
   var now = nfStatus(p);
-  var m = wcSheet('<h3 id="wc-sheet-title">' + wcEsc(p.name) + ' 님의 교육 상태</h3><div class="wc-names nfc-choices">' +
-    NF_STATUS.filter(function (s) { return s[0] !== 'done'; }).map(function (s) { return '<button type="button" data-status="' + s[0] + '" aria-pressed="' + (s[0] === now) + '">' + s[1] + '</button>'; }).join('') +
-    '</div><div class="wc-sheet-foot"><button type="button" class="wc-cancel">닫기</button></div>');
+  var m = wcSheet(nfPickerHtml(p.name, now));
   m.querySelector('.wc-cancel').addEventListener('click', wcClosePicker);
   m.querySelectorAll('.nfc-choices button').forEach(function (b) {
     b.addEventListener('click', function () { wcClosePicker(); if (b.dataset.status !== now) nfSave(p, b.dataset.status, button); });
