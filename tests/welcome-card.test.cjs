@@ -1,0 +1,84 @@
+// 새가족 환영카드 — 서버 규칙(가짜 db). 지어낸 이름만.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+
+const SRC = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'functions', 'api', 'welcome-card.ts'), 'utf8').replace(/\r\n/g, '\n');
+const F = vm.runInContext(SRC.replace(/^export /gm, '') + '\n;({ wcAction })', vm.createContext({}));
+const J = (x) => JSON.parse(JSON.stringify(x));
+const NOW = Date.parse('2026-12-29T03:00:00Z');
+const P1 = '11111111-1111-4111-8111-111111111111', P2 = '22222222-2222-4222-8222-222222222222';
+const P3 = '33333333-3333-4333-8333-333333333333', P4 = '44444444-4444-4444-8444-444444444444';
+
+function mkDb(t) {
+  return { from(name) {
+    const rows = t[name] || (t[name] = []);
+    const where = [];
+    const q = {
+      select() { return q; }, order() { return q; },
+      eq(c, v) { where.push((r) => r[c] === v); return q; },
+      is(c, v) { where.push((r) => (r[c] ?? null) === v); return q; },
+      gte(c, v) { where.push((r) => r[c] >= v); return q; },
+      in(c, v) { where.push((r) => v.includes(r[c])); return q; },
+      insert(r) { rows.push(Object.assign({ id: rows.length + 1 }, r)); return Promise.resolve({ error: null }); },
+      maybeSingle() { return Promise.resolve({ data: hit()[0] || null, error: null }); },
+      then(res) { res({ data: hit(), error: null }); },
+    };
+    const hit = () => rows.filter((r) => where.every((f) => f(r)));
+    return q;
+  } };
+}
+const person = (id, name, card, extra) => Object.assign({ id, name, card_id: card, helper_id: 'h1', target: true, stopped_at: null, phone: '010-0000-0000' }, extra || {});
+function mk(guard) {
+  const t = {
+    nf_cards: [{ id: 'c1', reg_date: '2026-12-27' }, { id: 'c2', reg_date: '2026-12-06' }, { id: 'old', reg_date: '2026-08-01' }],
+    nf_people: [person(P1, '가새로', 'c2', { helper_id: null }), person(P2, '나새로', 'c1'),
+      person(P3, '다아이', 'c1', { target: false }), person(P4, '라옛날', 'old')],
+    nf_helpers: [{ id: 'h1', name: '마섬김' }],
+    app_menu_access: [{ menu_key: 'welcome', kakao_key: 'KK', user_id: 'u1', status: 'active' }],
+    users: [{ id: 'u1', name: '바보냄' }],
+  };
+  const deps = { db: mkDb(t), now: () => NOW, guard: guard || (async () => ({ ok: true, who: 'KK' })) };
+  return { t, deps };
+}
+
+test('권한이 없으면 목록도 기록도 없다', async () => {
+  const s = mk(async () => ({ ok: false, error: 'denied' }));
+  for (const a of ['welcomeList', 'welcomeSent']) {
+    assert.deepEqual(J(await F.wcAction(a, { person_id: P2 }, s.deps)), { ok: false, error: 'denied' });
+  }
+  assert.equal((s.t.nf_welcome_sends || []).length, 0);
+});
+
+test('목록 — 수료 대상 · 최근 92일 · 최근 것부터 · 정한 칸만', async () => {
+  const d = await F.wcAction('welcomeList', {}, mk().deps);
+  assert.deepEqual(J(d.people), [
+    { id: P2, name: '나새로', regDate: '2026-12-27', helper: '마섬김', sentOn: '', sentBy: '' },
+    { id: P1, name: '가새로', regDate: '2026-12-06', helper: '', sentOn: '', sentBy: '' },
+  ]);
+});
+
+test('보냄 — 이름은 서버가 정하고, 목록에 가장 최근 것이 보인다', async () => {
+  const s = mk();
+  const r = await F.wcAction('welcomeSent', { person_id: P2, sender_name: '거짓이름' }, s.deps);
+  assert.deepEqual(J(r), { ok: true, sentOn: '2026-12-29', sentBy: '바보냄' });
+  const d = await F.wcAction('welcomeList', {}, s.deps);
+  assert.equal(d.people[0].sentBy, '바보냄');
+  assert.ok(!JSON.stringify([r, d]).match(/KK|u1|010-/));
+});
+
+test('보냄 — 목록에 없는 분은 받지 않는다', async () => {
+  const s = mk();
+  for (const id of [P3, P4, 'x', undefined]) {
+    assert.equal((await F.wcAction('welcomeSent', { person_id: id }, s.deps)).error, 'bad-op');
+  }
+});
+
+test('화면 — 다음 주일 · 날짜 말', () => {
+  const ctx = vm.createContext({ Date });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'welcome-card.js'), 'utf8'), ctx);
+  assert.equal(ctx.wcNextSunday('2026-12-29'), '2027-01-03');
+  assert.equal(ctx.wcNextSunday('2027-01-03'), '2027-01-10');
+  assert.equal(ctx.wcDayLabel('2027-01-03'), '1월 3일 주일');
+  assert.equal(ctx.wcDayLabel('2027-01-06'), '1월 6일 (수)');
+});
