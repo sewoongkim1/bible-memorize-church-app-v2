@@ -192,6 +192,13 @@ test('화면 — 다음 주일 · 날짜 말', () => {
   assert.deepEqual(got('마섬김', '', false), ['가새로', '가아이']);
   assert.deepEqual(got('', '가아이', false), ['가새로', '가아이']);
   assert.deepEqual(got('', '', true), []);
+  // 섬김이 칸 옆 단추 — 전체 ↔ 본인
+  assert.equal(ctx.wcMineLabel('', '마섬김'), '전체');
+  assert.equal(ctx.wcMineLabel('마 섬김', '마섬김'), '본인');
+  assert.equal(ctx.wcMineLabel('바보냄', '마섬김'), '직접');
+  assert.equal(ctx.wcMineNext('', '마섬김'), '마섬김');
+  assert.equal(ctx.wcMineNext('마섬김', '마섬김'), '');
+  assert.equal(ctx.wcMineNext('바보냄', '마섬김'), '');
 });
 
 test('카드 모양 여섯 — 그림 파일이 실제로 있고, 새 셋은 바탕 그림을 쓴다', () => {

@@ -66,6 +66,13 @@ function wcFilter(people, find) {
     return !n || has([p.name].concat(p.guides || [], family), n);
   });
 }
+// 섬김이 칸 옆 단추 — 비었으면 「전체」, 내 이름이면 「본인」, 다른 이름을 적었으면 「직접」. 누르면 전체 ↔ 본인(직접은 전체로).
+function wcMineLabel(helper, me) {
+  function key(s) { return String(s || '').replace(/\s+/g, ''); }
+  var h = key(helper);
+  return !h ? '전체' : h === key(me) ? '본인' : '직접';
+}
+function wcMineNext(helper, me) { return wcMineLabel(helper, me) === '전체' ? String(me || '') : ''; }
 var WC_BAPTIZED = { yes: '받음', no: '안 받음' };
 var WC_ICONS = {
   call: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/>',
@@ -306,7 +313,8 @@ function renderWelcomeList() {
   function setRange() { setDate('wc-from', '등록일 부터', wcFind.from); setDate('wc-to', '등록일 까지', wcFind.to); }
   wcShell('새가족 환영카드', renderSummary,
     '<section class="wc-panel wc-search" aria-label="조회 조건"><h3 class="wc-title">조회 조건</h3>' +
-    '<label class="wc-field"><span>섬김이</span><input id="wc-helper" type="search" maxlength="20" placeholder="비우면 전체" value="' + wcEsc(wcFind.helper) + '"></label>' +
+    '<div class="wc-field"><span>섬김이</span><input id="wc-helper" type="search" maxlength="20" placeholder="비우면 전체" aria-label="섬김이" value="' + wcEsc(wcFind.helper) + '">' +
+      '<button type="button" class="wc-mine" id="wc-mine"></button></div>' +
     '<label class="wc-field wc-top"><span>새가족 · 인도자(전도자) 이름</span><input id="wc-name" type="search" maxlength="20" placeholder="이름 찾기" value="' + wcEsc(wcFind.name) + '"></label>' +
     '<div class="wc-chips" role="group" aria-label="등록 기간">' + WC_SPANS.map(function (n) {
       return '<button type="button" data-span="' + n[0] + '" aria-pressed="' + (wcFind.from === wcSpanFrom(today, n[0]) && wcFind.to === today) + '">' + n[1] + '</button>';
@@ -335,9 +343,19 @@ function renderWelcomeList() {
       setRange(); marks(); wcLoad();
     });
   });
+  var me = loadUser().name;
+  function mine() {
+    var label = wcMineLabel(wcFind.helper, me), b = el('wc-mine');
+    b.textContent = label; b.setAttribute('aria-pressed', String(label === '본인'));
+  }
   ['helper', 'name'].forEach(function (k) {
-    el('wc-' + k).addEventListener('input', function () { wcFind[k] = el('wc-' + k).value; if (el('wc-count').textContent) wcShowCards(); });
+    el('wc-' + k).addEventListener('input', function () { wcFind[k] = el('wc-' + k).value; mine(); if (el('wc-count').textContent) wcShowCards(); });
   });
+  el('wc-mine').addEventListener('click', function () {
+    wcFind.helper = el('wc-helper').value = wcMineNext(wcFind.helper, me);
+    mine(); if (el('wc-count').textContent) wcShowCards();
+  });
+  mine();
   el('wc-un').addEventListener('change', function () { wcFind.unassigned = el('wc-un').checked; if (el('wc-count').textContent) wcShowCards(); });
   wcLoad();
 }
