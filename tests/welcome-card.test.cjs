@@ -126,6 +126,9 @@ test('화면 — 다음 주일 · 날짜 말', () => {
   assert.equal(ctx.wcDayLabel('2027-01-06'), '1월 6일 (수)');
   assert.equal(ctx.wcHelperName(' 마섬김 '), '마섬김 섬김이');
   assert.equal(ctx.wcHelperName(''), '');
+  const w = (s) => J(ctx.wcWrap(s, 5, (x) => x.length));
+  assert.deepEqual(w('가나 다라 마바\n사'), ['가나 다라', '마바', '사']);
+  assert.deepEqual(w('가나다라마바사'), ['가나다라마', '바사']);
   assert.equal(ctx.wcAge('1980-12-30', '2026-12-29'), '만 45세');
   assert.equal(ctx.wcAge('1980-12-29', '2026-12-29'), '만 46세');
   assert.equal(ctx.wcAge('', '2026-12-29'), '');

@@ -281,6 +281,27 @@ var WC_THEMES = {
 };
 var WC_TIMES = ['2부 예배 전', '2부 예배 후', '3부 예배 전', '3부 예배 후'];
 function wcHelperName(userName) { var n = String(userName || '').trim(); return n ? n + ' 섬김이' : ''; }
+var WC_MESSAGE = '고척교회 가족이 되신 것을\n마음 다해 환영합니다.';
+// 카드 인사말 줄 나누기 — 적은 줄바꿈은 지키고, 넓으면 띄어쓰기에서(한 낱말이 길면 글자에서) 나눈다.
+function wcWrap(text, max, width) {
+  var out = [];
+  String(text || '').split('\n').forEach(function (para) {
+    var line = '';
+    para.trim().split(/\s+/).forEach(function (word) {
+      if (!word) return;
+      var next = line ? line + ' ' + word : word;
+      if (width(next) <= max) { line = next; return; }
+      if (line) out.push(line);
+      line = '';
+      Array.from(word).forEach(function (ch) {
+        if (line && width(line + ch) > max) { out.push(line); line = ''; }
+        line += ch;
+      });
+    });
+    if (line) out.push(line);
+  });
+  return out;
+}
 // 1080×1350
 function wcDraw(cv, v) {
   var t = WC_THEMES[v.theme] || WC_THEMES.flower;
@@ -308,8 +329,15 @@ function wcDraw(cv, v) {
     }
     text(v.name + ' 님', 400, 46, t.ink, true);
     text('어서 오세요', 496, 96, t.title, true, true);
-    text('고척교회 가족이 되신 것을', 612, 34, t.ink);
-    text('마음 다해 환영합니다.', 672, 34, t.ink);
+    // 인사말 — 제목과 구분선 사이에 가운데로. 길면 글자를 줄여 네 줄까지.
+    var size = 34, lines;
+    do {
+      c.font = '400 ' + size + 'px ' + t.body;
+      lines = wcWrap(v.message || WC_MESSAGE, 780, function (s) { return c.measureText(s).width; });
+    } while (lines.length > 3 && (size -= 2) >= 26);
+    lines = lines.slice(0, 4);
+    var gap = lines.length > 2 ? (lines.length > 3 ? 44 : 52) : 60;
+    lines.forEach(function (l, i) { text(l, 642 + (i - (lines.length - 1) / 2) * gap, size, t.ink); });
     t.divider(c);
     text('함께할 섬김이', 825, 29, t.sub);
     text(v.helper, 882, 54, t.ink, true, true);
@@ -325,15 +353,16 @@ function renderWelcomeCard(p) {
   var me = wcHelperName((loadUser() || {}).name), theme = 'flower';
   var day = wcNextSunday(wcToday());
   function field(id, label, value, type) {
-    return '<label class="wc-field">' + label + '<input id="' + id + '" type="' + (type || 'text') + '" value="' + wcEsc(value) + '" maxlength="30"></label>';
+    return '<label class="wc-field"><span>' + label + '</span><input id="' + id + '" type="' + (type || 'text') + '" value="' + wcEsc(value) + '" maxlength="30"></label>';
   }
   wcShell(p.name + ' 님께 보내기', renderWelcomeList,
-    '<section class="wc-panel">' + field('wc-helper', '섬김이(고쳐 쓸 수 있어요)', me) + field('wc-place', '만나는 곳', '4층 새가족실') +
-    field('wc-day', '만나는 날', day, 'date') +
-    '<label class="wc-field">때<select id="wc-when">' + WC_TIMES.map(function (t) {
+    '<section class="wc-panel">' + field('wc-helper', '섬김이', me) + field('wc-place', '장소', '4층 새가족실') +
+    field('wc-day', '날짜', day, 'date') +
+    '<label class="wc-field"><span>때</span><select id="wc-when">' + WC_TIMES.map(function (t) {
       return '<option value="' + t + '"' + (t === '2부 예배 후' ? ' selected' : '') + '>' + t + '</option>';
     }).join('') + '<option value="">직접 입력</option></select></label>' +
-    '<label class="wc-field" id="wc-time-wrap" hidden>때 직접 입력<input id="wc-time" type="text" maxlength="30"></label>' +
+    '<label class="wc-field" id="wc-time-wrap" hidden><span>직접 입력</span><input id="wc-time" type="text" maxlength="30"></label>' +
+    '<label class="wc-field wc-top"><span>메시지</span><textarea id="wc-msg" rows="3" maxlength="90">' + wcEsc(WC_MESSAGE) + '</textarea></label>' +
     '</section><div class="wc-themes" role="group" aria-label="카드 모양">' + Object.keys(WC_THEMES).map(function (k) {
       return '<button type="button" data-theme="' + k + '" aria-pressed="' + (k === theme) + '">' + WC_THEMES[k].label + '</button>';
     }).join('') + '</div>' +
@@ -348,7 +377,8 @@ function renderWelcomeCard(p) {
     var my = ++gen; file = null; el('wc-share').disabled = true; el('wc-save').disabled = true;
     var cv = document.createElement('canvas');
     wcDraw(cv, { theme: theme, name: p.name, helper: el('wc-helper').value.trim() || me, place: el('wc-place').value.trim() || '4층 새가족실',
-      day: wcDayLabel(el('wc-day').value || day), time: el('wc-when').value || el('wc-time').value.trim() }).then(function (blob) {
+      day: wcDayLabel(el('wc-day').value || day), time: el('wc-when').value || el('wc-time').value.trim(),
+      message: el('wc-msg').value.trim() }).then(function (blob) {
       if (my !== gen || !el('wc-cv')) return;
       var view = el('wc-cv'); view.width = 1080; view.height = 1350; view.getContext('2d').drawImage(cv, 0, 0);
       wcState.blob = blob; el('wc-save').disabled = false;
@@ -357,7 +387,7 @@ function renderWelcomeCard(p) {
       el('wc-share').hidden = !can; el('wc-share').disabled = !can;
     }, function () { if (my === gen) appAlert('카드를 만들지 못했어요. 잠시 뒤 다시 해 주세요.'); });
   }
-  ['wc-helper', 'wc-place', 'wc-day', 'wc-time'].forEach(function (id) {
+  ['wc-helper', 'wc-place', 'wc-day', 'wc-time', 'wc-msg'].forEach(function (id) {
     el(id).addEventListener('input', function () { file = null; el('wc-share').disabled = true; clearTimeout(timer); timer = setTimeout(redraw, 400); });
   });
   function stale() { gen++; file = null; el('wc-share').disabled = true; el('wc-save').disabled = true; clearTimeout(timer); }
