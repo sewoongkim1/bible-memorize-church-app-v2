@@ -6,7 +6,7 @@
 
 // 이 파일의 빌드 번호 — index.html의 app.js?v= 와 반드시 같아야 한다.
 // (tools/bump.py가 둘을 함께 올린다)
-const APP_BUILD = "20261229b";
+const APP_BUILD = "20261229c";
 
 // 배포 직후 CDN이 아직 옛 app.js를 내보내면, 브라우저는 그 옛 내용을 '새 주소'
 // 아래 캐시해 버린다. 주소가 다시 바뀌기 전까지(최대 10분) 옛 화면이 남는 이유다.
@@ -6797,12 +6797,6 @@ function renderSettings() {
   setupPushEvening();
   setupInstallButton();
   applySettingsA();   // 설정 A안(SETTINGS_LAYOUT) — 연결을 다 마친 뒤 옮겨 담는다
-  // 잠깐 쓰는 시험 단추(2026-12-29 메뉴 권한 계획 Task 1 · 시험 참여자만) — 카카오에 다녀와 시작한 곳으로 돌아오는지 잰 뒤 kakao/probe.* 와 함께 지운다.
-  //   아이폰 앱은 주소창이 없어 이 길이 있어야 잰다.
-  if (ministryTesterCached()) {
-    const card = appEl.querySelector(".summary-card");
-    if (card) card.insertAdjacentHTML("beforeend", '<a class="summary-install" href="/kakao/probe.html">🧪 카카오 돌아오기 시험</a>');
-  }
 }
 
 // ── ⚙️ 설정 A안(2026-10-14 친구 「2안」 — 묶음 제목 + 흰 카드 줄 · 샘플 자료/design/2026-10-14-settings-sample · 스위치 SETTINGS_LAYOUT) ──────
