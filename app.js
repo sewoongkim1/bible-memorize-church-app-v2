@@ -1396,13 +1396,13 @@ const HA_ICON = {
   mail: "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3 7l9 6 9-6",   // 💌 말씀카드(「함께」 · 2026-11-07)
 };
 const HA_GROUPS = [
+  { title: "새가족부", ids: ["open-welcome", "open-nf-check", "open-nf-invite"] },   // 🌱 2026-12-29 친구 — 권한 메뉴(문 menuAccess · 메뉴 welcome) · 12-30 친구 「새 소식 아래로」
   // 2026-12-22 친구 「메뉴 변경: 말씀 묵상 → 매일 기도-묵상」 — 묶음 이름만 바꿨다(안 단추 id · 문은 그대로).
   //   📿 나의 기도제목 2027(기도노트)은 「내 기록」 → 「새 소식」 맨 위를 거쳐, 같은 날 친구 「매일 기도-묵상에 기도노트 옮겨주세요 · 첫번째로」 로 이 묶음 맨 앞에 둔다(문 ptVisible — 닫혀 있으면 줄째 없다).
   //   옛 목록(A)과 새 격자는 이 묶음을 함께 쓴다 — 여기서 옮기면 지금 모두에게 보이는 첫 화면이 바뀐다.
   { title: "매일 기도-묵상", ids: ["open-pray-topics", "open-sermon-chat", "open-meditation"] },
   { title: "내 기록", ids: ["open-event-list", "open-ranking", "open-album"] },
   { title: "교회 생활", ids: ["open-ministry-history", "open-edu", "open-duty", "open-menu-test"] },   // 📝 헌금내역조회동의서는 2026-12-11 「새 소식」 맨 위로(HA_NEWS · 친구)
-  { title: "새가족부", ids: ["open-welcome", "open-nf-check", "open-nf-invite"] },   // 🌱 2026-12-29 친구 — 권한 메뉴(문 menuAccess · 메뉴 welcome)
   { title: "함께", ids: ["open-board", "open-cards", "open-prayer", "open-pilsa", "open-relay", "open-people"] },   // 💌 축복기도 말씀카드는 2026-12-22 「새 소식」에서 이 묶음 맨 앞으로(친구 「축복기도 말씀카드 메뉴이동 새소식에서 → 함께, 첫메뉴로」 · 2026-11-10 에는 「새 소식」 맨 위였다 · 문 cardMoreVisible — 닫혀 있으면 줄째 없다) · 💬 게시판은 2026-12-05 「새 소식」 사역신청 현황 아래로(HA_NEWS · 친구) · ✍️ 릴레이 성경쓰기는 끝에(2026-12-02 · 문 relayVisible — 닫혀 있으면 줄째 없다)
   // 📚 암송 과정 — 「함께」 바로 아래(친구 2026-10-29 · 10-13 에는 「함께」 위였다) · 외우는 것 넷을 이 차례로(쉴만한 물가·내 안에 거하는 말씀·퀴즈는 「함께」에서 옮김).
   //   단추마다 문이 따로라(psalmVisible · passagesVisible · naviVisible) 닫힌 단추는 줄째 빠진다 · 설명서의 자리 말(MANUAL)도 이 묶음을 가리킨다.
