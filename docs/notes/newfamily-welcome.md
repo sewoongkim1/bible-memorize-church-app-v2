@@ -28,3 +28,4 @@
 
 ## 세 화면의 모양 (2026-12-30)
 - 조회 조건 `.wc-search` · 결과 제목 `.wc-result` · 대표 카드(남색 띠) / 가족 카드 `.wc-sub`(금색 줄). 가족 묶음·카드 머리는 `welcome-card.js` 의 `wcGroups`·`wcCardTop` 을 세 화면이 함께 쓴다.
+- 정보 수정(2026-12-30): 카드 「수정」 → 생년월일·세례(그분만) · 인도자·비고(가족 전체). 액션 `nfInfoSave` 가 어드민과 같은 표를 고친다(검사 규칙은 `nf-rules.ts` 와 짝) · 고친 분·때 `nf_cards.app_edited_by/at`(`supabase/newfamily_app_edit.sql`). 설계 `docs/superpowers/specs/2026-12-30-newfamily-info-edit-design.md`.

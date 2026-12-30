@@ -9716,6 +9716,25 @@ button.wc-badge { cursor: pointer; }
 .dark .wc-card.wcw:not(.wc-sub) .wc-card-head, .dark .wc-card.nfc-card:not(.wc-sub) .wc-card-head { background: #2d374f; color: #eef1f8; }
 
 /* 교육 상태 고르기 — 왼쪽 금색 길이 지금 단계까지 이어진다. 진한 남색은 지금 상태 하나 */
+/* 새가족 정보 수정 창(2026-12-30) */
+#wc-modal .wc-sheet:has(.nfc-form) { overflow-y: auto; }
+.nfc-form { display: flex; flex-direction: column; gap: 10px; }
+.nfc-form .wc-field select, .nfc-guide input { min-width: 0; min-height: 44px; box-sizing: border-box; padding: 9px 12px; font: inherit; font-size: 1rem; border: 1.5px solid #d4d9e6; border-radius: 10px; background: #fff; color: #222; }
+.nfc-form .wc-field select { flex: 1; }
+.nfc-lunar { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: -4px; font-size: .9rem; }
+.nfc-lunar input { width: 20px; height: 20px; }
+.nfc-shared { margin: 6px 0 0; padding-top: 10px; border-top: 1px solid #e6e9f1; font-size: .86rem; font-weight: 700; }
+.nfc-form fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.nfc-form legend { padding: 0; margin-bottom: 6px; font-size: .9rem; font-weight: 700; }
+.nfc-form legend small { font-weight: 400; }
+.nfc-guide { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+.nfc-guide input { width: 100%; }
+.nfc-guide input[data-guide="phone"] { grid-column: 1 / -1; }
+.nfc-err { margin: 0; font-size: .9rem; font-weight: 700; color: #b3261e; }
+.nfc-err:empty { display: none; }
+.dark .nfc-form .wc-field select, .dark .nfc-guide input { background: #1b2130; color: #e6ebf5; border-color: #3a4a68; }
+.dark .nfc-shared { border-color: #323c52; }
+.dark .nfc-err { color: #ffb4ab; }
 #wc-modal .wc-sheet:has(.nfc-choices) { padding: 20px 18px 16px; overflow-y: auto; }
 .wc-sheet .nfc-hint { margin: -8px 0 14px; font-size: .82rem; text-align: center; opacity: .6; }
 .nfc-steps { list-style: none; margin: 0; padding: 0; }

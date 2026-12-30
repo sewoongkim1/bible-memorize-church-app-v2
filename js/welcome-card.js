@@ -89,6 +89,7 @@ function wcMineBind(id) {
 var WC_STATUS = { before: '교육전', learning: '교육중', class: '통합교육', done: '수료완료', stop: '교육중단', none: '대상아님' };
 var WC_BAPTIZED = { yes: '받음', no: '안 받음' };
 var WC_ICONS = {
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13 7 4 4"/>',
   call: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/>',
   sms: '<path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5Z"/><path d="M9 11h8M9 14h5"/>',
   card: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 7 9-7"/>'
@@ -211,14 +212,15 @@ function wcClosePicker() {
   document.body.style.overflow = '';
 }
 // 가운데 뜨는 창 — 바깥을 누르거나 Esc 로 닫는다
-function wcSheet(html) {
+// keep = 바깥을 눌러도 닫지 않는다(적던 글을 잃지 않게)
+function wcSheet(html, keep) {
   wcClosePicker();
   var m = document.createElement('div');
   m.id = 'wc-modal'; m.className = 'wc-modal';
   m.innerHTML = '<div class="wc-sheet" role="dialog" aria-modal="true" aria-labelledby="wc-sheet-title">' + html + '</div>';
   document.querySelector('.wc-wrap').appendChild(m);
   document.body.style.overflow = 'hidden';
-  m.addEventListener('click', function (e) { if (e.target === m) wcClosePicker(); });
+  m.addEventListener('click', function (e) { if (e.target === m && !keep) wcClosePicker(); });
   m.addEventListener('keydown', function (e) { if (e.key === 'Escape') wcClosePicker(); });
   return m;
 }

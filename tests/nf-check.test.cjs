@@ -212,3 +212,67 @@ test('등록식 화면 — 섬김이 칸은 섬김이만 · 이름 칸은 새가
   assert.deepEqual(got('', '마섬김'), []);
   assert.deepEqual(got('마섬김', '가아이'), []);
 });
+
+// ── 정보 수정(2026-12-30) — 생년월일 · 세례(그분만) / 인도자 · 비고(카드 = 가족 전체)
+function mkEdit(opt) {
+  const s = mk(opt), db = s.deps.db;
+  s.deps.db = { from(name) {
+    const q = db.from(name);
+    q.delete = () => ({ eq(c, v) { s.t[name] = s.t[name] || []; for (let i = s.t[name].length - 1; i >= 0; i--) if (s.t[name][i][c] === v) s.t[name].splice(i, 1); return Promise.resolve({ error: null }); } });
+    const ins = q.insert;
+    q.insert = (v) => Array.isArray(v) ? (v.forEach(ins), Promise.resolve({ error: null })) : ins(v);
+    return q;
+  } };
+  Object.assign(s.t.nf_cards[0], { note: '', self_come: false });
+  s.t.nf_guides[0] = { card_id: 'c1', seq: 1, name: '아인도', mok: '믿음-1', phone: '010-1111-2222', church_person_id: 7 };
+  s.save = async (x) => J(await F.nfCheckAction('nfInfoSave', Object.assign({ person_id: P1, birth: '', birth_lunar: false, baptized: 'unknown',
+    guides: [{ name: '아인도', mok: '믿음-1', phone: '010-1111-2222' }], note: '' }, x || {}), s.deps));
+  return s;
+}
+
+test('정보 수정 — 권한이 없거나 목록 밖의 분이면 아무것도 안 바뀐다', async () => {
+  const no = mkEdit({ guard: async () => ({ ok: false, error: 'denied' }) });
+  assert.deepEqual(await no.save({ note: '가' }), { ok: false, error: 'denied' });
+  const s = mkEdit();
+  s.t.nf_people.push(person('66666666-6666-4666-8666-666666666666', '옛새로', 'old', 1));
+  assert.deepEqual(await s.save({ person_id: '66666666-6666-4666-8666-666666666666', note: '가' }), { ok: false, error: 'bad-op' });
+  assert.equal(s.t.nf_cards[0].note, '');
+  assert.equal(s.t.nf_cards[0].app_edited_by, undefined);
+});
+
+test('정보 수정 — 생년월일 · 세례는 그분만, 비고 · 인도자는 카드에 · 누가 언제 고쳤는지 남는다', async () => {
+  const s = mkEdit();
+  assert.deepEqual(await s.save({ birth: '19850312', birth_lunar: true, baptized: 'yes', note: ' 첫 줄\n둘째 ',
+    guides: [{ name: '아인도', mok: '소망-2', phone: '01033334444' }, { name: ' 새인도 ', mok: '', phone: '' }] }), { ok: true });
+  const p = s.t.nf_people.find((x) => x.id === P1);
+  assert.deepEqual([p.birth, p.birth_lunar, p.baptized], ['1985-03-12', true, 'yes']);
+  assert.equal(s.t.nf_people.find((x) => x.id === P2).birth, undefined);
+  const c = s.t.nf_cards[0];
+  assert.deepEqual([c.note, c.self_come, c.app_edited_by], ['첫 줄\n둘째', false, '마섬김']);
+  assert.equal(c.app_edited_at, new Date(NOW).toISOString());
+  // 이름이 그대로인 인도자는 교인명부 연결을 지킨다
+  assert.deepEqual(J(s.t.nf_guides).map((g) => [g.seq, g.name, g.mok, g.phone, g.church_person_id]),
+    [[1, '아인도', '소망-2', '010-3333-4444', 7], [2, '새인도', '', '', null]]);
+});
+
+test('정보 수정 — 인도자를 모두 비우면 스스로 · 손대지 않았으면 인도자 줄과 스스로 표시를 건드리지 않는다', async () => {
+  const s = mkEdit();
+  await s.save({ guides: [{ name: '', mok: '', phone: '' }] });
+  assert.deepEqual([s.t.nf_guides.length, s.t.nf_cards[0].self_come], [0, true]);
+  const d = mkEdit();   // 마저 채울 카드 — 인도자도 없고 스스로도 아닌 채
+  d.t.nf_guides.length = 0;
+  await d.save({ guides: [], note: '가' });
+  assert.equal(d.t.nf_cards[0].self_come, false);
+});
+
+test('정보 수정 — 틀린 값은 아무것도 저장하지 않는다', async () => {
+  const s = mkEdit();
+  const g = (x) => [Object.assign({ name: '아인도', mok: '', phone: '' }, x)];
+  const bad = [[{ birth: '1985-13-01' }, 'bad-birth'], [{ birth: '2027-01-01' }, 'bad-birth'], [{ birth: '850312' }, 'bad-birth'],
+    [{ baptized: 'maybe' }, 'bad-baptized'], [{ note: '가'.repeat(501) }, 'too-long'], [{ guides: g({ phone: '123' }) }, 'bad-phone'],
+    [{ guides: g({ name: '', mok: '믿음' }) }, 'bad-guide'], [{ guides: g({ name: '가'.repeat(21) }) }, 'too-long'],
+    [{ guides: [g()[0], g()[0], g()[0]] }, 'bad-guide'], [{ guides: null }, 'bad-op'], [{ note: undefined }, 'bad-op']];
+  for (const [x, error] of bad) assert.deepEqual(await s.save(x), { ok: false, error }, JSON.stringify(x));
+  assert.equal(s.t.nf_cards[0].app_edited_by, undefined);
+  assert.equal(s.t.nf_people[0].birth, undefined);
+});

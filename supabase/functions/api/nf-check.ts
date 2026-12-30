@@ -144,7 +144,78 @@ async function nfInviteSent(b, deps, who) {
   return { ok: true, on: ncKstDay(now), by: name };
 }
 
-const NC_HANDLERS = { nfCheckList, nfCheckSet, nfInviteList, nfInviteSent };
+// ── 정보 수정(2026-12-30 친구) — 생년월일 · 세례는 그분만, 인도자 · 비고는 등록카드(가족 전체). 설계 docs/superpowers/specs/2026-12-30-newfamily-info-edit-design.md
+//   검사 규칙은 교회 어드민 nf-rules.ts 와 같게(날짜 · 전화 · 글자 수 · 인도자 두 분).
+const NC_LIMIT = { name: 20, mok: 20, note: 500 };
+const ncText = (v) => (v ?? "").toString().normalize("NFC").trim();
+// 빈칸은 "" · 모양이 아니면 null
+function ncPhone(v) {
+  const d = ncText(v).replace(/\D/g, "");
+  if (!d) return "";
+  if (d.length === 11 && d.startsWith("01")) return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
+  if (d.length === 10 && d.startsWith("02")) return `02-${d.slice(2, 6)}-${d.slice(6)}`;
+  if (d.length === 10) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
+  if (d.length === 9 && d.startsWith("02")) return `02-${d.slice(2, 5)}-${d.slice(5)}`;
+  return null;
+}
+// 생년월일 — 숫자 8자리나 YYYY-MM-DD. 빈칸은 "" · 없는 날 · 앞날은 null
+function ncBirth(v, today) {
+  const t = ncText(v);
+  if (!t) return "";
+  const m = /^(\d{4})[-.]?(\d{2})[-.]?(\d{2})$/.exec(t);
+  if (!m) return null;
+  const day = `${m[1]}-${m[2]}-${m[3]}`;
+  const d = new Date(day + "T00:00:00Z");
+  return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === day && m[1] >= "1900" && day <= today ? day : null;
+}
+async function nfInfoSave(b, deps, who) {
+  const id = typeof b.person_id === "string" && NC_UUID.test(b.person_id) ? b.person_id : "";
+  if (!id || !Array.isArray(b.guides) || typeof b.note !== "string") return { ok: false, error: "bad-op" };
+  const now = deps.now();
+  const birth = ncBirth(b.birth, ncKstDay(now));
+  if (birth === null) return { ok: false, error: "bad-birth" };
+  if (!["yes", "no", "unknown"].includes(b.baptized)) return { ok: false, error: "bad-baptized" };
+  const note = ncText(b.note);
+  if (note.length > NC_LIMIT.note) return { ok: false, error: "too-long" };
+  const guides = [];
+  for (const g of b.guides) {
+    const name = ncText(g && g.name), mok = ncText(g && g.mok), raw = ncText(g && g.phone);
+    if (!name && !mok && !raw) continue;
+    if (!name) return { ok: false, error: "bad-guide" };
+    if (name.length > NC_LIMIT.name || mok.length > NC_LIMIT.mok) return { ok: false, error: "too-long" };
+    const phone = ncPhone(raw);
+    if (phone === null) return { ok: false, error: "bad-phone" };
+    guides.push({ name, mok, phone });
+  }
+  if (guides.length > 2) return { ok: false, error: "bad-guide" };
+  const me = await ncMyName(deps, who);
+  if (!me) return { ok: false, error: "db" };
+  const person = (await ncPeople(deps)).people.find((p) => p.id === id);
+  if (!person) return { ok: false, error: "bad-op" };
+  const stamp = new Date(now).toISOString();
+  const old = (await ncRows(deps.db.from("nf_guides").select("card_id,seq,name,mok,phone,church_person_id").eq("card_id", person.card_id)))
+    .slice().sort((x, y) => x.seq - y.seq);
+  const changed = JSON.stringify(old.map((g) => [g.name, g.mok || "", g.phone || ""])) !== JSON.stringify(guides.map((g) => [g.name, g.mok, g.phone]));
+  const card = { note, app_edited_by: me, app_edited_at: stamp, updated_at: stamp };
+  if (changed) card.self_come = !guides.length;
+  const c = await deps.db.from("nf_cards").update(card).eq("id", person.card_id);
+  if (c.error) return { ok: false, error: "db" };
+  const p = await deps.db.from("nf_people").update({ birth: birth || null, birth_lunar: birth ? b.birth_lunar === true : false, baptized: b.baptized, updated_at: stamp }).eq("id", id);
+  if (p.error) return { ok: false, error: "db" };
+  if (changed) {
+    const del = await deps.db.from("nf_guides").delete().eq("card_id", person.card_id);
+    if (del.error) return { ok: false, error: "db" };
+    if (guides.length) {
+      // 이름이 그대로인 분은 교인명부 연결을 지킨다
+      const ins = await deps.db.from("nf_guides").insert(guides.map((g, i) => ({ card_id: person.card_id, seq: i + 1, ...g,
+        church_person_id: (old.find((o) => o.name === g.name) || {}).church_person_id ?? null })));
+      if (ins.error) return { ok: false, error: "db" };
+    }
+  }
+  return { ok: true };
+}
+
+const NC_HANDLERS = { nfCheckList, nfCheckSet, nfInfoSave, nfInviteList, nfInviteSent };
 export async function nfCheckAction(name, b, deps) {
   const fn = Object.prototype.hasOwnProperty.call(NC_HANDLERS, name) ? NC_HANDLERS[name] : null;
   if (!fn) return { ok: false, error: "bad-op" };
