@@ -89,6 +89,7 @@ function wcMineBind(id) {
 var WC_STATUS = { before: '교육전', learning: '교육중', class: '통합교육', done: '수료완료', stop: '교육중단', none: '대상아님' };
 var WC_BAPTIZED = { yes: '받음', no: '안 받음' };
 var WC_ICONS = {
+  cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13 7 4 4"/>',
   call: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/>',
   sms: '<path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5Z"/><path d="M9 11h8M9 14h5"/>',

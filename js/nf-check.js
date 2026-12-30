@@ -76,8 +76,13 @@ function nfOpenPicker(p, button) {
   (m.querySelector('[aria-pressed="true"]') || m.querySelector('.wc-cancel')).focus();
 }
 // 정보 수정(2026-12-30) — 생년월일 · 세례는 그분만, 인도자 · 비고는 등록카드 한 장에 적힌 것이라 가족 전체
-var NF_EDIT_ERR = { 'bad-birth': '생년월일은 19850312 처럼 8자리로 적어 주세요.', 'bad-phone': '인도자 전화번호를 확인해 주세요.',
+var NF_EDIT_ERR = { 'bad-birth': '생년월일은 1945-10-20 처럼 적어 주세요.', 'bad-phone': '인도자 전화번호를 확인해 주세요.',
   'bad-guide': '인도자 이름을 적어 주세요.', 'too-long': '글자가 너무 길어요. 이름·목장은 20자, 비고는 500자까지예요.' };
+// 숫자를 적는 대로 1945-10-20 꼴로
+function nfDashDate(s) {
+  var d = String(s || '').replace(/\D/g, '').slice(0, 8);
+  return d.slice(0, 4) + (d.length > 4 ? '-' + d.slice(4, 6) : '') + (d.length > 6 ? '-' + d.slice(6) : '');
+}
 function nfEditHtml(f, p) {
   var guides = f.guideInfo || (f.guides || []).map(function (n) { return { name: n }; });
   function guide(i) {
@@ -88,7 +93,9 @@ function nfEditHtml(f, p) {
     return '<div class="nfc-guide">' + input('name', '이름', 'text') + input('mok', '목장', 'text') + input('phone', '전화', 'tel') + '</div>';
   }
   return '<h3 id="wc-sheet-title">' + wcEsc(p.name) + ' 님 정보 수정</h3><form class="nfc-form" novalidate>' +
-    '<label class="wc-field"><span>생년월일</span><input name="birth" type="text" inputmode="numeric" maxlength="10" placeholder="예: 19850312" value="' + wcEsc((p.birth || '').replace(/-/g, '')) + '"></label>' +
+    // 글칸(1945-10-20)에 적거나 달력에서 고른다 — 달력 단추 위에 투명한 날짜 칸을 얹어 누르면 시스템 달력이 뜬다(해를 바로 고를 수 있게)
+    '<div class="wc-field"><span id="nfc-birth-label">생년월일</span><input name="birth" type="text" inputmode="numeric" maxlength="10" placeholder="예: 1945-10-20" aria-labelledby="nfc-birth-label" value="' + wcEsc(p.birth || '') + '">' +
+    '<span class="nfc-cal">' + wcIcon('cal') + '<input type="date" class="nfc-date" aria-label="달력에서 생년월일 고르기" min="1900-01-01" max="' + wcToday() + '" value="' + wcEsc(p.birth || '') + '"></span></div>' +
     '<label class="nfc-lunar"><input name="lunar" type="checkbox"' + (p.birthLunar ? ' checked' : '') + '> 음력</label>' +
     '<label class="wc-field"><span>세례</span><select name="baptized">' + [['yes', '받음'], ['no', '안 받음'], ['unknown', '모름']].map(function (o) {
       return '<option value="' + o[0] + '"' + ((p.baptized || 'unknown') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
@@ -103,6 +110,14 @@ function nfOpenEdit(f, p) {
   var u = loadUser(); if (!u) return;
   var m = wcSheet(nfEditHtml(f, p), true), form = m.querySelector('form'), save = form.querySelector('.wc-do'), err = form.querySelector('.nfc-err');
   form.querySelector('.wc-cancel').addEventListener('click', wcClosePicker);
+  var date = form.querySelector('.nfc-date');
+  date.addEventListener('click', function () { try { date.showPicker(); } catch (_) { /* 없는 브라우저는 누르면 저절로 뜬다 */ } });
+  date.addEventListener('change', function () { if (date.value) form.birth.value = date.value; });
+  form.birth.addEventListener('input', function () {
+    var el = form.birth;
+    if (el.selectionStart === el.value.length) el.value = nfDashDate(el.value);   // 가운데를 고칠 때는 그대로 둔다
+    date.value = /^\d{4}-\d{2}-\d{2}$/.test(el.value) ? el.value : '';
+  });
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     save.disabled = true; err.textContent = '';
