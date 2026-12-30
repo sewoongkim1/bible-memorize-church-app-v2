@@ -150,7 +150,8 @@ function wcCardTop(p, headName, kin, side, regDate) {
   var tag = headName ? headName + ' 님의 ' + (p.relation || '가족') : kin;
   var name = '<b class="wc-name">' + wcEsc(p.name) + '</b>';
   // regDate 를 안 주면 머리에 날짜를 두지 않는다(환영카드는 인도자 아래줄에 적는다)
-  var date = regDate ? '<span class="wc-date">' + wcDayLabel(regDate) + ' 등록</span>' : '';
+  // 「주일」은 뺀다 — 이름 · 날짜 · 표가 한 줄에 들어가야 한다(주일이 아닌 날의 「(수)」는 남긴다)
+  var date = regDate ? '<span class="wc-date">' + wcDayLabel(regDate).replace(' 주일', '') + ' 등록</span>' : '';
   // 덧붙일 말이 없으면 한 줄(이름 · 날짜 · 표) — 날짜만 있는 둘째 줄이 생겨 머리가 커지지 않게
   if (!tag) return '<header class="wc-card-head wc-one">' + name + date + side + '</header>';
   return '<header class="wc-card-head">' + name + side + '<p class="wc-line"><span class="wc-kin">' + wcEsc(tag) + '</span>' + date + '</p></header>';
