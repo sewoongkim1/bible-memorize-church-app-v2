@@ -152,9 +152,9 @@ function wcCardTop(p, headName, kin, side, regDate) {
   // regDate 를 안 주면 머리에 날짜를 두지 않는다(환영카드는 인도자 아래줄에 적는다)
   // 「주일」은 뺀다 — 이름 · 날짜 · 표가 한 줄에 들어가야 한다(주일이 아닌 날의 「(수)」는 남긴다)
   var date = regDate ? '<span class="wc-date">' + wcDayLabel(regDate).replace(' 주일', '') + ' 등록</span>' : '';
-  // 덧붙일 말이 없으면 한 줄(이름 · 날짜 · 표) — 날짜만 있는 둘째 줄이 생겨 머리가 커지지 않게
-  if (!tag) return '<header class="wc-card-head wc-one">' + name + date + side + '</header>';
-  return '<header class="wc-card-head">' + name + side + '<p class="wc-line"><span class="wc-kin">' + wcEsc(tag) + '</span>' + date + '</p></header>';
+  // 첫 줄은 늘 이름 · 날짜 · 표 — 덧붙일 말(대표·가족 n명 / ○○○ 님의 배우자)만 둘째 줄에. 가족이 있어도 날짜 자리가 안 바뀐다
+  var line = tag ? '<p class="wc-line"><span class="wc-kin">' + wcEsc(tag) + '</span></p>' : '';
+  return '<header class="wc-card-head wc-one">' + name + date + side + line + '</header>';
 }
 function wcKin(p) { var n = (p.family || []).length; return n ? '대표 · 가족 ' + n + '명' : ''; }
 // 새가족 카드 — 앞면은 「누구 · 누가 맡나 · 바로 연락」, 나머지 칸은 「자세히」. 적힌 칸만 보인다.
