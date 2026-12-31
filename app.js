@@ -13762,7 +13762,7 @@ function drawRankingBody(r, data) {
          <span class="mr-name">${u.name}</span>
          <span class="mr-so">${mySo}</span>
          ${me
-            ? `<span class="mr-cnt">${me.count}회</span>`
+            ? `<span class="mr-cnt">${me.count.toLocaleString("ko-KR")}회</span>`
             : `<span class="mr-cnt none">아직 기록 없어요 🔥</span>`}
          <button class="mr-cheer" id="mr-cheer"${myCheers ? "" : " disabled"}
            aria-label="나를 응원한 사람 ${myCheers}명 보기">👏${myCheers ? `<b>${myCheers}</b>` : ""}</button>
@@ -13827,7 +13827,7 @@ function drawRankingBody(r, data) {
       <span class="rk-no">${medal(n)}</span>
       <span class="rk-name">${x.liveNow ? `<i class="rk-dot" aria-label="지금 암송 중"></i>` : ""}${x.name}</span>
       <span class="rk-so">${soLabel(x)}</span>
-      <span class="rk-cnt">${x.count}회</span>
+      <span class="rk-cnt">${x.count.toLocaleString("ko-KR")}회</span>
       ${chip(x, i, isMe)}
     </div>`;
   }).join("");
@@ -14072,14 +14072,14 @@ async function loadGuRankingBody(r) {
       <span class="rk-no">${medal(guRanks[i])}</span>
       <span class="rk-name">${x.gu}</span>
       <span class="rk-so">${x.people}명</span>
-      <span class="rk-cnt">${x.count}회</span>
+      <span class="rk-cnt">${x.count.toLocaleString("ko-KR")}회</span>
     </div>`).join("");
 
   const total = list.reduce((s, x) => s + x.count, 0);
   // 성도는 교구를 하나만 가지므로 교구별 인원을 더하면 곧 전체 참여 인원(중복 없음)
   const people = list.reduce((s, x) => s + x.people, 0);
   body.innerHTML = `<div class="rank-list">${rows}</div>` +
-    `<p class="rank-more">${list.length}개 교구 · 총 참여 <b>${people}명</b> · 총 <b>${total}회</b></p>` +
+    `<p class="rank-more">${list.length}개 교구 · 총 참여 <b>${people}명</b> · 총 <b>${total.toLocaleString("ko-KR")}회</b></p>` +
     `<p class="rank-note">암송 · 도전 · 복습을 <b>모두 합한 횟수</b>예요 🙌</p>`;
 }
 
