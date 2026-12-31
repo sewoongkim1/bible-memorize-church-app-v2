@@ -47,10 +47,15 @@ function nkSeg(key, opts, value, label) {
 function nkInput(k, label, value, attrs) {
   return '<label class="nfk-f"><span>' + label + '</span><input data-f="' + k + '" value="' + wcEsc(value) + '" autocomplete="off" ' + (attrs || '') + '></label>';
 }
+// 섬김이 · 교육 상태(보기만) — 수료 대상이 아니고 섬김이도 없는 분은 상태만
+function nkProgressText(p) {
+  return [p.helper ? '섬김이 ' + p.helper : p.status === '대상아님' ? '' : '섬김이 아직 없음', p.status].filter(Boolean).join(' · ');
+}
 function nkPersonHtml(p, i) {
   var first = i === 0;
   return '<section class="wc-panel nfk-person" data-person data-id="' + wcEsc(p.id) + '">' +
     '<h3 class="wc-title">' + (first ? '새가족 본인' : '가족 ' + i) + (!first && !p.id ? ' <button type="button" class="nfk-x" data-del>빼기</button>' : '') + '</h3>' +
+    (p.id && p.status ? '<p class="nfk-progress">' + wcEsc(nkProgressText(p)) + '</p>' : '') +
     (first ? '' : nkInput('relation', '관계', p.relation, 'maxlength="10" placeholder="예: 배우자 · 자녀"')) +
     '<div class="nfk-pair">' + nkInput('name', '이름', p.name, 'maxlength="20"') +
     '<div class="nfk-f"><span>성별</span>' + nkSeg('gender', [['남', '남'], ['여', '여']], p.gender, '성별') + '</div></div>' +
@@ -158,7 +163,8 @@ function nkShow() {
   document.getElementById('nfk-count').textContent = '카드 ' + list.length + '장';
   box.innerHTML = list.map(function (c) {
     return '<button type="button" class="nfk-item" data-id="' + wcEsc(c.id) + '"><b>' + wcEsc(c.names[0]) + (c.names.length > 1 ? ' <small>외 ' + (c.names.length - 1) + '명</small>' : '') + '</b>' +
-      '<span>' + wcEsc(nkDayLabel(c.regDate) + (c.service ? ' · ' + c.service : '') + (c.draft ? ' · 마저 채울 카드' : '')) + '</span></button>';
+      '<span>' + wcEsc(nkDayLabel(c.regDate) + (c.service ? ' · ' + c.service : '') + (c.draft ? ' · 마저 채울 카드' : '')) + '</span>' +
+      (c.people || []).map(function (p) { return '<span>' + wcEsc((c.people.length > 1 ? p.name + ' — ' : '') + nkProgressText(p)) + '</span>'; }).join('') + '</button>';
   }).join('') || '<p>카드가 없어요.</p>';
   box.querySelectorAll('.nfk-item').forEach(function (b) { b.addEventListener('click', function () { nkOpen(b); }); });
 }

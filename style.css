@@ -9787,6 +9787,8 @@ button.wc-badge { cursor: pointer; }
 .nfk-item { display: flex; flex-direction: column; gap: 3px; width: 100%; margin: 0 0 8px; padding: 12px 14px; font: inherit; text-align: left; border: 1px solid #e3e0d8; border-radius: 14px; background: #fff; color: #222; cursor: pointer; }
 .nfk-item b { font-size: 1.1rem; }
 .nfk-item small, .nfk-item span { font-weight: 400; font-size: .9rem; opacity: .7; }
+.nfk-progress { margin: 0; padding: 8px 10px; font-size: .9rem; font-weight: 700; border-radius: 10px; background: #eef1f8; color: var(--navy-dark); }
+.dark .nfk-progress { background: #2f3950; color: #e6ebf5; }
 .nfk-err { min-height: 1.2em; margin: 0 2px 6px; font-weight: 700; color: #b33; }
 .dark .nfk-f input, .dark .nfk-f select, .dark .nfk-f textarea, .dark .nfk-item { background: #232a3a; color: #e6ebf5; border-color: #3a4a68; }
 .dark .nfk-add { background: #2f3950; color: #e6ebf5; border-color: #3a4a68; }

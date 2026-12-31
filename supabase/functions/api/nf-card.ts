@@ -86,17 +86,31 @@ async function nkMyName(deps, who) {
   return u.data ? u.data.name : "";
 }
 const nkSince = (deps) => nkDay(deps.now() - NK_MAX_DAYS * 86400000);
+// 섬김이 이름 · 교육 상태 — 보기만(바꾸기는 환영카드 · 교육현황). 상태 차례는 화면 js/nf-check.js nfStatus 와 같다.
+async function nkProgress(deps, people) {
+  const ids = people.map((p) => p.id), checks = [], helpers = [];
+  for (let i = 0; i < ids.length; i += 200) checks.push(...(await nkRows(deps.db.from("nf_app_checks").select("person_id,learning_on,done_on,class_on,registered_on,stopped_on").in("person_id", ids.slice(i, i + 200)))));
+  const hids = [...new Set(people.map((p) => p.helper_id).filter(Boolean))];
+  for (let i = 0; i < hids.length; i += 200) helpers.push(...(await nkRows(deps.db.from("nf_helpers").select("id,name").in("id", hids.slice(i, i + 200)))));
+  return (p) => {
+    const c = checks.find((x) => x.person_id === p.id) || {};
+    const status = p.target === false ? "대상아님" : p.stopped_at || c.stopped_on ? "교육중단" : p.cert_no || c.done_on || c.registered_on ? "수료완료"
+      : c.class_on ? "통합교육" : c.learning_on ? "교육중" : "교육전";
+    return { helper: (helpers.find((h) => h.id === p.helper_id) || {}).name || "", status };
+  };
+}
 const NK_CARD_COLS = "id,reg_date,service,address,car_no,note,self_come,draft,updated_at";
-const NK_PERSON_COLS = "id,card_id,seq,relation,name,gender,birth,birth_lunar,phone,tel,baptized,target";
+const NK_PERSON_COLS = "id,card_id,seq,relation,name,gender,birth,birth_lunar,phone,tel,baptized,target,helper_id,stopped_at,cert_no";
 
 async function nfCardList(b, deps) {
   const cards = await nkRows(deps.db.from("nf_cards").select("id,reg_date,service,draft").gte("reg_date", nkSince(deps)));
   const ids = cards.map((c) => c.id), people = [];
-  for (let i = 0; i < ids.length; i += 200) people.push(...(await nkRows(deps.db.from("nf_people").select("card_id,seq,name").in("card_id", ids.slice(i, i + 200)))));
+  for (let i = 0; i < ids.length; i += 200) people.push(...(await nkRows(deps.db.from("nf_people").select("id,card_id,seq,name,target,helper_id,stopped_at,cert_no").in("card_id", ids.slice(i, i + 200)))));
+  const progress = await nkProgress(deps, people);
   const out = cards.sort((a, z) => (a.reg_date < z.reg_date ? 1 : a.reg_date > z.reg_date ? -1 : 0)).map((c) => ({
     id: c.id, regDate: c.reg_date, service: c.service || "", draft: c.draft === true,
-    names: people.filter((p) => p.card_id === c.id).sort((x, y) => x.seq - y.seq).map((p) => p.name),
-  })).filter((c) => c.names.length);
+    people: people.filter((p) => p.card_id === c.id).sort((x, y) => x.seq - y.seq).map((p) => ({ name: p.name, ...progress(p) })),
+  })).filter((c) => c.people.length).map((c) => ({ ...c, names: c.people.map((p) => p.name) }));
   return { ok: true, cards: out };
 }
 
@@ -111,12 +125,13 @@ async function nfCardGet(b, deps) {
   const c = await nkCard(deps, b.card_id);
   if (!c) return { ok: false, error: "not-found" };
   const people = (await nkRows(deps.db.from("nf_people").select(NK_PERSON_COLS).eq("card_id", c.id))).slice().sort((x, y) => x.seq - y.seq);
+  const progress = await nkProgress(deps, people);
   const guides = (await nkRows(deps.db.from("nf_guides").select("seq,name,mok,phone").eq("card_id", c.id))).slice().sort((x, y) => x.seq - y.seq);
   return { ok: true, card: {
     id: c.id, base: c.updated_at, regDate: c.reg_date, service: c.service || "", address: c.address || "", carNo: c.car_no || "",
     note: c.note || "", selfCome: c.self_come === true, draft: c.draft === true,
     people: people.map((p) => ({ id: p.id, relation: p.relation || "", name: p.name, gender: p.gender || "", birth: p.birth || "", birthLunar: p.birth_lunar === true,
-      phone: p.phone || "", tel: p.tel || "", baptized: p.baptized || "unknown", target: p.target === true })),
+      phone: p.phone || "", tel: p.tel || "", baptized: p.baptized || "unknown", target: p.target === true, ...progress(p) })),
     guides: guides.map((g) => ({ name: g.name, mok: g.mok || "", phone: g.phone || "" })),
   } };
 }

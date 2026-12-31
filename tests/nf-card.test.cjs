@@ -100,6 +100,19 @@ test('고치기 — 그사이 바뀌었으면 덮지 않고, 있던 분은 뺄 �
   assert.equal(s.t.nf_people.length, 2);
 });
 
+test('섬김이 · 교육 상태를 함께 준다', async () => {
+  const s = mk();
+  const id = (await save(s, card())).card_id;
+  const get = async () => J(await F.nfCardAction('nfCardGet', { card_id: id }, s.deps)).card.people[0];
+  assert.deepEqual([(await get()).helper, (await get()).status], ['', '교육전']);
+  s.t.nf_helpers = [{ id: 'h1', name: '바섬김' }];
+  s.t.nf_people[0].helper_id = 'h1';
+  s.t.nf_app_checks = [{ person_id: s.t.nf_people[0].id, learning_on: '2026-12-28' }];
+  assert.deepEqual([(await get()).helper, (await get()).status], ['바섬김', '교육중']);
+  const list = J(await F.nfCardAction('nfCardList', {}, s.deps));
+  assert.deepEqual(list.cards[0].people, [{ name: '가새로', helper: '바섬김', status: '교육중' }]);
+});
+
 test('화면 — 생년월일 꼴·이름 찾기', () => {
   const s = vm.runInContext(read('js/nf-card.js') + '\n;({ nkDash, nkFilter })', vm.createContext({}));
   assert.equal(s.nkDash('19591015'), '1959-10-15');
