@@ -59,12 +59,13 @@ function nkGuideText(c) {
   return g ? '전도자 ' + g : '';
 }
 function nkItemHtml(c) {
-  var many = c.people.length > 1, head = c.people[0];
+  var people = c.people || c.names.map(function (n) { return { name: n }; });   // 옛 서버는 이름만 준다
+  var many = people.length > 1, head = people[0];
   function line(text) { return text ? '<span>' + wcEsc(text) + '</span>' : ''; }
   return '<button type="button" class="nfk-item" data-id="' + wcEsc(c.id) + '"><b>' + wcEsc(head.name) +
-    ' <small>' + wcEsc(nkWho(head)) + (many ? ' · 외 ' + (c.people.length - 1) + '명' : '') + '</small></b>' +
+    ' <small>' + wcEsc(nkWho(head)) + (many ? ' · 외 ' + (people.length - 1) + '명' : '') + '</small></b>' +
     line(nkDayLabel(c.regDate) + (c.service ? ' · ' + c.service : '') + (c.draft ? ' · 마저 채울 카드' : '')) + line(nkGuideText(c)) +
-    c.people.map(function (p, i) { return line((many ? p.name + (i && nkWho(p) ? '(' + nkWho(p) + ')' : '') + ' — ' : '') + nkProgressText(p)); }).join('') + '</button>';
+    people.map(function (p, i) { return p.status ? line((many ? p.name + (i && nkWho(p) ? '(' + nkWho(p) + ')' : '') + ' — ' : '') + nkProgressText(p)) : ''; }).join('') + '</button>';
 }
 function nkPersonHtml(p, i) {
   var first = i === 0;
