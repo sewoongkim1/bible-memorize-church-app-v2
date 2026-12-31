@@ -9771,6 +9771,8 @@ button.wc-badge { cursor: pointer; }
 #nfk-form { display: flex; flex-direction: column; }
 .nfk-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: end; }
 .nfk-pair-birth { grid-template-columns: minmax(0, 1fr) auto; }
+.nfk-pair-date { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+.nfk-pair-date .wc-pick { width: 100%; white-space: nowrap; }
 .nfk-f { display: flex; flex-direction: column; gap: 5px; min-width: 0; font-size: .9rem; font-weight: 700; }
 .nfk-f small { font-weight: 400; opacity: .7; }
 .nfk-f input, .nfk-f select, .nfk-f textarea { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 9px 8px; font: inherit; font-size: 1rem; font-weight: 400; border: 1.5px solid #d4d9e6; border-radius: 10px; background: #fff; color: #222; }

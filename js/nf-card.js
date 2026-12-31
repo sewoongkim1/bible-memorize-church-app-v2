@@ -12,6 +12,20 @@ var NK_ERR = {
 };
 var nkState = { cards: [], name: '', seq: 0 };
 
+// 등록일 글 — 주일은 요일을 적지 않는다(친구 2026-12-31)
+function nkDayLabel(ymd) { return wcDayLabel(ymd).replace(' 주일', ''); }
+function nkPickService(button) {
+  var now = button.value;
+  var m = wcSheet('<h3 id="wc-sheet-title">예배</h3><div class="wc-times">' + NK_SERVICES.concat('').map(function (s) {
+    return '<button type="button" data-v="' + s + '" aria-pressed="' + (s === now) + '">' + (s || '고르지 않음') + '</button>';
+  }).join('') + '</div><div class="wc-sheet-foot"><button type="button" class="wc-cancel">닫기</button></div>');
+  m.querySelector('.wc-times').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    wcClosePicker(); button.value = b.dataset.v; button.textContent = b.dataset.v || '고르기'; button.focus();
+  });
+  m.querySelector('.wc-cancel').addEventListener('click', wcClosePicker);
+  (m.querySelector('[aria-pressed="true"]') || m.querySelector('.wc-times button')).focus();
+}
 function nkBlankPerson(first) { return { id: '', relation: first ? '본인' : '', name: '', gender: '', birth: '', birthLunar: false, phone: '', tel: '', baptized: 'unknown', target: null }; }
 function nkBlankCard(today) {
   return { id: '', base: '', regDate: today, service: '', address: '', carNo: '', note: '', selfCome: false, draft: false, people: [nkBlankPerson(true)], guides: [] };
@@ -55,18 +69,15 @@ function nkGuideHtml(g, i) {
 }
 function nkFormHtml(c) {
   return '<form id="nfk-form" novalidate>' +
-    '<section class="wc-panel"><div class="nfk-pair"><div class="nfk-f"><span>등록일</span><button type="button" class="wc-pick" id="nfk-date" value="' + wcEsc(c.regDate) + '" aria-haspopup="dialog">' + wcEsc(wcDayLabel(c.regDate)) + '</button></div>' +
-    '<label class="nfk-f"><span>예배</span><select data-f="service"><option value="">고르기</option>' + NK_SERVICES.map(function (s) {
-      return '<option' + (s === c.service ? ' selected' : '') + '>' + s + '</option>';
-    }).join('') + '</select></label></div></section>' +
+    '<section class="wc-panel"><div class="nfk-pair nfk-pair-date"><div class="nfk-f"><span>등록일</span><button type="button" class="wc-pick" id="nfk-date" value="' + wcEsc(c.regDate) + '" aria-haspopup="dialog">' + wcEsc(nkDayLabel(c.regDate)) + '</button></div>' +
+    '<div class="nfk-f"><span>예배</span><button type="button" class="wc-pick" data-f="service" value="' + wcEsc(c.service) + '" aria-haspopup="dialog">' + wcEsc(c.service || '고르기') + '</button></div></div></section>' +
     '<div id="nfk-people">' + c.people.map(nkPersonHtml).join('') + '</div>' +
     '<button type="button" class="nfk-add" id="nfk-add">＋ 가족 한 분 더</button>' +
     '<section class="wc-panel">' + nkInput('address', '주소', c.address, 'maxlength="120"') + nkInput('carNo', '차량번호', c.carNo, 'maxlength="20"') +
     '<label class="nfk-check"><input type="checkbox" data-f="selfCome"' + (c.selfCome ? ' checked' : '') + '> 인도자 없이 스스로 오심</label>' +
     '<div id="nfk-guides"' + (c.selfCome ? ' hidden' : '') + '>' + nkGuideHtml(c.guides[0] || {}, 0) + nkGuideHtml(c.guides[1] || {}, 1) + '</div>' +
     '<label class="nfk-f"><span>비고</span><textarea data-f="note" maxlength="500" rows="3">' + wcEsc(c.note) + '</textarea></label>' +
-    '<label class="nfk-check"><input type="checkbox" data-f="consent" checked> 카드의 「개인정보 제공에 동의합니다」에 체크하셨어요</label>' +
-    '<label class="nfk-check"><input type="checkbox" data-f="draft"' + (c.draft ? ' checked' : '') + '> 나머지 칸은 나중에 채울게요</label></section>' +
+    '<label class="nfk-check"><input type="checkbox" data-f="consent" checked> 카드의 「개인정보 제공에 동의합니다」에 체크하셨어요</label></section>' +
     '<p class="nfk-err" role="alert"></p><div class="wc-send"><button type="submit" class="wc-primary">저장</button></div></form>';
 }
 function nkRead(form, c) {
@@ -76,7 +87,7 @@ function nkRead(form, c) {
   var self = on(form, 'selfCome');
   return {
     card_id: c.id, base: c.base, reg_date: form.querySelector('#nfk-date').value, service: val(form, 'service'), address: val(form, 'address'),
-    car_no: val(form, 'carNo'), note: val(form, 'note'), self_come: self, draft: on(form, 'draft'), consent: on(form, 'consent'),
+    car_no: val(form, 'carNo'), note: val(form, 'note'), self_come: self, draft: c.draft, consent: on(form, 'consent'),
     people: [].map.call(form.querySelectorAll('[data-person]'), function (el) {
       var t = seg(el, 'target');
       return { id: el.dataset.id, relation: val(el, 'relation'), name: val(el, 'name'), gender: seg(el, 'gender'), birth: val(el, 'birth'),
@@ -98,8 +109,10 @@ function nkRenderForm(card) {
   var form = document.getElementById('nfk-form'), err = form.querySelector('.nfk-err'), save = form.querySelector('.wc-primary');
   var date = form.querySelector('#nfk-date');
   date.addEventListener('click', function () {
-    wcPickDay(date.value, function (d) { date.value = d; date.textContent = wcDayLabel(d); date.focus(); }, { min: '2000-01-01', max: wcToday() });
+    wcPickDay(date.value, function (d) { date.value = d; date.textContent = nkDayLabel(d); date.focus(); }, { min: '2000-01-01', max: wcToday() });
   });
+  var service = form.querySelector('[data-f="service"]');
+  service.addEventListener('click', function () { nkPickService(service); });
   form.addEventListener('click', function (e) {
     var b = e.target.closest('[data-seg] button');
     if (b) { [].forEach.call(b.parentElement.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); return; }
@@ -145,7 +158,7 @@ function nkShow() {
   document.getElementById('nfk-count').textContent = '카드 ' + list.length + '장';
   box.innerHTML = list.map(function (c) {
     return '<button type="button" class="nfk-item" data-id="' + wcEsc(c.id) + '"><b>' + wcEsc(c.names[0]) + (c.names.length > 1 ? ' <small>외 ' + (c.names.length - 1) + '명</small>' : '') + '</b>' +
-      '<span>' + wcEsc(wcDayLabel(c.regDate) + (c.service ? ' · ' + c.service : '') + (c.draft ? ' · 마저 채울 카드' : '')) + '</span></button>';
+      '<span>' + wcEsc(nkDayLabel(c.regDate) + (c.service ? ' · ' + c.service : '') + (c.draft ? ' · 마저 채울 카드' : '')) + '</span></button>';
   }).join('') || '<p>카드가 없어요.</p>';
   box.querySelectorAll('.nfk-item').forEach(function (b) { b.addEventListener('click', function () { nkOpen(b); }); });
 }
