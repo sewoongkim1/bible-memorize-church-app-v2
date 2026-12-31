@@ -9766,3 +9766,28 @@ button.wc-badge { cursor: pointer; }
 .dark .nfc-steps li:not(.passed)::after, .dark .nfc-off { border-color: #323c52; }
 .dark .nfc-choices button[aria-pressed="true"] { background: #dbe4fb; border-color: #dbe4fb; color: #141b2c; }
 
+
+/* 📇 새가족 카드 입력(js/nf-card.js · 2026-12-31) — 두 칸 줄은 이름|성별 · 생년월일|음력 · 휴대전화|전화 · 이름|목장 */
+#nfk-form { display: flex; flex-direction: column; }
+.nfk-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: end; }
+.nfk-pair-birth { grid-template-columns: minmax(0, 1fr) auto; }
+.nfk-f { display: flex; flex-direction: column; gap: 5px; min-width: 0; font-size: .9rem; font-weight: 700; }
+.nfk-f small { font-weight: 400; opacity: .7; }
+.nfk-f input, .nfk-f select, .nfk-f textarea { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 9px 8px; font: inherit; font-size: 1rem; font-weight: 400; border: 1.5px solid #d4d9e6; border-radius: 10px; background: #fff; color: #222; }
+.nfk-pair .nfk-f input { padding-left: 6px; padding-right: 6px; }
+.nfk-seg button { min-height: 44px; }
+.nfk-check { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: .92rem; line-height: 1.45; }
+.nfk-check input { flex: none; width: 22px; height: 22px; margin: 0; }
+.nfk-guide { display: flex; flex-direction: column; gap: 8px; padding: 10px; margin-bottom: 8px; border: 1px dashed #d4d9e6; border-radius: 12px; }
+.nfk-guide[hidden], #nfk-guides[hidden] { display: none; }
+.nfk-add { width: 100%; min-height: 48px; margin: 0 0 12px; font: inherit; font-weight: 800; border: 1.5px solid #9fb3dd; border-radius: 12px; background: #eef1f8; color: var(--navy-dark); cursor: pointer; }
+.nfk-x { min-height: 30px; margin-left: 8px; padding: 0 10px; font: inherit; font-size: .82rem; border: 1px solid #e3b4b4; border-radius: 999px; background: #fdf0f0; color: #a33; cursor: pointer; }
+.nfk-item { display: flex; flex-direction: column; gap: 3px; width: 100%; margin: 0 0 8px; padding: 12px 14px; font: inherit; text-align: left; border: 1px solid #e3e0d8; border-radius: 14px; background: #fff; color: #222; cursor: pointer; }
+.nfk-item b { font-size: 1.1rem; }
+.nfk-item small, .nfk-item span { font-weight: 400; font-size: .9rem; opacity: .7; }
+.nfk-err { min-height: 1.2em; margin: 0 2px 6px; font-weight: 700; color: #b33; }
+.dark .nfk-f input, .dark .nfk-f select, .dark .nfk-f textarea, .dark .nfk-item { background: #232a3a; color: #e6ebf5; border-color: #3a4a68; }
+.dark .nfk-add { background: #2f3950; color: #e6ebf5; border-color: #3a4a68; }
+.dark .nfk-guide { border-color: #3a4a68; }
+.dark .nfk-x { background: #3a2a2e; color: #ffb3b3; border-color: #6b4249; }
+.dark .nfk-err { color: #ff9d9d; }

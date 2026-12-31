@@ -198,6 +198,7 @@ var LAZY_JS = {
   prayShare: { src: "js/pray-share.js", fn: "openPrayShare" },   // 📤 기도문 보내기(2026-11-04 · 기도문 화면의 단추를 누를 때 — js/prayer.js 안에서 부른다)
   menuAccess: { src: "js/menu-access.js", fn: "openMenuGate" },   // 🔒 권한 메뉴(2026-12-29 · 누를 때만)
   welcome: { src: "js/welcome-card.js", fn: "openWelcome" },   // 🌱 새가족 환영카드(2026-12-29 · 누를 때만)
+  nfCard: { src: "js/nf-card.js", fn: "openNfCard" },   // 📇 새가족 카드 입력(2026-12-31 · 누를 때만)
   nfCheck: { src: "js/nf-check.js", fn: "openNfCheck" },   // ✅ 새가족 교육현황(2026-12-29 · 누를 때만)
   nfInvite: { src: "js/nf-invite.js", fn: "openNfInvite" },   // 💌 새가족 등록식(2026-12-29 · 누를 때만)
   scAgent: { src: "js/sc-agent.js", fn: "scAgentAsk" },     // 💬 내게 주시는 말씀 에이전트(2026-11-20 · 문 scAgentVisible 은 이 파일에 · 질문을 누를 때 받는다 — 미리 받지 않는다)
@@ -1396,7 +1397,7 @@ const HA_ICON = {
   mail: "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3 7l9 6 9-6",   // 💌 말씀카드(「함께」 · 2026-11-07)
 };
 const HA_GROUPS = [
-  { title: "새가족부", ids: ["open-welcome", "open-nf-check", "open-nf-invite"] },   // 🌱 2026-12-29 친구 — 권한 메뉴(문 menuAccess · 메뉴 welcome) · 12-30 친구 「새 소식 아래로」
+  { title: "새가족부", ids: ["open-nf-card", "open-welcome", "open-nf-check", "open-nf-invite"] },   // 🌱 2026-12-29 친구 — 권한 메뉴(문 menuAccess · 메뉴 welcome) · 12-30 친구 「새 소식 아래로」
   // 2026-12-22 친구 「메뉴 변경: 말씀 묵상 → 매일 기도-묵상」 — 묶음 이름만 바꿨다(안 단추 id · 문은 그대로).
   //   📿 나의 기도제목 2027(기도노트)은 「내 기록」 → 「새 소식」 맨 위를 거쳐, 같은 날 친구 「매일 기도-묵상에 기도노트 옮겨주세요 · 첫번째로」 로 이 묶음 맨 앞에 둔다(문 ptVisible — 닫혀 있으면 줄째 없다).
   //   옛 목록(A)과 새 격자는 이 묶음을 함께 쓴다 — 여기서 옮기면 지금 모두에게 보이는 첫 화면이 바뀐다.
@@ -1423,7 +1424,7 @@ function haGroupsFor() {
 }
 const HA_ROW_ICON = {
   "open-sermon-chat": "message", "open-meditation": "leaf", "open-navi": "book", "open-event-list": "medal", "open-album": "album", "open-ranking": "trophy",
-  "open-ministry": "users", "open-ministry-view": "list", "open-ministry-history": "folder", "open-edu": "cap", "open-duty": "calendar", "open-menu-test": "list", "open-welcome": "user", "open-nf-check": "checkc", "open-nf-invite": "crown",
+  "open-ministry": "users", "open-ministry-view": "list", "open-ministry-history": "folder", "open-edu": "cap", "open-duty": "calendar", "open-menu-test": "list", "open-welcome": "user", "open-nf-card": "folder", "open-nf-check": "checkc", "open-nf-invite": "crown",
   "open-board": "heart", "open-prayer": "house", "open-cards": "mail", "open-psalm": "drop", "open-passages": "scroll", "open-pilsa": "pen", "open-quiz": "target",
   "open-pray-topics": "bookmark",   // 📿 나의 기도제목 2027(2026-12-21) — 책갈피(HA_ICON.bookmark · 새 그림 경로 없음)
   "open-people": "book",   // 🧑‍🤝‍🧑 성경 인물 찾기(2026-12-22) — HA_ICON.book
@@ -1448,7 +1449,7 @@ const HA_SHORT = {
   "open-ministry": "사역신청", "open-ministry-view": "사역 현황", "open-board": "문의·응원·기도", "open-cards": "말씀카드",
   "open-sermon-chat": "내게 주시는 말씀", "open-meditation": "매일 묵상",
   "open-album": "말씀 앨범", "open-ranking": "도전 순위",
-  "open-ministry-history": "사역 확인", "open-edu": "교육 신청", "open-duty": "봉사 당번", "open-menu-test": "권한 시험", "open-welcome": "환영카드", "open-nf-check": "교육현황", "open-nf-invite": "등록식",
+  "open-ministry-history": "사역 확인", "open-edu": "교육 신청", "open-duty": "봉사 당번", "open-menu-test": "권한 시험", "open-welcome": "환영카드", "open-nf-card": "새가족 카드", "open-nf-check": "교육현황", "open-nf-invite": "등록식",
   "open-prayer": "축복 기도문", "open-pilsa": "필사 노트", "open-relay": "릴레이 쓰기", "open-people": "인물 찾기",
   "open-psalm": "쉴만한 물가", "open-passages": "거하는 말씀", "open-navi": "주제별 암송", "open-quiz": "암송 퀴즈",
   "open-praise": "찬양", "open-sermon-archive": "설교", "open-youtube": "유튜브",
@@ -4605,6 +4606,7 @@ function renderSummary() {
     ${/* 🙋 봉사 당번(2026-10-06) — 문은 dutyVisible(dutyOpen 또는 시험 참여자). FEAT_SINCE.duty 는 개시일에 적는다(없으면 NEW 가 안 뜬다) */""}
     ${dutyVisible() ? `<button class="summary-help" id="open-duty">🙋 봉사 당번 신청${newBadge("duty")}</button>` : ""}
     ${menuListCached().includes("test") ? '<button class="summary-help" id="open-menu-test">🔒 권한 시험</button>' : ""}
+    ${menuListCached().includes("welcome") ? '<button class="summary-help" id="open-nf-card">🔒 새가족 카드</button>' : ""}
     ${menuListCached().includes("welcome") ? '<button class="summary-help" id="open-welcome">🔒 환영카드</button>' : ""}
     ${menuListCached().includes("welcome") ? '<button class="summary-help" id="open-nf-check">🔒 교육현황</button>' : ""}
     ${menuListCached().includes("welcome") ? '<button class="summary-help" id="open-nf-invite">🔒 등록식</button>' : ""}
@@ -4778,6 +4780,10 @@ function renderSummary() {
     if (b) lazyJsSoon("duty"); }   // 단추가 보이면 미리 받아 둔다(한가할 때)
   { const b = document.getElementById("open-welcome"); if (b) b.addEventListener("click", () => {
       Promise.all([loadLazyJs("menuAccess"), loadLazyJs("welcome")]).then(() => openWelcome())
+        .catch(() => appAlert("화면을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요."));
+    }); }
+  { const b = document.getElementById("open-nf-card"); if (b) b.addEventListener("click", () => {
+      Promise.all([loadLazyJs("menuAccess"), loadLazyJs("welcome"), loadLazyJs("nfCard")]).then(() => openNfCard())
         .catch(() => appAlert("화면을 아직 못 불러왔어요. 잠시 뒤 다시 눌러 주세요."));
     }); }
   { const b = document.getElementById("open-nf-check"); if (b) b.addEventListener("click", () => {
@@ -11458,6 +11464,7 @@ function renderPrivacyInfo(back) {
             <li><b>🔒 메뉴</b>(교회가 권한을 드린 분만) — 권한 기록 · 카카오 회원번호를 알아볼 수 없게 바꾼 값 · 확인한 기기 표식(30일)<br>
               <small>권한은 총괄 관리자가 이름·소속을 보고 드려요 · 회원번호 원문·카카오 토큰·별명은 저장하지 않아요</small></li>
             <li><b>새가족 환영카드</b>(교회가 승인한 새가족 담당자만) — 새로 등록하신 분과 함께 등록하신 가족 한 분 한 분의 <b>등록카드 내용</b>(이름·성별·생년월일·전화·세례·가족·예배·비고)과 <b>섬김이 이름, 인도자 이름·목장·전화, 교육 상태</b>를 담당자에게 보여 드리고(사진은 제외), 카드에 <b>「보냄」으로 표시한 분의 이름과 때</b>를 남겨요. 섬김이를 배정하면 <b>배정한 분의 이름과 때</b>도 남아요<br>
+            <li><b>새가족 카드</b>(같은 담당자만 쓰는 메뉴): 종이 「새가족 등록카드」를 옮겨 적고, 최근 1년 안의 카드를 열어 고칠 수 있어요. 담당자에게 카드에 적힌 <b>등록일·예배, 본인과 가족의 이름·관계·성별·생년월일·전화·세례·수료 대상, 주소, 차량번호, 인도자 이름·목장·전화, 비고</b>가 보이고 저장돼요. 카드를 새로 넣거나 고친 분의 이름과 때가 남아요. 앱에서는 카드를 지울 수 없고 사진은 보이지 않아요.</li>
             <li><b>새가족 교육현황</b>(교회가 승인한 새가족 담당자만): 최근 1년 안에 등록하신 분과 가족의 <b>등록카드 내용</b>(이름·관계·성별·생년월일·전화·세례·가족·예배·비고·등록일 — 주소·교역자·차량은 제외)과 섬김이 이름, 인도자 이름·목장·전화가 담당자에게 보이고(사진은 제외), 담당자는 그 번호로 전화·문자를 할 수 있어요. 담당자가 <b>교육 상태</b>(교육전·교육중·통합교육·교육중단·대상아님 — 대상아님은 수료 대상에서 빠져요)를 고르면 그 날짜와 마지막으로 바꾼 분의 이름이 저장돼요. 수료완료는 교회 어드민에서만 처리해요. 담당자는 등록카드의 <b>생년월일·세례·인도자·비고</b>를 고칠 수도 있고, 고친 분의 이름과 때가 저장돼요.</li>
             <li><b>새가족 등록식</b>(같은 담당자만 쓰는 메뉴): 지금 「통합교육」 상태인 분의 <b>이름·등록일·담당 섬김이·인도자·대표 이름</b>이 보이고, 담당자는 이름을 넣은 안내 카드(통합교육 · 환영식)를 카톡·문자로 보낼 수 있어요. 보낸 표시를 하면 <b>카드 종류·날짜·보낸 분의 이름</b>이 저장돼요. 카드에 적는 날짜·장소·메시지는 저장하지 않아요.</li>
               <small>카드를 보내면 이름이 든 그림이 담당자가 고른 카카오톡이나 문자로 전해져요</small></li>
@@ -12191,6 +12198,7 @@ function renderHelp(onClose) {
             <li><b>게시판 신고</b>: 다른 분의 글·답글을 <b>🚩 신고</b>하시면 어느 글인지·고르신 까닭·덧붙인 말과 <b>신고하신 분</b>이 기록되고, <b>운영진만</b> 봅니다(글쓴 분과 다른 성도님께는 누가 신고했는지 알리지 않아요). 운영진이 처리할 때까지 두고, 처리가 끝나면 <b>90일 뒤</b> 저절로 지웁니다.</li>
             <li><b>🔒 메뉴</b>(교회가 권한을 드린 분만): 총괄 관리자가 어느 메뉴를 누구(이름·소속)에게 드릴지 미리 정해 저장해요. 처음 들어오실 때 카카오 확인을 하면 카카오 회원번호를 알아볼 수 없게 바꾼 값과 연결한 때, 확인한 기기 표식(30일)을 저장해요. 회원번호 원문·카카오 토큰·별명은 저장하지 않고, 이름·소속·진도는 카카오로 보내지 않아요. 확인하시면 카카오의 『성경말씀 암송 (고척교회)』 앱에 연결되고, 카카오에는 접속 기록(IP·기기 정보)이 남을 수 있어요. 권한에서 빼 드리거나 계정을 지우면 권한 기록이 지워져요.</li>
             <li><b>새가족 환영카드</b>(교회가 승인한 새가족 담당자만): 새로 등록하신 분과 함께 등록하신 가족 한 분 한 분의 등록카드 내용(이름·성별·생년월일·전화·세례·가족·예배·비고)과 섬김이 이름, 인도자 이름·목장·전화, 교육 상태가 담당자에게 보이고, 담당자는 그 번호로 전화·문자를 할 수 있어요(사진은 제외). 담당자가 카드를 보내면 이름이 든 그림이 담당자가 고른 카카오톡이나 문자로 전해지고, 「보냄」으로 표시한 분의 이름과 때를 남겨요. 섬김이는 담당자가 명단에서 골라 배정하거나 바꿀 수 있고, 배정하거나 바꾼 분의 이름과 때도 남아요.</li>
+            <li><b>새가족 카드</b>(같은 담당자만 쓰는 메뉴): 종이 「새가족 등록카드」를 옮겨 적고, 최근 1년 안의 카드를 열어 고칠 수 있어요. 담당자에게 카드에 적힌 <b>등록일·예배, 본인과 가족의 이름·관계·성별·생년월일·전화·세례·수료 대상, 주소, 차량번호, 인도자 이름·목장·전화, 비고</b>가 보이고 저장돼요. 카드를 새로 넣거나 고친 분의 이름과 때가 남아요. 앱에서는 카드를 지울 수 없고 사진은 보이지 않아요.</li>
             <li><b>새가족 교육현황</b>(교회가 승인한 새가족 담당자만): 최근 1년 안에 등록하신 분과 가족의 <b>등록카드 내용</b>(이름·관계·성별·생년월일·전화·세례·가족·예배·비고·등록일 — 주소·교역자·차량은 제외)과 섬김이 이름, 인도자 이름·목장·전화가 담당자에게 보이고(사진은 제외), 담당자는 그 번호로 전화·문자를 할 수 있어요. 담당자가 <b>교육 상태</b>(교육전·교육중·통합교육·교육중단·대상아님 — 대상아님은 수료 대상에서 빠져요)를 고르면 그 날짜와 마지막으로 바꾼 분의 이름이 저장돼요. 수료완료는 교회 어드민에서만 처리해요. 담당자는 등록카드의 <b>생년월일·세례·인도자·비고</b>를 고칠 수도 있고, 고친 분의 이름과 때가 저장돼요.</li>
             <li><b>새가족 등록식</b>(같은 담당자만 쓰는 메뉴): 지금 「통합교육」 상태인 분의 <b>이름·등록일·담당 섬김이·인도자·대표 이름</b>이 보이고, 담당자는 이름을 넣은 안내 카드(통합교육 · 환영식)를 카톡·문자로 보낼 수 있어요. 보낸 표시를 하면 <b>카드 종류·날짜·보낸 분의 이름</b>이 저장돼요. 카드에 적는 날짜·장소·메시지는 저장하지 않아요.</li>
             <li><b>카톡으로 묵상 받기</b>(켜신 분만): 카카오 회원번호·메시지를 보내는 권한 토큰(암호화해 보관)·연결한 때·보낸 날·끊긴 때와 그 까닭을 저장해요 — 카카오 연결 정보로 교회가 저장하는 것은 이 다섯(과 그것을 처리한 시각 · 어린이 부서는 켤 때 받은 보호자 확인 시각)뿐이에요. 카카오 회원번호는 한 카카오 계정이 두 이름으로 받지 않게 맞대 보는 데만 쓰여요. 카카오가 별명 등을 함께 보내 주더라도 저장하지 않고 바로 버려요. 묵상이 준비된 날 새벽 그날의 묵상 카드를 <b>카카오</b>를 거쳐 카카오톡 「나와의 채팅」으로 보내요(이름·소속은 넣지 않아요 · 카카오의 『성경말씀 암송 (고척교회)』 앱에 연결돼요). 연결하신 그때 확인 메시지 한 통(늘 같은 글)도 같은 곳으로 보내요. 끄기는 ⚙️ 설정에서 — 교회 서버의 연결 정보가 바로 지워져요. 설정에 「💬 카톡으로 묵상 받기」 칸이 보이지 않으면 게시판·이메일·교회 사무실(아래 「변경·삭제」의 개인정보 안내에 적힌 연락처)로 「카톡 묵상만 꺼 주세요」라고 말씀해 주세요 — 다른 기록은 지우지 않아요. 카카오톡 설정 &gt; 카카오계정 &gt; 연결된 서비스 관리 &gt; 『성경말씀 암송 (고척교회)』에서 『카카오톡 메시지 전송』 동의를 거두시면(그 목록에서 앱이 통째로 빠져요) 교회 서버는 더 보내지 못하고, 남은 연결 정보는 61일 안에 저절로 지워져요. 이미 보낸 메시지는 카톡에 남고 교회가 지울 수 없어요. ⚙️ 설정에서 연결 판을 여실 때 카카오 기능을 불러오느라 카카오에 접속 기록(IP·기기 정보)이 남을 수 있어요(켜지 않고 닫으셔도) — 이름·소속·진도는 카카오로 가지 않아요.</li>

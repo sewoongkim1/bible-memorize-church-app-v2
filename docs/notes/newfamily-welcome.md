@@ -29,3 +29,8 @@
 ## 세 화면의 모양 (2026-12-30)
 - 조회 조건 `.wc-search` · 결과 제목 `.wc-result` · 대표 카드(남색 띠) / 가족 카드 `.wc-sub`(금색 줄). 가족 묶음·카드 머리는 `welcome-card.js` 의 `wcGroups`·`wcCardTop` 을 세 화면이 함께 쓴다.
 - 정보 수정(2026-12-30): 카드 「수정」 → 생년월일·세례(그분만) · 인도자·비고(가족 전체). 액션 `nfInfoSave` 가 어드민과 같은 표를 고친다(검사 규칙은 `nf-rules.ts` 와 짝) · 고친 분·때 `nf_cards.app_edited_by/at`(`supabase/newfamily_app_edit.sql`). 설계 `docs/superpowers/specs/2026-12-30-newfamily-info-edit-design.md`.
+
+## 📇 새가족 카드 입력(2026-12-31)
+- `js/nf-card.js` · `api/nf-card.ts`(`nfCardList`·`nfCardGet`·`nfCardSave`) · 권한은 환영카드와 같은 `welcome`. 설계 `docs/superpowers/specs/2026-12-31-newfamily-card-app-design.md`.
+- ⚠️ 저장 규칙은 교회 어드민 `nf-rules.ts` `checkCard` 와 같은 것 — 한쪽을 바꾸면 다른 쪽도.
+- ⚠️ 앱에서는 카드 · 이미 있는 가족을 지우지 않는다. 지우기 · 사진 · 섬김이 배정은 어드민.
