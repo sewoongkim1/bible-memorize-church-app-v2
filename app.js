@@ -13926,9 +13926,14 @@ async function toggleMyCheerers(btn, r) {
     catch (e) { box.innerHTML = '<div class="rx-names-top"><span class="rx-names-msg">이름을 불러오지 못했어요.</span></div>'; return; }
     _myCheerersCache = { key, names };
   }
+  // 서버는 응원 한 건에 이름 하나를 준다 — 날이 쌓이면 같은 이름이 거듭되므로 사람별로 묶어 「이름(횟수)」로 보인다.
+  //   많이 응원한 분부터. 횟수가 같으면 서버 차례(최근 응원 먼저)가 남는다.
+  const counts = new Map();
+  names.forEach((n) => counts.set(n, (counts.get(n) || 0) + 1));
+  const people = [...counts].sort((a, b) => b[1] - a[1]);
   box.innerHTML = '<div class="rx-names-top"><span class="rx-names-e">👏</span>' +
-    (names.length
-      ? '<span class="rx-names-l">' + names.map((n) => boardEsc(n)).join(" · ") + '</span>'
+    (people.length
+      ? '<span class="rx-names-l">' + people.map(([n, c]) => `${boardEsc(n)}(${c})`).join(" · ") + '</span>'
       : '<span class="rx-names-msg">아직 받은 응원이 없어요.</span>') + '</div>';
 }
 
