@@ -51,6 +51,21 @@ function nkInput(k, label, value, attrs) {
 function nkProgressText(p) {
   return [p.helper ? '섬김이 ' + p.helper : p.status === '대상아님' ? '' : '섬김이 아직 없음', p.status].filter(Boolean).join(' · ');
 }
+// 목록의 이름 옆 「여 · 81세」 · 전도자(인도자) 줄
+function nkWho(p) { return [p.gender, wcAge(p.birth, wcToday())].filter(Boolean).join(' · '); }
+function nkGuideText(c) {
+  if (c.selfCome) return '전도자 없이 스스로 오심';
+  var g = (c.guides || []).map(function (x) { return x.name + (x.mok ? ' (' + x.mok + ')' : ''); }).join(', ');
+  return g ? '전도자 ' + g : '';
+}
+function nkItemHtml(c) {
+  var many = c.people.length > 1, head = c.people[0];
+  function line(text) { return text ? '<span>' + wcEsc(text) + '</span>' : ''; }
+  return '<button type="button" class="nfk-item" data-id="' + wcEsc(c.id) + '"><b>' + wcEsc(head.name) +
+    ' <small>' + wcEsc(nkWho(head)) + (many ? ' · 외 ' + (c.people.length - 1) + '명' : '') + '</small></b>' +
+    line(nkDayLabel(c.regDate) + (c.service ? ' · ' + c.service : '') + (c.draft ? ' · 마저 채울 카드' : '')) + line(nkGuideText(c)) +
+    c.people.map(function (p, i) { return line((many ? p.name + (i && nkWho(p) ? '(' + nkWho(p) + ')' : '') + ' — ' : '') + nkProgressText(p)); }).join('') + '</button>';
+}
 function nkPersonHtml(p, i) {
   var first = i === 0;
   return '<section class="wc-panel nfk-person" data-person data-id="' + wcEsc(p.id) + '">' +
@@ -161,11 +176,7 @@ function nkShow() {
   var box = document.getElementById('nfk-list'); if (!box) return;
   var list = nkFilter(nkState.cards, nkState.name);
   document.getElementById('nfk-count').textContent = '카드 ' + list.length + '장';
-  box.innerHTML = list.map(function (c) {
-    return '<button type="button" class="nfk-item" data-id="' + wcEsc(c.id) + '"><b>' + wcEsc(c.names[0]) + (c.names.length > 1 ? ' <small>외 ' + (c.names.length - 1) + '명</small>' : '') + '</b>' +
-      '<span>' + wcEsc(nkDayLabel(c.regDate) + (c.service ? ' · ' + c.service : '') + (c.draft ? ' · 마저 채울 카드' : '')) + '</span>' +
-      (c.people || []).map(function (p) { return '<span>' + wcEsc((c.people.length > 1 ? p.name + ' — ' : '') + nkProgressText(p)) + '</span>'; }).join('') + '</button>';
-  }).join('') || '<p>카드가 없어요.</p>';
+  box.innerHTML = list.map(nkItemHtml).join('') || '<p>카드가 없어요.</p>';
   box.querySelectorAll('.nfk-item').forEach(function (b) { b.addEventListener('click', function () { nkOpen(b); }); });
 }
 function nkOpen(button) {

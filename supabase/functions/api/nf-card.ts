@@ -103,13 +103,17 @@ const NK_CARD_COLS = "id,reg_date,service,address,car_no,note,self_come,draft,up
 const NK_PERSON_COLS = "id,card_id,seq,relation,name,gender,birth,birth_lunar,phone,tel,baptized,target,helper_id,stopped_at,cert_no";
 
 async function nfCardList(b, deps) {
-  const cards = await nkRows(deps.db.from("nf_cards").select("id,reg_date,service,draft").gte("reg_date", nkSince(deps)));
+  const cards = await nkRows(deps.db.from("nf_cards").select("id,reg_date,service,draft,self_come").gte("reg_date", nkSince(deps)));
   const ids = cards.map((c) => c.id), people = [];
-  for (let i = 0; i < ids.length; i += 200) people.push(...(await nkRows(deps.db.from("nf_people").select("id,card_id,seq,name,target,helper_id,stopped_at,cert_no").in("card_id", ids.slice(i, i + 200)))));
+  for (let i = 0; i < ids.length; i += 200) people.push(...(await nkRows(deps.db.from("nf_people").select("id,card_id,seq,name,gender,birth,target,helper_id,stopped_at,cert_no").in("card_id", ids.slice(i, i + 200)))));
+  const guides = [];
+  for (let i = 0; i < ids.length; i += 200) guides.push(...(await nkRows(deps.db.from("nf_guides").select("card_id,seq,name,mok").in("card_id", ids.slice(i, i + 200)))));
   const progress = await nkProgress(deps, people);
   const out = cards.sort((a, z) => (a.reg_date < z.reg_date ? 1 : a.reg_date > z.reg_date ? -1 : 0)).map((c) => ({
     id: c.id, regDate: c.reg_date, service: c.service || "", draft: c.draft === true,
-    people: people.filter((p) => p.card_id === c.id).sort((x, y) => x.seq - y.seq).map((p) => ({ name: p.name, ...progress(p) })),
+    selfCome: c.self_come === true,
+    guides: guides.filter((g) => g.card_id === c.id).sort((x, y) => x.seq - y.seq).map((g) => ({ name: g.name, mok: g.mok || "" })),
+    people: people.filter((p) => p.card_id === c.id).sort((x, y) => x.seq - y.seq).map((p) => ({ name: p.name, gender: p.gender || "", birth: p.birth || "", ...progress(p) })),
   })).filter((c) => c.people.length).map((c) => ({ ...c, names: c.people.map((p) => p.name) }));
   return { ok: true, cards: out };
 }

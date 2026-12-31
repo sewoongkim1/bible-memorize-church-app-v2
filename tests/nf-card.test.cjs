@@ -110,7 +110,8 @@ test('섬김이 · 교육 상태를 함께 준다', async () => {
   s.t.nf_app_checks = [{ person_id: s.t.nf_people[0].id, learning_on: '2026-12-28' }];
   assert.deepEqual([(await get()).helper, (await get()).status], ['바섬김', '교육중']);
   const list = J(await F.nfCardAction('nfCardList', {}, s.deps));
-  assert.deepEqual(list.cards[0].people, [{ name: '가새로', helper: '바섬김', status: '교육중' }]);
+  assert.deepEqual(list.cards[0].people, [{ name: '가새로', gender: '', birth: '', helper: '바섬김', status: '교육중' }]);
+  assert.deepEqual(list.cards[0].guides, [{ name: '아인도', mok: '기쁨-25' }]);
 });
 
 test('화면 — 생년월일 꼴·이름 찾기', () => {
