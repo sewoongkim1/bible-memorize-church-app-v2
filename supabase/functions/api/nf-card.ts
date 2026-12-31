@@ -113,7 +113,7 @@ async function nfCardList(b, deps) {
     id: c.id, regDate: c.reg_date, service: c.service || "", draft: c.draft === true,
     selfCome: c.self_come === true,
     guides: guides.filter((g) => g.card_id === c.id).sort((x, y) => x.seq - y.seq).map((g) => ({ name: g.name, mok: g.mok || "" })),
-    people: people.filter((p) => p.card_id === c.id).sort((x, y) => x.seq - y.seq).map((p) => ({ name: p.name, gender: p.gender || "", birth: p.birth || "", ...progress(p) })),
+    people: people.filter((p) => p.card_id === c.id).sort((x, y) => x.seq - y.seq).map((p) => ({ relation: p.relation || "", name: p.name, gender: p.gender || "", birth: p.birth || "", ...progress(p) })),
   })).filter((c) => c.people.length).map((c) => ({ ...c, names: c.people.map((p) => p.name) }));
   return { ok: true, cards: out };
 }

@@ -58,14 +58,22 @@ function nkGuideText(c) {
   var g = (c.guides || []).map(function (x) { return x.name + (x.mok ? ' (' + x.mok + ')' : ''); }).join(', ');
   return g ? '전도자 ' + g : '';
 }
+// 환영카드와 같은 모양 — 대표 카드 아래에 함께 등록한 가족이 딸린 카드로. 어느 카드를 눌러도 같은 등록 카드가 열린다.
 function nkItemHtml(c) {
   var people = c.people || c.names.map(function (n) { return { name: n }; });   // 옛 서버는 이름만 준다
-  var many = people.length > 1, head = people[0];
-  function line(text) { return text ? '<span>' + wcEsc(text) + '</span>' : ''; }
-  return '<button type="button" class="nfk-item" data-id="' + wcEsc(c.id) + '"><b>' + wcEsc(head.name) +
-    ' <small>' + wcEsc(nkWho(head)) + (many ? ' · 외 ' + (people.length - 1) + '명' : '') + '</small></b>' +
-    line(nkDayLabel(c.regDate) + (c.service ? ' · ' + c.service : '') + (c.draft ? ' · 마저 채울 카드' : '')) + line(nkGuideText(c)) +
-    people.map(function (p, i) { return p.status ? line((many ? p.name + (i && nkWho(p) ? '(' + nkWho(p) + ')' : '') + ' — ' : '') + nkProgressText(p)) : ''; }).join('') + '</button>';
+  var head = people.filter(function (p) { return p.relation === '본인'; })[0] || people[0];
+  var family = people.filter(function (p) { return p !== head; });
+  function span(cls, text) { return text ? '<span class="' + cls + '">' + wcEsc(text) + '</span>' : ''; }
+  function card(p, sub) {
+    var tag = sub ? head.name + ' 님의 ' + (p.relation || '가족') : family.length ? '대표 · 가족 ' + family.length + '명' : '';
+    var body = (sub ? '' : span('', nkDayLabel(c.regDate) + (c.service ? ' · ' + c.service : '') + (c.draft ? ' · 마저 채울 카드' : '')) +
+      span('', nkGuideText(c))) + (p.status ? span('nfk-state', nkProgressText(p)) : '');
+    return '<button type="button" class="wc-card nfc-card nfk-item' + (sub ? ' wc-sub' : '') + '" data-id="' + wcEsc(c.id) + '">' +
+      '<span class="wc-card-head wc-one"><b class="wc-name">' + wcEsc(p.name) + '</b>' + span('wcw-meta', nkWho(p)) +
+      (tag ? '<span class="wc-line"><span class="wc-kin">' + wcEsc(tag) + '</span></span>' : '') + '</span>' +
+      (body ? '<span class="nfk-body">' + body + '</span>' : '') + '</button>';
+  }
+  return '<div class="wc-family">' + card(head, false) + family.map(function (p) { return card(p, true); }).join('') + '</div>';
 }
 function nkPersonHtml(p, i) {
   var first = i === 0;

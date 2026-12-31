@@ -9784,9 +9784,13 @@ button.wc-badge { cursor: pointer; }
 .nfk-guide[hidden], #nfk-guides[hidden] { display: none; }
 .nfk-add { width: 100%; min-height: 48px; margin: 0 0 12px; font: inherit; font-weight: 800; border: 1.5px solid #9fb3dd; border-radius: 12px; background: #eef1f8; color: var(--navy-dark); cursor: pointer; }
 .nfk-x { min-height: 30px; margin-left: 8px; padding: 0 10px; font: inherit; font-size: .82rem; border: 1px solid #e3b4b4; border-radius: 999px; background: #fdf0f0; color: #a33; cursor: pointer; }
-.nfk-item { display: flex; flex-direction: column; gap: 3px; width: 100%; margin: 0 0 8px; padding: 12px 14px; font: inherit; text-align: left; border: 1px solid #e3e0d8; border-radius: 14px; background: #fff; color: #222; cursor: pointer; }
-.nfk-item b { font-size: 1.1rem; }
-.nfk-item small, .nfk-item span { font-weight: 400; font-size: .9rem; opacity: .7; }
+.nfk-item { display: block; width: 100%; font: inherit; text-align: left; cursor: pointer; }
+.nfk-item .wc-line { display: block; flex-basis: 100%; margin: 0; }
+.nfk-item .wcw-meta { margin-left: auto; }
+.nfk-body { display: flex; flex-direction: column; gap: 3px; padding-bottom: 12px; font-size: .9rem; }
+.nfk-item.wc-sub { width: calc(100% - 24px); }
+.nfk-item.wc-sub .nfk-body { padding-top: 6px; }
+.nfk-state { font-weight: 700; }
 .nfk-progress { margin: 0; padding: 8px 10px; font-size: .9rem; font-weight: 700; border-radius: 10px; background: #eef1f8; color: var(--navy-dark); }
 .dark .nfk-progress { background: #2f3950; color: #e6ebf5; }
 .nfk-err { min-height: 1.2em; margin: 0 2px 6px; font-weight: 700; color: #b33; }
