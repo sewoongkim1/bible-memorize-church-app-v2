@@ -89,7 +89,7 @@ test('haApplyGrid — 격자 클래스 · 짧은 이름 · 전체 이름 보존 
   assert.equal(g.rows[0].lab.textContent, '기도노트');
   assert.equal(g.rows[0].attrs['aria-label'], '나의 기도노트', '전체 이름은 aria-label 에');
   assert.equal(g.rows[0].title, '나의 기도노트', '전체 이름은 title 에');
-  assert.equal(g.rows[1].lab.textContent, '헌금동의서');
+  assert.equal(g.rows[1].lab.textContent, '헌금 동의서');
   assert.equal(g.rows[2].lab.textContent, '가을 말씀암송 동행', '이벤트 줄은 날마다 이름이 바뀌어 그대로');
 });
 

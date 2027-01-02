@@ -1403,7 +1403,7 @@ const HA_GROUPS = [
   //   옛 목록(A)과 새 격자는 이 묶음을 함께 쓴다 — 여기서 옮기면 지금 모두에게 보이는 첫 화면이 바뀐다.
   { title: "매일 기도-묵상", ids: ["open-pray-topics", "open-sermon-chat", "open-meditation"] },
   { title: "내 기록", ids: ["open-event-list", "open-ranking", "open-album"] },
-  { title: "교회 생활", ids: ["open-ministry-history", "open-edu", "open-duty", "open-menu-test"] },   // 📝 헌금내역조회동의서는 2026-12-11 「새 소식」 맨 위로(HA_NEWS · 친구)
+  { title: "교회 생활", ids: ["open-ministry", "open-ministry-view", "open-ministry-history", "open-edu", "open-duty", "open-menu-test"] },   // 📝 헌금내역조회동의서는 2026-12-11 「새 소식」 맨 위로(HA_NEWS · 친구)
   { title: "함께", ids: ["open-board", "open-cards", "open-prayer", "open-pilsa", "open-relay", "open-people"] },   // 💌 축복기도 말씀카드는 2026-12-22 「새 소식」에서 이 묶음 맨 앞으로(친구 「축복기도 말씀카드 메뉴이동 새소식에서 → 함께, 첫메뉴로」 · 2026-11-10 에는 「새 소식」 맨 위였다 · 문 cardMoreVisible — 닫혀 있으면 줄째 없다) · 💬 게시판은 2026-12-05 「새 소식」 사역신청 현황 아래로(HA_NEWS · 친구) · ✍️ 릴레이 성경쓰기는 끝에(2026-12-02 · 문 relayVisible — 닫혀 있으면 줄째 없다)
   // 📚 암송 과정 — 「함께」 바로 아래(친구 2026-10-29 · 10-13 에는 「함께」 위였다) · 외우는 것 넷을 이 차례로(쉴만한 물가·내 안에 거하는 말씀·퀴즈는 「함께」에서 옮김).
   //   단추마다 문이 따로라(psalmVisible · passagesVisible · naviVisible) 닫힌 단추는 줄째 빠진다 · 설명서의 자리 말(MANUAL)도 이 묶음을 가리킨다.
@@ -1413,12 +1413,12 @@ const HA_GROUPS = [
 // 💌 축복기도 말씀카드는 2026-11-10 이 묶음 맨 위(친구 「수험생 응원기도카드 자리로 · 수험생 단추는 없애기」)였다가, 2026-12-22 「함께」 맨 앞으로 옮겼다(친구 — HA_GROUPS · 문 cardMoreVisible 그대로).
 //   🎓 수험생 카드는 따로 단추 없이 💌 판 맨 위 카드 고르기에서 고른다(12/11 까지 맨 앞 · cardSuneungOn). 단추가 하나도 없으면 묶음째 없다(applyHomeA 가 단추 없는 묶음을 건너뛴다).
 //   (2026-11-06~12 한 주간 💬 게시판을 맨 위에 두던 날짜 장치는 2026-12-05 걷었다 — 게시판이 늘 「새 소식」에 있다)
-// 🤝 2027년 사역신청(2026-11-29 친구 「교회 생활 → 새 소식 맨 위로」) — 단추는 하나(문 ministryVisible 그대로 · 기간 밖엔 줄째 없다 · NEW 배지도 따라간다)
+// 🤝 2027년 사역신청 · 현황은 2027-01-02 친구 「교회생활로 옮겨주세요」 — HA_GROUPS 「교회 생활」 맨 앞(2026-11-29~2027-01-01 은 「새 소식」). 단추는 하나(문 ministryVisible 그대로 · 기간 밖엔 줄째 없다 · NEW 배지도 따라간다)
 // 💬 문의·응원·기도(2026-12-05 친구 「응원·기도·공감 → 문의·응원·기도로 바꿔 2027년 사역신청 현황 아래로」 · 2026-12-28 친구 「함께」 제일 앞으로 · 정정 공지 #72 답글을 받는 곳) — 단추는 하나(「새글 N」 배지도 따라간다)
 // (📿 나의 기도노트는 2026-12-22 잠깐 「새 소식」 맨 위에 있었다 — 같은 날 「매일 기도-묵상」 맨 앞으로 옮겼다: HA_GROUPS 첫 묶음)
 // 📝 헌금내역조회동의서(2026-12-11 친구 「첫화면 헌금내역조회동의서를 새소식 제일 위로」) — 단추는 하나(문 ocVisibleCached — 명단에 든 분 · 받는 기간에만 · 아니면 줄째 없다)
 // 📋 헌금내역조회동의서 현황(2026-12-12) — 동의서 바로 아래(문 ocViewCached — 선거관리위원회가 정한 볼 분만 · 아니면 줄째 없다)
-const HA_NEWS = ["open-offering-consent", "open-oc-view", "open-ministry", "open-ministry-view"];
+const HA_NEWS = ["open-offering-consent", "open-oc-view"];
 function haGroupsFor() {
   return [{ title: "새 소식", ids: HA_NEWS }].concat(HA_GROUPS);
 }
@@ -1445,11 +1445,11 @@ const HA_BADGE = ".new-badge, .board-new, .ev-pill";
 // 격자 칸 이름(2026-12-22) — 칸이 좁아(한 줄 6자쯤) 2~8자. 전체 이름은 aria-label · title 에 그대로 둔다.
 //   ⚠️ open-event-list 는 일부러 뺀다 — 이름이 날마다 바뀐다(eventLabelCached). 묶음 단추가 늘면 여기에도 한 줄(tests/home-grid.test.cjs 가 빠짐을 잡는다).
 const HA_SHORT = {
-  "open-pray-topics": "기도노트", "open-offering-consent": "헌금동의서", "open-oc-view": "동의서 현황",
-  "open-ministry": "사역신청", "open-ministry-view": "사역 현황", "open-board": "문의·응원·기도", "open-cards": "말씀카드",
+  "open-pray-topics": "기도노트", "open-offering-consent": "헌금 동의서", "open-oc-view": "동의서 현황",
+  "open-ministry": "사역 신청", "open-ministry-view": "사역 현황", "open-board": "문의·응원·기도", "open-cards": "말씀카드",
   "open-sermon-chat": "내게 주시는 말씀", "open-meditation": "매일 묵상",
   "open-album": "말씀 앨범", "open-ranking": "도전 순위",
-  "open-ministry-history": "사역 확인", "open-edu": "교육 신청", "open-duty": "봉사 당번", "open-menu-test": "권한 시험", "open-welcome": "환영카드", "open-nf-card": "새가족 카드", "open-nf-check": "교육현황", "open-nf-invite": "등록식",
+  "open-ministry-history": "사역 확인", "open-edu": "교육 신청", "open-duty": "봉사 당번", "open-menu-test": "권한 시험", "open-welcome": "환영카드", "open-nf-card": "새가족 카드", "open-nf-check": "교육 현황", "open-nf-invite": "등록식",
   "open-prayer": "축복 기도문", "open-pilsa": "필사 노트", "open-relay": "릴레이 쓰기", "open-people": "인물 찾기",
   "open-psalm": "쉴만한 물가", "open-passages": "거하는 말씀", "open-navi": "주제별 암송", "open-quiz": "암송 퀴즈",
   "open-praise": "찬양", "open-sermon-archive": "설교", "open-youtube": "유튜브",
@@ -4596,10 +4596,10 @@ function renderSummary() {
           문은 단추마다 따로다(사역 둘 = ministryVisible · 교육 = eduVisible) — 제목은 하나라도 보이면 뜬다.
           2026-10-07 친구 요청 — 「교회」 → 「교회 생활」 · 「봉사 당번」 → 「봉사 당번 신청」(당번 화면 제목도 같은 이름). */""}
     ${ministryVisible() || eduVisible() || dutyVisible() || ocVisibleCached() || ocViewCached() ? `<div class="grp-title">교회 생활</div>` : ""}
-    ${ministryVisible() ? `<button class="summary-help" id="open-ministry">🤝 ${ministryYear()}년 사역신청${newBadge("ministry")}</button>
+    ${ministryVisible() ? `<button class="summary-help" id="open-ministry">🤝 ${ministryYear()}년 사역 신청${newBadge("ministry")}</button>
     ` : ""}
-    ${ministryVisible() && MH_BUTTON ? '<button class="summary-help" id="open-ministry-history">🗂️ 25~26년 사역확인</button>' : ""}
-    ${ministryViewVisible() ? `<button class="summary-help" id="open-ministry-view">🤝 2027년 사역신청 현황</button>` : ""}
+    ${ministryVisible() && MH_BUTTON ? '<button class="summary-help" id="open-ministry-history">🗂️ 25~26년 사역 확인</button>' : ""}
+    ${ministryViewVisible() ? `<button class="summary-help" id="open-ministry-view">🤝 2027년 사역 신청 현황</button>` : ""}
     ${/* newBadge("edu") — FEAT_SINCE.edu 는 개시일에 적는다(없으면 NEW 가 안 뜬다)
           2026-10-12 친구 — 이름 「교육 신청」 → 「교육·강좌 신청」(이 이름은 이 단추 한 곳뿐 · 교육 화면 제목은 「🎓 교육」) */""}
     ${eduVisible() ? `<button class="summary-help" id="open-edu">🎓 교육·강좌 신청${newBadge("edu")}</button>` : ""}
@@ -4608,7 +4608,7 @@ function renderSummary() {
     ${menuListCached().includes("test") ? '<button class="summary-help" id="open-menu-test">🔒 권한 시험</button>' : ""}
     ${menuListCached().includes("welcome") ? '<button class="summary-help" id="open-nf-card">🔒 새가족 카드</button>' : ""}
     ${menuListCached().includes("welcome") ? '<button class="summary-help" id="open-welcome">🔒 환영카드</button>' : ""}
-    ${menuListCached().includes("welcome") ? '<button class="summary-help" id="open-nf-check">🔒 교육현황</button>' : ""}
+    ${menuListCached().includes("welcome") ? '<button class="summary-help" id="open-nf-check">🔒 교육 현황</button>' : ""}
     ${menuListCached().includes("welcome") ? '<button class="summary-help" id="open-nf-invite">🔒 등록식</button>' : ""}
     ${/* 📝 헌금내역조회동의서(2026-12-11) — 문은 ocVisibleCached(서버가 명단·기간으로 판정 · 캐시 "1" 만 참). 지금 첫 화면(A안)은 HA_GROUPS 「교회 생활」 끝이 옮겨 담는다 */""}
     ${ocVisibleCached() ? '<button class="summary-help" id="open-offering-consent">📝 헌금내역조회동의서</button>' : ""}

@@ -194,7 +194,7 @@ function nfLoad() {
 }
 function renderNfCheck() {
   if (!loadUser()) return renderEntryScreen();
-  wcShell('새가족 교육현황', renderSummary,
+  wcShell('새가족 교육 현황', renderSummary,
     '<section class="wc-panel wc-search" aria-label="조회 조건"><h3 class="wc-title">조회 조건</h3>' +
     wcHelperField('nfc-helper', nfFind.helper || '') +
     '<label class="wc-field wc-top"><span>새가족 · 인도자(전도자) 이름</span><input id="nfc-name" type="search" maxlength="20" placeholder="이름 찾기" value="' + wcEsc(nfFind.name) + '"></label>' +

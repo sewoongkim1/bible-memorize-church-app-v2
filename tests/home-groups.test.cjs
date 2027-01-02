@@ -60,7 +60,7 @@ test('A안 묶음 차례 — 「암송 과정」은 「함께」 바로 아래(�
 });
 
 test('💬 문의·응원·기도 — 「함께」 맨 앞(친구 2026-12-28 · 그 전에는 「새 소식」) · 설명서 자리 말', () => {
-  assert.deepEqual(newsIds, ['open-offering-consent', 'open-oc-view', 'open-ministry', 'open-ministry-view'], '「새 소식」 차례 — 📝 헌금내역조회동의서(2026-12-11 · 명단에 든 분만) · 📋 그 현황(2026-12-12 · 볼 분만) · 🤝 사역신청 · 현황 · 💬 게시판(💌 카드는 2026-12-22 「함께」 맨 앞으로 옮겼다)');
+  assert.deepEqual(newsIds, ['open-offering-consent', 'open-oc-view'], '「새 소식」 차례 — 📝 헌금내역조회동의서(2026-12-11 · 명단에 든 분만) · 📋 그 현황(2026-12-12 · 볼 분만) · 🤝 사역신청 · 현황 · 💬 게시판(💌 카드는 2026-12-22 「함께」 맨 앞으로 옮겼다)');
   assert.ok(RS.includes('<button class="summary-help" id="open-board">💬 문의·응원·기도</button>'), '첫 화면 단추 이름이 「💬 문의·응원·기도」가 아니다');
   assert.ok(!/BOARD_TOP_UNTIL|boardTopOn/.test(APP), '걷은 한 주간 장치(BOARD_TOP_UNTIL · boardTopOn)가 남았다');
   // 이름은 한 가지로(2026-12-05 친구 「네」) — 게시판 제목 · 규칙 첫 줄 · 설명서 장(과 묶음 이름) · 개인정보 방침 두 곳. 옛 이름은 주석에만 남는다.
@@ -116,7 +116,7 @@ test('💌 축복기도 말씀카드(친구 2026-11-07 「늘 쓰는 축하, 위
   assert.match(APP, /const CARD_MORE_OPEN = true;/, '2026-11-08 모두에게(닫으려면 false 한 줄 + bump)');
   assert.match(APP, /function cardMoreVisible\(\) \{ return CARD_MORE_OPEN \|\| \(typeof ministryTesterCached === "function" && ministryTesterCached\(\)\); \}/);
   assert.match(RS, /<div class="grp-title">함께<\/div>\n\s*<button class="summary-help" id="open-board">💬 문의·응원·기도<\/button>\n\s*\$\{\/\*[^\n]*\n[^\n]*\*\/""\}\n\s*\$\{cardMoreVisible\(\) \? `<button class="summary-help" id="open-cards">💌 축복기도 말씀카드\$\{newBadge\("cards"\)\}<\/button>` : ""\}/, '옛 첫 화면 — 「함께」 게시판(2026-12-28 맨 앞) 바로 다음 · 문 안에만 그린다');
-  assert.deepEqual(newsIds, ['open-offering-consent', 'open-oc-view', 'open-ministry', 'open-ministry-view'], 'A안 — 「새 소식」 맨 위는 📝 헌금내역조회동의서(2026-12-11 · 명단에 든 분께만 보인다) · 📋 그 현황(2026-12-12 · 볼 분께만) · 그 아래 🤝 사역신청(2026-11-29) · 현황 · 💬 문의·응원·기도(2026-12-05) — 💌 카드는 2026-12-22 「함께」 맨 앞으로 옮겼다');
+  assert.deepEqual(newsIds, ['open-offering-consent', 'open-oc-view'], 'A안 — 「새 소식」 맨 위는 📝 헌금내역조회동의서(2026-12-11 · 명단에 든 분께만 보인다) · 📋 그 현황(2026-12-12 · 볼 분께만) · 그 아래 🤝 사역신청(2026-11-29) · 현황 · 💬 문의·응원·기도(2026-12-05) — 💌 카드는 2026-12-22 「함께」 맨 앞으로 옮겼다');
   assert.equal(groups.filter((g) => g.ids.includes('open-cards')).length, 1, 'A안 — 💌 가 묶음 하나에만 있어야 한다(두 번 들면 앞 묶음이 빈 줄로 남는다)');
   assert.equal(groups.find((g) => g.title === '함께').ids[1], 'open-cards', 'A안 — 💌 는 「함께」에서 게시판 다음(2026-12-28)');
   assert.ok(!newsIds.includes('open-cards'), 'A안 — 「새 소식」에는 없다(2026-12-22 「함께」로 옮김)');
