@@ -1397,7 +1397,7 @@ const HA_ICON = {
   mail: "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3 7l9 6 9-6",   // 💌 말씀카드(「함께」 · 2026-11-07)
 };
 const HA_GROUPS = [
-  { title: "새가족부", ids: ["open-nf-card", "open-welcome", "open-nf-check", "open-nf-invite"] },   // 🌱 2026-12-29 친구 — 권한 메뉴(문 menuAccess · 메뉴 welcome) · 12-30 친구 「새 소식 아래로」
+  { title: "새가족부", note: "새가족부만 보여요", ids: ["open-nf-card", "open-welcome", "open-nf-check", "open-nf-invite"] },   // 🌱 2026-12-29 친구 — 권한 메뉴(문 menuAccess · 메뉴 welcome) · 12-30 친구 「새 소식 아래로」
   // 2026-12-22 친구 「메뉴 변경: 말씀 묵상 → 매일 기도-묵상」 — 묶음 이름만 바꿨다(안 단추 id · 문은 그대로).
   //   📿 나의 기도제목 2027(기도노트)은 「내 기록」 → 「새 소식」 맨 위를 거쳐, 같은 날 친구 「매일 기도-묵상에 기도노트 옮겨주세요 · 첫번째로」 로 이 묶음 맨 앞에 둔다(문 ptVisible — 닫혀 있으면 줄째 없다).
   //   옛 목록(A)과 새 격자는 이 묶음을 함께 쓴다 — 여기서 옮기면 지금 모두에게 보이는 첫 화면이 바뀐다.
